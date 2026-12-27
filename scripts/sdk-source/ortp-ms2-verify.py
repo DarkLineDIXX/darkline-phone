@@ -39,7 +39,7 @@ def manifests():
             raise ValueError("wrong SDK source identity")
     rows = {r["path"]:r for r in plan["files"]}
     verified = {r["path"]:r for r in proof["files"]}
-    if len(rows)!=len(plan["files"]) or len(verified)!=len(proof["files"]) or rows.keys()!=verified.keys() or len(rows)!=336:
+    if len(rows)!=len(plan["files"]) or len(verified)!=len(proof["files"]) or rows.keys()!=verified.keys() or len(rows)!=337:
         raise ValueError("duplicate/missing reviewed source path")
     for path,row in rows.items():
         if path.split("/",1)[0] not in COMPONENTS or not (common.allowed_source_path(path) or path in TEXT_GENERATOR_INPUTS):
@@ -49,7 +49,7 @@ def manifests():
         v=verified[path]
         if any(v[k]!=row[k] for k in ("path","mode","size","git_blob_sha")) or not re.fullmatch(r"[0-9a-f]{64}",v["sha256"]):
             raise ValueError("invalid source digest")
-    if sum(r["size"] for r in verified.values())!=proof["materialized_bytes"] or proof["materialized_bytes"]!=3598888:
+    if sum(r["size"] for r in verified.values())!=proof["materialized_bytes"] or proof["materialized_bytes"]!=3601439:
         raise ValueError("invalid source-byte budget")
     return verified,proof
 

@@ -1,0 +1,14 @@
+diff --git a/mediastreamer2/include/mediastreamer2/android_utils.h b/mediastreamer2/include/mediastreamer2/android_utils.h
+--- a/mediastreamer2/include/mediastreamer2/android_utils.h
++++ b/mediastreamer2/include/mediastreamer2/android_utils.h
+@@ -21,6 +21,10 @@
+ #ifndef android_utils_h
+ #define android_utils_h
+ 
++#ifndef __cplusplus
++#include <stdbool.h>
++#endif
++
+ #include <jni.h>
+ #include <mediastreamer2/msfilter.h>
+ #include <mediastreamer2/mssndcard.h>

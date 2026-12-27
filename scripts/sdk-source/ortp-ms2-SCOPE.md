@@ -8,8 +8,8 @@ new conservative reviewed source scope**, not a claim it is identical
 to the lost batch or already sufficient to compile the SDK.
 
 - oRTP: 84 source/build/notice paths, 889678 bytes.
-- Mediastreamer2: 252 source/build/notice paths, 2709210 bytes.
-- Combined: 336 paths, 335 unique Git blobs, 3598888 bytes.
+- Mediastreamer2: 253 source/build/notice paths, 2711761 bytes.
+- Combined: 337 paths, 336 unique Git blobs, 3601439 bytes.
 
 Independently verified pinned root/src/include CMake control files were
 read before selection. oRTP CMake unconditionally builds common RTP/RTCP,
@@ -35,7 +35,7 @@ video codecs are included. Explicit JPEG and PCAP OFF is a requirement
 of this conservative source scope.
 
 The vendor Git protocol v2 advertised blob filtering. Using an isolated
-Git object store, requested only the exact approved 335 unique blob SHA1s.
+Git object store, requested only the exact approved 336 unique blob SHA1s.
 Object inventory exactly matched the requested set, with no commits,
 trees, tags, additional blobs or checkout; each regular 100644 source
 verified against pinned Git tree size, Git-framed SHA1, SHA256, strict
@@ -47,7 +47,7 @@ Preserve all exact per-file copyright and third-party algorithm notices.
 This is not legal approval of complete SDK distribution.
 
 Source plan and all file hashes: `ortp-ms2-source-plan.json`,
-`ortp-ms2-source-provenance.json`. Offline verifier tested exact 84+252
+`ortp-ms2-source-provenance.json`. Offline verifier tested exact 84+252 original batch
 source files; source-only cache `.source-cache/{ortp,mediastreamer2}/source`.
 
 ```sh
@@ -63,3 +63,15 @@ backend and complete AAR/Corresponding Source proof remain separate
 gates. Use offline CMake configure/File API and review any missing exact
 source paths rather than widening this allowlist automatically. Earlier
 agent host evidence is not independently recoverable from this batch.
+
+## Native compile follow-up
+
+Engineering native CI run 52090857649 identified one missing mandatory text
+shader header helper: `mediastreamer2/tools/xxd.py`, exact pinned blob
+`4268f1122f903fbc6b4fc4af552852f4690752f2`, 2551 bytes, SHA256
+`8f867cbb746c88c23bef09b572b57127f796d98d4716ba6af3dac9ada020587a`,
+regular mode 100644. It has only local text-to-C-array/hex output and no
+network/dependency installation. Reviewed and added to this source lock.
+The source remains unchanged; a separate build-only C compatibility patch
+includes stdbool.h for C language users of Android audio utility declarations.
+No media or binary shader data was acquired.

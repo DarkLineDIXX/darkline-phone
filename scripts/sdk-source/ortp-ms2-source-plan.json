@@ -1776,6 +1776,13 @@
       "scope": "explicit pinned Android voice candidate"
     },
     {
+      "path": "mediastreamer2/tools/xxd.py",
+      "git_blob_sha": "4268f1122f903fbc6b4fc4af552852f4690752f2",
+      "size": 2551,
+      "mode": "100644",
+      "scope": "explicit pinned CMake text shader header generator required even for Android voice profile"
+    },
+    {
       "path": "ortp/AUTHORS.md",
       "git_blob_sha": "49ae562b8844dd39f8b4781edf3e0354c2c399b9",
       "size": 1041,
