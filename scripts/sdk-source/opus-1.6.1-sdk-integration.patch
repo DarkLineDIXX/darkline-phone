@@ -1,0 +1,19 @@
+--- a/cmake/ExternalDependencies.cmake
++++ b/cmake/ExternalDependencies.cmake
+@@ -1373,6 +1373,16 @@
+ 		set(BUILD_SHARED_LIBS ${BUILD_OPUS_SHARED_LIBS})
+ 
+ 		set(CMAKE_POLICY_DEFAULT_CMP0077 NEW) # Prevent project from overriding the options we just set here
++		# Source-only Opus v1.6.1 voice candidate: no model downloads or test material.
++		set(OPUS_PACKAGE_VERSION "1.6.1")
++		set(OPUS_BUILD_TESTING OFF)
++		set(BUILD_TESTING OFF)
++		set(OPUS_BUILD_PROGRAMS OFF)
++		set(OPUS_CUSTOM_MODES OFF)
++		set(OPUS_DRED OFF)
++		set(OPUS_OSCE OFF)
++		set(OPUS_DEEP_PLC OFF)
++		set(OPUS_HARDENING ON)
+ 		add_subdirectory("external/opus")
+ 		add_dependencies(sdk opus)
+ 	endfunction()

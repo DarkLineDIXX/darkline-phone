@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "component": "opus",
+  "version": "1.6.1",
+  "official_release": "https://opus-codec.org/release/stable/2026/01/14/libopus-1_6_1.html",
+  "repository": "https://github.com/xiph/opus.git",
+  "tag": "v1.6.1",
+  "annotated_tag_object": "a5d6c1b6f4e582df97390f9ac5c6e7c51cbffffe",
+  "commit": "22244de5a79bd1d6d623c32e72bf1954b56235be",
+  "tree": "a5e21b6751d8f187b83ad9d5f3a57aab801cf722",
+  "tree_entries": 832,
+  "expected_path_count": 353,
+  "expected_unique_blobs": 353,
+  "expected_bytes": 3753967,
+  "notice_sha256": {
+    "AUTHORS": "f9fd849e652219ce98e008303370b352d37663d0ffb27b8dc514ad93c9c7438b",
+    "COPYING": "01e1167d54a096d123cf6dfbbeb19587278845c6481d2d66d545669846079551",
+    "LICENSE_PLEASE_READ.txt": "7efb4989e0cd1b256229bdf2f09300c5d14e35db0e7476bfb87fac243498273d"
+  },
+  "materialized": false,
+  "host_build_verified": false,
+  "android_build_verified": false,
+  "release_approved": false,
+  "reconstruction_reason": "Cloud loss after exact 353-row plan and both patch dry checks; deterministic reconstruction from pinned tree and source lists, no fabricated byte proofs."
+}
