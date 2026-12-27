@@ -5,6 +5,7 @@ on:
     paths:
       - .github/workflows/sdk-optional-audio-engineering.yml
       - scripts/sdk-source/attest-optional-audio.py
+      - scripts/sdk-source/stage-optional-audio.py
 permissions:
   contents: read
   actions: read
@@ -15,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [rnnoise, all]
+        profile: [all]
     steps:
       - uses: actions/checkout@v4
         with:
