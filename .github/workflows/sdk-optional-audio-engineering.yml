@@ -1,0 +1,196 @@
+name: Optional SIP audio ARM64 engineering only
+on:
+  push:
+    branches: [engineering/optional-audio]
+    paths:
+      - .github/workflows/sdk-optional-audio-engineering.yml
+      - scripts/sdk-source/attest-optional-audio.py
+permissions:
+  contents: read
+  actions: read
+jobs:
+  source-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [rnnoise, all]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact source cache transport and extract reviewed text only
+        env:
+          ARTIFACT_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = DarkLineDIXX/darkline-phone
+          mkdir -p "$RUNNER_TEMP/optional-audio-reports"
+          src_zip="$RUNNER_TEMP/verified-source-cache.zip"
+          curl --fail --silent --show-error --location --retry 2 --max-time 600 \
+            -H "Authorization: Bearer $ARTIFACT_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/DarkLineDIXX/darkline-phone/actions/artifacts/17972170927/zip" -o "$src_zip"
+          test "$(stat -c %s "$src_zip")" = 47895881
+          echo "ccfa4a6785f1202b664baf9ce6912c7ba35b9c71ebe1009b3744bde37ebf2af5  $src_zip" | sha256sum -c -
+          python3 -B - "$src_zip" <<'PY'
+          import pathlib, stat, sys, zipfile
+          root=pathlib.Path("reviewed-source-cache")
+          assert not root.exists()
+          forbidden={".wav",".mp3",".ogg",".flac",".aac",".m4a",".mp4",".mkv",".webm",".png",".jpg",".jpeg",".gif",".webp",".bin",".pth",".pt",".zip",".gz",".xz",".7z",".a",".o",".so",".aar",".apk",".jar",".belr",".blr"}
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              seen=set(); total=0
+              for item in z.infolist():
+                  p=pathlib.PurePosixPath(item.filename.rstrip("/"))
+                  assert p.parts and not p.is_absolute() and ".." not in p.parts and ".git" not in p.parts
+                  assert "\\" not in item.filename and p.as_posix()==item.filename.rstrip("/")
+                  mode=(item.external_attr>>16)
+                  assert not stat.S_ISLNK(mode)
+                  if item.is_dir(): continue
+                  assert p.as_posix() not in seen and p.suffix.lower() not in forbidden
+                  seen.add(p.as_posix()); total+=item.file_size
+                  assert item.file_size<=100_000_000 and total<=300_000_000
+              for item in z.infolist():
+                  if item.is_dir(): continue
+                  payload=z.read(item)
+                  assert b"\0" not in payload
+                  payload.decode("utf-8")
+                  p=root/pathlib.PurePosixPath(item.filename)
+                  p.parent.mkdir(parents=True,exist_ok=True)
+                  with p.open("xb") as out: out.write(payload)
+          print(f"Exact source-only cache ZIP: {len(seen)} regular UTF-8 entries, {total} bytes")
+          PY
+          rm "$src_zip"
+          python3 -B scripts/sdk-source/build-source-lock.py --include-ready --output "$RUNNER_TEMP/compiled-lock.json"
+          echo "3a11c9add35c868ea5e93b7a5041ca06ee1938f089b59c9e862028f19416b3fd  $RUNNER_TEMP/compiled-lock.json" | sha256sum -c -
+          python3 -B - "$RUNNER_TEMP/compiled-lock.json" <<'PY'
+          import hashlib,json,pathlib,sys
+          root=pathlib.Path("reviewed-source-cache")
+          lock=json.load(open(sys.argv[1]))
+          def rows(x):
+              return {f["path"]:(f["size"],f["git_blob_sha"],f["sha256"]) for f in x["files"]}
+          count=0
+          for c in lock["components"]:
+              p=root/c["component"]; receipt=json.loads((p/"provenance.json").read_text())
+              assert receipt["commit"]==c["commit"] and rows(receipt)==rows(c), c["component"]
+              assert {str(f.relative_to(p/"source")) for f in (p/"source").rglob("*") if f.is_file()}==set(rows(c))
+              for rel,(n,oid,dig) in rows(c).items():
+                  b=(p/"source"/rel).read_bytes()
+                  assert len(b)==n and hashlib.sha1(f"blob {n}\0".encode()+b).hexdigest()==oid and hashlib.sha256(b).hexdigest()==dig
+                  count+=1
+          assert count==3072,count
+          print("Current compiled lock: verified all",count,"exact source files")
+          PY
+          # Only this exact two-path extension; no new model/notices/media or full vendor clone.
+          python3 -B scripts/sdk-source/materialize-reviewed-lock.py --lock scripts/sdk-source/ms2-rnnoise-extension-lock.json --execute --destination fresh-extension
+          test ! -e reviewed-source-cache/ms2-rnnoise-extension
+          mv fresh-extension/ms2-rnnoise-extension reviewed-source-cache/
+          cp reviewed-source-cache/ms2-rnnoise-extension/provenance.json "$RUNNER_TEMP/optional-audio-reports/extension-receipt.json"
+          cp fresh-extension/transport-provenance.json "$RUNNER_TEMP/optional-audio-reports/extension-transport.json"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install verified native toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check cmake==4.5.1 ninja==1.13.2 pystache==0.6.8 six==1.17.0
+          pkg-config --exists openssl
+          mkdir -p "$RUNNER_TEMP/darkline-tools"
+          cd "$RUNNER_TEMP/darkline-tools"
+          curl --fail --location --retry 2 --max-time 600 https://dl.google.com/android/repository/android-ndk-r30-linux.zip -o ndk.zip
+          echo "5107f898313790e449e87eee2183d9a20602dee9  ndk.zip" | sha1sum -c -
+          unzip -q ndk.zip
+          rm ndk.zip
+          grep -F 'Pkg.Revision = 30.0.16248370' android-ndk-r30/source.properties
+          echo "ANDROID_NDK_HOME=$PWD/android-ndk-r30" >> "$GITHUB_ENV"
+          curl --fail --location --retry 2 --max-time 180 https://www.doxygen.nl/files/doxygen-1.18.0.linux.bin.tar.gz -o doxygen.tar.gz
+          echo "14fa81bdc34171edb5f1f02b1d60e74802f0439b77fa44e592565d517d72df90  doxygen.tar.gz" | sha256sum -c -
+          tar -xzf doxygen.tar.gz
+          rm doxygen.tar.gz
+          echo "$PWD/doxygen-1.18.0/bin" >> "$GITHUB_PATH"
+      - name: Assemble verified baseline and optional source, build host grammars
+        env:
+          PROFILE: ${{ matrix.profile }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          python3 -B scripts/sdk-source/assemble-locked-native.py --cache reviewed-source-cache --stage sdk-pilot-source
+          if [[ "$PROFILE" == rnnoise ]]; then
+            features=(rnnoise)
+          elif [[ "$PROFILE" == all ]]; then
+            features=(rnnoise aaudio webrtc)
+          else
+            exit 2
+          fi
+          python3 -B scripts/sdk-source/stage-optional-audio.py --cache reviewed-source-cache --features "${features[@]}" --check
+          python3 -B scripts/sdk-source/stage-optional-audio.py --cache reviewed-source-cache --features "${features[@]}" --stage sdk-pilot-source
+          cp sdk-pilot-source/darkline-optional-audio-provenance.json "$RUNNER_TEMP/optional-audio-reports/"
+          bash scripts/sdk-source/build-host-grammars.sh sdk-pilot-source "$RUNNER_TEMP/darkline-host-grammar"
+      - name: Apply reviewed native build-only patches
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B scripts/sdk-source/apply-libxml2-sdk-target.py sdk-pilot-source
+          for patch in sdk-source-only-configure.patch liblinphone-asset-free-ringback.patch liblinphone-local-aar-packaging.patch liblinphone-java-no-provisioning-doc.patch mediastreamer-ortp-no-video.patch mediastreamer-android-stdbool.patch opus-1.6.1-sdk-integration.patch opus-1.6.1-no-dnn-arm.patch; do
+            patch --batch --forward --fuzz=0 --dry-run -p1 -d sdk-pilot-source -i "$PWD/scripts/sdk-source/$patch"
+            patch --batch --forward --fuzz=0 -p1 -d sdk-pilot-source -i "$PWD/scripts/sdk-source/$patch"
+          done
+          patch --batch --forward --fuzz=0 --dry-run -p1 -d sdk-pilot-source/external/srtp -i "$PWD/scripts/sdk-source/srtp-mbedtls-in-tree.patch"
+          patch --batch --forward --fuzz=0 -p1 -d sdk-pilot-source/external/srtp -i "$PWD/scripts/sdk-source/srtp-mbedtls-in-tree.patch"
+          patch --batch --forward --fuzz=0 --dry-run -p1 -d sdk-pilot-source/external/decaf -i "$PWD/scripts/sdk-source/decaf-clang21-zero-length-sentinel.patch"
+          patch --batch --forward --fuzz=0 -p1 -d sdk-pilot-source/external/decaf -i "$PWD/scripts/sdk-source/decaf-clang21-zero-length-sentinel.patch"
+      - name: Configure and compile actual ARM64 optional profile offline
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          export HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 ALL_PROXY=http://127.0.0.1:9
+          export http_proxy="$HTTP_PROXY" https_proxy="$HTTPS_PROXY" all_proxy="$ALL_PROXY" NO_PROXY= no_proxy=
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=protocol.allow GIT_CONFIG_VALUE_0=never
+          # Use original baseline options and replace only audio flags from the verified overlay marker.
+          python3 -B - "$RUNNER_TEMP/configure-optional.sh" <<'PY'
+          import json,pathlib,re,sys
+          original=pathlib.Path("scripts/sdk-source/configure-arm64-pilot.sh").read_text()
+          flags=json.loads(pathlib.Path("sdk-pilot-source/darkline-optional-audio-provenance.json").read_text())["replace_baseline_flags"]
+          for f in flags:
+              assert re.fullmatch(r"-D[A-Z0-9_]+=(ON|OFF)",f)
+              k=f.split("=")[0]
+              regex=rf"(?<!\S){re.escape(k)}=(ON|OFF)(?!\S)"
+              matches=re.findall(regex,original)
+              if matches:
+                  assert len(matches)==1
+                  original=re.sub(regex,f,original)
+              else:
+                  anchor=' > "$b/configure.log"'
+                  assert original.count(anchor)==1
+                  original=original.replace(anchor," "+f+anchor)
+          pathlib.Path(sys.argv[1]).write_text(original)
+          PY
+          mkdir -p sdk-pilot-build
+          bash "$RUNNER_TEMP/configure-optional.sh" sdk-pilot-source sdk-pilot-build sdk-pilot-install
+          cmake --build sdk-pilot-build --parallel 4 --target install 2>&1 | tee sdk-pilot-build/native-build.log
+      - name: Attest actual compiled noise filter and native ARM64 plugins
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: |
+          python3 -B scripts/sdk-source/attest-optional-audio.py --profile "$PROFILE" --source sdk-pilot-source --build sdk-pilot-build --install sdk-pilot-install --ndk "$ANDROID_NDK_HOME" --output "$RUNNER_TEMP/optional-audio-reports/attestation.json"
+      - name: Retain text reports only even if build fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: optional-audio-arm64-${{ matrix.profile }}-report-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/optional-audio-reports/
+            sdk-pilot-build/configure.log
+            sdk-pilot-build/native-build.log
+            sdk-pilot-build/CMakeCache.txt
+            sdk-pilot-build/install_manifest.txt
+            sdk-pilot-build/compile_commands.json
+            sdk-pilot-build/CMakeFiles/CMakeConfigureLog.yaml
+          if-no-files-found: error
+          retention-days: 7
