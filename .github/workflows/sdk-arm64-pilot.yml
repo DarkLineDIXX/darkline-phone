@@ -95,6 +95,40 @@ jobs:
           mkdir -p sdk-pilot-build
           bash scripts/sdk-source/configure-arm64-pilot.sh sdk-pilot-source sdk-pilot-build sdk-pilot-install
           cmake --build sdk-pilot-build --parallel 4 --target install 2>&1 | tee sdk-pilot-build/native-build.log
+      - name: Attest actual maintained-Opus ARM64 install (text reports only)
+        id: attest
+        if: steps.ready.outputs.ready == 'true'
+        shell: bash
+        env:
+          SOURCE_CACHE_RUN_ID: ${{ github.event.workflow_run.id }}
+          SOURCE_CACHE_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          # Older checkout revisions can still finish diagnostic pilot runs, but
+          # cannot issue the new maintained-source install attestation.
+          if [[ ! -f scripts/sdk-source/attest-native-install.py ]]; then
+            echo 'ready=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          python3 -B scripts/sdk-source/attest-native-install.py \
+            --checkout "$PWD" --source sdk-pilot-source --build sdk-pilot-build --install sdk-pilot-install \
+            --ndk "$ANDROID_NDK_HOME" --output sdk-pilot-attestation \
+            --source-sha "$SOURCE_CACHE_SHA" --source-run-id "$SOURCE_CACHE_RUN_ID" \
+            --native-run-id "$GITHUB_RUN_ID" --native-run-attempt "$GITHUB_RUN_ATTEMPT"
+          if [[ -s sdk-pilot-attestation/native-install-attestation.json ]]; then
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'ready=false' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Retain successful source-bound ARM64 install attestation
+        if: steps.attest.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: reviewed-arm64-install-attestation
+          path: sdk-pilot-attestation/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
       - name: Retain reports only, never SDK binaries or APK
         if: always()
         uses: actions/upload-artifact@v4
@@ -106,6 +140,7 @@ jobs:
             sdk-pilot-build/configure.log
             sdk-pilot-build/native-build.log
             sdk-pilot-build/CMakeCache.txt
+            sdk-pilot-build/install_manifest.txt
             sdk-pilot-build/CMakeFiles/CMakeConfigureLog.yaml
           if-no-files-found: warn
           retention-days: 14

@@ -1,0 +1,420 @@
+name: Local source-built SDK four-ABI engineering
+# Trusted successful native pilot can trigger tests autonomously.
+on:
+  workflow_run:
+    workflows: ["Reviewed SDK ARM64 engineering pilot"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      source_cache_run_id:
+        description: 'Optional source cache run ID cross-check against ARM64 attestation'
+        type: string
+        required: false
+      arm64_pilot_run_id:
+        description: 'Successful maintained-source ARM64 pilot run ID'
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: darkline-local-sdk-four-abi
+  cancel-in-progress: false
+jobs:
+  gate:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      eligible: ${{ steps.arm.outputs.eligible }}
+      native_run_id: ${{ steps.arm.outputs.native_run_id }}
+      native_attempt: ${{ steps.arm.outputs.native_attempt }}
+      native_trigger_head: ${{ steps.arm.outputs.native_trigger_head }}
+      source_sha: ${{ steps.source.outputs.source_sha }}
+      source_run_id: ${{ steps.source.outputs.source_run_id }}
+      attestation_sha256: ${{ steps.source.outputs.attestation_sha256 }}
+    steps:
+      - name: Verify trusted native run and inspect success-only attestation availability
+        id: arm
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTO_ARM_RUN: ${{ github.event.workflow_run.id }}
+          MANUAL_ARM_RUN: ${{ inputs.arm64_pilot_run_id }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then arm="$AUTO_ARM_RUN"; else arm="$MANUAL_ARM_RUN"; fi
+          [[ "$arm" =~ ^[1-9][0-9]*$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$arm" > "$RUNNER_TEMP/native-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$arm/artifacts?per_page=100" > "$RUNNER_TEMP/native-artifacts.json"
+          python3 -B - "$arm" <<'PY'
+          import json,os,pathlib,re,sys
+          p=pathlib.Path(os.environ["RUNNER_TEMP"]);repo=os.environ["GITHUB_REPOSITORY"];run=sys.argv[1]
+          j=json.loads((p/"native-run.json").read_text())
+          assert str(j["id"])==run and j["head_branch"]=="main"
+          assert j["repository"]["full_name"]==repo and j["head_repository"]["full_name"]==repo
+          assert j["status"]=="completed" and j["conclusion"]=="success"
+          assert j["path"].split("@")[0]==".github/workflows/sdk-arm64-pilot.yml"
+          assert j["event"]=="workflow_run"
+          assert re.fullmatch("[0-9a-f]{40}",j["head_sha"])
+          assert int(j["run_attempt"])>=1
+          artifacts=json.loads((p/"native-artifacts.json").read_text())
+          assert artifacts["total_count"]<=100
+          matches=[x for x in artifacts["artifacts"] if x["name"]=="reviewed-arm64-install-attestation" and not x["expired"]]
+          if not matches:
+              if os.environ["GITHUB_EVENT_NAME"]=="workflow_dispatch":raise ValueError("Selected native pilot has no maintained-source install attestation")
+              print("No eligible attestation: older/incomplete pilot. No full-ABI build.")
+              with open(os.environ["GITHUB_OUTPUT"],"a") as f:f.write("eligible=false\n")
+          else:
+              assert len(matches)==1 and matches[0]["size_in_bytes"]>0
+              with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+                  f.write(f"eligible=true\nnative_run_id={run}\nnative_attempt={j['run_attempt']}\nnative_trigger_head={j['head_sha']}\n")
+          PY
+      - uses: actions/download-artifact@v4
+        if: steps.arm.outputs.eligible == 'true'
+        with:
+          name: reviewed-arm64-install-attestation
+          run-id: ${{ steps.arm.outputs.native_run_id }}
+          github-token: ${{ github.token }}
+          path: native-attestation
+      - name: Validate actual install receipts and original source-cache run
+        if: steps.arm.outputs.eligible == 'true'
+        id: source
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARM_RUN: ${{ steps.arm.outputs.native_run_id }}
+          ARM_ATTEMPT: ${{ steps.arm.outputs.native_attempt }}
+          MANUAL_SOURCE_RUN: ${{ inputs.source_cache_run_id }}
+        run: |
+          set -euo pipefail
+          python3 -B - <<'PY'
+          import hashlib,json,os,pathlib,re
+          p=pathlib.Path("native-attestation");r=pathlib.Path(os.environ["RUNNER_TEMP"])
+          names={"darkline-assembly-provenance.json","darkline-grammar-provenance.json","darkline-aar-stage-provenance.json","CMakeCache.txt","install_manifest.txt","native-build.log"}
+          marker=p/"native-install-attestation.json"
+          assert marker.is_file() and not marker.is_symlink() and 0<marker.stat().st_size<=65536
+          assert {x.name for x in p.iterdir()}==names|{marker.name}
+          m=json.loads(marker.read_text())
+          assert m["schema"]==1 and m["scope"]=="actual ARM64 native install and staging checks; engineering only"
+          assert m["native_run_id"]==os.environ["ARM_RUN"] and m["native_run_attempt"]==os.environ["ARM_ATTEMPT"],"stale attestation from different run/attempt"
+          sha=m["source_sha"];source_run=m["source_cache_run_id"]
+          assert re.fullmatch("[0-9a-f]{40}",sha) and re.fullmatch("[1-9][0-9]*",source_run)
+          expected=os.environ.get("MANUAL_SOURCE_RUN")
+          assert not expected or expected==source_run,"manual source run does not match attestation"
+          assert m["abi"]=="arm64-v8a" and m["maintained_opus_component"]=="opus-1.6.1"
+          assert m["install_completed"] is True and m["engineering_arm64_stage_verified"] is True
+          assert m["source_package_complete"] is False and m["public_release_approved"] is False and m["android_runtime_verified"] is False
+          assert set(m["files"])==names
+          for n in names:
+              f=p/n;e=m["files"][n]
+              assert f.is_file() and not f.is_symlink() and 0<f.stat().st_size==e["size"]<=64*1024*1024
+              with f.open("rb") as a:assert hashlib.file_digest(a,"sha256").hexdigest()==e["sha256"],n
+          source=json.loads((p/"darkline-assembly-provenance.json").read_text())
+          assert {e["component"] for n,e in source["files"].items() if n.startswith("external/opus/")}=={"opus-1.6.1"}
+          assert "liblinphone/coreapi/help/doc/doxygen/provisioning_configuration_key.dox.in" in source["files"]
+          proof=json.loads((p/"darkline-aar-stage-provenance.json").read_text())
+          assert proof["schema"]==1 and proof["upstream_version"]=="5.5.52"
+          assert proof["abis"]==["arm64-v8a"] and proof["complete_abi_set"] is False and proof["public_release_approved"] is False
+          lib=proof["native"]["arm64-v8a"]["liblinphone.so"]
+          assert lib["machine"]=="AArch64" and lib["class"]=="ELF64" and lib["sha256"]==m["liblinphone_sha256"]
+          flags=proof["native_build_flags"]["arm64-v8a"]
+          assert flags["cmake_cache_sha256"]==m["files"]["CMakeCache.txt"]["sha256"]
+          assert flags["install_manifest_sha256"]==m["files"]["install_manifest.txt"]["sha256"]
+          assert "/lib/liblinphone.so" in (p/"install_manifest.txt").read_text()
+          log=(p/"native-build.log").read_text(errors="replace")
+          assert "-- Installing:" in log or "-- Up-to-date:" in log
+          (r/"source-sha").write_text(sha)
+          (r/"source-id").write_text(source_run)
+          (r/"attestation-sha256").write_text(hashlib.sha256(marker.read_bytes()).hexdigest())
+          PY
+          source_sha=$(cat "$RUNNER_TEMP/source-sha"); source_run=$(cat "$RUNNER_TEMP/source-id")
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$source_run" > "$RUNNER_TEMP/source-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/compare/$source_sha...main" --jq .status > "$RUNNER_TEMP/main-ancestry"
+          python3 -B - <<'PY'
+          import json,os,pathlib
+          p=pathlib.Path(os.environ["RUNNER_TEMP"]);repo=os.environ["GITHUB_REPOSITORY"]
+          sha=(p/"source-sha").read_text();run=(p/"source-id").read_text()
+          j=json.loads((p/"source-run.json").read_text())
+          assert str(j["id"])==run and j["head_sha"]==sha and j["head_branch"]=="main"
+          assert j["repository"]["full_name"]==repo and j["head_repository"]["full_name"]==repo
+          assert j["status"]=="completed" and j["conclusion"]=="success"
+          assert j["path"].split("@")[0]==".github/workflows/sdk-source-cache.yml"
+          assert (p/"main-ancestry").read_text().strip() in ("ahead","identical"),"source commit is not trusted main history"
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+              f.write(f"source_sha={sha}\nsource_run_id={run}\nattestation_sha256={(p/'attestation-sha256').read_text()}\n")
+          PY
+  assemble:
+    needs: gate
+    if: needs.gate.outputs.eligible == 'true' && needs.gate.outputs.source_sha != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      SOURCE_SHA: ${{ needs.gate.outputs.source_sha }}
+      SOURCE_RUN_ID: ${{ needs.gate.outputs.source_run_id }}
+      ARM_RUN_ID: ${{ needs.gate.outputs.native_run_id }}
+      ARM_ATTEMPT: ${{ needs.gate.outputs.native_attempt }}
+      ARM_TRIGGER_HEAD: ${{ needs.gate.outputs.native_trigger_head }}
+      ATTESTATION_SHA256: ${{ needs.gate.outputs.attestation_sha256 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.gate.outputs.source_sha }}
+          persist-credentials: false
+      - name: Verify exact attested checkout and prerequisite build controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$SOURCE_SHA" ]]
+          for p in opus-1.6.1-reviewed.json opus-1.6.1-no-dnn-arm.patch opus-1.6.1-sdk-integration.patch liblinphone-java-no-provisioning-doc.patch configure-android-abi.sh apply-maintained-sdk-patches.sh native-source-inventory.py; do
+            test -f "scripts/sdk-source/$p"
+          done
+          mkdir -p engineering-reports
+      - uses: actions/download-artifact@v4
+        with:
+          name: reviewed-sdk-source-cache-${{ needs.gate.outputs.source_sha }}
+          run-id: ${{ needs.gate.outputs.source_run_id }}
+          github-token: ${{ github.token }}
+          path: reviewed-source-cache
+      - uses: actions/download-artifact@v4
+        with:
+          name: reviewed-arm64-install-attestation
+          run-id: ${{ needs.gate.outputs.native_run_id }}
+          github-token: ${{ github.token }}
+          path: arm64-prior-report
+      - name: Bind prior native marker to gate outputs again
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$ATTESTATION_SHA256  arm64-prior-report/native-install-attestation.json" | sha256sum -c -
+          python3 -B - <<'PY'
+          import hashlib,json,os,pathlib
+          p=pathlib.Path("arm64-prior-report");m=json.loads((p/"native-install-attestation.json").read_text())
+          assert m["source_sha"]==os.environ["SOURCE_SHA"] and m["source_cache_run_id"]==os.environ["SOURCE_RUN_ID"]
+          assert m["native_run_id"]==os.environ["ARM_RUN_ID"] and m["native_run_attempt"]==os.environ["ARM_ATTEMPT"]
+          for n,e in m["files"].items():
+              f=p/n
+              assert f.is_file() and not f.is_symlink() and f.stat().st_size==e["size"]
+              with f.open("rb") as a:assert hashlib.file_digest(a,"sha256").hexdigest()==e["sha256"]
+          result={"source_cache_run_id":m["source_cache_run_id"],"source_sha":m["source_sha"],"native_run_id":m["native_run_id"],"native_run_attempt":m["native_run_attempt"],"native_workflow_head_sha":os.environ["ARM_TRIGGER_HEAD"],"attestation_sha256":os.environ["ATTESTATION_SHA256"],"actual_native_install_attested":True}
+          pathlib.Path("engineering-reports/prerequisite-runs.json").write_text(json.dumps(result,indent=2)+"\n")
+          pathlib.Path("engineering-reports/native-install-attestation.json").write_bytes((p/"native-install-attestation.json").read_bytes())
+          PY
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install verified native toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check cmake==4.5.1 ninja==1.13.2 pystache==0.6.8 six==1.17.0
+          pkg-config --exists openssl
+          mkdir -p "$RUNNER_TEMP/darkline-tools"
+          cd "$RUNNER_TEMP/darkline-tools"
+          curl --fail --location --retry 2 --max-time 600 https://dl.google.com/android/repository/android-ndk-r30-linux.zip -o ndk.zip
+          echo "5107f898313790e449e87eee2183d9a20602dee9  ndk.zip" | sha1sum -c -
+          unzip -q ndk.zip
+          rm ndk.zip
+          grep -F 'Pkg.Revision = 30.0.16248370' android-ndk-r30/source.properties
+          echo "ANDROID_NDK_HOME=$PWD/android-ndk-r30" >> "$GITHUB_ENV"
+          curl --fail --location --retry 2 --max-time 180 https://www.doxygen.nl/files/doxygen-1.18.0.linux.bin.tar.gz -o doxygen.tar.gz
+          echo "14fa81bdc34171edb5f1f02b1d60e74802f0439b77fa44e592565d517d72df90  doxygen.tar.gz" | sha256sum -c -
+          tar -xzf doxygen.tar.gz
+          rm doxygen.tar.gz
+          echo "$PWD/doxygen-1.18.0/bin" >> "$GITHUB_PATH"
+      - name: Install verified Android SDK platform and build tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${ANDROID_HOME:-}"
+          mkdir -p "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          if [ ! -f "$ANDROID_HOME/platforms/android-37.2/android.jar" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/platform-37.2_r02.zip -o "$RUNNER_TEMP/platform37.zip"
+            echo "d52b3062af96f7c4dfdca5a479cd1db33ae83762  $RUNNER_TEMP/platform37.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/platform37.zip" -d "$ANDROID_HOME/platforms"
+          fi
+          if [ ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/build-tools_r36_linux.zip -o "$RUNNER_TEMP/buildtools36.zip"
+            echo "b0b6376977657e8ad9b969bacf4093601da2c6fb  $RUNNER_TEMP/buildtools36.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/buildtools36.zip" -d "$ANDROID_HOME/build-tools"
+            mv "$ANDROID_HOME/build-tools/android-16" "$ANDROID_HOME/build-tools/36.0.0"
+          fi
+          test -s "$ANDROID_HOME/platforms/android-37.2/android.jar"
+      - uses: gradle/actions/wrapper-validation@v4
+      - name: Assemble exact reviewed source and compare actual ARM64 receipts
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          test -f reviewed-source-cache/opus-1.6.1/provenance.json
+          python3 -B scripts/sdk-source/assemble-locked-native.py --cache reviewed-source-cache --stage sdk-matrix-source
+          python3 -B - <<'PY'
+          import json,pathlib
+          s=pathlib.Path("sdk-matrix-source");p=json.loads((s/"darkline-assembly-provenance.json").read_text())
+          opus={f:e for f,e in p["files"].items() if f.startswith("external/opus/")}
+          assert opus and {v["component"] for v in opus.values()}=={"opus-1.6.1"},"Old/mixed Opus source selected"
+          assert "liblinphone/coreapi/help/doc/doxygen/provisioning_configuration_key.dox.in" in p["files"],"Missing reviewed provisioning input"
+          # Actual host compiler receipt is source-only; verify prior run really reached install.
+          old=pathlib.Path("arm64-prior-report")
+          for name in ("darkline-assembly-provenance.json","darkline-grammar-provenance.json","native-build.log","CMakeCache.txt"):
+              match=list(old.rglob(name));assert len(match)==1 and match[0].is_file() and match[0].stat().st_size>0,"Missing actual ARM64 report "+name
+          log=next(old.rglob("native-build.log")).read_text(errors="replace")
+          assert "-- Installing:" in log or "-- Up-to-date:" in log,"Prior ARM64 install not observed"
+          cache=next(old.rglob("CMakeCache.txt")).read_text()
+          assert "LINPHONESDK_VERSION:" in cache and "5.5.52" in cache
+          assert (src_receipt:=s/"darkline-assembly-provenance.json").read_bytes()==(old/src_receipt.name).read_bytes(),"Exact source receipt mismatch with ARM64 pilot"
+          reports=pathlib.Path("engineering-reports"); receipts=reports/"source-receipts";receipts.mkdir()
+          for component in sorted(pathlib.Path("reviewed-source-cache").iterdir()):
+              f=component/"provenance.json"
+              if f.is_file():
+                  obj=json.loads(f.read_text())
+                  (receipts/(component.name+".json")).write_text(json.dumps(obj,indent=2)+"\n")
+          PY
+          bash scripts/sdk-source/build-host-grammars.sh sdk-matrix-source "$RUNNER_TEMP/darkline-host-grammar"
+          python3 -B - <<'PY'
+          import json,pathlib,shutil
+          src=pathlib.Path("sdk-matrix-source");rep=pathlib.Path("engineering-reports")
+          name="darkline-grammar-provenance.json"
+          assert (src/name).read_bytes()==(pathlib.Path("arm64-prior-report")/name).read_bytes(),"Exact generated grammar proof differs"
+          for n in ("darkline-assembly-provenance.json",name):shutil.copyfile(src/n,rep/n)
+          PY
+      - name: Apply reviewed native build controls and record immutable source stage
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/sdk-source/apply-maintained-sdk-patches.sh sdk-matrix-source
+          python3 -B scripts/sdk-source/native-source-inventory.py --source sdk-matrix-source --record engineering-reports/patched-source-inventory.json
+          python3 -B - <<'PY'
+          import hashlib,json,pathlib
+          root=pathlib.Path("scripts/sdk-source")
+          names=["sdk-source-only-configure.patch","liblinphone-asset-free-ringback.patch","liblinphone-local-aar-packaging.patch","mediastreamer-ortp-no-video.patch","mediastreamer-android-stdbool.patch","liblinphone-java-no-provisioning-doc.patch","apply-libxml2-sdk-target.py","srtp-mbedtls-in-tree.patch","decaf-clang21-zero-length-sentinel.patch","opus-1.6.1-no-dnn-arm.patch","opus-1.6.1-sdk-integration.patch","configure-android-abi.sh","apply-maintained-sdk-patches.sh"]
+          result={n:hashlib.sha256((root/n).read_bytes()).hexdigest() for n in names}
+          pathlib.Path("engineering-reports/build-control-hashes.json").write_text(json.dumps(result,indent=2)+"\n")
+          PY
+      - name: Build all four Android ABI installs offline (same source, separate outputs)
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          export HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 ALL_PROXY=http://127.0.0.1:9
+          export http_proxy="$HTTP_PROXY" https_proxy="$HTTPS_PROXY" all_proxy="$ALL_PROXY" NO_PROXY= no_proxy=
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=protocol.allow GIT_CONFIG_VALUE_0=never
+          python3 -B - <<'PY'
+          import json,pathlib,os
+          n=pathlib.Path(os.environ["ANDROID_NDK_HOME"]);abis=json.loads((n/"meta/abis.json").read_text())
+          wanted={"arm64-v8a","armeabi-v7a","x86","x86_64"}
+          assert wanted<=set(abis),"Verified NDK lacks a required ABI"
+          print("Verified NDK supports",sorted(wanted))
+          PY
+          mkdir -p sdk-matrix/build sdk-matrix/install engineering-reports/native
+          # One runner deliberately: avoids publishing cross-job native artifacts
+          # on this public repository. Build serially to avoid source-tree write races.
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            bash scripts/sdk-source/configure-android-abi.sh "$abi" sdk-matrix-source "sdk-matrix/build/$abi" "sdk-matrix/install/$abi"
+            cmake --build "sdk-matrix/build/$abi" --parallel 4 --target install 2>&1 | tee "sdk-matrix/build/$abi/native-build.log"
+            test -s "sdk-matrix/build/$abi/install_manifest.txt"
+            python3 -B scripts/sdk-source/native-source-inventory.py --source sdk-matrix-source --check engineering-reports/patched-source-inventory.json
+            # Keep exact text manifests/cache and install prefix, discard bulky object tree.
+            reports="engineering-reports/native/$abi"; mkdir "$reports"
+            cp "sdk-matrix/build/$abi/"{CMakeCache.txt,install_manifest.txt,configure.log,native-build.log} "$reports/"
+            if test -f "sdk-matrix/build/$abi/CMakeFiles/CMakeConfigureLog.yaml"; then cp "sdk-matrix/build/$abi/CMakeFiles/CMakeConfigureLog.yaml" "$reports/"; fi
+            rm -rf -- "sdk-matrix/build/$abi"
+          done
+      - name: Stage exact local AAR with all four ABI/JNI checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=()
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            args+=(--install "$abi=sdk-matrix/install/$abi")
+            args+=(--install-manifest "$abi=engineering-reports/native/$abi/install_manifest.txt")
+            args+=(--build-cache "$abi=engineering-reports/native/$abi/CMakeCache.txt")
+          done
+          python3 -B scripts/sdk-source/prepare-local-aar.py --source sdk-matrix-source --ndk "$ANDROID_NDK_HOME" --output sdk-matrix/local-aar-stage "${args[@]}"
+          cp sdk-matrix/local-aar-stage/darkline-aar-stage-provenance.json engineering-reports/
+      - name: Assemble real source-built AAR and verify exact binary/asset hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage="$PWD/sdk-matrix/local-aar-stage"
+          # Resolve only official Gradle Android/Java dependencies in isolated
+          # standalone project, then repeat offline to check build completeness.
+          ./gradlew --no-daemon -p "$stage" assembleRelease
+          ./gradlew --offline --no-daemon -p "$stage" --rerun-tasks assembleRelease
+          aar="$stage/build/outputs/aar/linphone-sdk-android-dlp-release.aar"
+          test -s "$aar"
+          python3 -B scripts/sdk-source/verify-local-aar.py --aar "$aar" \
+            --stage-provenance "$stage/darkline-aar-stage-provenance.json" \
+            --proof engineering-reports/sdk-build-provenance.json --local-maven sdk-matrix/local-maven
+      - name: Bind full AAR proof to exact source/build receipts
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B - <<'PY'
+          import hashlib,json,pathlib,os
+          p=pathlib.Path("engineering-reports")
+          names=["prerequisite-runs.json","darkline-assembly-provenance.json","darkline-grammar-provenance.json","patched-source-inventory.json","build-control-hashes.json","darkline-aar-stage-provenance.json","sdk-build-provenance.json"]
+          sdk=json.loads((p/"sdk-build-provenance.json").read_text())
+          assert sdk["complete_abi_set"] and not sdk["public_release_approved"]
+          def h(n):return hashlib.sha256((p/n).read_bytes()).hexdigest()
+          assert sdk["stage_provenance_sha256"]==h("darkline-aar-stage-provenance.json")
+          receipt={"app_commit":os.environ["SOURCE_SHA"],"scope":"local engineering builds only","files":{n:h(n) for n in names},"aar_sha256":sdk["aar_sha256"],"abis":sdk["abis"],"source_package_complete":False,"android_runtime_verified":False,"public_release_approved":False}
+          (p/"sdk-derived-chain.json").write_text(json.dumps(receipt,indent=2)+"\n")
+          PY
+      - name: Compile and test app against exact local SDK (no vendor repository)
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha=$(python3 -c 'import json; p=json.load(open("engineering-reports/sdk-build-provenance.json")); assert p["complete_abi_set"] and not p["public_release_approved"]; print(p["aar_sha256"])')
+          ./gradlew --no-daemon -PdarklineSdkRepo="$PWD/sdk-matrix/local-maven" -PdarklineSdkAarSha256="$sha" -PdarklineRequireSourceSdk=true \
+            :app:compileReleaseKotlin :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
+          # The unsigned engineering APK is never uploaded. Record only inventory.
+          python3 -B - <<'PY'
+          import pathlib,zipfile,json,hashlib
+          apk=pathlib.Path("app/build/outputs/apk/release/app-release-unsigned.apk")
+          assert apk.is_file() and apk.stat().st_size>0
+          p=json.loads(pathlib.Path("engineering-reports/sdk-build-provenance.json").read_text())
+          with zipfile.ZipFile(apk) as z:
+              names=z.namelist();assert len(names)==len(set(names))
+              media={".mkv",".mp3",".wav",".ogg",".m4a",".flac",".aac",".webm",".mp4"}
+              assert not any(pathlib.PurePosixPath(n).suffix.lower() in media for n in names)
+              actual={n for n in names if n.startswith("lib/") and n.endswith(".so")}
+              for abi,libs in p["native"].items():
+                  assert {"lib/"+abi+"/"+n for n in libs}<=actual,"App SDK native closure absent "+abi
+              assert {n.split("/")[1] for n in actual}=={"arm64-v8a","armeabi-v7a","x86","x86_64"}
+          r={"scope":"unsigned engineering APK inventory only","native_entries":sorted(actual),"apk_sha256":hashlib.sha256(apk.read_bytes()).hexdigest(),"sdk_aar_sha256":p["aar_sha256"],"android_runtime_verified":False,"source_package_complete":False,"public_release_approved":False}
+          pathlib.Path("engineering-reports/app-source-sdk-proof.json").write_text(json.dumps(r,indent=2)+"\n")
+          PY
+      - name: Retain text receipts/test reports only (no APK, AAR, JNI, native archive)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reviewed-four-abi-engineering-reports-${{ needs.gate.outputs.source_sha }}
+          path: |
+            engineering-reports/*.json
+            engineering-reports/source-receipts/*.json
+            engineering-reports/native/*/configure.log
+            engineering-reports/native/*/native-build.log
+            engineering-reports/native/*/CMakeCache.txt
+            engineering-reports/native/*/install_manifest.txt
+            engineering-reports/native/*/CMakeConfigureLog.yaml
+            sdk-matrix/build/*/configure.log
+            sdk-matrix/build/*/native-build.log
+            sdk-matrix/build/*/CMakeCache.txt
+            sdk-matrix/build/*/install_manifest.txt
+            sdk-matrix/build/*/CMakeFiles/CMakeConfigureLog.yaml
+            app/build/test-results/testReleaseUnitTest/*.xml
+            app/build/reports/lint-results-release.xml
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Delete local engineering binaries and local Maven repository
+        if: always()
+        shell: bash
+        run: |
+          rm -rf -- sdk-matrix app/build/outputs
