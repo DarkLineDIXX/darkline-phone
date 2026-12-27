@@ -1,0 +1,517 @@
+package com.darkline.phone.screening
+
+import android.Manifest
+import android.app.role.RoleManager
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.provider.Settings
+import android.telecom.PhoneAccount
+import android.telecom.TelecomManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.darkline.phone.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.DateFormat
+import java.time.DayOfWeek
+import java.time.LocalTime
+import java.time.format.TextStyle
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ScreeningSettings(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val app = context.applicationContext
+    val roleManager = remember(context) { context.getSystemService(RoleManager::class.java) }
+    val scope = rememberCoroutineScope()
+    var reload by remember { mutableIntStateOf(0) }
+    var active by remember { mutableStateOf(false) }
+    var contactsGranted by remember { mutableStateOf(false) }
+    var snapshot by remember { mutableStateOf<ScreeningStore.Snapshot?>(null) }
+    var busy by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<Int?>(null) }
+    var editing by remember { mutableStateOf<ScreeningRule?>(null) }
+    var pendingDelete by remember { mutableStateOf<ScreeningRule?>(null) }
+    var clearHistory by remember { mutableStateOf(false) }
+    var auditVisible by remember { mutableStateOf(false) }
+    var labelsVisible by remember { mutableStateOf(false) }
+    var labelEditor by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var pendingLabelDelete by remember { mutableStateOf<String?>(null) }
+    val screensCalls = remember(roleManager) {
+        runCatching { roleManager?.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING) == true }.getOrDefault(false)
+    }
+    val roleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { reload++ }
+    val contactsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { reload++ }
+
+    LaunchedEffect(reload) {
+        active = runCatching { roleManager?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) == true }.getOrDefault(false)
+        contactsGranted = context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+        val updated = withContext(Dispatchers.IO) { runCatching { ScreeningStore.snapshot(app) } }
+        if (updated.isSuccess) snapshot = updated.getOrNull()
+        else {
+            snapshot = null
+            error = R.string.screening_storage_error
+        }
+        busy = false
+    }
+
+    val mutate: (suspend () -> Boolean) -> Unit = { operation ->
+        if (!busy) {
+            busy = true
+            error = null
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) { runCatching { operation() }.getOrDefault(false) }
+                if (!ok) error = R.string.screening_storage_error
+                reload++
+            }
+        }
+    }
+
+    val editor = editing
+    if (editor != null) {
+        RuleEditor(editor, confirm = { rule ->
+            val update = snapshot?.rules.orEmpty().any { it.id == rule.id }
+            mutate { if (update) ScreeningStore.updateRule(app, rule) else ScreeningStore.addRule(app, rule) }
+            editing = null
+        }, close = { editing = null })
+        return
+    }
+
+    Scaffold(topBar = {
+        TopAppBar(
+            title = { Text(stringResource(R.string.screening_title)) },
+            navigationIcon = { TextButton(onClick = onBack) { Text(stringResource(R.string.screening_back)) } },
+        )
+    }) { padding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(if (active) R.string.screening_on else R.string.screening_off),
+                            style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.screening_role_limit))
+                        if (screensCalls && !active) {
+                            Button(onClick = {
+                                runCatching { roleLauncher.launch(requireNotNull(roleManager).createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING)) }
+                                    .onFailure { error = R.string.screening_settings_error }
+                            }) { Text(stringResource(R.string.screening_enable)) }
+                        }
+                        OutlinedButton(onClick = {
+                            runCatching { roleLauncher.launch(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
+                                .onFailure { error = R.string.screening_settings_error }
+                        }) { Text(stringResource(R.string.screening_external)) }
+                        Text(stringResource(R.string.screening_provider_note), style = MaterialTheme.typography.bodySmall)
+                        if (!contactsGranted) {
+                            Text(stringResource(R.string.screening_contacts_note), style = MaterialTheme.typography.bodySmall)
+                            TextButton(onClick = { contactsLauncher.launch(Manifest.permission.READ_CONTACTS) }) {
+                                Text(stringResource(R.string.screening_contacts_permission))
+                            }
+                        }
+                    }
+                }
+            }
+            error?.let { errorId ->
+                item { Text(stringResource(errorId), color = MaterialTheme.colorScheme.error) }
+            }
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.screening_rules), style = MaterialTheme.typography.titleLarge)
+                    Button(enabled = !busy && snapshot != null && snapshot?.rules.orEmpty().size < RuleEngine.MAX_RULES,
+                        onClick = {
+                            editing = ScreeningRule(UUID.randomUUID().toString(), "", ScreeningAction.REJECT, ScreeningTarget.EXACT)
+                        }) { Text(stringResource(R.string.screening_add)) }
+                }
+                Text(stringResource(R.string.screening_priority), style = MaterialTheme.typography.bodySmall)
+            }
+            val rules = snapshot?.rules.orEmpty()
+            if (rules.isEmpty() && snapshot != null) item { Text(stringResource(R.string.screening_no_rules)) }
+            itemsIndexed(rules, key = { _, r -> r.id }) { index, rule ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(Modifier.weight(1f)) {
+                                Text(rule.label, style = MaterialTheme.typography.titleMedium)
+                                val details = listOfNotNull(
+                                    stringResource(actionText(rule.action)), stringResource(targetText(rule.target)),
+                                    rule.pattern.ifEmpty { null }, rule.schedule?.let { "${it.start}–${it.end}" },
+                                    rule.frequency?.let { stringResource(R.string.screening_frequency_summary, it.count, it.windowMinutes) },
+                                    if (rule.accountKey != null) stringResource(R.string.screening_one_sim) else null,
+                                )
+                                Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+                            }
+                            Switch(checked = rule.enabled, enabled = !busy,
+                                onCheckedChange = { enabled -> mutate { ScreeningStore.updateRule(app, rule.copy(enabled = enabled)) } })
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            TextButton(enabled = !busy, onClick = { editing = rule }) { Text(stringResource(R.string.screening_edit)) }
+                            TextButton(enabled = !busy && index > 0, onClick = { mutate { ScreeningStore.moveRule(app, rule.id, -1) } }) {
+                                Text(stringResource(R.string.screening_up))
+                            }
+                            TextButton(enabled = !busy && index < rules.lastIndex, onClick = { mutate { ScreeningStore.moveRule(app, rule.id, 1) } }) {
+                                Text(stringResource(R.string.screening_down))
+                            }
+                            TextButton(enabled = !busy, onClick = { pendingDelete = rule }) { Text(stringResource(R.string.screening_delete)) }
+                        }
+                    }
+                }
+            }
+            item {
+                HorizontalDivider()
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.screening_local_labels), style = MaterialTheme.typography.titleLarge)
+                    TextButton(onClick = { labelsVisible = !labelsVisible }) {
+                        Text(stringResource(if (labelsVisible) R.string.screening_hide else R.string.screening_show))
+                    }
+                }
+                Text(stringResource(R.string.screening_label_note), style = MaterialTheme.typography.bodySmall)
+            }
+            if (labelsVisible) {
+                val labels = snapshot?.labels.orEmpty().entries.sortedBy { it.key }
+                item {
+                    TextButton(enabled = !busy && snapshot != null && labels.size < ScreeningStore.MAX_LABELS,
+                        onClick = { labelEditor = "" to "" }) { Text(stringResource(R.string.screening_add)) }
+                }
+                itemsIndexed(labels, key = { _, entry -> entry.key }) { _, entry ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(entry.value, style = MaterialTheme.typography.titleSmall)
+                            Text(entry.key, style = MaterialTheme.typography.bodySmall)
+                        }
+                        TextButton(enabled = !busy, onClick = { labelEditor = entry.key to entry.value }) {
+                            Text(stringResource(R.string.screening_edit))
+                        }
+                        TextButton(enabled = !busy, onClick = { pendingLabelDelete = entry.key }) {
+                            Text(stringResource(R.string.screening_delete))
+                        }
+                    }
+                }
+            }
+            item {
+                HorizontalDivider()
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.screening_history), style = MaterialTheme.typography.titleLarge)
+                    TextButton(onClick = { auditVisible = !auditVisible; if (auditVisible) reload++ }) {
+                        Text(stringResource(if (auditVisible) R.string.screening_hide else R.string.screening_show))
+                    }
+                }
+                Text(stringResource(R.string.screening_audit_note), style = MaterialTheme.typography.bodySmall)
+            }
+            if (auditVisible) {
+                val events = snapshot?.events.orEmpty().asReversed()
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(enabled = !busy, onClick = { reload++ }) { Text(stringResource(R.string.screening_refresh)) }
+                        TextButton(enabled = events.isNotEmpty() && !busy, onClick = { clearHistory = true }) {
+                            Text(stringResource(R.string.screening_clear))
+                        }
+                    }
+                }
+                itemsIndexed(events) { _, entry ->
+                    val formatted = remember(entry.at) { DateFormat.getDateTimeInstance().format(Date.from(entry.at)) }
+                    Column {
+                        Text(entry.number ?: stringResource(R.string.screening_no_number), style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            listOfNotNull(formatted, stringResource(actionText(entry.decision.action)),
+                                entry.decision.ruleLabel ?: stringResource(reasonText(entry.decision.reason))).joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+                if (events.isEmpty()) item { Text(stringResource(R.string.screening_empty_audit)) }
+            }
+        }
+    }
+    labelEditor?.let { (existingNumber, existingText) ->
+        var number by remember(existingNumber, existingText) { mutableStateOf(existingNumber) }
+        var label by remember(existingNumber, existingText) { mutableStateOf(existingText) }
+        val canonical = remember(number) { ScreeningPlatform.normalize(context, number) }
+        val used = existingNumber.isEmpty() && canonical != null && canonical in snapshot?.labels.orEmpty()
+        AlertDialog(
+            onDismissRequest = { labelEditor = null },
+            title = { Text(stringResource(R.string.screening_local_labels)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(number, { number = it.take(64) }, enabled = existingNumber.isEmpty(),
+                        singleLine = true, label = { Text(stringResource(R.string.screening_pattern)) },
+                        isError = used, supportingText = {
+                            if (used) Text(stringResource(R.string.screening_label_exists))
+                        })
+                    OutlinedTextField(label, { label = it.take(80) }, singleLine = true,
+                        label = { Text(stringResource(R.string.screening_name)) })
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !busy && canonical != null && canonical.count(Char::isDigit) >= 7 &&
+                    label.isNotBlank() && !used,
+                    onClick = {
+                        val key = requireNotNull(canonical)
+                        mutate { ScreeningStore.setLabel(app, key, label) }
+                        labelEditor = null
+                    }) { Text(stringResource(R.string.screening_save)) }
+            },
+            dismissButton = { TextButton(onClick = { labelEditor = null }) { Text(stringResource(R.string.screening_cancel)) } },
+        )
+    }
+    pendingLabelDelete?.let { key ->
+        AlertDialog(
+            onDismissRequest = { pendingLabelDelete = null },
+            title = { Text(stringResource(R.string.screening_delete_label)) },
+            text = { Text(key) },
+            confirmButton = { TextButton(onClick = { mutate { ScreeningStore.removeLabel(app, key) }; pendingLabelDelete = null }) { Text(stringResource(R.string.screening_delete)) } },
+            dismissButton = { TextButton(onClick = { pendingLabelDelete = null }) { Text(stringResource(R.string.screening_cancel)) } },
+        )
+    }
+    pendingDelete?.let { rule ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text(stringResource(R.string.screening_delete_rule)) },
+            text = { Text(rule.label) },
+            confirmButton = { TextButton(onClick = { mutate { ScreeningStore.deleteRule(app, rule.id) }; pendingDelete = null }) { Text(stringResource(R.string.screening_delete)) } },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text(stringResource(R.string.screening_cancel)) } },
+        )
+    }
+    if (clearHistory) {
+        AlertDialog(
+            onDismissRequest = { clearHistory = false },
+            title = { Text(stringResource(R.string.screening_clear)) },
+            text = { Text(stringResource(R.string.screening_clear_note)) },
+            confirmButton = { TextButton(onClick = { mutate { ScreeningStore.clearEvents(app) }; clearHistory = false }) { Text(stringResource(R.string.screening_clear)) } },
+            dismissButton = { TextButton(onClick = { clearHistory = false }) { Text(stringResource(R.string.screening_cancel)) } },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RuleEditor(initial: ScreeningRule, confirm: (ScreeningRule) -> Unit, close: () -> Unit) {
+    val context = LocalContext.current
+    var label by remember(initial.id) { mutableStateOf(initial.label) }
+    var action by remember(initial.id) { mutableStateOf(initial.action) }
+    var target by remember(initial.id) { mutableStateOf(initial.target) }
+    var pattern by remember(initial.id) { mutableStateOf(initial.pattern) }
+    var account by remember(initial.id) { mutableStateOf(initial.accountKey) }
+    var scheduleOn by remember(initial.id) { mutableStateOf(initial.schedule != null) }
+    var start by remember(initial.id) { mutableStateOf(initial.schedule?.start?.toString() ?: "22:00") }
+    var end by remember(initial.id) { mutableStateOf(initial.schedule?.end?.toString() ?: "07:00") }
+    var days by remember(initial.id) { mutableStateOf(initial.schedule?.days ?: DayOfWeek.entries.toSet()) }
+    var freqOn by remember(initial.id) { mutableStateOf(initial.frequency != null) }
+    var count by remember(initial.id) { mutableStateOf(initial.frequency?.count?.toString() ?: "3") }
+    var minutes by remember(initial.id) { mutableStateOf(initial.frequency?.windowMinutes?.toString() ?: "60") }
+    var sample by remember(initial.id) { mutableStateOf("") }
+    val accounts = remember(context) {
+        runCatching {
+            val tm = requireNotNull(context.getSystemService(TelecomManager::class.java))
+            tm.callCapablePhoneAccounts.mapNotNull { handle ->
+                val info = tm.getPhoneAccount(handle) ?: return@mapNotNull null
+                if (!info.hasCapabilities(PhoneAccount.CAPABILITY_SIM_SUBSCRIPTION)) return@mapNotNull null
+                ScreeningPlatform.accountKey(handle) to info.label?.toString().orEmpty()
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    val numericTarget = target in setOf(ScreeningTarget.EXACT, ScreeningTarget.PREFIX, ScreeningTarget.MASK)
+    val normalized = remember(target, pattern) {
+        val cleaned = if (target == ScreeningTarget.EXACT) ScreeningPlatform.normalize(context, pattern) ?: pattern else pattern
+        RuleEngine.normalizePattern(target, cleaned)
+    }
+    val schedule = if (scheduleOn && days.isNotEmpty()) {
+        runCatching { CallSchedule(days, LocalTime.parse(start), LocalTime.parse(end)) }.getOrNull()
+    } else null
+    val frequency = if (freqOn) runCatching { FrequencyLimit(count.toInt(), minutes.toInt()) }.getOrNull() else null
+    val isBroadBlock = target == ScreeningTarget.ANY && action != ScreeningAction.ALLOW && schedule == null && account == null && frequency == null
+    val ready = label.isNotBlank() && normalized != null && (!scheduleOn || schedule != null) &&
+        (!freqOn || frequency != null) && !isBroadBlock
+    Scaffold(topBar = {
+        TopAppBar(title = { Text(stringResource(R.string.screening_rule_editor)) },
+            navigationIcon = { TextButton(onClick = close) { Text(stringResource(R.string.screening_back)) } })
+    }) { padding ->
+        Column(
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            OutlinedTextField(label, { label = it.take(80) }, label = { Text(stringResource(R.string.screening_name)) },
+                modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Picker(stringResource(R.string.screening_action), action, ScreeningAction.entries.toList(), { action = it }) {
+                stringResource(actionText(it))
+            }
+            val targets = remember(initial.target) {
+                ScreeningTarget.entries.filter { it != ScreeningTarget.CATEGORY || it == initial.target }
+            }
+            Picker(stringResource(R.string.screening_match), target, targets, { target = it; pattern = "" }) {
+                stringResource(targetText(it))
+            }
+            if (numericTarget) {
+                OutlinedTextField(pattern, { pattern = it.take(64) }, label = { Text(stringResource(R.string.screening_pattern)) },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true, isError = pattern.isNotEmpty() && normalized == null,
+                    supportingText = { Text(stringResource(when (target) {
+                        ScreeningTarget.MASK -> R.string.screening_mask_hint
+                        ScreeningTarget.PREFIX -> R.string.screening_prefix_hint
+                        else -> R.string.screening_exact_hint
+                    })) })
+                OutlinedTextField(sample, { sample = it.take(64) }, label = { Text(stringResource(R.string.screening_preview)) },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true)
+                if (sample.isNotBlank() && normalized != null) {
+                    val n = remember(sample) { ScreeningPlatform.normalize(context, sample) }
+                    val matches = n?.let { RuleEngine.matchesNumber(target, normalized, it) } == true
+                    Text(stringResource(if (matches) R.string.screening_match_yes else R.string.screening_match_no),
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            if (target == ScreeningTarget.HIDDEN) {
+                Text(stringResource(R.string.screening_hidden_limit), style = MaterialTheme.typography.bodySmall)
+            }
+            if (target == ScreeningTarget.CONTACT || target == ScreeningTarget.NOT_CONTACT) {
+                Text(stringResource(R.string.screening_contacts_note), style = MaterialTheme.typography.bodySmall)
+            }
+            if (accounts.isNotEmpty() || account != null) {
+                val choices = listOf<String?>(null) + (accounts.map { it.first } + listOfNotNull(account)).distinct()
+                Picker(stringResource(R.string.screening_sim), account, choices, { account = it }) { key ->
+                    when {
+                        key == null -> stringResource(R.string.screening_any_sim)
+                        else -> accounts.firstOrNull { it.first == key }?.second?.ifBlank { null }
+                            ?: stringResource(R.string.screening_unavailable_sim)
+                    }
+                }
+                Text(stringResource(R.string.screening_sim_limit), style = MaterialTheme.typography.bodySmall)
+            }
+            SwitchLine(stringResource(R.string.screening_schedule), scheduleOn) { scheduleOn = it }
+            if (scheduleOn) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(start, { start = it.take(5) }, modifier = Modifier.weight(1f), singleLine = true,
+                        label = { Text(stringResource(R.string.screening_start)) }, supportingText = { Text("HH:mm") })
+                    OutlinedTextField(end, { end = it.take(5) }, modifier = Modifier.weight(1f), singleLine = true,
+                        label = { Text(stringResource(R.string.screening_end)) }, supportingText = { Text("HH:mm") })
+                }
+                val locale = LocalContext.current.resources.configuration.locales[0]
+                DayOfWeek.entries.chunked(4).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        row.forEach { day ->
+                            FilterChip(selected = day in days, onClick = { days = if (day in days) days - day else days + day },
+                                label = { Text(day.getDisplayName(TextStyle.SHORT, locale ?: Locale.getDefault())) })
+                        }
+                    }
+                }
+                Text(stringResource(R.string.screening_schedule_hint), style = MaterialTheme.typography.bodySmall)
+            }
+            SwitchLine(stringResource(R.string.screening_frequency), freqOn) { freqOn = it }
+            if (freqOn) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(count, { count = it.filter(Char::isDigit).take(3) }, modifier = Modifier.weight(1f), singleLine = true,
+                        label = { Text(stringResource(R.string.screening_count)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    OutlinedTextField(minutes, { minutes = it.filter(Char::isDigit).take(5) }, modifier = Modifier.weight(1f), singleLine = true,
+                        label = { Text(stringResource(R.string.screening_minutes)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                }
+                Text(stringResource(R.string.screening_frequency_hint), style = MaterialTheme.typography.bodySmall)
+            }
+            if (isBroadBlock) Text(stringResource(R.string.screening_broad), color = MaterialTheme.colorScheme.error)
+            Button(
+                enabled = ready,
+                onClick = { confirm(initial.copy(label = label.trim(), action = action, target = target,
+                    pattern = requireNotNull(normalized), schedule = schedule, frequency = frequency, accountKey = account)) },
+                modifier = Modifier.align(Alignment.End),
+            ) { Text(stringResource(R.string.screening_save)) }
+        }
+    }
+}
+
+@Composable
+private fun SwitchLine(title: String, checked: Boolean, change: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(title, modifier = Modifier.weight(1f)); Switch(checked = checked, onCheckedChange = change)
+    }
+}
+
+@Composable
+private fun <T> Picker(title: String, selected: T, options: List<T>, change: (T) -> Unit, render: @Composable (T) -> String) {
+    var open by remember { mutableStateOf(false) }
+    Column {
+        Text(title, style = MaterialTheme.typography.labelLarge)
+        Box {
+            OutlinedButton(onClick = { open = true }) { Text(render(selected)) }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                options.forEach { value ->
+                    DropdownMenuItem(text = { Text(render(value)) }, onClick = { change(value); open = false })
+                }
+            }
+        }
+    }
+}
+
+private fun actionText(value: ScreeningAction): Int = when (value) {
+    ScreeningAction.ALLOW -> R.string.screening_allow
+    ScreeningAction.SILENCE -> R.string.screening_silence
+    ScreeningAction.REJECT -> R.string.screening_reject
+}
+
+private fun targetText(target: ScreeningTarget): Int = when (target) {
+    ScreeningTarget.EXACT -> R.string.screening_exact
+    ScreeningTarget.PREFIX -> R.string.screening_prefix
+    ScreeningTarget.MASK -> R.string.screening_mask
+    ScreeningTarget.CONTACT -> R.string.screening_known
+    ScreeningTarget.NOT_CONTACT -> R.string.screening_unknown
+    ScreeningTarget.HIDDEN -> R.string.screening_hidden
+    ScreeningTarget.CATEGORY -> R.string.screening_category
+    ScreeningTarget.ANY -> R.string.screening_any
+}
+
+private fun reasonText(reason: ScreeningReason): Int = when (reason) {
+    ScreeningReason.RULE -> R.string.screening_rules
+    ScreeningReason.ALLOWLIST -> R.string.screening_white_list
+    ScreeningReason.DEFAULT -> R.string.screening_default
+    ScreeningReason.EMERGENCY -> R.string.screening_protected
+    ScreeningReason.INVALID_NUMBER -> R.string.screening_no_number
+    ScreeningReason.TIMEOUT -> R.string.screening_timeout
+    ScreeningReason.ERROR -> R.string.screening_error
+    ScreeningReason.PLATFORM -> R.string.screening_platform
+}

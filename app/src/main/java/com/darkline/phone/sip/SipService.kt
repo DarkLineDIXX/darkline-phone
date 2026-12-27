@@ -1,0 +1,320 @@
+package com.darkline.phone.sip
+
+import android.Manifest
+import android.app.*
+import android.content.*
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.net.Uri
+import android.os.*
+import android.provider.ContactsContract
+import android.telephony.TelephonyManager
+import android.content.res.Configuration
+import com.darkline.phone.media.MediaPreferences
+import com.darkline.phone.media.RecordingArchive
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.linphone.core.*
+import java.io.File
+import java.util.Locale
+
+internal fun Context.sipText(en:String,ru:String)=if(resources.configuration.locales[0].language=="ru") ru else en
+internal data class SipUiState(val running:Boolean=false,val registered:Boolean=false,val registration:String="",val peer:String="",val phase:String="",val muted:Boolean=false,val recording:Boolean=false,val error:String="",val encrypted:Boolean=false,val recordedSegment:Boolean=false,val routes:List<Pair<String,String>> = emptyList(), val selectedRoute:String?=null,val voicemail:Boolean=false)
+internal object SipActions {
+    const val START="sip.start";const val STOP="sip.stop";const val DIAL="sip.dial";const val ACCEPT="sip.accept";const val END="sip.end"
+    const val RECORD="sip.record";const val ROUTE="sip.route";const val HOLD="sip.hold";const val MUTE="sip.mute";const val DTMF="sip.dtmf"
+    internal val changes=MutableStateFlow(SipUiState());val state=changes.asStateFlow()
+    fun send(ctx:Context,action:String,number:String?=null){
+        val intent=Intent(ctx,SipService::class.java).setAction(action)
+        number?.let{intent.putExtra("dial",it)}
+        if(action==START) ctx.startForegroundService(intent) else ctx.startService(intent)
+    }
+}
+class SipService : Service() {
+    private val handler=Handler(Looper.getMainLooper())
+    private val tasks=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
+    private val archiveWriter=java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val prefs by lazy {MediaPreferences(this)}
+    private var core:Core?=null
+    private var profile:SipProfile?=null
+    private var current:Call?=null
+    private var nextFile:File?=null
+    private var startedAt=0L
+    private var captured=false
+    private var recordingEndedAt=0L
+    private var machine=false
+    private var machineStarted=false
+    private var sequence=0L
+    private var greeting:File?=null
+    private var greetingPlayer:Player?=null
+    private var playerListener:PlayerListenerStub?=null
+    private var job:Job?=null
+    private var muted=false
+    private fun cellularBusy():Boolean = com.darkline.phone.telecom.Session.stream.value.calls.any { it.state!=android.telecom.Call.STATE_DISCONNECTED } ||
+        runCatching {getSystemService(android.telecom.TelecomManager::class.java).isInCall}.getOrDefault(false)
+    private fun ports(){val c=core?:return
+        val outputs=c.extendedAudioDevices.filter{it.hasCapability(AudioDevice.Capabilities.CapabilityPlay)}
+        view{it.copy(routes=outputs.map { d->d.id to (d.deviceName+" ("+d.type+")") },selectedRoute=current?.outputAudioDevice?.id)}
+    }
+    private fun tr(en:String,ru:String)=sipText(en,ru)
+    private fun view(f:(SipUiState)->SipUiState) {SipActions.changes.value=f(SipActions.changes.value)}
+    private fun error(en:String,ru:String) {view{it.copy(error=tr(en,ru))}}
+    private val nc get()=getSystemService(NotificationManager::class.java)
+    override fun onBind(intent:Intent?):IBinder?=null
+    override fun onCreate(){
+        super.onCreate()
+        nc.createNotificationChannel(NotificationChannel("sip_registered","SIP",NotificationManager.IMPORTANCE_LOW))
+        nc.createNotificationChannel(NotificationChannel("sip_incoming_v1",tr("Incoming SIP calls","Входящие SIP-звонки"),NotificationManager.IMPORTANCE_HIGH).apply{lockscreenVisibility=Notification.VISIBILITY_PRIVATE})
+    }
+    private fun notification(incoming:Boolean):Notification {
+        val pi=PendingIntent.getActivity(this,805,Intent(this,SipCallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val channel=if(incoming)"sip_incoming_v1" else "sip_registered"
+        val b=Notification.Builder(this,channel).setSmallIcon(android.R.drawable.sym_action_call).setContentIntent(pi)
+            .setContentTitle(if(incoming)tr("Incoming SIP call","Входящий SIP-звонок") else "DarkLine • SIP")
+            .setContentText(if(incoming)SipActions.state.value.peer else tr("Open SIP call controls","Открыть управление SIP"))
+            .setVisibility(Notification.VISIBILITY_PRIVATE).setOnlyAlertOnce(true).setOngoing(true)
+        if(incoming) b.setCategory(Notification.CATEGORY_CALL).setFullScreenIntent(pi,true)
+        return b.build()
+    }
+    override fun onStartCommand(intent:Intent?,flags:Int,id:Int):Int {
+        val act=intent?.action
+        if(act==SipActions.START){
+            if(core!=null) return START_NOT_STICKY
+            if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) {error("Microphone permission is required","Нет доступа к микрофону");stopSelf();return START_NOT_STICKY}
+            try {
+                val n=notification(false)
+                if(Build.VERSION.SDK_INT>=34) startForeground(804,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+                else startForeground(804,n)
+                start()
+            } catch(e:Exception){error("Cannot start SIP. Check account, microphone and foreground-service permission.","Не удалось запустить SIP. Проверьте аккаунт и разрешения.");stopSelf()}
+              catch(e:LinkageError){error("SIP library unavailable for this device","SIP недоступен для этой архитектуры");stopSelf()}
+        } else if(act==SipActions.STOP) stopSelf()
+        else if(core!=null) runCatching<Unit> {
+            when(act){
+                SipActions.DIAL -> dial(intent?.getStringExtra("dial").orEmpty())
+                SipActions.ACCEPT -> current?.takeIf {it.state==Call.State.IncomingReceived || it.state==Call.State.IncomingEarlyMedia}?.let {job?.cancel();machine=false;accept(it)}
+                SipActions.END -> current?.let { if(it.state==Call.State.IncomingReceived || it.state==Call.State.IncomingEarlyMedia) it.decline(Reason.Declined) else it.terminate() }
+                SipActions.MUTE -> current?.let{if(!machine){muted=!it.microphoneMuted;it.microphoneMuted=muted;view {s->s.copy(muted=muted)}};Unit}
+                SipActions.HOLD -> current?.let{if(it.state==Call.State.Paused && !cellularBusy())it.resume() else if(it.state==Call.State.StreamsRunning) it.pause();Unit}
+                SipActions.RECORD -> current?.let {call->
+                    if(!machine && call.state==Call.State.StreamsRunning){
+                        if(call.isRecording){call.stopRecording();recordingEndedAt=System.currentTimeMillis();view{it.copy(recording=false,recordedSegment=true)}}
+                        else if(!captured) beginRecord(call)
+                    }; Unit
+                }
+                SipActions.ROUTE -> current?.let {call->
+                    core?.extendedAudioDevices?.find{it.id==intent?.getStringExtra("dial") && it.hasCapability(AudioDevice.Capabilities.CapabilityPlay)}?.let {call.outputAudioDevice=it;ports()}
+                }
+                SipActions.DTMF -> intent?.getStringExtra("dial")?.singleOrNull()?.takeIf {it in "0123456789*#"}?.let { current?.sendDtmf(it) }
+                else -> Unit
+            }
+        }.onFailure{error("Call action failed","Не удалось выполнить действие")}
+        else stopSelf()
+        return START_NOT_STICKY
+    }
+    private fun start(){
+        val p=SipVault(this).read()?:throw IllegalArgumentException();profile=p
+        val factory=Factory.instance()
+        factory.enableLogcatLogs(false);factory.enableLogCollection(LogCollectionState.Disabled)
+        // In-memory SDK config: account and digest secrets are never written into a plain linphonerc.
+        val cfg=factory.createConfigFromString("[sip]\nstore_auth_info=0\n[storage]\nuri=null\n")
+        val c=factory.createCoreWithConfig(cfg,applicationContext);core=c
+        c.setAutoIterateEnabled(true);c.setNativeRingingEnabled(false);c.setRing(null);c.setRingback(null)
+        c.setVideoCaptureEnabled(false);c.setVideoDisplayEnabled(false);c.setMaxCalls(1)
+        c.setDatabaseEnabled(false);c.setDisableRecordOnMute(false)
+        c.verifyServerCertificates(true);c.verifyServerCn(true)
+        c.setNoiseSuppressionEnabled(prefs.sipNoiseSuppression)
+        val enc=if(p.srtp) MediaEncryption.SRTP else MediaEncryption.None
+        check(!p.srtp || c.isMediaEncryptionSupported(enc));check(c.setMediaEncryption(enc)==0);c.setMediaEncryptionMandatory(p.srtp)
+        val t=when(p.transport){"TLS"->TransportType.Tls;"TCP"->TransportType.Tcp;else->TransportType.Udp}
+        val server=requireNotNull(factory.createAddress("sip:"+p.registrar)).also {check(it.setTransport(t)==0)}
+        val identity=requireNotNull(factory.createAddress("sip:"+p.user+"@"+p.domain))
+        val nat=c.createNatPolicy().apply {setIceEnabled(true);if(p.stun.isNotBlank()){stunServer=p.stun;setStunEnabled(true)}}
+        c.natPolicy=nat
+        val a=c.createAccountParams().apply {natPolicy=nat}
+        check(a.setIdentityAddress(identity)==0);check(a.setServerAddress(server)==0);a.setTransport(t);a.setRegisterEnabled(true)
+        val auth=factory.createAuthInfo(p.user,p.authUser.ifBlank{null},p.password,null,null,identity.domain)
+        c.addListener(listener)
+        view{SipUiState(running=true,registration="Progress")}
+        check(c.start()==0);c.addAuthInfo(auth)
+        val acc=c.createAccount(a);check(c.addAccount(acc)==0);c.defaultAccount=acc
+        tasks.launch {
+            com.darkline.phone.telecom.Session.stream.collect {sim->
+                if(sim.calls.any{it.state!=android.telecom.Call.STATE_DISCONNECTED}) current?.let { call->
+                    job?.cancel()
+                    when(call.state){
+                        Call.State.StreamsRunning-> if(machine || call.pause()!=0)call.terminate() else Unit
+                        Call.State.Paused,Call.State.Pausing,Call.State.End,Call.State.Released->Unit
+                        else->call.terminate()
+                    }
+                }
+            }
+        }
+    }
+    private fun peer(call:Call):String=call.remoteAddress.asStringUriOnly().take(180)
+    private fun matchAddress(call:Call):String?{
+        val addr=call.remoteAddress
+        val user=addr.username
+        if(user.isNullOrBlank() || user.equals("anonymous",true)) return null
+        return if(user.matches(Regex("[+0-9(). -]+"))) user else addr.asStringUriOnly().substringBefore(';').substringBefore('?')
+    }
+    private fun emergency(id:String):Boolean {
+        val name=id.removePrefix("sip:").substringBefore('@')
+        if(!name.matches(Regex("[+0-9]{2,15}"))) return false
+        return name in setOf("112","911","999","101","102","103","104") ||
+            runCatching { getSystemService(TelephonyManager::class.java).isEmergencyNumber(name) }.getOrDefault(false)
+    }
+    private fun dial(raw:String){
+        val c=core?:return;val p=profile?:return
+        if(cellularBusy()){error("End the cellular call before calling via SIP","Завершите звонок через SIM перед SIP-вызовом");return}
+        check(SipActions.state.value.registered && c.callsNb==0)
+        val dest=SipAddress.target(raw,p.domain)
+        if(dest==null || emergency(dest)) {error("Invalid SIP address or emergency number. Use the system phone for emergencies.","Неверный SIP-адрес или экстренный номер. Используйте системный телефон.");return}
+        val remote=c.createAddress(dest)?:return
+        val a=callParams(c,null,false)?:return
+        val call=c.inviteAddressWithParams(remote,a)
+        if(call==null){discardFile();error("SIP invitation failed","Не удалось начать SIP-вызов")}
+    }
+    private fun callParams(c:Core,call:Call?,silent:Boolean):CallParams? {
+        val a=c.createCallParams(call) ?: return null
+        a.setVideoEnabled(false);a.setAudioEnabled(true);a.setMicEnabled(!silent)
+        a.mediaEncryption=if(profile?.srtp==true) MediaEncryption.SRTP else MediaEncryption.None
+        c.setNoiseSuppressionEnabled(prefs.sipNoiseSuppression)
+        runCatching {
+            val f=RecordingArchive(this).newTemporaryFile("wav");nextFile=f
+            a.recordFile=f.absolutePath
+        }.onFailure{error("Recording storage unavailable","Хранилище для записи недоступно")}
+        return a
+    }
+    private fun accept(call:Call) {
+        val c=core?:return
+        if(cellularBusy()){call.decline(Reason.Busy);return}
+        val params=callParams(c,call,machine)?:return
+        if(machine)call.microphoneMuted=true
+        if(call.acceptWithParams(params)!=0) {discardFile();error("SIP answer failed","Не удалось ответить")}
+    }
+    private fun known(number:String?):Boolean? {
+        if(number.isNullOrBlank() || checkSelfPermission(Manifest.permission.READ_CONTACTS)!=PackageManager.PERMISSION_GRANTED) return null
+        return runCatching {
+            val uri=Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI,Uri.encode(number))
+            contentResolver.query(uri,arrayOf(ContactsContract.PhoneLookup._ID),null,null,null)?.use{it.moveToFirst()}
+        }.getOrNull()
+    }
+    private fun valid(call:Call,token:Long)=current?.nativePointer==call.nativePointer && token==sequence
+    private fun beginRecord(call:Call) {
+        if(nextFile==null || captured)return
+        call.startRecording()
+        if(call.isRecording){
+            captured=true;startedAt=System.currentTimeMillis();view{it.copy(recording=true)}
+        } else error("SIP recording could not start","Не удалось начать запись SIP")
+    }
+    private fun afterStreams(call:Call,token:Long){
+        if(machine){
+            if(machineStarted)return
+            machineStarted=true;call.microphoneMuted=true;view{it.copy(muted=true,voicemail=true)}
+            job=tasks.launch {
+                val file=runCatching{withContext(Dispatchers.IO){prefs.prepareGreetingFileOrNull()}}.getOrNull()
+                if(!valid(call,token)){file?.delete();return@launch}
+                greeting=file
+                fun recordMessage(){
+                    if(!valid(call,token))return
+                    beginRecord(call)
+                    if(!captured){call.terminate();return}
+                    handler.postDelayed({ if(valid(call,token)) call.terminate() },120000)
+                }
+                fun signal(){
+                    if(!valid(call,token))return
+                    if(!prefs.playAnsweringSignal){recordMessage();return}
+                    val tone=withContextTone()
+                    playToCaller(call,token,tone,{tone.delete();recordMessage()},{tone.delete();recordMessage()})
+                }
+                if(file!=null)playToCaller(call,token,file,{signal()},{call.terminate()}) else { error("Greeting unavailable","Приветствие недоступно");call.terminate() }
+            }
+        }else if(prefs.autoRecordSip && !captured){
+            val number=matchAddress(call)
+            tasks.launch {
+                val isKnown=withContext(Dispatchers.IO){known(number)}
+                if(valid(call,token) && prefs.shouldAutoRecordSip(number,isKnown ?: true,number.isNullOrBlank() || number.equals("anonymous",true))) beginRecord(call)
+            }
+        }
+    }
+    // 150 ms single-purpose indication tone, not a ringtone or music.
+    private fun withContextTone():File {
+        val n=1200;val rate=8000;val arr=java.nio.ByteBuffer.allocate(44+n*2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        fun tag(t:String){arr.put(t.toByteArray(Charsets.US_ASCII))}
+        tag("RIFF");arr.putInt(36+n*2);tag("WAVE");tag("fmt ");arr.putInt(16);arr.putShort(1);arr.putShort(1)
+        arr.putInt(rate);arr.putInt(rate*2);arr.putShort(2);arr.putShort(16);tag("data");arr.putInt(2*n)
+        repeat(n){i->arr.putShort((4500*kotlin.math.sin(2*Math.PI*850*i/rate)).toInt().toShort())}
+        return File.createTempFile("sip-tone-", ".wav",cacheDir).apply{writeBytes(arr.array())}
+    }
+    private fun playToCaller(call:Call,token:Long,file:File,done:()->Unit,failed:()->Unit){
+        val player=call.player
+        if(player==null){failed();return}
+        var complete=false
+        fun finish(ok:Boolean){
+            if(complete)return
+            complete=true;clearPlayer()
+            if(valid(call,token)){if(ok)done() else failed()}
+        }
+        val pl=object:PlayerListenerStub(){override fun onEofReached(p:Player){handler.post{finish(true)}}}
+        greetingPlayer=player;playerListener=pl;player.addListener(pl)
+        if(player.open(file.absolutePath)!=0 || player.start()!=0){finish(false);return}
+        handler.postDelayed({if(valid(call,token))finish(false)},65000)
+    }
+    private fun clearPlayer(){val p=greetingPlayer;playerListener?.let{p?.removeListener(it)};p?.close();playerListener=null;greetingPlayer=null}
+    private fun discardFile(){nextFile?.delete();nextFile=null}
+    private fun end(call:Call){
+        job?.cancel();clearPlayer();greeting?.delete();greeting=null
+        if(call.isRecording) call.stopRecording()
+        val f=nextFile; val had=captured;val start=startedAt;val source=if(machine)"answering" else "sip"
+        val peer=call.remoteAddress.username.orEmpty().take(80);val elapsed=((if(recordingEndedAt>0)recordingEndedAt else System.currentTimeMillis())-start).coerceAtLeast(0)
+        if(f!=null && had) archiveWriter.execute{
+            try {require(SipPcm.hasSignal(f)) { "No decodable PCM signal" };RecordingArchive(this).commitTemporary(f,peer.ifBlank{"SIP"},start,elapsed,source,"audio/wav")}
+            catch(_:Exception){handler.post{error("No audible recording or storage unavailable","В записи не найден звук либо хранилище недоступно")}}
+            finally {f.delete()}
+        } else f?.delete()
+        nextFile=null;captured=false;recordingEndedAt=0;machine=false;machineStarted=false;muted=false;startedAt=0;current=null;sequence++
+        nc.cancel(806);view{it.copy(peer="",phase="",muted=false,recording=false,encrypted=false,recordedSegment=false,voicemail=false,routes= emptyList(),selectedRoute=null)}
+    }
+    private val listener=object:CoreListenerStub(){
+        override fun onAudioDeviceChanged(c:Core,d:AudioDevice){ports()}
+        override fun onAudioDevicesListUpdated(c:Core){ports()}
+        override fun onNetworkReachable(c:Core,reachable:Boolean){
+            if(!reachable)view{it.copy(registered=false,registration="Offline")}
+        }
+        override fun onAccountRegistrationStateChanged(c:Core,a:Account,state:RegistrationState,message:String){
+            view{it.copy(registered=state==RegistrationState.Ok || (state==RegistrationState.Refreshing && it.registered),registration=state.toString())}
+        }
+        override fun onCallStateChanged(c:Core,call:Call,state:Call.State,message:String){
+            if(state==Call.State.Released){if(current?.nativePointer==call.nativePointer)end(call);return}
+            val existing=current
+            if(existing!=null && existing.nativePointer!=call.nativePointer){if(state==Call.State.IncomingReceived)call.decline(Reason.Busy);return}
+            current=call
+            if(state==Call.State.End || state==Call.State.Error){if(state==Call.State.Error)error("SIP call failed: ${call.reason}","Ошибка SIP-вызова: ${call.reason}");end(call);return}
+            val token=sequence
+            view{it.copy(peer=peer(call),phase=state.toString(),muted=call.microphoneMuted,encrypted=state==Call.State.StreamsRunning && call.currentParams.mediaEncryption!=MediaEncryption.None)}
+            when(state){
+                Call.State.IncomingReceived -> {
+                    if(cellularBusy()){call.decline(Reason.Busy);return}
+                    nc.notify(806,notification(true))
+                    val num=matchAddress(call)
+                    if(prefs.shouldAnswerSip(num))job=tasks.launch{
+                        delay(if(prefs.routesToAnsweringImmediately(num)) 0L else prefs.answeringDelaySeconds.coerceIn(1,120)*1000L)
+                        if(valid(call,token) && call.state==Call.State.IncomingReceived && prefs.shouldAnswerSip(num)){machine=true;accept(call)}
+                    }
+                }
+                Call.State.StreamsRunning -> {nc.cancel(806);ports();afterStreams(call,token)}
+                Call.State.Connected -> nc.cancel(806)
+                else->Unit
+            }
+        }
+    }
+    override fun onDestroy(){
+        tasks.cancel();job?.cancel();handler.removeCallbacksAndMessages(null)
+        current?.let {runCatching {it.terminate()};if(current!=null)runCatching {end(it)}}
+        core?.let {runCatching{it.removeListener(listener);it.stop()}};core=null;profile=null;archiveWriter.shutdown()
+        nc.cancel(806);stopForeground(STOP_FOREGROUND_REMOVE);view{SipUiState(error=it.error)};super.onDestroy()
+    }
+}

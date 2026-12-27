@@ -1,0 +1,433 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.darkline.phone.ui
+
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.darkline.phone.R
+import com.darkline.phone.media.AutoAnswerScreen
+import com.darkline.phone.media.PhoneSettings
+import com.darkline.phone.screening.ScreeningSettings
+import com.darkline.phone.sip.SipSettings
+import com.darkline.phone.telecom.DialAccount
+import com.darkline.phone.telecom.DialerTelecom
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private enum class Panel { Recent, Contacts, AutoAnswer, Keypad, Settings, PhoneSettings, Screening, Sip, Speed }
+private data class PendingCall(val number: String, val video: Boolean)
+private data class ExportRequest(val format: ExportFormat, val rows: List<HistoryEvent>)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun PhoneHome(activity: MainActivity) {
+    val snack = remember { SnackbarHostState() }
+    val task = rememberCoroutineScope()
+    fun notify(id: Int?) {
+        if (id != null) task.launch { snack.showSnackbar(activity.getString(id)) }
+    }
+    var panel by rememberSaveable { mutableStateOf(Panel.Recent) }
+    var sipFromKeypad by rememberSaveable { mutableStateOf(false) }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var search by rememberSaveable { mutableStateOf("") }
+    var number by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf<CallKind?>(null) }
+    var openHistory by remember { mutableStateOf<HistoryGroup?>(null) }
+    var openContact by remember { mutableStateOf<ContactNumber?>(null) }
+    var pendingCall by remember { mutableStateOf<PendingCall?>(null) }
+    var exportMenu by remember { mutableStateOf(false) }
+    var exportRequest by remember { mutableStateOf<ExportRequest?>(null) }
+    var speedSlot by remember { mutableStateOf<String?>(null) }
+    var speedValues by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var loadRetry by remember { mutableIntStateOf(0) }
+    val speed = remember(activity) { SpeedDialStore(activity) }
+    val changes = activity.changes
+    val isDialer = remember(changes) { activity.isDefaultDialer() }
+    val canCall = remember(changes) { activity.hasGrant(Manifest.permission.CALL_PHONE) }
+    val canReadHistory = remember(changes) { activity.hasGrant(Manifest.permission.READ_CALL_LOG) }
+    val canReadContacts = remember(changes) { activity.hasGrant(Manifest.permission.READ_CONTACTS) }
+
+    val snapshot by produceState<DirectorySnapshot?>(null, changes, loadRetry) {
+        value = withContext(Dispatchers.IO) { activity.readDirectory() }
+    }
+    val accounts by produceState(emptyList<DialAccount>(), changes, loadRetry) {
+        value = withContext(Dispatchers.IO) { DialerTelecom.accounts(activity) }
+    }
+    val eventRows = if (canReadHistory) snapshot?.events.orEmpty() else emptyList()
+    val contactRows = if (canReadContacts) snapshot?.contacts.orEmpty() else emptyList()
+    val region = remember(changes) { activity.regionForDialing() }
+    val contactMap = remember(contactRows, region) {
+        buildMap {
+            for (contact in contactRows) {
+                canonicalNumber(contact.normalized ?: contact.number, region)?.let { key -> putIfAbsent(key, contact) }
+            }
+        }
+    }
+    val grouped = remember(eventRows, search, filter, contactMap, region, panel) {
+        groupHistory(eventRows, if (panel == Panel.Recent) search else "", filter, region, contactMap)
+    }
+    val accountLabels = remember(accounts) {
+        accounts.mapIndexed { index, a ->
+            a.handle.id to a.label.trim().takeIf { it.isNotEmpty() && it != "null" }.orEmpty().ifBlank { "SIM ${index + 1}" }
+        }.toMap()
+    }
+    fun lineLabel(account: DialAccount) = accountLabels[account.handle.id].orEmpty().ifBlank { activity.getString(R.string.ui_default_line) }
+
+    val launcherCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        val selection = exportRequest
+        exportRequest = null
+        if (uri != null && selection != null) task.launch {
+            val done = withContext(Dispatchers.IO) { activity.writeHistory(uri, selection.format, selection.rows, accountLabels) }
+            notify(if (done) R.string.ui_export_complete else R.string.ui_export_error)
+        }
+    }
+    val launcherJson = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val selection = exportRequest
+        exportRequest = null
+        if (uri != null && selection != null) task.launch {
+            val done = withContext(Dispatchers.IO) { activity.writeHistory(uri, selection.format, selection.rows, accountLabels) }
+            notify(if (done) R.string.ui_export_complete else R.string.ui_export_error)
+        }
+    }
+
+    fun navigate(next: Panel) {
+        panel = next
+        openHistory = null
+        openContact = null
+        searchOpen = false
+        search = ""
+    }
+    fun dial(raw: String, account: DialAccount? = null, video: Boolean = false) {
+        val valid = dialString(raw)
+        if (valid == null) {
+            notify(R.string.ui_call_invalid)
+            return
+        }
+        if (isDialer && !canCall) {
+            activity.requestPhonePermissions()
+            return
+        }
+        val supported = if (video) accounts.filter { it.supportsVideo } else accounts
+        if (account == null && isDialer && supported.size > 1) {
+            pendingCall = PendingCall(valid, video)
+        } else {
+            notify(activity.call(valid, (account ?: supported.singleOrNull())?.handle, video))
+        }
+    }
+    fun shareExport(rows: List<HistoryEvent>, format: ExportFormat) {
+        if (rows.isEmpty()) return
+        exportRequest = ExportRequest(format, rows.toList())
+        try {
+            if (format == ExportFormat.CSV) launcherCsv.launch("darkline-calls.csv")
+            else launcherJson.launch("darkline-calls.json")
+        } catch (_: RuntimeException) {
+            exportRequest = null
+            notify(R.string.ui_export_error)
+        }
+        exportMenu = false
+    }
+    fun onCopy(raw: String) {
+        activity.numberToClipboard(raw)
+        notify(R.string.ui_copied)
+    }
+    fun onCreateContact(raw: String? = null) {
+        if (!activity.createContact(raw)) notify(R.string.ui_app_unavailable)
+    }
+    fun openSpeed(slot: String) {
+        task.launch {
+            val saved = withContext(Dispatchers.IO) { speed.get(slot) }
+            if (panel != Panel.Keypad) return@launch
+            if (saved != null) {
+                number = saved
+                notify(R.string.ui_speed_filled)
+            } else speedSlot = slot
+        }
+    }
+
+    LaunchedEffect(speed, panel) {
+        if (panel == Panel.Speed) speedValues = withContext(Dispatchers.IO) {
+            ('2'..'9').mapNotNull { digit -> speed.get(digit.toString())?.let { digit.toString() to it } }.toMap()
+        }
+    }
+    LaunchedEffect(activity.dialIntent?.first) {
+        activity.dialIntent?.let { (_, initial) ->
+            navigate(Panel.Keypad)
+            number = initial
+        }
+    }
+    LaunchedEffect(canReadContacts, canReadHistory) {
+        if (!canReadContacts) openContact = null
+        if (!canReadHistory) openHistory = null
+    }
+    fun back() {
+        when {
+            openHistory != null -> openHistory = null
+            openContact != null -> openContact = null
+            searchOpen -> { searchOpen = false; search = "" }
+            panel == Panel.Sip -> navigate(if (sipFromKeypad) Panel.Keypad else Panel.Settings)
+            panel in listOf(Panel.PhoneSettings, Panel.Screening, Panel.Speed) -> navigate(Panel.Settings)
+            else -> navigate(Panel.Recent)
+        }
+    }
+    BackHandler(panel != Panel.Recent || openHistory != null || openContact != null || searchOpen, onBack = ::back)
+    when (panel) {
+        Panel.PhoneSettings -> { PhoneSettings { navigate(Panel.Settings) }; return }
+        Panel.Screening -> { ScreeningSettings { navigate(Panel.Settings) }; return }
+        Panel.Sip -> {
+            SipSettings(
+                onBack = { navigate(if (sipFromKeypad) Panel.Keypad else Panel.Settings) },
+                initialDestination = if (sipFromKeypad) dialString(number).orEmpty() else "",
+            )
+            return
+        }
+        Panel.AutoAnswer -> { AutoAnswerScreen { navigate(Panel.Recent) }; return }
+        else -> Unit
+    }
+
+    val detail = openHistory != null || openContact != null
+    val title = when {
+        openHistory != null -> R.string.ui_call_details
+        openContact != null -> R.string.ui_contact_details
+        panel == Panel.Settings -> R.string.ui_settings
+        panel == Panel.Speed -> R.string.ui_speed_setup
+        panel == Panel.Keypad -> R.string.ui_keypad
+        panel == Panel.Contacts -> R.string.ui_contacts
+        else -> R.string.ui_recent
+    }
+    val historyToExport = openHistory?.entries ?: if (panel == Panel.Recent) grouped.flatMap { it.entries }.sortedByDescending { it.timestamp } else emptyList()
+    val keyboard = LocalSoftwareKeyboardController.current
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    if (searchOpen && !detail && (panel == Panel.Contacts || panel == Panel.Recent)) {
+                        OutlinedTextField(
+                            value = search,
+                            onValueChange = { search = it.take(100) },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            placeholder = {
+                                Text(
+                                    stringResource(if (panel == Panel.Contacts) R.string.ui_search_contacts else R.string.ui_search_history),
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+                        )
+                    } else Text(stringResource(title), style = MaterialTheme.typography.headlineSmall)
+                },
+                navigationIcon = {
+                    if (detail || panel == Panel.Settings || panel == Panel.Speed || searchOpen) {
+                        GlyphButton(PhoneGlyph.Back, stringResource(R.string.ui_back), ::back)
+                    }
+                },
+                actions = {
+                    if (!detail && panel in listOf(Panel.Recent, Panel.Contacts)) {
+                        GlyphButton(
+                            if (searchOpen) PhoneGlyph.Close else PhoneGlyph.Search,
+                            stringResource(if (searchOpen) R.string.ui_clear_search else R.string.ui_search),
+                            { if (searchOpen) { search = ""; searchOpen = false } else searchOpen = true },
+                        )
+                    }
+                    if (historyToExport.isNotEmpty() && openContact == null && !searchOpen) {
+                        Box {
+                            GlyphButton(PhoneGlyph.More, stringResource(R.string.ui_export_history), { exportMenu = true })
+                            DropdownMenu(exportMenu, { exportMenu = false }) {
+                                DropdownMenuItem({ Text(stringResource(R.string.ui_export_csv)) }, { shareExport(historyToExport, ExportFormat.CSV) })
+                                DropdownMenuItem({ Text(stringResource(R.string.ui_export_json)) }, { shareExport(historyToExport, ExportFormat.JSON) })
+                            }
+                        }
+                    }
+                    if (!detail && panel !in listOf(Panel.Settings, Panel.Speed) && !searchOpen) {
+                        GlyphButton(PhoneGlyph.Settings, stringResource(R.string.ui_settings), { navigate(Panel.Settings) })
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            if (!detail && panel in listOf(Panel.Recent, Panel.Contacts, Panel.Keypad)) {
+                NavigationBar {
+                    NavigationBarItem(panel == Panel.Recent, { navigate(Panel.Recent) }, { Glyph(PhoneGlyph.History) }, label = { Text(stringResource(R.string.ui_recent)) })
+                    NavigationBarItem(panel == Panel.Contacts, { navigate(Panel.Contacts) }, { Glyph(PhoneGlyph.Person) }, label = { Text(stringResource(R.string.ui_contacts)) })
+                    NavigationBarItem(false, { navigate(Panel.AutoAnswer) }, { Glyph(PhoneGlyph.AnswerMachine) }, label = { Text(stringResource(R.string.ui_autoanswer)) }, alwaysShowLabel = false)
+                    NavigationBarItem(panel == Panel.Keypad, { navigate(Panel.Keypad) }, { Glyph(PhoneGlyph.Keypad) }, label = { Text(stringResource(R.string.ui_keypad)) })
+                }
+            }
+        },
+        snackbarHost = { SnackbarHost(snack) },
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            val history = openHistory
+            val contact = openContact
+            when {
+                history != null -> HistoryDetail(
+                    group = history,
+                    contacts = contactMap,
+                    region = region,
+                    accounts = accountLabels,
+                    onDial = { dial(it) },
+                    onCopy = ::onCopy,
+                    onContact = ::onCreateContact,
+                    onChat = { raw, wa -> notify(activity.openChat(raw, wa)) },
+                )
+                contact != null -> ContactDetail(
+                    contact = contact,
+                    related = contactRows.filter { it.contactId == contact.contactId },
+                    onDial = { dial(it) },
+                    onCopy = ::onCopy,
+                    onContact = { if (!activity.contactCard(contact)) notify(R.string.ui_app_unavailable) },
+                    onChat = { raw, wa -> notify(activity.openChat(raw, wa)) },
+                )
+                panel == Panel.Settings -> SettingsHub(
+                    onPhone = { navigate(Panel.PhoneSettings) },
+                    onScreening = { navigate(Panel.Screening) },
+                    onSip = { sipFromKeypad = false; navigate(Panel.Sip) },
+                    onSpeed = { navigate(Panel.Speed) },
+                    onSource = {
+                        if (!activity.launch(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/DarkLineDIXX/darkline-phone"))))
+                            notify(R.string.ui_app_unavailable)
+                    },
+                )
+                panel == Panel.Speed -> SpeedList(speedValues) { speedSlot = it }
+                panel == Panel.Keypad -> DialPad(
+                    number = number,
+                    suggestions = remember(contactRows, number) {
+                        if (number.isBlank()) emptyList() else contactRows.asSequence().filter { contactMatches(it, number) }.take(3).toList()
+                    },
+                    accounts = accounts,
+                    lineLabel = ::lineLabel,
+                    onKey = { part -> if (number.length < 64 && (part != "+" || number.isEmpty())) number += part },
+                    onDigitHold = { digit -> if (digit == "0") { if (number.isEmpty()) number = "+" } else openSpeed(digit) },
+                    onErase = { if (number.isNotEmpty()) number = number.dropLast(1) },
+                    onClear = { number = "" },
+                    onPaste = {
+                        val pasted = activity.numberFromClipboard()
+                        if (pasted != null) number = pasted else notify(R.string.ui_paste_invalid)
+                    },
+                    onSuggested = { number = dialString(it.normalized ?: it.number).orEmpty() },
+                    onDial = { account, video -> dial(number, account, video) },
+                    onChat = { wa -> notify(activity.openChat(number, wa)) },
+                    onContact = { dialString(number)?.let { onCreateContact(it) } },
+                    onSip = { sipFromKeypad = true; navigate(Panel.Sip) },
+                )
+                panel == Panel.Contacts -> ContactsPane(
+                    rows = contactRows,
+                    search = search,
+                    allowed = canReadContacts,
+                    loading = snapshot == null,
+                    failed = snapshot?.contactsError == true,
+                    onContact = { openContact = it; keyboard?.hide() },
+                    onDial = { dial(it) },
+                    onAdd = { onCreateContact() },
+                    onPermission = activity::requestContacts,
+                    onAppSettings = { activity.appSettings() },
+                    onRetry = { loadRetry++ },
+                )
+                else -> HistoryPane(
+                    groups = grouped,
+                    filter = filter,
+                    onFilter = { filter = it },
+                    contacts = contactMap,
+                    region = region,
+                    accounts = accountLabels,
+                    isDialer = isDialer,
+                    canRead = canReadHistory,
+                    loading = snapshot == null,
+                    failed = snapshot?.historyError == true,
+                    filtered = search.isNotBlank() || filter != null,
+                    onDefault = { notify(activity.requestDialerRole()) },
+                    onPermission = activity::requestPhonePermissions,
+                    onAppSettings = { activity.appSettings() },
+                    onOpen = { openHistory = it; keyboard?.hide() },
+                    onDial = { dial(it) },
+                    onRetry = { loadRetry++ },
+                )
+            }
+        }
+    }
+
+    pendingCall?.let { request ->
+        val choices = if (request.video) accounts.filter { it.supportsVideo } else accounts
+        AlertDialog(
+            onDismissRequest = { pendingCall = null },
+            title = { Text(stringResource(R.string.ui_choose_sim)) },
+            text = {
+                Column {
+                    choices.forEach { account ->
+                        TextButton(onClick = {
+                            pendingCall = null
+                            notify(activity.call(request.number, account.handle, request.video))
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Text(lineLabel(account), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    if (!request.video) TextButton(onClick = {
+                        pendingCall = null
+                        notify(activity.call(request.number))
+                    }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_default_line)) }
+                }
+            },
+            confirmButton = { TextButton(onClick = { pendingCall = null }) { Text(stringResource(R.string.ui_cancel)) } },
+        )
+    }
+
+    speedSlot?.let { slot ->
+        var shortcut by remember(slot) { mutableStateOf("") }
+        LaunchedEffect(slot) { shortcut = withContext(Dispatchers.IO) { speed.get(slot).orEmpty() } }
+        AlertDialog(
+            onDismissRequest = { speedSlot = null },
+            title = { Text(stringResource(R.string.ui_speed_slot, slot)) },
+            text = {
+                OutlinedTextField(
+                    shortcut,
+                    { input -> shortcut = input.take(64) },
+                    label = { Text(stringResource(R.string.ui_number_hint)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(enabled = dialString(shortcut) != null, onClick = {
+                    val valid = dialString(shortcut) ?: return@TextButton
+                    task.launch {
+                        if (withContext(Dispatchers.IO) { speed.put(slot, valid) }) {
+                            speedValues = speedValues + (slot to valid)
+                            snack.showSnackbar(activity.getString(R.string.ui_speed_enabled, slot))
+                        } else notify(R.string.ui_export_error)
+                    }
+                    speedSlot = null
+                }) { Text(stringResource(R.string.ui_speed_setup)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    task.launch { withContext(Dispatchers.IO) { speed.remove(slot) }; speedValues = speedValues - slot }
+                    speedSlot = null
+                }) { Text(stringResource(R.string.ui_speed_clear)) }
+            },
+        )
+    }
+}

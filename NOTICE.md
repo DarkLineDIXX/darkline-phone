@@ -1,0 +1,3 @@
+# Third-party software
+
+The DarkLine Phone source is GPL-3.0. Dependency versions are pinned in app/build.gradle.kts. Individual components retain their own copyright and licensing; before a release, generate/verify a dependency/license inventory and comply with the corresponding-source obligations of native libraries. Linphone upstream tag 5.5.52 advertises an AGPLv3 license, while published POM metadata describes GPLv3; the combined distribution must respect applicable GPLv3 §13/AGPL terms and notices. No demo music is intended to ship. See docs/SIP.md. Do not release if licensing or source provenance remains unresolved.
