@@ -1,6 +1,10 @@
 name: Signed stable release
-# Manual dispatch only. Approval commit is distinct from immutable source revision.
+# Only deliberate independent approval on main or manual dispatch. Approval commit is distinct from immutable source revision.
 on:
+  push:
+    branches: [main]
+    paths:
+      - docs/RELEASE-SOURCE-APPROVAL.json
   workflow_dispatch:
     inputs:
       acceptance_confirmed:
@@ -24,7 +28,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   gate:
-    if: ${{ inputs.acceptance_confirmed && github.ref == 'refs/heads/main' }}
+    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.acceptance_confirmed)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -35,17 +39,60 @@ jobs:
       source_sha: ${{ steps.source.outputs.source_sha }}
       source_run_id: ${{ steps.source.outputs.source_run_id }}
       attestation_sha256: ${{ steps.source.outputs.attestation_sha256 }}
+      clean_rebuild_proof_sha256: ${{ steps.launch.outputs.clean_rebuild_proof_sha256 }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: release-approval
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Validate deliberate stable launch and exact successful clean rebuild evidence
+        id: launch
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVAL_SHA: ${{ github.sha }}
+          MANUAL_ACCEPTED: ${{ inputs.acceptance_confirmed }}
+          MANUAL_SOURCE: ${{ inputs.source_cache_run_id }}
+          MANUAL_ARM: ${{ inputs.arm64_pilot_run_id }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == DarkLineDIXX/darkline-phone && "$GITHUB_REF" == refs/heads/main ]]
+          [[ "$(git -C release-approval rev-parse HEAD)" == "$APPROVAL_SHA" ]]
+          [[ "$(git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/main | cut -f1)" == "$APPROVAL_SHA" ]]
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            # A normal push/code change may not reuse an existing approval. The final commit
+            # must deliberately add or change the independent approval file, not remove it.
+            git -C release-approval diff --name-status HEAD^ HEAD -- docs/RELEASE-SOURCE-APPROVAL.json | grep -Eq $'^[AM]\\tdocs/RELEASE-SOURCE-APPROVAL\\.json$'
+          fi
+          controls=release-approval/scripts/verify-stable-release-launch.py
+          args=(--approval release-approval/docs --event "$GITHUB_EVENT_NAME" --ref "$GITHUB_REF" --accepted "$MANUAL_ACCEPTED" --manual-source "$MANUAL_SOURCE" --manual-arm "$MANUAL_ARM")
+          line=$(python3 -B "$controls" --mode launch "${args[@]}")
+          IFS=$'\t' read -r source cache arm clean artifact engineering engineering_artifact zip_sha proof_sha engineering_zip_sha <<< "$line"
+          [[ "$source" != "$APPROVAL_SHA" ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/compare/$source...$APPROVAL_SHA" --jq .status)" == ahead ]]
+          clean_dir=$(mktemp -d "$RUNNER_TEMP/darkline-clean-launch.XXXXXX")
+          trap 'rm -rf -- "$clean_dir"' EXIT
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$clean" > "$clean_dir/run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact" > "$clean_dir/artifact.json"
+          python3 -B "$controls" --mode metadata "${args[@]}" --repo "$GITHUB_REPOSITORY" --run-json "$clean_dir/run.json" --artifact-json "$clean_dir/artifact.json"
+          clean_head=$(python3 -B -c 'import json,sys;print(json.load(open(sys.argv[1]))["head_sha"])' "$clean_dir/run.json")
+          ancestry=$(gh api "repos/$GITHUB_REPOSITORY/compare/$clean_head...$APPROVAL_SHA" --jq .status)
+          [[ "$ancestry" == ahead || "$ancestry" == identical ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" > "$clean_dir/evidence.zip"
+          python3 -B "$controls" --mode evidence "${args[@]}" --archive "$clean_dir/evidence.zip"
+          printf 'source_sha=%s\nsource_cache_run_id=%s\narm64_pilot_run_id=%s\nclean_rebuild_proof_sha256=%s\n' "$source" "$cache" "$arm" "$proof_sha" >> "$GITHUB_OUTPUT"
+          echo "Actual clean archive rebuild evidence and independent release launch verified."
       - name: Verify trusted native run and inspect success-only attestation availability
         id: arm
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          AUTO_ARM_RUN: ${{ github.event.workflow_run.id }}
-          MANUAL_ARM_RUN: ${{ inputs.arm64_pilot_run_id }}
+          APPROVED_ARM_RUN: ${{ steps.launch.outputs.arm64_pilot_run_id }}
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then arm="$AUTO_ARM_RUN"; else arm="$MANUAL_ARM_RUN"; fi
+          arm="$APPROVED_ARM_RUN"
           [[ "$arm" =~ ^[1-9][0-9]*$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$arm" > "$RUNNER_TEMP/native-run.json"
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$arm/artifacts?per_page=100" > "$RUNNER_TEMP/native-artifacts.json"
@@ -64,9 +111,7 @@ jobs:
           assert artifacts["total_count"]<=100
           matches=[x for x in artifacts["artifacts"] if x["name"]=="reviewed-arm64-install-attestation" and not x["expired"]]
           if not matches:
-              if os.environ["GITHUB_EVENT_NAME"]=="workflow_dispatch":raise ValueError("Selected native pilot has no maintained-source install attestation")
-              print("No eligible attestation: older/incomplete pilot. No full-ABI build.")
-              with open(os.environ["GITHUB_OUTPUT"],"a") as f:f.write("eligible=false\n")
+              raise ValueError("Approved native pilot has no maintained-source install attestation")
           else:
               assert len(matches)==1 and matches[0]["size_in_bytes"]>0
               with open(os.environ["GITHUB_OUTPUT"],"a") as f:
@@ -87,7 +132,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ARM_RUN: ${{ steps.arm.outputs.native_run_id }}
           ARM_ATTEMPT: ${{ steps.arm.outputs.native_attempt }}
-          MANUAL_SOURCE_RUN: ${{ inputs.source_cache_run_id }}
+          APPROVED_SOURCE_RUN: ${{ steps.launch.outputs.source_cache_run_id }}
+          APPROVED_SOURCE_SHA: ${{ steps.launch.outputs.source_sha }}
         run: |
           set -euo pipefail
           python3 -B - <<'PY'
@@ -98,16 +144,13 @@ jobs:
           assert marker.is_file() and not marker.is_symlink() and 0<marker.stat().st_size<=65536
           m=json.loads(marker.read_text())
           if m.get("schema")!=2 or m.get("optional_audio_profile")!="all":
-              if os.environ["GITHUB_EVENT_NAME"]=="workflow_dispatch":raise ValueError("Selected pilot predates exact optional-audio attestation")
-              print("Older baseline-only pilot; no new optional-audio full-ABI chain.")
-              sys.exit(0)
+              raise ValueError("Approved pilot predates exact optional-audio attestation")
           assert {x.name for x in p.iterdir()}==names|{marker.name}
           assert m["scope"]=="actual ARM64 native install and staging checks; engineering only"
           assert m["native_run_id"]==os.environ["ARM_RUN"] and m["native_run_attempt"]==os.environ["ARM_ATTEMPT"],"stale attestation from different run/attempt"
           sha=m["source_sha"];source_run=m["source_cache_run_id"]
           assert re.fullmatch("[0-9a-f]{40}",sha) and re.fullmatch("[1-9][0-9]*",source_run)
-          expected=os.environ.get("MANUAL_SOURCE_RUN")
-          assert not expected or expected==source_run,"manual source run does not match attestation"
+          assert os.environ["APPROVED_SOURCE_RUN"]==source_run and os.environ["APPROVED_SOURCE_SHA"]==sha,"reviewed source run/commit does not match attestation"
           assert m["abi"]=="arm64-v8a" and m["maintained_opus_component"]=="opus-1.6.1"
           assert m["install_completed"] is True and m["engineering_arm64_stage_verified"] is True
           assert m["source_package_complete"] is False and m["public_release_approved"] is False and m["android_runtime_verified"] is False
@@ -157,12 +200,6 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"],"a") as f:
               f.write(f"source_sha={sha}\nsource_run_id={run}\nattestation_sha256={(p/'attestation-sha256').read_text()}\n")
           PY
-      - uses: actions/checkout@v4
-        if: steps.source.outputs.source_sha != ''
-        with:
-          ref: ${{ github.sha }}
-          path: release-approval
-          persist-credentials: false
       - name: Verify independent approval and exact source revision before allocating build runner
         if: steps.source.outputs.source_sha != ''
         shell: bash
@@ -204,6 +241,7 @@ jobs:
       ARM_ATTEMPT: ${{ needs.gate.outputs.native_attempt }}
       ARM_TRIGGER_HEAD: ${{ needs.gate.outputs.native_trigger_head }}
       ATTESTATION_SHA256: ${{ needs.gate.outputs.attestation_sha256 }}
+      CLEAN_REBUILD_PROOF_SHA256: ${{ needs.gate.outputs.clean_rebuild_proof_sha256 }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -699,6 +737,10 @@ jobs:
           p=json.loads(out.read_text());scratch=pathlib.Path(os.environ["RUNNER_TEMP"])/"dlp-final-release"
           h=hashlib.sha256((scratch/"DarkLine-Phone.apk").read_bytes()).hexdigest()
           assert p["signed_apk_sha256"]==h and p["signed_apk_payload_verified"] is True
+          approval=json.loads(pathlib.Path("release-approval/docs/RELEASE-SOURCE-APPROVAL.json").read_text())
+          assert approval["clean_rebuild_proof_sha256"]==os.environ["CLEAN_REBUILD_PROOF_SHA256"] and approval["launch_stable_release"] is True
+          p["clean_archive_rebuild_preflight_verified"]=True
+          p["clean_archive_rebuild_reference"]={k:approval[k] for k in ("clean_rebuild_run_id","clean_rebuild_artifact_id","clean_rebuild_artifact_sha256","clean_rebuild_proof_sha256","reviewed_engineering_run_id","reviewed_engineering_source_artifact_id","reviewed_engineering_source_archive_sha256")}
           # Mandatory actual pre-sign privacy tests, not an approval assertion.
           for api in ("29","37.2"):
               n="release-sip-probe/"+api+"/release-sip-privacy-proof.json"
