@@ -1,0 +1,31 @@
+name: Reviewed SDK source cache
+on:
+  push:
+    branches: [main]
+    paths:
+      - scripts/sdk-source/sdk-build-input-lock.json
+      - scripts/sdk-source/materialize-reviewed-lock.py
+      - .github/workflows/sdk-source-cache.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reviewed-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check locked source identities
+        run: python3 -B scripts/sdk-source/materialize-reviewed-lock.py --lock scripts/sdk-source/sdk-build-input-lock.json
+      - name: Materialize exact source-only development cache
+        run: python3 -B scripts/sdk-source/materialize-reviewed-lock.py --lock scripts/sdk-source/sdk-build-input-lock.json --execute --destination reviewed-source-cache
+      - name: Retain source and notices only (no APK or build binary)
+        uses: actions/upload-artifact@v4
+        with:
+          name: reviewed-sdk-source-cache-${{ github.sha }}
+          path: reviewed-source-cache/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 14
