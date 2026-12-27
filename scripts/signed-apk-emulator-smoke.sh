@@ -20,6 +20,9 @@ fi
 [[ "$(git rev-parse HEAD)" == "$SOURCE_SHA" ]]
 scratch="$RUNNER_TEMP/dlp-final-release"
 export DLP_SIGNED_APK="$scratch/DarkLine-Phone.apk"
+export DLP_SIGNED_API="$api"
+export DLP_SIGNED_EXTRA_PROBE="$PWD/release-approval/scripts/signed-release-extra-probes.sh"
+test -s "$DLP_SIGNED_EXTRA_PROBE"
 sha=$(sha256sum "$DLP_SIGNED_APK" | cut -d' ' -f1)
 expected=$(python3 -c 'import json; p=json.load(open("release-source/sdk-build-provenance.json")); assert p["signed_apk_payload_verified"] is True; print(p["signed_apk_sha256"])')
 [[ "$sha" == "$expected" ]]
@@ -33,12 +36,15 @@ import pathlib,sys
 s=pathlib.Path("scripts/emulator-smoke.sh").read_text()
 key="APK=app/build/outputs/apk/debug/app-debug.apk"
 assert s.count(key)==1
-pathlib.Path(sys.argv[1]).write_text(s.replace(key,'APK="${DLP_SIGNED_APK:?verified signed APK required}"'))
+pathlib.Path(sys.argv[1]).write_text(s.replace(key,'APK="${DLP_SIGNED_APK:?verified signed APK required}"')+'\nsource "$DLP_SIGNED_EXTRA_PROBE"\n')
 PY
 bash "$temp/smoke.sh"
 [[ "$(sha256sum "$DLP_SIGNED_APK" | cut -d' ' -f1)" == "$sha" ]]
 python3 -B - "$scratch" "$api" "$sha" <<'PY'
 import json,os,pathlib,sys
 r,api,h=sys.argv[1:];p=pathlib.Path(r)/("signed-smoke-"+api+".json")
-with p.open("x") as f:json.dump({"api":api,"source_commit":os.environ["SOURCE_SHA"],"signed_apk_sha256":h,"role_install_smoke_passed":True,"physical_device_runtime_verified":False},f)
+extra=json.loads((pathlib.Path(os.environ["RUNNER_TEMP"])/("dlp-signed-ui-"+api)/"extra.json").read_text())
+assert extra["source_commit"]==os.environ["SOURCE_SHA"] and extra["api"]==api and extra["signed_apk_sha256"]==h
+for field in ("role_revoke_reacquire_verified","launcher_without_roles_verified","same_version_signed_reinstall_setting_persisted","wrong_signature_same_version_rejected","installed_signed_apk_hash_verified"):assert extra[field] is True
+with p.open("x") as f:json.dump({"api":api,"source_commit":os.environ["SOURCE_SHA"],"signed_apk_sha256":h,"role_install_smoke_passed":True,"physical_device_runtime_verified":False,"extra":extra},f)
 PY

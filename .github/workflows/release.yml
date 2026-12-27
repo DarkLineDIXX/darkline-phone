@@ -574,6 +574,9 @@ jobs:
           python3 -B release-approval/scripts/materialize-release-supplement.py \
             --lock release-approval/docs/RELEASE-SOURCE-SUPPLEMENT-LOCK.json --signature release-approval/docs/RELEASE-RUNTIME-SIGNATURE.json \
             --commit "$SOURCE_SHA" --reports engineering-reports --output release-approval/docs/source-supplement
+          python3 -B release-approval/scripts/verify-installed-ndk-notices.py \
+            --ndk "$ANDROID_NDK_HOME" --supplement release-approval/docs/source-supplement \
+            --lock release-approval/docs/RELEASE-SOURCE-SUPPLEMENT-LOCK.json --commit "$SOURCE_SHA" --output engineering-reports/installed-ndk-notices-proof.json
           python3 -B release-approval/scripts/release-source-gate-v2.py --mode prepare \
             --approval release-approval/docs --commit "$SOURCE_SHA" --source-run "$SOURCE_RUN_ID" \
             --approval-commit "$APPROVAL_SHA" --app "$PWD" --cache reviewed-source-cache \
@@ -673,10 +676,15 @@ jobs:
           results={}
           for api in ("29","37.2"):
               f=scratch/("signed-smoke-"+api+".json");r=json.loads(f.read_text())
-              assert r=={"api":api,"source_commit":p["app_commit"],"signed_apk_sha256":h,"role_install_smoke_passed":True,"physical_device_runtime_verified":False}
+              assert {k:v for k,v in r.items() if k!="extra"}=={"api":api,"source_commit":p["app_commit"],"signed_apk_sha256":h,"role_install_smoke_passed":True,"physical_device_runtime_verified":False}
+              e=r["extra"];assert e["api"]==api and e["source_commit"]==p["app_commit"] and e["signed_apk_sha256"]==h
+              for field in ("role_revoke_reacquire_verified","launcher_without_roles_verified","same_version_signed_reinstall_setting_persisted","wrong_signature_same_version_rejected","installed_signed_apk_hash_verified"):assert e[field] is True
+              assert all(e[field] is False for field in ("in_call_lock_screen_redaction_verified","higher_version_update_verified","physical_device_runtime_verified"))
+              assert type(e["synthetic_ordinary_dial_keyguard_hidden"]) is bool
+              marker=e["vibration_setting_marker"];assert marker["before"] in ("true","false") and marker["changed"] in ("true","false") and marker["before"]!=marker["changed"] and marker["changed"]==marker["after_same_version_reinstall"]==marker["after_wrong_signature_attempt"] and marker["restored"]==marker["before"]
               results[api]=r
           p["signed_release_runtime_verified"]=True
-          p["signed_release_runtime_scope"]="fresh signed-install, visible UI and DIALER/CALL_SCREENING role smoke on disposable x86_64 API29 and API37.2; full suite uses same-source debug APK"
+          p["signed_release_runtime_scope"]="fresh signed install and visible UI, actual role revoke/reacquire, same-version signed reinstall real setting marker retention, wrong-signature same-version rejection and installed APK byte check on disposable x86_64 API29 and API37.2; full suite uses same-source debug APK. Ordinary synthetic keyguard diagnostic only; no in-call redaction or higher-version update claim"
           p["signed_smoke_results"]=results
           out.write_text(json.dumps(p,indent=2)+"\n")
           PY

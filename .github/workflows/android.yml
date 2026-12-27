@@ -16,6 +16,8 @@ jobs:
           python3 scripts/test_release_source_gate.py
           python3 -B scripts/test_release_source_gate_v2.py
           python3 -B scripts/test_materialize_release_supplement.py
+          python3 -B scripts/test_verify_installed_ndk_notices.py
+          python3 -B scripts/test_signed_release_ui_probe.py
           python3 scripts/test_emulator_acceptance.py
           python3 -m unittest discover -s scripts/sdk-source -p 'test_*.py'
           python3 scripts/sdk-source/verify_sdk_source.py --help >/dev/null

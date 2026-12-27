@@ -208,6 +208,8 @@ def entries(app,cache,manifest,commit,run,supplement=None,engineering=None):
         require(f.stat().st_size<=100_000_000,"source file too large")
         b=f.read_bytes();require(b"\0" not in b and not b.startswith(b"version https://git-lfs.github.com/spec/") and not re.search(br"(?m)^-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----\r?$",b),"non-text or key material in source "+e["path"]);b.decode("utf-8")
         if e["path"] in PUBLIC_CA_PATHS:public_ca_payload(e["path"],b)
+        if e["path"].startswith("supplement/") and p.suffix.lower()==".map":
+            require(e["path"]=="supplement/graphics-path-release-inputs/graphics/graphics-path/src/main/cpp/libandroidx.graphics.path.map" and len(b)==85 and hashlib.sha256(b).hexdigest()=="bc338abd36eeb27059572903ad167cf4231a36ca92be4eae3574501aa83f0d8c","unreviewed graphics linker script")
         require(e.get("mode") in (420,493),"unreviewed file mode")
         rows[e["path"]]=(f,e)
     excluded=manifest.get("excluded_app_paths",{})
@@ -328,6 +330,15 @@ def main():
     engineering=source_candidate(a.candidate,a.commit)
     require(engineering[2]["engineering_candidate_aar_sha256"]==report["sdk_aar_sha256"],"engineering source candidate bound to another AAR")
     report.update(engineering[2]);report.update(check_reviewed_runtime(a.approval,a.reports,a.commit,report["sdk_aar_sha256"],report["unsigned_apk_sha256"]))
+    ndk_path=a.reports/"installed-ndk-notices-proof.json";ndk=jsonfile(ndk_path)
+    require(ndk["schema"]=="darkline-installed-ndk-notice-proof-v1" and ndk["source_commit"]==a.commit and ndk["ndk_version"]=="30.0.16248370" and ndk["source_supplement_lock_sha256"]==app["source_supplement_lock_sha256"],"installed NDK proof is not bound to this reviewed supplement/source")
+    require(ndk["required_installed_notice_and_version_texts_exact_match"] is True and ndk["source_equivalence_approved"] is False and ndk["notices_complete"] is False and ndk["public_release_approved"] is False,"missing actual installed NDK notice text proof")
+    required_ndk={"NOTICE","NOTICE.toolchain","toolchains/llvm/prebuilt/linux-x86_64/NOTICE","source.properties"}
+    require(required_ndk<=set(ndk["files"]),"missing required exact installed NDK notice records")
+    for n,e in ndk["files"].items():
+        if e["status"]=="installed_bytes_exact_match":require(e["reviewed_sha256"]==e["installed_sha256"] and e["reviewed_size"]==e["installed_size"],"installed NDK notice identity differs "+n)
+        else:require(n not in required_ndk and e["status"]=="optional_metadata_not_present_in_distribution","unverified required NDK notice "+n)
+    report["installed_ndk_notice_proof_sha256"]=digest(ndk_path)
     inventory=a.approval/"RELEASE-SOURCE-INVENTORY.json";notices=a.approval/"THIRD_PARTY_NOTICES.txt"
     manifest=jsonfile(inventory)
     if a.mode=="prepare":
@@ -337,7 +348,7 @@ def main():
         make_bundle(a.out/BUNDLE,rows,inventory,notices,a.approval/"RELEASE-RUNTIME-SIGNATURE.json",a.approval/"RELEASE-SOURCE-SUPPLEMENT-LOCK.json")
         require(digest(a.out/BUNDLE)==app["source_bundle_sha256"],"generated source bundle differs from reviewed approval")
         (a.out/"THIRD_PARTY_NOTICES.txt").write_bytes(notices.read_bytes())
-        result={"schema":"darkline-sdk-build-provenance-v2","app_commit":a.commit,"approval_commit":a.approval_commit,"source_cache_run_id":a.source_run,**report,"source_bundle_sha256":app["source_bundle_sha256"],"notices_sha256":app["notices_sha256"],"inventory_sha256":app["inventory_sha256"],"source_supplement_lock_sha256":app["source_supplement_lock_sha256"],"source_package_complete":True,"public_release_approved":True,"android_emulator_runtime_verified":True,"physical_device_runtime_verified":False,"signed_release_runtime_verified":False,"evidence":{n:jsonfile(a.reports/n) for n in ("sdk-build-provenance.json","sdk-derived-chain.json","source-sdk-emulator-acceptance.json","app-source-sdk-proof.json","prerequisite-runs.json","resolved-runtime-inventory.json","runtime-notices-index.json","apk-library-inventory.json")},"release_runtime_graph":(a.reports/"app-release-runtime-dependencies.txt").read_text()}
+        result={"schema":"darkline-sdk-build-provenance-v2","app_commit":a.commit,"approval_commit":a.approval_commit,"source_cache_run_id":a.source_run,**report,"source_bundle_sha256":app["source_bundle_sha256"],"notices_sha256":app["notices_sha256"],"inventory_sha256":app["inventory_sha256"],"source_supplement_lock_sha256":app["source_supplement_lock_sha256"],"source_package_complete":True,"public_release_approved":True,"android_emulator_runtime_verified":True,"physical_device_runtime_verified":False,"signed_release_runtime_verified":False,"evidence":{n:jsonfile(a.reports/n) for n in ("sdk-build-provenance.json","sdk-derived-chain.json","source-sdk-emulator-acceptance.json","app-source-sdk-proof.json","prerequisite-runs.json","resolved-runtime-inventory.json","runtime-notices-index.json","apk-library-inventory.json","installed-ndk-notices-proof.json")},"release_runtime_graph":(a.reports/"app-release-runtime-dependencies.txt").read_text()}
         (a.out/"sdk-build-provenance.json").write_text(json.dumps(result,indent=2)+"\n")
     else:
         require(a.signed and a.certificate==app["signing_certificate_sha256"],"APK signing certificate not approved")

@@ -32,11 +32,13 @@ def safe(rel,*,directory=False):
     require(not p.is_absolute() and p.parts and p.as_posix()==rel and ".." not in p.parts and not any(x.lower() in SECRET_NAMES for x in p.parts),"unsafe supplement path "+rel)
     if not directory:
         require(p.suffix.lower() not in DENY,"binary/media/key path "+rel)
-        require(p.suffix.lower() in TEXT or p.name in NAMES or re.search(r"(?:^|/)META-INF/services/[A-Za-z_$][A-Za-z0-9_$.]*$",rel) or p.name.upper().startswith(("LICENSE.","LICENCE.","NOTICE.","COPYING.","README.","COPYRIGHT.","AUTHORS.","PATENTS.")),"unreviewed source text extension "+rel)
+        require(p.suffix.lower() in TEXT or rel=="graphics-path-release-inputs/graphics/graphics-path/src/main/cpp/libandroidx.graphics.path.map" or p.name in NAMES or re.search(r"(?:^|/)META-INF/services/[A-Za-z_$][A-Za-z0-9_$.]*$",rel) or p.name.upper().startswith(("LICENSE.","LICENCE.","NOTICE.","COPYING.","README.","COPYRIGHT.","AUTHORS.","PATENTS.")),"unreviewed source text extension "+rel)
     return p
 def text_payload(rel,b):
     safe(rel);require(len(b)<=MAX_TEXT and b"\0" not in b and not b.startswith(b"version https://git-lfs.github.com/spec/"),"binary, oversize or LFS input "+rel)
     b.decode("utf-8")
+    if rel=="graphics-path-release-inputs/graphics/graphics-path/src/main/cpp/libandroidx.graphics.path.map":
+        require(len(b)==85 and sha(b)=="bc338abd36eeb27059572903ad167cf4231a36ca92be4eae3574501aa83f0d8c","unreviewed graphics linker script")
     require(not re.search(br"(?mi)^-----BEGIN (?:[A-Z0-9 ]*?)PRIVATE KEY-----\r?$",b),"private key marker "+rel)
     return b
 def identity(row,maxsize):

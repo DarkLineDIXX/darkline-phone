@@ -40,6 +40,11 @@ class MaterializerTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.go(row,"badmember")
         row["members"][0]["sha256"]=m.sha(b"// source");lock=self.lock(row);lock["artifact_bindings"][self.aid]["binary_sha256"]="c"*64
         with self.assertRaises(ValueError):m.lock_rows(lock,self.sig,self.commit)
+    def test_only_reviewed_graphics_map_path(self):
+        symbol="graphics-path-release-inputs/graphics/graphics-path/src/main/cpp/libandroidx.graphics.path.map"
+        self.assertEqual(m.safe(symbol).as_posix(),symbol)
+        with self.assertRaises(ValueError):m.text_payload(symbol,b"fake map")
+        with self.assertRaises(ValueError):m.safe("other/unreviewed.map")
     def test_urls_fail_closed(self):
         for url in ("http://repo.maven.apache.org/maven2/a-sources.jar","https://example.com/a-sources.jar","https://repo.maven.apache.org/maven2/a/../b-sources.jar","https://repo.maven.apache.org/maven2/a.jar","https://raw.githubusercontent.com/o/r/main/LICENSE","https://user@repo.maven.apache.org/maven2/a-sources.jar"):
             with self.assertRaises(ValueError):m.approved_url(url,"zip" if "maven" in url or "example" in url else "text")

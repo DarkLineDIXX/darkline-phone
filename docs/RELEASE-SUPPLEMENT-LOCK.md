@@ -63,7 +63,7 @@ private keys, unsafe/unknown suffixes, archive expansion path traversal,
 symbolic links, duplicates, encrypted members, redirects, unknown files
 or fallback repositories. A source-only JAR is used only as transport after
 its exact archive contents have already been reviewed. No downloaded JAR
-is retained. For upstream native source (e.g. AndroidX graphics-path) and
+is retained. The exact reviewed AndroidX graphics-path linker version script (85 bytes, SHA256 bc338abd36eeb27059572903ad167cf4231a36ca92be4eae3574501aa83f0d8c) is the only supplement .map exception; all other map paths fail closed. For upstream native source (e.g. AndroidX graphics-path) and
 generated metadata (e.g. libphonenumber), include the exact production code,
 generator/build inputs and license notices instead of an incomplete JVM
 source classifier/opaque data package.
