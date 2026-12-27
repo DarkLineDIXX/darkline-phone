@@ -11,3 +11,9 @@ These are verified results for specific source revisions, not a declaration of r
 | 2026-12-27 | `e128f17a186605d2f3f7335c55fab82ec39ee448`, [CI](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52076488085) | Bounded role-smoke retry and isolated SIP instrumentation fixture compile, full CI | Passed; emulator/SIP integration not yet established by this CI. |
 
 The subsequent isolated SIP loopback harness is development test code. It must report an actual passing instrumentation result, not a skipped test; it does not replace a physical-device/real-carrier test. A valid signed release additionally requires backup recovery and media/credential tests, dependency licensing, packaging, and all other applicable acceptance criteria in SPEC-RU.md / RELEASE-READINESS.md. No public 1.0 APK is published yet.
+
+### Integrated archive, recovery and package checks
+- `e128f17a186605d2f3f7335c55fab82ec39ee448`, [emulator run](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52076615536): API 29 and API 37.2 both passed the ordinary instrumentation, startup and system-role verification. The separate SIP test was blocked before Android test execution by the Asterisk fixture's missing packaged Stasis documentation. It is not a SIP pass.
+- `1ec75b56baf65d102b48bd8348d8b046b74edf3f`, [CI run](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52077107454): 79 JVM tests, zero failures/skips, successful build, Android Lint and APK metadata/assets scan. This is not physical-device or SIP end-to-end acceptance.
+- `bba071157101de04755aa206dddb2345d716202f`: isolated Asterisk fixture repair; new CI is pending.
+- The supplier's exact native corresponding source, build inputs and third-party notices remain a release stop-condition; see LICENSE-RELEASE.md.
