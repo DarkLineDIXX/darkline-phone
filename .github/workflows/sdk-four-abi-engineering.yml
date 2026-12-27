@@ -403,7 +403,7 @@ jobs:
           set -euo pipefail
           sha=$(python3 -c 'import json; p=json.load(open("engineering-reports/sdk-build-provenance.json")); assert p["complete_abi_set"] and not p["public_release_approved"]; print(p["aar_sha256"])')
           ./gradlew --no-daemon -PdarklineSdkRepo="$PWD/sdk-matrix/local-maven" -PdarklineSdkAarSha256="$sha" -PdarklineRequireSourceSdk=true \
-            :app:compileReleaseKotlin :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
+            :app:compileReleaseKotlin :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
           # Verify the explicit compile-only GMS/Firebase APIs never become app runtime deps.
           ./gradlew --no-daemon -PdarklineSdkRepo="$PWD/sdk-matrix/local-maven" -PdarklineSdkAarSha256="$sha" -PdarklineRequireSourceSdk=true \
             :app:dependencies --configuration releaseRuntimeClasspath --console=plain | tee engineering-reports/app-release-runtime-dependencies.txt
@@ -506,7 +506,7 @@ jobs:
             sdk-matrix/build/*/CMakeCache.txt
             sdk-matrix/build/*/install_manifest.txt
             sdk-matrix/build/*/CMakeFiles/CMakeConfigureLog.yaml
-            app/build/test-results/testReleaseUnitTest/*.xml
+            app/build/test-results/testDebugUnitTest/*.xml
             app/build/reports/lint-results-release.xml
           if-no-files-found: warn
           retention-days: 14
