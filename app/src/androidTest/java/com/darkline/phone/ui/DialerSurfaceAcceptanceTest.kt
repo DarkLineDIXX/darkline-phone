@@ -29,6 +29,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.darkline.phone.R
+import com.darkline.phone.media.MediaPreferences
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -72,7 +73,14 @@ class DialerSurfaceAcceptanceTest {
         assertTrue("Fresh report directory required", output.mkdir())
         val evidence = mutableListOf<String>()
         val rawContacts = mutableListOf<Uri>()
+        val themePreferences = MediaPreferences(context)
+        val originalTheme = themePreferences.themeMode
+        val requestedTheme = if (variant == "night") "dark" else "light"
         try {
+            // Use the same real product preference as Settings > Appearance.
+            // No system UI mode change or privileged setting is required.
+            themePreferences.themeMode = requestedTheme
+            assertEquals("Product appearance preference installed", requestedTheme, themePreferences.themeMode)
             // Shell identity is scoped to fixture writes; actual application reads use its own permission.
             withContactWritePermission {
                 rawContacts += addContact(syntheticName, listOf(firstNumber, secondNumber))
@@ -84,9 +92,11 @@ class DialerSurfaceAcceptanceTest {
                 scenario.onActivity { activity ->
                     val cfg = activity.resources.configuration
                     val dark = cfg.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-                    assertEquals("Expected system UI mode", variant == "night", dark)
+                    assertEquals("Product appearance preference still active", requestedTheme, themePreferences.themeMode)
                     if (variant == "compact") assertTrue("Compact viewport was not applied", cfg.screenWidthDp in 300..400)
-                    evidence += "viewport_dp=${cfg.screenWidthDp}x${cfg.screenHeightDp}; system_night=$dark"
+                    // System mode is recorded for transparency, not altered to
+                    // force a product-level theme. PixelCopy verifies palette below.
+                    evidence += "viewport_dp=${cfg.screenWidthDp}x${cfg.screenHeightDp}; system_night=$dark; app_theme=$requestedTheme"
                 }
                 awaitText(R.string.ui_recent)
                 awaitText(R.string.ui_history_empty)
@@ -270,11 +280,16 @@ class DialerSurfaceAcceptanceTest {
             evidence += "no_call_session_or_log=true"
             File(output, "evidence.txt").writeText(evidence.joinToString("\n", postfix = "\n"))
         } finally {
-            withContactWritePermission {
-                // Delete only exact raw-contact IDs created by this test.
-                rawContacts.asReversed().forEach { created ->
-                    context.contentResolver.delete(created, null, null)
+            try {
+                withContactWritePermission {
+                    // Delete only exact raw-contact IDs created by this test.
+                    rawContacts.asReversed().forEach { created ->
+                        context.contentResolver.delete(created, null, null)
+                    }
                 }
+            } finally {
+                themePreferences.themeMode = originalTheme
+                assertEquals("Original product appearance restored", originalTheme, themePreferences.themeMode)
             }
         }
         awaitContactCount(0)
@@ -461,10 +476,17 @@ class DialerSurfaceAcceptanceTest {
             }
         }
         assertTrue("Screenshot has no visible UI contrast", samples.maxOrNull()!! - samples.minOrNull()!! > 25)
+        val averageLuminance = samples.average()
+        if (screen == "keypad") {
+            val requested = if (InstrumentationRegistry.getArguments().getString("darkline_ui_variant") == "night") "dark" else "light"
+            assertEquals("Actual keypad captured under product appearance", requested, MediaPreferences(context).themeMode)
+            assertTrue("Actual rendered keypad luminance $averageLuminance for $requested theme",
+                if (requested == "dark") averageLuminance <= 100.0 else averageLuminance >= 150.0)
+        }
         val width = image.width
         val height = image.height
         File(output, "$screen.png").outputStream().use { assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, it)) }
         image.recycle()
-        return "$screen=${width}x$height; luminance=${samples.average().toInt()}"
+        return "$screen=${width}x$height; luminance=${averageLuminance.toInt()}"
     }
 }

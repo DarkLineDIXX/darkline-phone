@@ -26,38 +26,8 @@ grep -Fxq "instrumentation:$runner (target=$app)" <<<"$runners" || { echo 'Expec
 out=app/build/ui-test
 mkdir -p "$out"
 token=$(date +%s%N)
-# API29 refuses night-mode changes until the current user's Setup Wizard is complete.
-# This is disposable AVD provisioning, never executed on a real handset. Do not
-# attempt to undo the provisioning bit: the service unregisters its one-shot observer.
-api=$("${ADB[@]}" shell getprop ro.build.version.sdk | tr -d '\r\n')
-if [[ "$api" == 29 ]]; then
-  test_user=$("${ADB[@]}" shell am get-current-user | tr -d '\r\n')
-  [[ "$test_user" =~ ^[0-9]+$ ]] || { echo 'Unknown emulator user.' >&2; exit 2; }
-  setup=$("${ADB[@]}" shell settings --user "$test_user" get secure user_setup_complete | tr -d '\r\n')
-  printf 'API29 synthetic setup state before provisioning: %s\n' "$setup"
-  if [[ "$setup" != 1 ]]; then
-    "${ADB[@]}" shell settings --user "$test_user" put secure user_setup_complete 1
-    [[ "$("${ADB[@]}" shell settings --user "$test_user" get secure user_setup_complete | tr -d '\r\n')" == 1 ]] || { echo 'AVD setup state not accepted.' >&2; exit 1; }
-  fi
-fi
-set_night_verified() {
-  local requested=$1 attempt observed
-  for attempt in 1 2 3 4 5; do
-    "${ADB[@]}" shell cmd uimode night "$requested"
-    observed=$("${ADB[@]}" shell cmd uimode night | tr -d '\r' | sed -n 's/^Night mode: //p' | head -1)
-    if [[ "$observed" == "$requested" ]]; then
-      printf 'Verified system night mode: %s\n' "$observed"
-      return 0
-    fi
-    sleep 1
-  done
-  "${ADB[@]}" shell dumpsys uimode >&2 || true
-  "${ADB[@]}" logcat -d -s UiModeManager >&2 || true
-  printf 'System rejected night mode %s (last observed %s).\n' "$requested" "$observed" >&2
-  return 1
-}
-orig_mode=$("${ADB[@]}" shell cmd uimode night | tr -d '\r' | sed -n 's/^Night mode: //p' | head -1)
-case "$orig_mode" in auto|yes|no) ;; *) echo 'Could not safely preserve emulator night mode.' >&2; exit 2;; esac
+# App appearance is configured and restored inside the synthetic test via the
+# ordinary product preference. Do not alter system night mode or secure setup.
 orig_size=$("${ADB[@]}" shell wm size | tr -d '\r' | sed -n 's/^Override size: //p' | head -1)
 orig_density=$("${ADB[@]}" shell wm density | tr -d '\r' | sed -n 's/^Override density: //p' | head -1)
 restore() {
@@ -65,7 +35,6 @@ restore() {
   trap - EXIT
   set +e
   restore_fail=0
-  set_night_verified "$orig_mode" >/dev/null || restore_fail=1
   "${ADB[@]}" shell wm size "${orig_size:-reset}" >/dev/null || restore_fail=1
   "${ADB[@]}" shell wm density "${orig_density:-reset}" >/dev/null || restore_fail=1
   if [[ "$restore_fail" == 1 && "$status" == 0 ]]; then status=1; fi
@@ -78,10 +47,9 @@ trap restore EXIT
 "${ADB[@]}" shell pm grant "$app" android.permission.READ_CONTACTS
 
 run_variant() {
-  local name="$1" mode="$2"
+  local name="$1"
   local report="$out/$name" remote="cache/darkline-ui-$1-$token"
   mkdir -p "$report"
-  set_night_verified "$mode"
   if [[ "$name" == compact ]]; then
     "${ADB[@]}" shell wm size 720x1280
     "${ADB[@]}" shell wm density 320
@@ -99,7 +67,7 @@ run_variant() {
   # Delete only the generated token-scoped cache folder, never persisted user data.
   "${ADB[@]}" shell run-as "$app" rm -r "$remote"
 }
-run_variant day no
-run_variant night yes
-run_variant compact no
+run_variant day
+run_variant night
+run_variant compact
 python3 scripts/ui-test/verify.py "$out" compare

@@ -23,6 +23,8 @@ if variant == "compare":
         values[mode] = int(match.group(1))
     if values["day"] - values["night"] < 40:
         raise SystemExit(f"Day/night rendered palettes did not differ enough: {values}")
+    if values["day"] < 150 or values["compact"] < 150 or values["night"] > 100:
+        raise SystemExit(f"Rendered keypad does not match explicit light/dark appearance: {values}")
     print(f"Verified actual day/night palette contrast and compact viewport: {values}")
     sys.exit(0)
 
@@ -50,9 +52,9 @@ if variant == "day":
     checks += ["t9_name_to_dial_target=true"]
 if not all(re.search(rf"^{re.escape(c)}$", evidence, re.M) for c in checks):
     raise SystemExit(f"Missing asserted UI state: {variant}")
-viewport = re.search(r"^viewport_dp=(\d+)x(\d+); system_night=(true|false)$", evidence, re.M)
-if not viewport or viewport.group(3) != ("true" if variant == "night" else "false"):
-    raise SystemExit(f"Incorrect viewport/night state: {variant}")
+viewport = re.search(r"^viewport_dp=(\d+)x(\d+); system_night=(true|false); app_theme=(light|dark)$", evidence, re.M)
+if not viewport or viewport.group(4) != ("dark" if variant == "night" else "light"):
+    raise SystemExit(f"Incorrect viewport/product appearance state: {variant}")
 if variant == "compact" and not 300 <= int(viewport.group(1)) <= 400:
     raise SystemExit("Compact viewport was not applied")
 
@@ -65,4 +67,8 @@ for screen in screens:
     match = re.search(rf"^{screen}=(\d+)x(\d+); luminance=(\d+)$", evidence, re.M)
     if not match or tuple(map(int, match.groups()[:2])) != (width, height) or min(width, height) < 100:
         raise SystemExit(f"Screenshot dimensions mismatch: {variant}/{screen}")
+    if screen == "keypad":
+        luminance = int(match.group(3))
+        if (variant == "night" and luminance > 100) or (variant != "night" and luminance < 150):
+            raise SystemExit(f"Actual keypad palette inconsistent with product theme: {variant}, luminance={luminance}")
     print(f"Verified {variant}/{screen}: {width}x{height}")
