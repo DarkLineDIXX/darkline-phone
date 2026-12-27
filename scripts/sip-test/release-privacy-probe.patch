@@ -68,7 +68,7 @@
                  command(SipActions.MUTE, token = incomingToken)
                  waitFor("incoming mute control") { state.muted }
                  command(SipActions.MUTE, token = incomingToken)
-@@ -140,6 +167,99 @@
+@@ -140,6 +167,126 @@
                  prefs.answeringEnabled = savedAnswer
                  vault.forget()
                  archive.listEntries().filter { it.id !in originalIds }.forEach { archive.delete(it.id) }
@@ -90,7 +90,34 @@
 +        val forbidden = listOf(syntheticPeer, alias, endpoint, "dlp-fixture", "darkline-synthetic-fixture-only",
 +            "DTMF", "Your SIP account", "Ваш SIP-аккаунт", "Registrar", "Регистратор")
 +            .filter { it.length >= 4 }.distinct()
-+        fun assertSurface(label: String) {
++        fun assertSurface(label: String, expectedLocked: Boolean) {
++            // Android posts notifications asynchronously; recent releases may
++            // defer a foreground-service notification. Wait only for the real
++            // app notification, never manufacture one or accept an absent one.
++            val manager = requireNotNull(context.getSystemService(NotificationManager::class.java))
++            val granted = Build.VERSION.SDK_INT < 33 ||
++                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
++            assertTrue("$label: notification permission must be granted", granted)
++            assertTrue("$label: app notifications must be enabled", manager.areNotificationsEnabled())
++            val channel = requireNotNull(manager.getNotificationChannel("sip_registered")) {
++                "$label: real ongoing SIP notification channel missing"
++            }
++            assertTrue("$label: ongoing SIP channel must not be blocked",
++                channel.importance != NotificationManager.IMPORTANCE_NONE)
++            val notificationStart = SystemClock.elapsedRealtime()
++            var notificationCount = 0
++            while (SystemClock.elapsedRealtime() - notificationStart < 20_000) {
++                assertEquals("$label: active SIP token changed while observing notification", token, state.callToken)
++                assertEquals("$label: SIP stream no longer active while observing notification", "StreamsRunning", state.phase)
++                assertEquals("$label: lock state changed while observing notification", expectedLocked, keyguard.isDeviceLocked)
++                notificationCount = manager.activeNotifications.count { it.id == 804 }
++                assertTrue("$label: duplicate ongoing SIP notification", notificationCount <= 1)
++                if (notificationCount == 1) break
++                SystemClock.sleep(100)
++            }
++            val notificationWaitMs = SystemClock.elapsedRealtime() - notificationStart
++            android.util.Log.i("DarkLineSipProbe", "surface=${if (expectedLocked) "locked" else "unlocked"} notification_wait_ms=$notificationWaitMs count=$notificationCount permission=$granted enabled=${manager.areNotificationsEnabled()} importance=${channel.importance}")
++            assertEquals("$label: ongoing SIP notification required within 20000 ms; waited=$notificationWaitMs, permission=$granted, enabled=${manager.areNotificationsEnabled()}, importance=${channel.importance}", 1, notificationCount)
 +            var observed: List<String>? = null
 +            var editable = false
 +            waitFor(label, 12_000) {
@@ -118,8 +145,8 @@
 +                values.any { value -> forbidden.any { value.contains(it, ignoreCase = true) } })
 +            assertEquals("Dedicated surface lost active SIP call", token, state.callToken)
 +            assertEquals("Real call no longer active", "StreamsRunning", state.phase)
-+            val active = requireNotNull(context.getSystemService(NotificationManager::class.java))
-+                .activeNotifications.filter { it.id == 804 }
++            assertEquals("$label: lock state changed before redaction proof", expectedLocked, keyguard.isDeviceLocked)
++            val active = manager.activeNotifications.filter { it.id == 804 }
 +            assertEquals("Ongoing SIP notification required", 1, active.size)
 +            val notification = active.single().notification
 +            assertEquals(Notification.VISIBILITY_PRIVATE, notification.visibility)
@@ -146,14 +173,14 @@
 +                        it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
 +                }
 +                waitFor("unlocked live SIP window", 5000) { !keyguard.isDeviceLocked }
-+                assertSurface("Unlocked live SIP redaction")
++                assertSurface("Unlocked live SIP redaction", expectedLocked = false)
 +                shell("input keyevent KEYCODE_SLEEP")
 +                waitFor("display actually sleeps", 5000) { !power.isInteractive }
 +                shell("input keyevent KEYCODE_WAKEUP")
 +                waitFor("actual secure keyguard active", 10_000) {
 +                    power.isInteractive && keyguard.isDeviceSecure && keyguard.isDeviceLocked
 +                }
-+                assertSurface("Locked live SIP redaction")
++                assertSurface("Locked live SIP redaction", expectedLocked = true)
 +                assertTrue("Still secure and locked during verification", keyguard.isDeviceLocked)
 +            }
 +        } finally {

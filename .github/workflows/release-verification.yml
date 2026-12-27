@@ -216,6 +216,13 @@ jobs:
           [[ "$(git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/main | cut -f1)" == "$APPROVAL_SHA" ]]
           test -s release-approval/docs/LICENSE-RELEASE.md
           python3 -B release-approval/scripts/release-source-gate-v2.py --verification-only --mode check --approval release-approval/docs --commit "$SOURCE_SHA" --source-run "$SOURCE_RUN_ID"
+          python3 -B - <<'PY'
+          import hashlib,json,pathlib,re
+          req=json.loads(pathlib.Path("release-approval/docs/RELEASE-VERIFICATION-REQUEST.json").read_text())
+          patch=pathlib.Path("release-approval/scripts/sip-test/release-privacy-probe.patch")
+          digest=req["privacy_overlay_patch_sha256"]
+          assert re.fullmatch("[0-9a-f]{64}",digest) and hashlib.sha256(patch.read_bytes()).hexdigest()==digest,"Reviewed test-only patch differs"
+          PY
           python3 -B release-approval/scripts/materialize-release-supplement.py --check-lock \
             --lock release-approval/docs/RELEASE-SOURCE-SUPPLEMENT-LOCK.json --signature release-approval/docs/RELEASE-RUNTIME-SIGNATURE.json --commit "$SOURCE_SHA"
           # workflow_run head_sha is the control ref, not the triggering checkout.
@@ -263,6 +270,13 @@ jobs:
           done
           [[ "$(git -C release-approval rev-parse HEAD)" == "$APPROVAL_SHA" ]]
           python3 -B release-approval/scripts/release-source-gate-v2.py --verification-only --mode check --approval release-approval/docs --commit "$SOURCE_SHA" --source-run "$SOURCE_RUN_ID"
+          python3 -B - <<'PY'
+          import hashlib,json,pathlib,re
+          req=json.loads(pathlib.Path("release-approval/docs/RELEASE-VERIFICATION-REQUEST.json").read_text())
+          patch=pathlib.Path("release-approval/scripts/sip-test/release-privacy-probe.patch")
+          digest=req["privacy_overlay_patch_sha256"]
+          assert re.fullmatch("[0-9a-f]{64}",digest) and hashlib.sha256(patch.read_bytes()).hexdigest()==digest,"Reviewed test-only patch differs"
+          PY
           python3 -B release-approval/scripts/materialize-release-supplement.py --check-lock \
             --lock release-approval/docs/RELEASE-SOURCE-SUPPLEMENT-LOCK.json --signature release-approval/docs/RELEASE-RUNTIME-SIGNATURE.json --commit "$SOURCE_SHA"
           mkdir -p engineering-reports
@@ -625,6 +639,15 @@ jobs:
         run: |
           set -euo pipefail
           unsigned=app/build/outputs/apk/release/app-release-unsigned.apk
+          python3 -B - <<'PY'
+          import hashlib,json,pathlib
+          req=json.loads(pathlib.Path("release-approval/docs/RELEASE-VERIFICATION-REQUEST.json").read_text())
+          expected=req["privacy_overlay_patch_sha256"]
+          assert hashlib.sha256(pathlib.Path("release-approval/scripts/sip-test/release-privacy-probe.patch").read_bytes()).hexdigest()==expected
+          for api in ("29","37.2"):
+              p=json.loads((pathlib.Path("engineering-reports/release-sip-probe")/api/"release-sip-privacy-proof.json").read_text())
+              assert p["privacy_overlay_patch_sha256"]==expected and p["exit_status"]==0 and p["actual_stale_dtmf_record_and_active_keyguard_test_passed"] is True
+          PY
           # Exact independently approved external source-only supplement; no repository/URL fallback.
           python3 -B release-approval/scripts/materialize-release-supplement.py \
             --lock release-approval/docs/RELEASE-SOURCE-SUPPLEMENT-LOCK.json --signature release-approval/docs/RELEASE-RUNTIME-SIGNATURE.json \

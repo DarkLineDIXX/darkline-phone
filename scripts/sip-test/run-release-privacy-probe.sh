@@ -10,7 +10,8 @@ sha_source="${SOURCE_SHA:-}"
 [[ "${GITHUB_ACTIONS:-}" == true || "${DARKLINE_DISPOSABLE_EMULATOR:-}" == 1 ]] || { echo 'Refusing non-disposable runner.' >&2; exit 2; }
 root="$PWD"; patch="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/release-privacy-probe.patch"
 test -s "$patch"
-echo "c439b1af819dc5862204fe461e805a68de17065386fa579eaf61ab9f3b77a1aa  $patch" | sha256sum -c -
+overlay_patch_sha="fded8bbb77f67da51699cdbee5eee613528a5b588e9f2658947b553955b5af6c"
+echo "$overlay_patch_sha  $patch" | sha256sum -c -
 mapfile -t devices < <(adb devices | awk '$2=="device"{print $1}')
 [[ "${#devices[@]}" == 1 && "${devices[0]}" =~ ^emulator-[0-9]+$ ]] || { echo 'Exactly one disposable emulator required.' >&2; exit 2; }
 serial="${devices[0]}"; [[ -z "${ANDROID_SERIAL:-}" || "$ANDROID_SERIAL" == "$serial" ]] || exit 2
@@ -78,10 +79,12 @@ cleanup(){
   cp -- "$temp/test.apk" "$test_apk" || rc=1
   [[ "$(digest "$test_apk")" == "$test_before" && "$(digest "$apk")" == "$debug_before" && "$(digest "$release")" == "$release_before" ]] || rc=1
   rm -rf -- "$temp"
-  python3 -B - "$out" "$rc" "$api" "$sha_source" "$sdk_sha" "$debug_before" "$release_before" "$test_before" "$overlay_test_sha" "$probe_pass" <<'PY' || rc=1
+  python3 -B - "$out" "$rc" "$api" "$sha_source" "$sdk_sha" "$debug_before" "$release_before" "$test_before" "$overlay_test_sha" "$probe_pass" "$overlay_patch_sha" <<'PY' || rc=1
 import json,pathlib,sys
 out=pathlib.Path(sys.argv[1]);rc=int(sys.argv[2]);api,source,sdk,debug,release,test,overlay=sys.argv[3:10];passed=rc==0 and sys.argv[10]=="1"
-r={"scope":"same-source debug-only synthetic SIP privacy probe; not signed APK or physical hardware","source_commit":source,"api":api,"aar_sha256":sdk,"debug_apk_sha256_before":debug,"unsigned_release_apk_sha256_before":release,"original_test_apk_sha256":test,"overlay_test_apk_sha256":overlay,"exit_status":rc,"actual_stale_dtmf_record_and_active_keyguard_test_passed":passed,"production_and_debug_apk_bytes_unchanged":passed,"test_overlay_restored":passed,"physical_device_runtime_verified":False,"signed_release_runtime_verified":False,"source_package_complete":False,"public_release_approved":False}
+r={"privacy_overlay_patch_sha256":sys.argv[11],"scope":"same-source debug-only synthetic SIP privacy probe; not signed APK or physical hardware","source_commit":source,"api":api,"aar_sha256":sdk,"debug_apk_sha256_before":debug,"unsigned_release_apk_sha256_before":release,"original_test_apk_sha256":test,"overlay_test_apk_sha256":overlay,"exit_status":rc,"actual_stale_dtmf_record_and_active_keyguard_test_passed":passed,"production_and_debug_apk_bytes_unchanged":passed,"test_overlay_restored":passed,"physical_device_runtime_verified":False,"signed_release_runtime_verified":False,"source_package_complete":False,"public_release_approved":False}
+timing=out/"notification-timing.json"
+if timing.is_file():r["notification_timing_diagnostics"]=json.loads(timing.read_text())
 (out/"release-sip-privacy-proof.json").write_text(json.dumps(r,indent=2)+"\n")
 PY
   exit "$rc"
@@ -121,5 +124,24 @@ for f in pathlib.Path("app/build/outputs/androidTest-results").rglob("*.xml"):
             found.append(f)
 assert len(found)==1,"Exactly one actual passing new test required"
 shutil.copyfile(found[0],out/"privacy-probe-result.xml")
+# Supplemental synthetic timing only. The exact passing XML above remains
+# mandatory; never imply an observation if the tagged logcat is unavailable.
+import re,json
+metrics=[]
+name="logcat-com.darkline.phone.sip.SipLoopbackTest-digestRegistrationOutgoingAndIncomingCallsWithRemoteToneAndPrivacyGuards.txt"
+for f in pathlib.Path("app/build/outputs/androidTest-results").rglob(name):
+    if not f.is_file() or f.is_symlink() or f.stat().st_mtime<start or f.stat().st_size>2*1024*1024:continue
+    previous=""
+    for line in f.read_text(errors="replace").splitlines():
+        if "DarkLineSipProbe" in line or "DarkLineSipProbe" in previous:
+            m=re.search(r"surface=(unlocked|locked) notification_wait_ms=(\d{1,6}) count=(\d{1,2}) permission=(true|false) enabled=(true|false) importance=(-?\d{1,3})\s*$",line)
+            if m:
+                surface,wait,count,permission,enabled,importance=m.groups()
+                metrics.append({"surface":surface,"wait_ms":int(wait),"count":int(count),"permission_granted":permission=="true","notifications_enabled":enabled=="true","channel_importance":int(importance)})
+        previous=line
+available=len(metrics)==2 and {m["surface"] for m in metrics}=={"locked","unlocked"}
+diagnostic={"schema":"darkline-sip-notification-timing-v1","available":available,"observations":metrics if available else []}
+(out/"notification-timing.json").write_text(json.dumps(diagnostic,indent=2)+"\n")
+print("Synthetic SIP notification timing: "+json.dumps(diagnostic,separators=(",",":")))
 PY
 probe_pass=1

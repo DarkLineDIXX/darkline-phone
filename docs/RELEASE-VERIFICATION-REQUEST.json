@@ -50,7 +50,8 @@
   "preflight_reviewed": true,
   "source_inventory_reviewed": true,
   "source_notice_bytes_reviewed": true,
-  "verification_attempt": 4,
+  "verification_attempt": 5,
   "verification_scope": "Non-publishing verification only. Factual reviewed source/notice digests, exact baseline/engineering/clean evidence and certificate identity authorize only disposable signed build and actual mandatory emulator acceptance. No source package completeness, final security acceptance, same-run binding or public publication approval asserted before actual tests. No private key, APK, AAR or source-bundle upload; no release or tag creation. Only exact text proof retained; no verified binary retained.",
-  "verification_retry_reason": "Both attempts of run 52179441312 correctly rejected 12,173/12,134-byte transfers of the pinned 110 MB Doxygen archive. Publisher official versioned GitHub Release_1_18_0 asset independently reports the same existing SHA256. Retry only that exact official transport with fresh files and strict unchanged digest; no build input or verification gate changed."
+  "verification_retry_reason": "Run 52182983422 actual API37.2 overlay failed at unlocked active-call notification assertion (fresh XML SHA6fa9d87cac337729bb2d1c81b7cfb01a6ae5e8fed6b60cd6e2d721945b661598). Android notification posting is asynchronous; test now waits at most 20 seconds for the actual ID804 while requiring the same active token/stream and lock state, explicit permission/channel availability, no duplicates, and the original exact privacy assertions. Absence remains a hard failure. No production source or release approval changed.",
+  "privacy_overlay_patch_sha256": "fded8bbb77f67da51699cdbee5eee613528a5b588e9f2658947b553955b5af6c"
 }
