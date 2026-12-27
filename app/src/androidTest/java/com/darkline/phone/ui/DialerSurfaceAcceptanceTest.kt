@@ -89,9 +89,14 @@ class DialerSurfaceAcceptanceTest {
                 val tabs = listOf(R.string.ui_recent, R.string.ui_contacts, R.string.ui_autoanswer, R.string.ui_keypad)
                     .associateWith { title ->
                         awaitNode("fully labelled navigation item: ${context.getString(title)}") {
-                            it.isClickable && it.isEnabled &&
+                            // Compose accessibility intentionally does not expose click on
+                            // the already-selected tab. Require the selected state and
+                            // exact accessible name; other tabs must be actionable.
+                            it.isEnabled &&
                                 it.contentDescription?.toString() == context.getString(title) &&
-                                it.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_CLICK }
+                                if (title == R.string.ui_recent) it.isSelected
+                                else !it.isSelected && it.isClickable &&
+                                    it.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_CLICK }
                         }
                     }
                 val tabBounds = tabs.values.map { node -> Rect().apply { node.getBoundsInScreen(this) } }
@@ -114,6 +119,13 @@ class DialerSurfaceAcceptanceTest {
                 clickText(R.string.ui_keypad)
                 awaitText(R.string.ui_number_hint)
                 evidence += "recents_to_keypad=true"
+                val recentsTab = awaitNode("Recents becomes actionable after switching away") {
+                    it.isEnabled && !it.isSelected && it.isClickable &&
+                        it.contentDescription?.toString() == context.getString(R.string.ui_recent) &&
+                        it.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_CLICK }
+                }
+                assertTrue("Return to Recents via labelled navigation", recentsTab.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                awaitText(R.string.ui_history_empty)
             }
 
             val dial = Intent(Intent.ACTION_DIAL, Uri.parse("tel:2025550100"), context, MainActivity::class.java)
