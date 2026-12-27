@@ -1,0 +1,305 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.darkline.phone.ui
+
+import android.Manifest
+import android.app.role.RoleManager
+import android.content.ContentProviderOperation
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.CallLog
+import android.provider.ContactsContract
+import android.telecom.TelecomManager
+import android.view.PixelCopy
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.darkline.phone.R
+import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/**
+ * Real accessibility actions against the production Activity and ContactsProvider.
+ * Requires a disposable emulator pre-granted the dialer role. Never places a call.
+ * Explicitly excluded from normal instrumentation unless the host script opts in.
+ */
+@RunWith(AndroidJUnit4::class)
+class DialerSurfaceAcceptanceTest {
+    private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+    private val context get() = instrumentation.targetContext
+    private val automation get() = instrumentation.uiAutomation
+    private val pkg get() = context.packageName
+    private val syntheticName = "DarkLine Synthetic Contact"
+    private val otherName = "DarkLine Unrelated Fixture"
+    // NANP fictional reserved subscriber numbers; no dial action is performed.
+    private val firstNumber = "+12025550100"
+    private val secondNumber = "+12025550101"
+    private val otherNumber = "+12025550140"
+
+    @Test fun syntheticDialerSurfaces() {
+        val variant = InstrumentationRegistry.getArguments().getString("darkline_ui_variant").orEmpty()
+        assumeTrue(variant in setOf("day", "night", "compact"))
+        assertTrue("Only a disposable emulator may run this test", Build.HARDWARE in setOf("ranchu", "goldfish"))
+        assertTrue("Dialer role must already be granted", context.getSystemService(RoleManager::class.java)!!.isRoleHeld(RoleManager.ROLE_DIALER))
+        assertEquals(PackageManager.PERMISSION_GRANTED, context.checkSelfPermission(Manifest.permission.READ_CONTACTS))
+        assertEquals(PackageManager.PERMISSION_GRANTED, context.checkSelfPermission(Manifest.permission.READ_CALL_LOG))
+        // Do not inspect or capture another person's records. Refuse nonempty providers.
+        assertEquals("Contact provider must be empty before fixtures", 0, rowCount(ContactsContract.Contacts.CONTENT_URI, ContactsContract.Contacts._ID))
+        assertEquals("Call history must be empty before fixtures", 0, rowCount(CallLog.Calls.CONTENT_URI, CallLog.Calls._ID))
+        assertFalse("No active telephone session", context.getSystemService(TelecomManager::class.java)!!.isInCall)
+        val token = InstrumentationRegistry.getArguments().getString("darkline_ui_token").orEmpty()
+        assertTrue("Unique synthetic run token required", token.matches(Regex("[0-9]{10,24}")))
+        val output = File(context.cacheDir, "darkline-ui-$variant-$token")
+        assertTrue("Fresh report directory required", output.mkdir())
+        val evidence = mutableListOf<String>()
+        val rawContacts = mutableListOf<Uri>()
+        try {
+            // Shell identity is scoped to fixture writes; actual application reads use its own permission.
+            withContactWritePermission {
+                rawContacts += addContact(syntheticName, listOf(firstNumber, secondNumber))
+                rawContacts += addContact(otherName, listOf(otherNumber))
+            }
+            awaitContactCount(2)
+
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                scenario.onActivity { activity ->
+                    val cfg = activity.resources.configuration
+                    val dark = cfg.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+                    assertEquals("Expected system UI mode", variant == "night", dark)
+                    if (variant == "compact") assertTrue("Compact viewport was not applied", cfg.screenWidthDp in 300..400)
+                    evidence += "viewport_dp=${cfg.screenWidthDp}x${cfg.screenHeightDp}; system_night=$dark"
+                }
+                awaitText(R.string.ui_recent)
+                awaitText(R.string.ui_history_empty)
+                evidence += capture(scenario, output, "recents")
+                // Footer navigation is a genuine clickable accessible node, not a screenshot assertion.
+                clickText(R.string.ui_keypad)
+                awaitText(R.string.ui_number_hint)
+                evidence += "recents_to_keypad=true"
+            }
+
+            val dial = Intent(Intent.ACTION_DIAL, Uri.parse("tel:2025550100"), context, MainActivity::class.java)
+            ActivityScenario.launch<MainActivity>(dial).use { scenario ->
+                awaitExact("2025550100")
+                val suggested = awaitNode("accessible synthetic suggestion") { node ->
+                    node.isClickable && node.actionList.any {
+                        it.id == AccessibilityNodeInfo.ACTION_CLICK && it.label?.toString() == context.getString(R.string.ui_suggestion_insert)
+                    } && nodeContains(node, syntheticName) && compactDigits(nodeText(node)).contains("12025550100")
+                }
+                evidence += capture(scenario, output, "keypad")
+                assertTrue("Suggestion click must succeed", suggested.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                awaitExact(firstNumber)
+                evidence += "action_dial_and_suggestion_fill=true"
+
+                // Actual on-screen erase and clear actions, explicitly not telephone actions.
+                val erase = awaitNode("accessible erase") {
+                    it.isClickable && it.contentDescription?.toString() == context.getString(R.string.ui_delete_digit)
+                }
+                assertTrue(erase.actionList.any { it.id == AccessibilityNodeInfo.ACTION_LONG_CLICK &&
+                    it.label?.toString() == context.getString(R.string.ui_clear_number) })
+                assertTrue(erase.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                awaitExact(firstNumber.dropLast(1))
+                val clear = awaitNode("accessible clear") {
+                    it.isClickable && it.contentDescription?.toString() == context.getString(R.string.ui_delete_digit)
+                }
+                assertTrue(clear.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK))
+                awaitText(R.string.ui_number_hint)
+                evidence += "erase_and_clear=true"
+
+                if (variant != "compact") {
+                    val one = awaitNode("digit one") { it.isClickable && nodeText(it).trim() == "1" }
+                    assertTrue(one.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                    awaitExact("1")
+                    evidence += "keypad_digit=true"
+                } else {
+                    // A shorter screen must still expose the keypad's lower actions through scrolling.
+                    val scroll = awaitNode("compact keypad scroll action") { it.isScrollable &&
+                        it.actionList.any { a -> a.id == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD } }
+                    assertTrue(scroll.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD))
+                    evidence += "compact_scroll=true"
+                }
+
+                clickText(R.string.ui_contacts)
+                val firstContact = awaitNode("visible synthetic contact") { nodeContains(it, syntheticName) && it.isClickable }
+                assertTrue(firstContact.isVisibleToUser)
+                evidence += capture(scenario, output, "contacts")
+                val search = awaitNode("accessible contact search") {
+                    it.isClickable && it.contentDescription?.toString() == context.getString(R.string.ui_search)
+                }
+                assertTrue(search.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                val editable = awaitNode("contact search editor") { it.isEditable }
+                val replacement = Bundle().apply {
+                    putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Synthetic")
+                }
+                assertTrue(editable.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, replacement))
+                awaitNode("filtered synthetic result") { it.isClickable && nodeContains(it, syntheticName) }
+                awaitAbsent("unrelated contact after filter") { nodeContains(it, otherName) }
+                evidence += capture(scenario, output, "search")
+                evidence += "contacts_search_accessibility=true"
+                assertFalse("UI must never start a telephone session", context.getSystemService(TelecomManager::class.java)!!.isInCall)
+            }
+            if (variant == "day") {
+                // Numeric T9 prefix for "Fixture"; never a real telephone destination.
+                val t9 = Intent(Intent.ACTION_DIAL, Uri.parse("tel:3498"), context, MainActivity::class.java)
+                ActivityScenario.launch<MainActivity>(t9).use { scenario ->
+                    awaitExact("3498")
+                    val result = awaitNode("T9 resolves name and its actual number") { node ->
+                        node.isClickable && node.actionList.any {
+                            it.id == AccessibilityNodeInfo.ACTION_CLICK && it.label?.toString() == context.getString(R.string.ui_suggestion_insert)
+                        } && nodeContains(node, otherName) && compactDigits(nodeText(node)).contains("12025550140")
+                    }
+                    assertTrue(result.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                    awaitExact(otherNumber)
+                    evidence += capture(scenario, output, "t9")
+                    evidence += "t9_name_to_dial_target=true"
+                }
+            }
+            assertEquals("No call log entries created", 0, rowCount(CallLog.Calls.CONTENT_URI, CallLog.Calls._ID))
+            evidence += "no_call_session_or_log=true"
+            File(output, "evidence.txt").writeText(evidence.joinToString("\n", postfix = "\n"))
+        } finally {
+            withContactWritePermission {
+                // Delete only exact raw-contact IDs created by this test.
+                rawContacts.asReversed().forEach { created ->
+                    context.contentResolver.delete(created, null, null)
+                }
+            }
+        }
+        awaitContactCount(0)
+    }
+
+    private fun rowCount(uri: Uri, id: String): Int =
+        context.contentResolver.query(uri, arrayOf(id), null, null, null)?.use { it.count }
+            ?: throw AssertionError("Provider did not return a cursor")
+
+    private fun awaitContactCount(expected: Int) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        do {
+            if (rowCount(ContactsContract.Contacts.CONTENT_URI, ContactsContract.Contacts._ID) == expected) return
+            Thread.sleep(100)
+        } while (System.nanoTime() < deadline)
+        assertEquals("Synthetic contact count", expected, rowCount(ContactsContract.Contacts.CONTENT_URI, ContactsContract.Contacts._ID))
+    }
+
+    private fun withContactWritePermission(block: () -> Unit) {
+        automation.adoptShellPermissionIdentity(Manifest.permission.WRITE_CONTACTS)
+        try { block() } finally { automation.dropShellPermissionIdentity() }
+    }
+
+    private fun addContact(name: String, numbers: List<String>): Uri {
+        val ops = arrayListOf(
+            ContentProviderOperation.newInsert(ContactsContract.RawContacts.CONTENT_URI)
+                .withValue(ContactsContract.RawContacts.ACCOUNT_NAME, null)
+                .withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, null).build(),
+            ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+                .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+                .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE)
+                .withValue(ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, name).build(),
+        )
+        for (number in numbers) ops += ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+            .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+            .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE)
+            .withValue(ContactsContract.CommonDataKinds.Phone.NUMBER, number)
+            .withValue(ContactsContract.CommonDataKinds.Phone.TYPE, ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE).build()
+        return context.contentResolver.applyBatch(ContactsContract.AUTHORITY, ops).first().uri
+            ?: throw AssertionError("Fixture insertion returned no raw-contact ID")
+    }
+
+    private fun visibleNodes(): List<AccessibilityNodeInfo> {
+        val root = automation.rootInActiveWindow ?: return emptyList()
+        val nodes = arrayListOf<AccessibilityNodeInfo>()
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.addLast(root)
+        while (queue.isNotEmpty()) {
+            val n = queue.removeFirst()
+            if (n.packageName?.toString() == pkg && n.isVisibleToUser) nodes += n
+            repeat(n.childCount) { i -> n.getChild(i)?.let(queue::addLast) }
+        }
+        return nodes
+    }
+
+    private fun nodeText(node: AccessibilityNodeInfo): String = buildString {
+        node.text?.let { append(it); append(' ') }
+        node.contentDescription?.let { append(it); append(' ') }
+        repeat(node.childCount) { i -> node.getChild(i)?.let { append(nodeText(it)) } }
+    }
+
+    private fun nodeContains(node: AccessibilityNodeInfo, value: String): Boolean =
+        nodeText(node).contains(value)
+
+    private fun awaitNode(description: String, predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(18)
+        do {
+            visibleNodes().firstOrNull(predicate)?.let { return it }
+            Thread.sleep(200)
+        } while (System.nanoTime() < deadline)
+        throw AssertionError("Missing production accessibility node: $description")
+    }
+
+    private fun awaitAbsent(description: String, predicate: (AccessibilityNodeInfo) -> Boolean) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(18)
+        do {
+            if (visibleNodes().none(predicate)) return
+            Thread.sleep(200)
+        } while (System.nanoTime() < deadline)
+        throw AssertionError("Unexpected production accessibility node: $description")
+    }
+
+    private fun awaitExact(text: String) = awaitNode("expected visible string") { node ->
+        node.text?.toString() == text || node.contentDescription?.toString() == text
+    }
+
+    private fun awaitText(id: Int) = awaitExact(context.getString(id))
+
+    private fun clickText(id: Int) {
+        val label = context.getString(id)
+        // Capture only footer/navigation nodes, never a call control by coordinate.
+        val target = awaitNode("accessible navigation item: $label") {
+            it.isClickable && (it.text?.toString() == label || it.contentDescription?.toString() == label ||
+                nodeText(it).trim() == label)
+        }
+        assertTrue(target.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+    }
+
+    private fun capture(scenario: ActivityScenario<MainActivity>, output: File, screen: String): String {
+        instrumentation.waitForIdleSync()
+        val ready = CountDownLatch(1)
+        var status = PixelCopy.ERROR_UNKNOWN
+        lateinit var image: Bitmap
+        scenario.onActivity { activity ->
+            val decor = activity.window.decorView
+            assertTrue(decor.width > 0 && decor.height > 0)
+            image = Bitmap.createBitmap(decor.width, decor.height, Bitmap.Config.ARGB_8888)
+            // Copy this activity's own window, never the full device screen or notification shade.
+            PixelCopy.request(activity.window, image, { result -> status = result; ready.countDown() }, Handler(Looper.getMainLooper()))
+        }
+        assertTrue("PixelCopy timed out", ready.await(10, TimeUnit.SECONDS))
+        assertEquals("PixelCopy failed", PixelCopy.SUCCESS, status)
+        val samples = ArrayList<Double>()
+        for (y in 0 until image.height step (image.height / 20).coerceAtLeast(1)) {
+            for (x in 0 until image.width step (image.width / 20).coerceAtLeast(1)) {
+                val p = image.getPixel(x, y)
+                samples += 0.2126 * Color.red(p) + 0.7152 * Color.green(p) + 0.0722 * Color.blue(p)
+            }
+        }
+        assertTrue("Screenshot has no visible UI contrast", samples.maxOrNull()!! - samples.minOrNull()!! > 25)
+        val width = image.width
+        val height = image.height
+        File(output, "$screen.png").outputStream().use { assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        image.recycle()
+        return "$screen=${width}x$height; luminance=${samples.average().toInt()}"
+    }
+}

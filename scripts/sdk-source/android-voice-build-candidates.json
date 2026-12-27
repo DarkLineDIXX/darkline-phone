@@ -1,0 +1,978 @@
+{
+  "blocked_artifacts": [
+    {
+      "path": "cmake/Android/gradle/wrapper/gradle-wrapper.jar",
+      "reason": "Unreviewed binary; do not fetch. Replace with verified Gradle or generate wrapper locally."
+    }
+  ],
+  "candidate_bytes": 841304,
+  "candidate_file_count": 82,
+  "currently_path_eligible_count": 73,
+  "evidence": "Exact upstream Git tree metadata plus previously reviewed configuration; no new source blob fetched.",
+  "gitlink_candidates": {
+    "conditional_review": [
+      {
+        "commit": "ca080c1689a3bfebe6b71c69444b94b0dba8e54a",
+        "link_requirement_verified": false,
+        "path": "bcmatroska2",
+        "reason": "MKV path; proposed off only after testing WAV peer-player/mixed recording.",
+        "reviewed": false,
+        "source_git_url": "https://gitlab.linphone.org/BC/public/bcmatroska2.git",
+        "submodule_tree_verified": false
+      },
+      {
+        "commit": "dadce78005ba1147c3f840167123d66e76e9707f",
+        "link_requirement_verified": false,
+        "path": "external/jsoncpp",
+        "reason": "Vendor native inventory includes JsonCpp; inspect actual SDK target graph.",
+        "reviewed": false,
+        "source_git_url": "https://gitlab.linphone.org/BC/public/external/jsoncpp.git",
+        "submodule_tree_verified": false
+      },
+      {
+        "commit": "d6131eb375dd507006ed4d3541915cb1b3da5aa2",
+        "link_requirement_verified": false,
+        "path": "external/libxml2",
+        "reason": "XML parser; minimal upstream preset disables XML2, confirm SIP behavior and target graph.",
+        "reviewed": false,
+        "source_git_url": "https://gitlab.linphone.org/BC/public/external/libxml2.git",
+        "submodule_tree_verified": false
+      },
+      {
+        "commit": "3a9c79088212941d0175c22cd2da8fe1bdd639df",
+        "link_requirement_verified": false,
+        "path": "external/soci",
+        "reason": "Conditional SDK storage adapter.",
+        "reviewed": false,
+        "source_git_url": "https://gitlab.linphone.org/BC/public/external/soci.git",
+        "submodule_tree_verified": false
+      },
+      {
+        "commit": "ceb88c26e1bde0ab02b09d09cbb481d9baeeefc4",
+        "link_requirement_verified": false,
+        "path": "external/sqlite3",
+        "reason": "Conditional SDK database storage; application archive separate.",
+        "reviewed": false,
+        "source_git_url": "https://gitlab.linphone.org/BC/public/external/sqlite3.git",
+        "submodule_tree_verified": false
+      },
+      {
+        "commit": "cb8467f9e4ed31e3af9474f439af98182bf64728",
+        "link_requirement_verified": false,
+        "path": "external/xerces-c",
+        "reason": "Default XERCESC on; inspect generator/wrapper requirements.",
+        "reviewed": false,
+        "source_git_url": "https://gitlab.linphone.org/BC/public/external/xerces-c.git",
+        "submodule_tree_verified": false
+      },
+      {
+        "commit": "446edd4aeeaec542ce2b3ef78286d2c1088c93ea",
+        "link_requirement_verified": false,
+        "path": "external/zlib",
+        "reason": "Compression dependency; minimal preset disables ZLIB, verify actual graph.",
+        "reviewed": false,
+        "source_git_url": "https://gitlab.linphone.org/BC/public/external/zlib.git",
+        "submodule_tree_verified": false
+      }
+    ],
+    "exclude_under_proposed_profile": [
+      {
+        "commit": "8bec1e5fc072f3669e435edd137eb3da6da2eef7",
+        "link_requirement_verified": false,
+        "path": "bcg729",
+        "reason": "Keep G729/G729B_CNG OFF; validate target closure.",
+        "reviewed": false,
+        "source_git_url": "https://gitlab.linphone.org/BC/public/bcg729.git",
+        "submodule_tree_verified": false
+      },
+      {
+        "commit": "a2ed0d11c134b6c23da275103b5183b423cea8a8",
+        "link_requirement_verified": false,
+        "path": "belle-sip/tester/cpp-httplib",
+        "reason": "Keep UNIT_TESTS/TESTS_COMPONENT OFF; validate target closure.",
+        "reviewed": false,
+        "source_git_url": "https://gitlab.linphone.org/BC/public/external/cpp-httplib.git",
+        "submodule_tree_verified": false
+      },
+      {
+        "commit": "65ad4cd63cbe7f10eaa4b4af7f55fd540617516a",
+        "link_requirement_verified": false,
+        "path": "external/aom",
+        "reason": "Keep VIDEO/AV1 OFF; validate target closure.",
+        "reviewed": false,
+        "source_git_url": "https://gitlab.linphone.org/BC/public/external/aom.git",
+        "submodule_tree_verified": false
+      },
+      {
+        "commit": "c4a341a3277e8adcc42427c4fd80a457fe934f2a",
+        "link_requirement_verified": false,
+        "path": "external/bv16-floatingpoint",
+        "reason": "Keep BV16 OFF; validate target closure.",
+        "reviewed": false,
+        "source_git_url": "https://gitlab.linphone.org/BC/public/external/bv16-floatingpoint.git",
+        "submodule_tree_verified": false
+      },
+      {
+        "commit": "164447c2fcb4ded07cfe7cee406f9c5052629536",
+        "link_requirement_verified": false,
+        "path": "external/codec2",
+        "reason": "Keep CODEC2 OFF; validate target closure.",
+        "reviewed": false,
+        "source_git_url": "https://gitlab.linphone.org/BC/public/external/codec2.git",
+        "submodule_tree_verified": false
+      },
+      {
+        "commit": "1fd0bab43674eef68eb8427b543bb8a5e4271f9f",
+        "link_requirement_verified": false,
+        "path": "external/dav1d",
+        "reason": "Keep VIDEO/AV1 OFF; validate target closure.",
+        "reviewed": false,
+        "source_git_url": "https://gitlab.linphone.org/BC/public/external/dav1d.git",
+        "submodule_tree_verified": false
+      },
+      {
+        "commit": "ff67768db9e49fc749920422ea4061b7f8f01b3f",
+        "link_requirement_verified": false,
+        "path": "external/gsm",
+        "reason": "Keep GSM OFF; validate target closure.",
+        "reviewed": false,
+        "source_git_url": "https://gitlab.linphone.org/BC/public/external/gsm.git",
+        "submodule_tree_verified": false
+      },
+      {
+        "commit": "d6b2a974608dec3b76fb1e36c189f22b9cf3650c",
+        "link_requirement_verified": false,
+        "path": "external/hidapi",
+        "reason": "Keep HIDAPI (Android preset OFF) OFF; validate target closure.",
+        "reviewed": false,
+        "source_git_url": "https://github.com/libusb/hidapi.git",
+        "submodule_tree_verified": false
+      },
+      {
+        "commit": "91f8025a3071d6cec2c41265a038f47fcd28f092",
+        "link_requirement_verified": false,
+        "path": "external/libjpeg-turbo",
+        "reason": "Keep VIDEO/JPEG OFF; validate target closure.",
+        "reviewed": false,
+        "source_git_url": "https://gitlab.linphone.org/BC/public/external/libjpeg-turbo.git",
+        "submodule_tree_verified": false
+      },
+      {
+        "commit": "e219b1a679254c0eef9e3d9b224d0bb6555d474a",
+        "link_requirement_verified": false,
+        "path": "external/liboqs",
+        "reason": "Keep PQCRYPTO OFF; validate target closure.",
+        "reviewed": false,
+        "source_git_url": "https://gitlab.linphone.org/BC/public/external/liboqs.git",
+        "submodule_tree_verified": false
+      },
+      {
+        "commit": "5a4dda49fda0f6226173c27b93659c953f094fe0",
+        "link_requirement_verified": false,
+        "path": "external/libvpx",
+        "reason": "Keep VIDEO/VPX OFF; validate target closure.",
+        "reviewed": false,
+        "source_git_url": "https://gitlab.linphone.org/BC/public/external/libvpx.git",
+        "submodule_tree_verified": false
+      },
+      {
+        "commit": "a3a7937e762a7ce33b79f4b05f2ad44093e7ba1c",
+        "link_requirement_verified": false,
+        "path": "external/libyuv",
+        "reason": "Keep VIDEO/LIBYUV OFF; validate target closure.",
+        "reviewed": false,
+        "source_git_url": "https://gitlab.linphone.org/BC/public/external/libyuv.git",
+        "submodule_tree_verified": false
+      },
+      {
+        "commit": "084d2a08e2bce13a27cb33f4b371030dab8c2460",
+        "link_requirement_verified": false,
+        "path": "external/opencore-amr",
+        "reason": "Keep AMRNB/AMRWB OFF; validate target closure.",
+        "reviewed": false,
+        "source_git_url": "https://gitlab.linphone.org/BC/public/external/opencore-amr.git",
+        "submodule_tree_verified": false
+      },
+      {
+        "commit": "5ac757be463248e36fcde4c5417d4ac6e04a9051",
+        "link_requirement_verified": false,
+        "path": "external/openh264",
+        "reason": "Keep VIDEO/OPENH264 OFF; validate target closure.",
+        "reviewed": false,
+        "source_git_url": "https://gitlab.linphone.org/BC/public/external/openh264.git",
+        "submodule_tree_verified": false
+      },
+      {
+        "commit": "10dd4dd7d39d11fdc16f0f484f40c83679da2819",
+        "link_requirement_verified": false,
+        "path": "external/openldap",
+        "reason": "Keep LDAP (override Android preset default ON) OFF; validate target closure.",
+        "reviewed": false,
+        "source_git_url": "https://gitlab.linphone.org/BC/public/external/openldap.git",
+        "submodule_tree_verified": false
+      },
+      {
+        "commit": "d107462bff3bcda43d8115487959d1e66da905dc",
+        "link_requirement_verified": false,
+        "path": "external/rnnoise",
+        "reason": "Keep RNNOISE (Android preset OFF) OFF; validate target closure.",
+        "reviewed": false,
+        "source_git_url": "https://gitlab.linphone.org/BC/public/external/rnnoise.git",
+        "submodule_tree_verified": false
+      },
+      {
+        "commit": "986a52ced2a02511a3c250f101df18e7f7d36dde",
+        "link_requirement_verified": false,
+        "path": "external/vo-amrwbenc",
+        "reason": "Keep AMRWB OFF; validate target closure.",
+        "reviewed": false,
+        "source_git_url": "https://gitlab.linphone.org/BC/public/external/vo-amrwbenc.git",
+        "submodule_tree_verified": false
+      },
+      {
+        "commit": "722123ad0cadee0e4c313f80eac5162a9f8d7d73",
+        "link_requirement_verified": false,
+        "path": "external/zxing-cpp",
+        "reason": "Keep VIDEO/QRCODE OFF; validate target closure.",
+        "reviewed": false,
+        "source_git_url": "https://gitlab.linphone.org/BC/public/external/zxing-cpp.git",
+        "submodule_tree_verified": false
+      },
+      {
+        "commit": "5975ab04b02861dc126f3c8fd687321520cd8ae4",
+        "link_requirement_verified": false,
+        "path": "msoboe/oboe",
+        "reason": "Keep OBOE (Android preset OFF) OFF; validate target closure.",
+        "reviewed": false,
+        "source_git_url": "https://github.com/google/oboe",
+        "submodule_tree_verified": false
+      }
+    ],
+    "first_review": [
+      {
+        "commit": "e5cc6240690d3ffdfcbdb1e4e851954b789cd5d9",
+        "link_requirement_verified": false,
+        "path": "external/decaf",
+        "reason": "Retain default Decaf crypto/ZRTP pending verification: ENABLE_DECAF=ON, ENABLE_ZRTP=ON",
+        "reviewed": false,
+        "source_git_url": "https://gitlab.linphone.org/BC/public/external/decaf.git",
+        "submodule_tree_verified": false
+      },
+      {
+        "commit": "bd38a8932dd6ffb12d5916e6303115456f3346f1",
+        "link_requirement_verified": false,
+        "path": "external/mbedtls",
+        "reason": "TLS signaling: ENABLE_MBEDTLS=ON",
+        "reviewed": false,
+        "source_git_url": "https://gitlab.linphone.org/BC/public/external/mbedtls.git",
+        "submodule_tree_verified": false
+      },
+      {
+        "commit": "f86ad14bbbe9644efee876ebb73a5931b25c4627",
+        "link_requirement_verified": false,
+        "path": "external/opus",
+        "reason": "Opus voice interoperability: ENABLE_OPUS=ON",
+        "reviewed": false,
+        "source_git_url": "https://gitlab.linphone.org/BC/public/external/opus.git",
+        "submodule_tree_verified": false
+      },
+      {
+        "commit": "52f01d5a680efd0433df5e130997f01e1976939a",
+        "link_requirement_verified": false,
+        "path": "external/speex",
+        "reason": "Retain Speex DSP/codec: ENABLE_SPEEX=ON",
+        "reviewed": false,
+        "source_git_url": "https://gitlab.linphone.org/BC/public/external/speex.git",
+        "submodule_tree_verified": false
+      },
+      {
+        "commit": "930ec54bf0c5b63b7e319d8551028af897127f8c",
+        "link_requirement_verified": false,
+        "path": "external/srtp",
+        "reason": "SRTP media: ENABLE_SRTP=ON",
+        "reviewed": false,
+        "source_git_url": "https://gitlab.linphone.org/BC/public/external/srtp.git",
+        "submodule_tree_verified": false
+      }
+    ]
+  },
+  "groups": {
+    "conditional_external_glue": [
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "61c7c38857b8133739a479f679c2caaa07d65dfe",
+        "path": "cmake/Modules/FindBCToolbox.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 2664
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "9de1787aaa262b2216afe94426186a9714a7eee9",
+        "path": "cmake/Modules/FindBZRTP.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 1714
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "38e040b6812ad5f62f721ae7f0a78f03e34078d1",
+        "path": "cmake/Modules/FindBelleSIP.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 1975
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "c32d116e8fb877ba55a505342c7932c265b2e5dd",
+        "path": "cmake/Modules/FindBelr.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 1696
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "4593f712006bb0030baf219445ffa3ed1f63b5bf",
+        "path": "cmake/Modules/FindCpuFeatures.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 2151
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "bc9abb9222649af3af350ba064739cee8d6b132a",
+        "path": "cmake/Modules/FindLibLinphone.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 2015
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "ae5be9574f3f39b89f185f2ca07fa8c125b2232a",
+        "path": "cmake/Modules/FindMediastreamer2.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 2079
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "30f15192fa2c7fada889e77d4d3a8e5aa46c2f01",
+        "path": "cmake/Modules/FindOrtp.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 1696
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "b71957afc781ef85f74d604fce6d03ae1ecf923a",
+        "path": "cmake/Modules/FindSupport.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 1881
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "f7f893ba810385b38f7e8125b9a4c784627d418a",
+        "path": "cmake/Autotools/Autotools.cmake.in",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 2768
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "f2af5702c455f4610e3883e7c3f8a700cb49bc06",
+        "path": "cmake/Autotools/CMakeLists.txt",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 1269
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "eaa70aca32eb3e5777712dfb76a3743a3ae0c956",
+        "path": "cmake/Autotools/build.sh.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 903
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "59ebcc949ce53b9fc8b53f3d7aca372d9f2f1fab",
+        "path": "cmake/Autotools/configure.sh.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 983
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "2972fed3c535784338370e8ab4c0df0c3d00b32b",
+        "path": "cmake/Autotools/install.sh.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 904
+      }
+    ],
+    "p0_arm64_control": [
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "09ba59ecf121561a495359c5682709a23e9058e3",
+        "path": "CMakeLists.txt",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 7946
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "0a2761e01ac13c52f1e8c4d8460a5029d75a2448",
+        "path": "CMakePresets.json",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 21969
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "e5a817e32cc6c3da2a738ea0a26330b25bea48fa",
+        "path": ".gitmodules",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 3620
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "be3f7b28e564e7dd05eaf59d64adba1a4065ac0e",
+        "path": "LICENSE.txt",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 34523
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "6707d5400f1d6e22895670bc1e811fdcdd69f6ec",
+        "path": "bctoolbox/cmake/BCToolboxCMakeUtils.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 14424
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "a2dff168e43541309c23cb25a97ea0bf76df743b",
+        "path": "bctoolbox/cmake/BCGitVersion.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 2179
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "d90766473b9bbcad96580273948a24fb5a6479ab",
+        "path": "bctoolbox/cmake/gitversion.h.in",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 820
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "49c555bf060c50fba45e4f3652dde7dd8e8b8d53",
+        "path": "cmake/LinphoneSdkUtils.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 6921
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "050daa84ecd7951f8fe1bbe4fc87c1938af713ec",
+        "path": "cmake/Options.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 17082
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "4343b3dc87ab4f24c41b3318bf1f950476241223",
+        "path": "cmake/CheckBuildToolsAndroid.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 2307
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "f05d18a937fe49b6b267d795e8d6bf62d67d294d",
+        "path": "cmake/CheckBuildToolsCommon.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 8128
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "ac32d03f00a4baacc2f31f74e0d38da4448266e9",
+        "path": "cmake/PlatformAndroid.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 4615
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "a5f757cabb3decc2bda359c870f84ec6f5c0f200",
+        "path": "cmake/PlatformCommon.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 3653
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "0508f27085c4abf111a7fdf970814f313e493059",
+        "path": "cmake/TasksAndroid.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 4539
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "56ec7b1a7cb20857d332e4f3f303e9cbb3aa408b",
+        "path": "cmake/ExternalDependencies.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 58973
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "0d51a38bba96a216405c05afb6bc3a65f5bebf1c",
+        "path": "cmake/BCProjects.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 7493
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "a82a0ba93a216eaa866f231d939cb3118bfbc4b8",
+        "path": "cmake/toolchains/toolchain-android-arm64.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 1144
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "3fc8d46d462a695a7b1f9379827db74905c0e704",
+        "path": "cmake/toolchains/toolchain-android-common.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 3475
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "ab2727ef5aa427459b10e702d8bcaffcb1e5fbc3",
+        "path": "cmake/Android/gdbserver/CMakeLists.txt",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 2157
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "d50869ba0e792d821ef52a4fcd2a57a325c84ecf",
+        "path": "cmake/Android/gdbserver/gdb.setup.in",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 109
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "e394210b28a1ceaa2affe37e3e4f5f55603f24ea",
+        "path": "cmake/Android/strip.sh.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 28
+      }
+    ],
+    "p0_component_descriptors": [
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "d6fc8b98e3b2082651bc9897c4b6cf3cbdd190f7",
+        "path": "bctoolbox/CMakeLists.txt",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 6530
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "b4ba4982cc9576ce9e8578cbcf7cd8dcfd4d7784",
+        "path": "belle-sip/CMakeLists.txt",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 7640
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "eaf3b521f24507510091e59f5aca71e469b1c81f",
+        "path": "belr/CMakeLists.txt",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 3749
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "bfb2a6f8ef00419091d511d6ad4453de0f4bf82e",
+        "path": "ortp/CMakeLists.txt",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 7471
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "8139196084558981e0e66c5e0a95e54bcd9c0ad6",
+        "path": "mediastreamer2/CMakeLists.txt",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 30293
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "72eca0cd86cb3d56a4319496498a74f5682c4406",
+        "path": "liblinphone/CMakeLists.txt",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 17329
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "4751235eb791a98524b1811889aa3e739cec06bd",
+        "path": "msaaudio/CMakeLists.txt",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 3510
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "bf1187fdc6576b2f0fc2f10ae4cda5660043abef",
+        "path": "mswebrtc/CMakeLists.txt",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 13838
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "ec48d8832fef4831ee4d838d9f602458ebf06324",
+        "path": "bzrtp/CMakeLists.txt",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 5014
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "febba5baf467b6d646dbf38c971a6da576cd9094",
+        "path": "bctoolbox/cmake/BCToolboxConfig.cmake.in",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 2912
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "98fa0959aba6f8cb275651bdc694e5becc5f6b93",
+        "path": "bctoolbox/cmake/FindMbedTLS.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 4712
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "6b6c42a9aeaa0105cae6ad8be10624f7a3134b8c",
+        "path": "bctoolbox/cmake/FindDecaf.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 2168
+      }
+    ],
+    "p1_android_packaging": [
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "33b217d01d66179606cec932e4d1966bf9377a21",
+        "path": "cmake/Android/GradleClean.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 2050
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "e7997b6e2b5a979a12859e1f8ab20552fc4c771f",
+        "path": "cmake/Android/CopyLibs.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 2906
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "d98ba475629f6b7bd0ddd7217e96c5eb9d451725",
+        "path": "cmake/Android/GenerateSDK.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 2051
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "e0646928c9dde0297a02c418a1d4f9761dae95a5",
+        "path": "cmake/Android/gradle/LinphoneSdkManifestNoVideo.xml.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 1756
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "7dab7d23c905c21aa41692d4d39a2172db17312a",
+        "path": "cmake/Android/gradle/build.gradle.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 6914
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "93bd5bf02d1435b6f8994ff1dfe848b7e95089a3",
+        "path": "cmake/Android/gradle/gradle.properties.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 508
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "c453105a9ba46592ca79220d9d056a7c492d990d",
+        "path": "cmake/Android/gradle/upload.gradle.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 3741
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "41dee7b6a8feeab3a11e69c4670caae9b687ca02",
+        "path": "cmake/Android/gradle/wrapper/gradle-wrapper.properties",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 234
+      },
+      {
+        "eligible_under_current_path_policy": false,
+        "git_blob_sha": "cccdd3d517fc5249beaefa600691cf150f2fa3e6",
+        "path": "cmake/Android/gradlew",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 5296
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "47c0d74731064969ab4d1c7e22624625c746ba25",
+        "path": "cmake/Android/cpufeatures/CMakeLists.txt",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 1929
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "dd2830577ac07deb82c70be6c2ae40dc4df31b07",
+        "path": "cmake/Android/support/CMakeLists.txt",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 2499
+      }
+    ],
+    "p1_generated_java_jni": [
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "724d87e7f94a584af65c2ae93fabda8d0f05893e",
+        "path": "liblinphone/wrappers/java/CMakeLists.txt",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 7670
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "22cd5a5bbef62176473f1f59225552617b97f8d5",
+        "path": "liblinphone/wrappers/java/genwrapper.py",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 49875
+      },
+      {
+        "eligible_under_current_path_policy": false,
+        "git_blob_sha": "c7c1b259e2b5586114fa04981963875564e5c24e",
+        "path": "liblinphone/wrappers/java/java_class.mustache",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 12726
+      },
+      {
+        "eligible_under_current_path_policy": false,
+        "git_blob_sha": "ba5cc79f65f68119ebaec3db1a0e63a2e4161a8e",
+        "path": "liblinphone/wrappers/java/java_enum.mustache",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 2547
+      },
+      {
+        "eligible_under_current_path_policy": false,
+        "git_blob_sha": "6a97a7f73e628f4ec39a4ca2cb770ad14302a743",
+        "path": "liblinphone/wrappers/java/java_enum_old.mustache",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 2056
+      },
+      {
+        "eligible_under_current_path_policy": false,
+        "git_blob_sha": "c7d3d011cf611f0d167e4cb7c79a5eebfd9d13d9",
+        "path": "liblinphone/wrappers/java/java_interface.mustache",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 1513
+      },
+      {
+        "eligible_under_current_path_policy": false,
+        "git_blob_sha": "efae8150ab0d9156402582debc9639a61ad21e86",
+        "path": "liblinphone/wrappers/java/java_interface_stub.mustache",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 1284
+      },
+      {
+        "eligible_under_current_path_policy": false,
+        "git_blob_sha": "61ddf96a0977adc2fa2a3473474a16a304f40c42",
+        "path": "liblinphone/wrappers/java/jni.mustache",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 28777
+      },
+      {
+        "eligible_under_current_path_policy": false,
+        "git_blob_sha": "b04d8c5e3bee38041008c0279cbeb27b844dc77f",
+        "path": "liblinphone/wrappers/java/proguard.mustache",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 1533
+      },
+      {
+        "eligible_under_current_path_policy": false,
+        "git_blob_sha": "f9ba7c5a76bb066d2f012c36b6651b62d6adf973",
+        "path": "liblinphone/wrappers/java/tombstone.proto",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 4389
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "c12d03a8c2376fbd26c540d902a0408324b3c843",
+        "path": "liblinphone/tools/abstractapi.py",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 51061
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "f852f1cb5aa9086be577102866d753fedea3da81",
+        "path": "liblinphone/tools/genapixml.py",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 31239
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "cd2a2cebd030e97135265749847d162f92e1cfb7",
+        "path": "liblinphone/tools/lpconfig_items.py",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 2130
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "fc8e92c9a8b36bb3346a06c87d1d7b4d8e9b8ea0",
+        "path": "liblinphone/tools/metadoc.py",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 30975
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "f229ac7cb3a191cbc95ecd544581f8500c8f69ed",
+        "path": "liblinphone/tools/metaname.py",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 13578
+      }
+    ],
+    "p1_non_media_runtime": [
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "4d10341089879916f9b93a4f1ef6b10f086e0299",
+        "path": "liblinphone/share/CMakeLists.txt",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 2518
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "23176df6b548f070a2c9fccf3d105226009519b6",
+        "path": "liblinphone/share/rootca.pem",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 200090
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "c89e4f87f05c19ac615b1ef4b24bc4a8957230ce",
+        "path": "liblinphone/share/cpim_grammar.belr",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 5437
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "d005f9ed243fd05697615521de6d47cf5d6fad47",
+        "path": "liblinphone/share/ics_grammar.belr",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 20296
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "1cb16fb383000346866c7b5d3c5eeca5f5a6809f",
+        "path": "liblinphone/share/identity_grammar.belr",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 843
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "9539560cfed20f7fda066a1b5ea20d76bd5edb8c",
+        "path": "liblinphone/share/mwi_grammar.belr",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 1480
+      }
+    ],
+    "p2_additional_abis": [
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "2886bf8899c24009b9894c3e0a127b1717b1403a",
+        "path": "cmake/toolchains/toolchain-android-armv7.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 1156
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "1a2d1584319d97a32053e6306bf4c4ee3607be33",
+        "path": "cmake/toolchains/toolchain-android-x86.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 1136
+      },
+      {
+        "eligible_under_current_path_policy": true,
+        "git_blob_sha": "005ac49100cc3ddf47093a8c30bda93278fce03d",
+        "path": "cmake/toolchains/toolchain-android-x86_64.cmake",
+        "required_for_build_proven": false,
+        "reviewed": false,
+        "size": 1142
+      }
+    ]
+  },
+  "kind": "android-voice-build-control-candidates-not-approval",
+  "public_release_approved": false,
+  "schema": 1,
+  "scope_note": "Control-plane review seed only; native source closure and indirect dependencies not proven.",
+  "source_files_materialized": false,
+  "source_package_complete": false,
+  "upstream_commit": "40a0da77344ad3a25e2d71dd72154239ba4cb4fe"
+}

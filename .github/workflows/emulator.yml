@@ -63,13 +63,7 @@ jobs:
           emulator-boot-timeout: 900
           ram-size: 3072M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
-          script: |
-            ./gradlew --no-daemon :app:assembleDebug :app:connectedDebugAndroidTest
-            bash scripts/emulator-smoke.sh
-            mkdir -p app/build/sip-test/baseline
-            cp -a app/build/outputs/androidTest-results app/build/sip-test/baseline/
-            DARKLINE_SYNTHETIC_BACKUP_RESTART=1 bash scripts/backup-test/run.sh
-            bash scripts/sip-test/run.sh
+          script: bash scripts/emulator-acceptance.sh
       - name: Upload reports only
         if: always()
         uses: actions/upload-artifact@v4
@@ -80,4 +74,6 @@ jobs:
             app/build/outputs/androidTest-results/
             app/build/sip-test/
             app/build/backup-test/
+            app/build/ui-test/
+            app/build/acceptance/
           if-no-files-found: warn
