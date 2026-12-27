@@ -218,10 +218,11 @@ jobs:
           python3 -B release-approval/scripts/release-source-gate-v2.py --mode check --approval release-approval/docs --commit "$SOURCE_SHA" --source-run "$SOURCE_RUN_ID"
           python3 -B release-approval/scripts/materialize-release-supplement.py --check-lock \
             --lock release-approval/docs/RELEASE-SOURCE-SUPPLEMENT-LOCK.json --signature release-approval/docs/RELEASE-RUNTIME-SIGNATURE.json --commit "$SOURCE_SHA"
-          for workflow in android.yml emulator.yml; do
-            count=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?head_sha=$SOURCE_SHA&status=success" --jq '.total_count')
-            [[ "$count" -ge 1 ]] || { echo "Acceptance missing on source revision: $workflow"; exit 1; }
-          done
+          # workflow_run head_sha is the control ref, not the triggering checkout.
+          # Require exact reviewed trusted job/artifact IDs, source checkout logs and actual receipts.
+          python3 -B release-approval/scripts/verify-reviewed-baseline.py \
+            --approval release-approval/docs/RELEASE-SOURCE-APPROVAL.json --repo "$GITHUB_REPOSITORY" \
+            --source "$SOURCE_SHA" --cache "$SOURCE_RUN_ID" --approval-commit "$APPROVAL_SHA"
           if gh release view v1.0.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo 'Release already exists; refusing replacement.' >&2; exit 1
           fi
