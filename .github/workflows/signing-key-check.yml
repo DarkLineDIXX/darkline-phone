@@ -1,0 +1,47 @@
+name: Verify owner signing key
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/signing-key-check.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify available secrets and expected public certificate without disclosure
+        shell: bash
+        env:
+          RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          if [[ -z "${RELEASE_KEYSTORE_B64:-}" || -z "${RELEASE_KEYSTORE_PASSWORD:-}" ]]; then
+            echo "::error::One or both required signing secrets are missing."
+            exit 1
+          fi
+          scratch=$(mktemp -d "$RUNNER_TEMP/signing-key-check.XXXXXX")
+          trap 'rm -rf -- "$scratch"' EXIT
+          if ! printf '%s' "$RELEASE_KEYSTORE_B64" | base64 --decode > "$scratch/key.p12" 2>/dev/null; then
+            echo "::error::Keystore could not be decoded."
+            exit 1
+          fi
+          unset RELEASE_KEYSTORE_B64
+          if ! keytool -exportcert -storetype PKCS12 -keystore "$scratch/key.p12" -alias darkline-phone -storepass:env RELEASE_KEYSTORE_PASSWORD -file "$scratch/cert.der" >/dev/null 2>&1; then
+            echo "::error::Keystore or password could not be verified."
+            exit 1
+          fi
+          expected=4efe1b4a1265d792664bbd7309352b8ed590c1bca12cf08cc5a59e39c687d415
+          actual=$(sha256sum "$scratch/cert.der" | cut -d' ' -f1)
+          [[ "$actual" == "$expected" ]] || { echo "::error::Unexpected public signing certificate."; exit 1; }
+          if ! keytool -certreq -storetype PKCS12 -keystore "$scratch/key.p12" -alias darkline-phone -storepass:env RELEASE_KEYSTORE_PASSWORD -keypass:env RELEASE_KEYSTORE_PASSWORD -file "$scratch/check.csr" >/dev/null 2>&1; then
+            echo "::error::Private key could not be used for the local certificate request."
+            exit 1
+          fi
+          unset RELEASE_KEYSTORE_PASSWORD
+          echo "Owner signing key verified; no APK signed and no key material retained."
