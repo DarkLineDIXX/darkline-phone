@@ -24,6 +24,14 @@ android {
     }
     lint { abortOnError = true; checkReleaseBuilds = true }
 }
+val darklineUseSourceSdk = providers.gradleProperty("darklineSdkRepo").orNull?.isNotBlank() == true
+if (darklineUseSourceSdk) {
+    configurations.configureEach {
+        resolutionStrategy.eachDependency {
+            check(requested.group != "org.linphone") { "Vendor SDK dependency forbidden in source-built SDK mode." }
+        }
+    }
+}
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.ui:ui")
@@ -35,7 +43,11 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("com.googlecode.libphonenumber:libphonenumber:9.0.46")
-    implementation("org.linphone:linphone-sdk-android:5.5.52")
+    if (darklineUseSourceSdk) {
+        implementation("com.darkline.thirdparty:linphone-sdk-android:5.5.52-dlp.1")
+    } else {
+        implementation("org.linphone:linphone-sdk-android:5.5.52")
+    }
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20261213")

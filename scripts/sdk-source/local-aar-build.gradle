@@ -1,0 +1,40 @@
+// Local source-built engineering AAR; no signing, external Maven publication or wrapper.
+plugins { id 'com.android.library' version '8.0.0' }
+def stageProof = new groovy.json.JsonSlurper().parse(file('darkline-aar-stage-provenance.json'))
+def pluginLiteral = '{' + stageProof.plugins.collect { '"' + it + '"' }.join(',') + '}'
+android {
+    namespace 'org.linphone.core'
+    compileSdk 34
+    defaultConfig {
+        minSdk 23
+        targetSdk 34
+        consumerProguardFiles 'consumer-rules.pro'
+        buildConfigField 'String[]', 'PLUGINS_ARRAY', pluginLiteral
+        resValue 'string', 'linphone_sdk_version', '5.5.52-dlp.1'
+        resValue 'string', 'linphone_sdk_branch', 'darkline-reviewed-source'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    buildFeatures { buildConfig true; aidl true }
+    sourceSets {
+        main { aidl.srcDirs = ['src/main/java'] }
+    }
+    buildTypes {
+        release { minifyEnabled false }
+    }
+    packagingOptions {
+        jniLibs { keepDebugSymbols += ['**/*.so'] }
+    }
+}
+dependencies {
+    // Engineering candidate: review/update versions and runtime graph before release.
+    implementation 'org.apache.commons:commons-compress:1.16.1'
+    implementation 'androidx.annotation:annotation:1.1.0'
+    implementation 'androidx.core:core:1.12.0'
+    implementation 'androidx.media:media:1.2.0'
+    implementation 'com.google.protobuf:protobuf-javalite:3.22.3'
+    // SDK push integration is explicitly optional; DarkLine disables SIP push.
+    compileOnly 'com.google.firebase:firebase-messaging:23.0.6'
+}
