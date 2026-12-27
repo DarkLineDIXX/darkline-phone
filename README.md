@@ -53,13 +53,14 @@ DarkLine Phone — независимая звонилка Android с откры
 
 | Проверка | Подтверждённый результат |
 |---|---|
-| Android-сборка, unit-тесты, Lint | [Прошли проверки CI](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52101733261). |
-| Android 10 и API 37.2 | [Оба запуска эмуляторной приёмки](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52101850335) прошли. [Отдельный прогон](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52097319717) подтверждает UI, SIP-стенд и восстановление резервной копии; это базовая сборка с SDK поставщика. |
-| SDK из проверенных исходников, ARM64 | [Успешная нативная компиляция, установка в staging и аттестация](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52102199110). Не проверка звонков на физическом телефоне. |
-| Четыре ABI | [Сборка и staging](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52099008311) прошли для arm64-v8a, armeabi-v7a, x86 и x86_64; последующая упаковка AAR не прошла. Интеграционная проверка SDK продолжается. |
-| Публичный релиз | Не готов: финальный AAR, тесты единого APK с ним, лицензии/соответствующие исходники и приёмка ещё требуют завершения. Совместимость с физическими устройствами проверяется отдельно. |
+| Android-сборка, unit-тесты, Lint | [CI приложения с собственным SDK](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52123827344) прошёл без возврата к SDK поставщика. |
+| Четыре ABI | [Нативная сборка и локальный AAR](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52123827344) прошли для arm64-v8a, armeabi-v7a, x86 и x86_64; подтверждена связь AAR с исходниками и результатами сборки. |
+| Android 10 и API 37.2 | [Приёмка с этим AAR](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52123827344) прошла на обоих эмуляторах: UI, изолированный SIP-стенд и восстановление зашифрованных резервных копий. |
+| Состав и исходники | [Инженерная инвентаризация](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52123827344): 110 компонентов графа, 73 уникальных файла артефактов зависимостей, 74 наблюдения артефактов, 40 нативных записей в неподписанном APK. Архив исходников создан и повторно проверен; полнота соответствующих исходников и лицензии ещё не утверждены. |
+| Подпись | [Конфигурация стабильного ключа и ожидаемый сертификат проверены в CI](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52126341020). Готовый APK этим прогоном не подписан. |
+| Публичный релиз | Не готов: остаются лицензионная приёмка, полный комплект соответствующих исходников и уведомлений, финальная проверка подписанного APK и обновления. Физические телефоны ещё не испытаны. |
 
-Результаты относятся к конкретным прогонам, а не гарантируют работоспособность более поздних изменений. Актуальный ход проверок — [GitHub Actions](https://github.com/DarkLineDIXX/darkline-phone/actions); журнал и стоп-условия — [VERIFICATION](docs/VERIFICATION.md), [RELEASE-READINESS](docs/RELEASE-READINESS.md).
+Результаты относятся к конкретным прогонам, а не гарантируют работоспособность более поздних изменений. Текущие проверки — [GitHub Actions](https://github.com/DarkLineDIXX/darkline-phone/actions); журнал и стоп-условия — [VERIFICATION](docs/VERIFICATION.md), [RELEASE-READINESS](docs/RELEASE-READINESS.md). Эмуляторные тесты используют синтетические данные и локальную тестовую АТС, не реальную сеть оператора.
 
 ### Установка
 
@@ -77,7 +78,7 @@ cd darkline-phone
 ./gradlew --no-daemon --continue :app:assembleDebug :app:testDebugUnitTest :app:lintDebug :app:assembleDebugAndroidTest
 ```
 
-На Windows используйте `gradlew.bat`. Debug APK создаётся в `app/build/outputs/apk/debug/` только для разработки. Базовая проверка разрешает закреплённую зависимость SDK поставщика. Собственная сборка SIP SDK использует отдельно подготовленный локальный AAR с обязательным SHA-256, POM и доказательством происхождения; без этих материалов переключение в source-SDK режим не является готовым рецептом релиза. Подробности: [SIP Source Build](docs/SIP-SOURCE-BUILD.md), [тестирование](docs/TESTING.md).
+На Windows используйте `gradlew.bat`. Debug APK создаётся в `app/build/outputs/apk/debug/` только для разработки. Базовая проверка разрешает закреплённую зависимость SDK поставщика. Отдельный [инженерный CI](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52123827344) собрал собственный SIP SDK и проверил приложение с ним на обоих эмуляторах. Для локального source-SDK режима нужны соответствующие AAR, SHA-256, POM и доказательство происхождения. Этот инженерный результат сам по себе не разрешает публикацию. Подробности: [SIP Source Build](docs/SIP-SOURCE-BUILD.md), [тестирование](docs/TESTING.md).
 
 ### Документация и участие
 
@@ -124,13 +125,14 @@ This describes the product direction and current code, not a promise that every 
 
 | Check | Verified outcome |
 |---|---|
-| Android build, unit tests, Lint | [CI checks passed](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52101733261). |
-| Android 10 and API 37.2 | [Both emulator jobs passed](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52101850335). [A separate run](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52097319717) confirms UI, isolated SIP and backup recovery using the supplier SDK baseline. |
-| Reviewed source-built SDK, ARM64 | [Native compilation, staging install and attestation passed](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52102199110). Not physical-handset call testing. |
-| Four native ABIs | [Native build and staging](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52099008311) passed for arm64-v8a, armeabi-v7a, x86 and x86_64; subsequent AAR packaging failed. SDK integration verification is ongoing. |
-| Public release | Not ready: final AAR, integrated single-APK testing, license/corresponding-source obligations and acceptance remain to be completed. Physical-device compatibility is verified separately. |
+| Android build, unit tests, Lint | [App CI with the source-built SDK](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52123827344) passed without falling back to the supplier SDK. |
+| Four native ABIs | [Offline native build and local AAR packaging](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52123827344) passed for arm64-v8a, armeabi-v7a, x86 and x86_64; the AAR was bound to reviewed sources and native-build receipts. |
+| Android 10 and API 37.2 | [Acceptance using that exact AAR](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52123827344) passed on both emulators: UI, isolated SIP and encrypted backup recovery. |
+| Inventory and source | [Engineering inventory](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52123827344): 110 graph components, 73 unique dependency artifact files, 74 artifact observations and 40 native entries in the unsigned APK. A source-only engineering archive was built and reopened successfully. Corresponding-source completeness and licensing have not yet been approved. |
+| Signing | [Stable signing-key configuration and expected certificate checked in CI](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52126341020). This run did not sign a finished APK. |
+| Public release | Not ready: license acceptance, complete corresponding source/notices and final signed-APK/update checks remain. Physical handsets have not yet been tested. |
 
-Results apply to specific runs, not all later changes. Follow [GitHub Actions](https://github.com/DarkLineDIXX/darkline-phone/actions) for current checks; see [VERIFICATION](docs/VERIFICATION.md) and [RELEASE-READINESS](docs/RELEASE-READINESS.md) for evidence and release gates.
+Results apply to specific runs, not all later changes. Follow [GitHub Actions](https://github.com/DarkLineDIXX/darkline-phone/actions); see [VERIFICATION](docs/VERIFICATION.md) and [RELEASE-READINESS](docs/RELEASE-READINESS.md) for evidence and gates. Emulator acceptance uses synthetic data and a local test PBX, not real carrier networks.
 
 ### Installation
 
@@ -148,7 +150,7 @@ cd darkline-phone
 ./gradlew --no-daemon --continue :app:assembleDebug :app:testDebugUnitTest :app:lintDebug :app:assembleDebugAndroidTest
 ```
 
-On Windows use `gradlew.bat`. The debug APK under `app/build/outputs/apk/debug/` is for development only. Baseline checks resolve the pinned supplier SDK. The reviewed source-SDK path requires a separately built local AAR, exact SHA-256, POM and provenance; it is not yet a standalone release recipe. See [SIP Source Build](docs/SIP-SOURCE-BUILD.md) and [testing](docs/TESTING.md).
+On Windows use `gradlew.bat`. The debug APK under `app/build/outputs/apk/debug/` is for development only. Baseline checks resolve the pinned supplier SDK. A separate [engineering CI run](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52123827344) has built the source SDK and tested the app with it on both emulators. The local source-SDK mode requires the matching AAR, SHA-256, POM and provenance. Engineering success is not release approval. See [SIP Source Build](docs/SIP-SOURCE-BUILD.md) and [testing](docs/TESTING.md).
 
 ### Documentation and contributions
 
