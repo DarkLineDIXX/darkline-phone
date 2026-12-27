@@ -1,0 +1,110 @@
+name: Signed stable release
+on:
+  workflow_dispatch:
+    inputs:
+      acceptance_confirmed:
+        description: 'Full release acceptance and signing/source obligations explicitly verified'
+        type: boolean
+        required: true
+        default: false
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: darkline-stable-release
+  cancel-in-progress: false
+jobs:
+  signed-release:
+    if: ${{ inputs.acceptance_confirmed && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact revision and acceptance record
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f docs/RELEASE-APPROVAL.md
+          test -f docs/RELEASE-NOTES-1.0.md
+          test -f docs/LICENSE-RELEASE.md
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          [[ "$(git ls-remote https://github.com/$GITHUB_REPOSITORY.git refs/heads/main | cut -f1)" == "$GITHUB_SHA" ]]
+          # Both required workflows must be successful on THIS revision.
+          for workflow in android.yml emulator.yml; do
+            count=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?head_sha=$GITHUB_SHA&status=success" --jq '.total_count')
+            if [[ "$count" -lt 1 ]]; then echo "Acceptance missing: $workflow" >&2; exit 1; fi
+          done
+          if gh release view v1.0.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Release already exists; refusing replacement.' >&2; exit 1
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/wrapper-validation@v4
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install verified SDK platform and build tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          if [ ! -f "$ANDROID_HOME/platforms/android-37.2/android.jar" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/platform-37.2_r02.zip -o "$RUNNER_TEMP/platform37.zip"
+            echo "d52b3062af96f7c4dfdca5a479cd1db33ae83762  $RUNNER_TEMP/platform37.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/platform37.zip" -d "$ANDROID_HOME/platforms"
+          fi
+          if [ ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/build-tools_r36_linux.zip -o "$RUNNER_TEMP/buildtools36.zip"
+            echo "b0b6376977657e8ad9b969bacf4093601da2c6fb  $RUNNER_TEMP/buildtools36.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/buildtools36.zip" -d "$ANDROID_HOME/build-tools"
+            mv "$ANDROID_HOME/build-tools/android-16" "$ANDROID_HOME/build-tools/36.0.0"
+          fi
+      - name: Build release APK (unsigned)
+        run: ./gradlew --no-daemon :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
+      - name: Sign and verify APK, then publish once
+        shell: bash
+        env:
+          RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          : "${RELEASE_KEYSTORE_B64:?Missing release keystore}"
+          : "${RELEASE_KEYSTORE_PASSWORD:?Missing password}"
+          : "${RELEASE_KEY_PASSWORD:?Missing key password}"
+          : "${RELEASE_KEY_ALIAS:?Missing key alias}"
+          scratch=$(mktemp -d)
+          chmod 700 "$scratch"
+          trap 'rm -rf -- "$scratch"' EXIT
+          printf '%s' "$RELEASE_KEYSTORE_B64" | base64 --decode > "$scratch/key.p12"
+          chmod 600 "$scratch/key.p12"
+          export RELEASE_KEYSTORE_B64=''
+          tool="$ANDROID_HOME/build-tools/36.0.0"
+          input=app/build/outputs/apk/release/app-release-unsigned.apk
+          test -s "$input"
+          "$tool/zipalign" -P 16 -f 4 "$input" "$scratch/aligned.apk"
+          "$tool/apksigner" sign --ks "$scratch/key.p12" --ks-key-alias "$RELEASE_KEY_ALIAS" --ks-pass env:RELEASE_KEYSTORE_PASSWORD --key-pass env:RELEASE_KEY_PASSWORD --out "$scratch/DarkLine-Phone.apk" "$scratch/aligned.apk"
+          "$tool/apksigner" verify --verbose --print-certs "$scratch/DarkLine-Phone.apk"
+          "$tool/zipalign" -c -P 16 4 "$scratch/DarkLine-Phone.apk"
+          "$tool/aapt2" dump badging "$scratch/DarkLine-Phone.apk" | grep -F "versionName='1.0.0'"
+          "$tool/aapt2" dump badging "$scratch/DarkLine-Phone.apk" | grep -F "sdkVersion:'29'"
+          export DLP_SIGNED_APK="$scratch/DarkLine-Phone.apk"
+          python3 - <<'PYFILE'
+          import os, pathlib, zipfile
+          with zipfile.ZipFile(os.environ['DLP_SIGNED_APK']) as z:
+              files=z.namelist()
+          media_exts={'.mkv','.mp3','.wav','.ogg','.m4a','.flac','.aac','.webm','.mp4'}
+          if any(pathlib.PurePosixPath(f).suffix.lower() in media_exts for f in files):
+              raise SystemExit('Bundled media needs origin/rights review')
+          abis={f.split('/')[1] for f in files if f.startswith('lib/') and f.endswith('.so') and len(f.split('/'))>2}
+          if not {'arm64-v8a','armeabi-v7a','x86','x86_64'} <= abis:
+              raise SystemExit(f'Missing required native ABI: {abis}')
+          PYFILE
+          (cd "$scratch" && sha256sum DarkLine-Phone.apk > DarkLine-Phone.apk.sha256)
+          # No stage APK is uploaded. Final release only after the checks above.
+          gh release create v1.0.0 "$scratch/DarkLine-Phone.apk" "$scratch/DarkLine-Phone.apk.sha256" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'DarkLine Phone 1.0.0' --notes-file docs/RELEASE-NOTES-1.0.md

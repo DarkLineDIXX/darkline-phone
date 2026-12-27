@@ -62,6 +62,7 @@ class SipLoopbackTest {
     @Test fun digestRegistrationOutgoingAndIncomingCallsWithRemoteTone() {
         assumeTrue("Run through local fixture script", InstrumentationRegistry.getArguments().getString("sipLoopback") == "true")
         assertTrue("Synthetic emulator only; explicit acceptance must never be reported as skipped", Build.FINGERPRINT.contains("generic", true) || Build.FINGERPRINT.contains("sdk_gphone", true) || Build.MODEL.contains("sdk", true) || Build.HARDWARE in setOf("ranchu", "goldfish"))
+        if (Build.VERSION.SDK_INT >= 37) grant(SipAddress.LOCAL_NETWORK_PERMISSION)
         assertTrue("PBX must be idle", control("idle"))
         grant(Manifest.permission.READ_PHONE_STATE)
         grant(Manifest.permission.RECORD_AUDIO)

@@ -25,13 +25,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
 import com.darkline.phone.R
+import com.darkline.phone.data.PhoneBackup
+import com.darkline.phone.data.PortableBackupRecovery
 import com.darkline.phone.media.DarkLinePhoneTheme
 import com.darkline.phone.telecom.DialResult
 import com.darkline.phone.telecom.DialerTelecom
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     internal var changes by mutableIntStateOf(0)
+        private set
+    internal var recoveryRetry by mutableStateOf(false)
         private set
     internal var dialIntent by mutableStateOf<Pair<Int, String>?>(null)
         private set
@@ -95,6 +103,38 @@ class MainActivity : ComponentActivity() {
         val number = if (uri?.scheme == "tel") dialString(uri.schemeSpecificPart.orEmpty()).orEmpty() else ""
         // An ACTION_DIAL from another app must populate the keypad, never place a call.
         dialIntent = ++dialIntentSequence to number
+    }
+
+    /**
+     * BackupRecoveryApplication owns startup reconciliation. Checking the existence of its
+     * journal is cheap; never read or restore backup data on the activity/UI thread.
+     */
+    internal fun settingsRecoveryGate(): SettingsRecoveryGate {
+        val status = PortableBackupRecovery.status.value
+        if (recoveryRetry || status == PortableBackupRecovery.RecoveryStatus.RESTORING ||
+            status == PortableBackupRecovery.RecoveryStatus.RECOVERING) {
+            return SettingsRecoveryGate.Active
+        }
+        // The durable journal is authoritative even if a status callback was missed.
+        return if (status == PortableBackupRecovery.RecoveryStatus.FAILED ||
+            runCatching { PortableBackupRecovery.hasPending(applicationContext) }.getOrDefault(true)) {
+            SettingsRecoveryGate.Blocked
+        } else SettingsRecoveryGate.Open
+    }
+
+    internal fun retrySettingsRecovery() {
+        if (settingsRecoveryGate() != SettingsRecoveryGate.Blocked) return
+        recoveryRetry = true
+        lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    runCatching { PhoneBackup.reconcileInterruptedRestore(applicationContext) }
+                }
+            } finally {
+                recoveryRetry = false
+                changes++
+            }
+        }
     }
 
     internal fun isDefaultDialer(): Boolean =
@@ -221,3 +261,5 @@ class MainActivity : ComponentActivity() {
 }
 
 internal enum class NotificationGate { None, Notifications, FullScreen }
+
+internal enum class SettingsRecoveryGate { Open, Active, Blocked }

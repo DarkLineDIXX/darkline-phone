@@ -17,6 +17,10 @@ class SipUnitTest {
     @Test fun noHeaderOrParameterInjection(){for(s in listOf("110@pbx.example;transport=udp","bob%0d%0a","bob?x=1","sip:alice@a@b","12\r\nVia:evil")) assertNull(s,SipAddress.target(s,"example.com"))}
     @Test fun respectsPortBounds(){assertTrue(SipAddress.host("10.10.0.1:65000"));for(s in listOf("test:0","test:65536","test:bad","test:","::1","x..test"))assertFalse(s,SipAddress.host(s))}
     @Test fun acceptsBracketedIpv6(){assertTrue(SipAddress.host("[2001:db8::1]:5061"));assertFalse(SipAddress.host("[not-v6]:123"))}
+    @Test fun localSipPermissionClassification(){
+        for(host in listOf("10.0.2.2:15060","192.168.1.3","172.16.0.1","172.31.255.255","127.0.0.1:5060","169.254.4.5","localhost","office-pbx","pbx.local","phone.home.arpa","[::1]","[fd00::3]:5061","[fe80::1]")) assertTrue(host,SipAddress.localHost(host))
+        for(host in listOf("sip.provider.com:5061","203.0.113.10","172.32.0.1","172.15.0.1","100.64.0.1","[2001:db8::1]:5061","","broken:port")) assertFalse(host,SipAddress.localHost(host))
+    }
     private fun wave(amplitude:Int, act:(File)->Unit){
         val f=File.createTempFile("darkline-wav-", ".wav")
         try{val samples=800;val b=ByteBuffer.allocate(samples*2+44).order(ByteOrder.LITTLE_ENDIAN)

@@ -119,12 +119,12 @@ class MediaPreferences(context: Context) {
 
     fun shouldAutoRecordSip(number: String?, isKnownContact: Boolean, isHidden: Boolean): Boolean =
         runCatching {
-            autoRecordSip && RecordingScope(recordAll, readSetStrict("record_numbers"), recordUnknown, recordHidden)
+            !backupRestorePending() && autoRecordSip && RecordingScope(recordAll, readSetStrict("record_numbers"), recordUnknown, recordHidden)
                 .matches(number, isKnownContact, isHidden)
         }.getOrDefault(false)
 
     fun shouldAnswerSip(number: String?): Boolean {
-        if (!answeringEnabled || !hasGreeting) return false
+        if (backupRestorePending() || !answeringEnabled || !hasGreeting) return false
         val exceptions = runCatching { readSetStrict("answering_exceptions") }.getOrElse { return false }
         if (normalizeMediaMatch(number)?.let(exceptions::contains) == true) return false
         val now = java.time.ZonedDateTime.now()
@@ -177,6 +177,22 @@ class MediaPreferences(context: Context) {
         }
     }
 
+    /** Only explicit caller rules; device-bound URIs, greetings and enable flags are excluded. */
+    internal fun exportPortableNumberSets(): Map<String, Set<String>> =
+        portableNumberSetKeys.associateWith(::readSetStrict)
+
+    /** Validates normalized values and seals all three sets before one persistent commit. */
+    internal fun restorePortableNumberSets(new: Map<String, Set<String>>) {
+        require(new.keys == portableNumberSetKeys)
+        require(new.values.all { values ->
+            values.size <= 500 && values.all { normalizeMediaMatch(it) == it && it.length <= 160 }
+        })
+        secrets.putMany(new.mapValues { (_, values) -> values.sorted().joinToString("\n").takeIf(String::isNotEmpty) })
+    }
+
+    private fun backupRestorePending(): Boolean =
+        runCatching { com.darkline.phone.data.PortableBackupRecovery.hasPending(app) }.getOrDefault(true)
+
     private fun readSetStrict(key: String): Set<String> =
         secrets.get(key)?.lineSequence()?.mapNotNull(::normalizeMediaMatch)?.toSet().orEmpty()
     private fun readSet(key: String): Set<String> = runCatching { readSetStrict(key) }.getOrDefault(emptySet())
@@ -191,6 +207,7 @@ class MediaPreferences(context: Context) {
     }
 
     companion object {
+        private val portableNumberSetKeys = setOf("record_numbers", "answering_exceptions", "answering_immediate")
         private val signalFrequencies = setOf(650, 850, 1100)
         private val announcementModes = setOf("off", "headset", "always")
         private val themes = setOf("system", "light", "dark", "amoled")

@@ -40,6 +40,24 @@ internal class MediaSecretStore(private val prefs: SharedPreferences) {
         }
     }
 
+    /** Encrypt every value before one SharedPreferences commit, so portable restores are all-or-nothing. */
+    fun putMany(values: Map<String, String?>) = synchronized(lock) {
+        val encoded = values.mapValues { (key, value) ->
+            if (value == null) null else {
+                val bytes = value.toByteArray(Charsets.UTF_8)
+                require(bytes.size <= 90 * 1024)
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(Cipher.ENCRYPT_MODE, secretKey(create = true))
+                check(cipher.iv.size == 12)
+                cipher.updateAAD(key.toByteArray(Charsets.UTF_8))
+                Base64.encodeToString(cipher.iv + cipher.doFinal(bytes), Base64.NO_WRAP)
+            }
+        }
+        val editor = prefs.edit()
+        encoded.forEach { (key, value) -> if (value == null) editor.remove(key) else editor.putString(key, value) }
+        check(editor.commit()) { "Protected preferences commit failed" }
+    }
+
     private fun secretKey(create: Boolean): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getKey(ALIAS, null) as? SecretKey)?.let { return it }

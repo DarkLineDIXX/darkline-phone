@@ -95,16 +95,30 @@ fun SipSettings(onBack:()->Unit,initialDestination:String=""){
     fun send(action:String,arg:String?=null){
         runCatching{SipActions.send(ctx,action,arg,renderedCallToken)}.onFailure{notice=tr("Android did not allow this action","Android не разрешил это действие")}
     }
+    fun lanGranted() = Build.VERSION.SDK_INT<37 || ctx.checkSelfPermission(SipAddress.LOCAL_NETWORK_PERMISSION)==PackageManager.PERMISSION_GRANTED
+    var connectAfterLan by rememberSaveable{mutableStateOf(false)}
+    val lanPerm=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){allowed->
+        val connectNow=connectAfterLan;connectAfterLan=false
+        if(allowed){
+            notice=tr("Local network access allowed. If registration previously failed, disconnect and reconnect.","Доступ к локальной сети разрешён. Если регистрация не удалась, отключите и подключите аккаунт снова.")
+            if(connectNow){notice="";send(SipActions.START)}
+        }else notice=tr("Local network access denied. Private SIP servers will not work; a public SIP account can work without it.","Доступ к локальной сети запрещён. Внутренние SIP-серверы недоступны, публичный SIP может работать без него.")
+    }
+    fun beginAfterPermissions(){
+        if(!lanGranted() && listOf(registrar,stun).any(SipAddress::localHost)){
+            connectAfterLan=true;lanPerm.launch(SipAddress.LOCAL_NETWORK_PERMISSION)
+        }else send(SipActions.START)
+    }
     val perm=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){
         if(ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED &&
             ctx.checkSelfPermission(Manifest.permission.READ_PHONE_STATE)==PackageManager.PERMISSION_GRANTED &&
-            (Build.VERSION.SDK_INT<33 || ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)) send(SipActions.START)
+            (Build.VERSION.SDK_INT<33 || ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)) beginAfterPermissions()
         else notice=tr("Enable microphone, phone and call notifications permissions to receive SIP calls without interfering with cellular calls.","Разрешите микрофон, доступ к телефону и уведомления для SIP, чтобы не мешать звонкам через SIM.")
     }
     fun connect(){
         val req=mutableListOf(Manifest.permission.RECORD_AUDIO,Manifest.permission.READ_PHONE_STATE)
         if(Build.VERSION.SDK_INT>=33)req.add(Manifest.permission.POST_NOTIFICATIONS)
-        if(req.all{ctx.checkSelfPermission(it)==PackageManager.PERMISSION_GRANTED})send(SipActions.START) else perm.launch(req.toTypedArray())
+        if(req.all{ctx.checkSelfPermission(it)==PackageManager.PERMISSION_GRANTED})beginAfterPermissions() else perm.launch(req.toTypedArray())
     }
     fun phase(name:String)=when(name){
         "IncomingReceived","IncomingEarlyMedia"->tr("Incoming call","Входящий звонок");"OutgoingRinging"->tr("Ringing","Идёт вызов")
@@ -119,6 +133,10 @@ fun SipSettings(onBack:()->Unit,initialDestination:String=""){
         val warning=notice.ifEmpty{state.error}
         if(warning.isNotEmpty())Text(warning,color=MaterialTheme.colorScheme.error)
         if(!loaded)LinearProgressIndicator()
+        if(Build.VERSION.SDK_INT>=37 && !lanGranted() && state.phase.isEmpty()){
+            TextButton(onClick={connectAfterLan=false;lanPerm.launch(SipAddress.LOCAL_NETWORK_PERMISSION)}){Text(tr("Allow SIP on the local network","Разрешить SIP в локальной сети"))}
+            Text(tr("Only needed for a private PBX or a hostname resolving to a local address. Public SIP accounts do not require it.","Только для локальной АТС или домена, ведущего на частный адрес. Для публичного SIP необязательно."),style=MaterialTheme.typography.bodySmall)
+        }
         if(state.phase.isNotEmpty()){
             Text(phase(state.phase)+" • "+state.peer,style=MaterialTheme.typography.titleMedium)
             if(state.encrypted)Text(tr("Encrypted media: SRTP","Звук защищён: SRTP"))

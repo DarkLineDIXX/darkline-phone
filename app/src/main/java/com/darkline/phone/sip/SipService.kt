@@ -54,6 +54,7 @@ class SipService : Service() {
     private var playerListener:PlayerListenerStub?=null
     private var job:Job?=null
     private var muted=false
+    private fun localPermissionGranted():Boolean = Build.VERSION.SDK_INT<37 || checkSelfPermission(SipAddress.LOCAL_NETWORK_PERMISSION)==PackageManager.PERMISSION_GRANTED
     private fun canCheckCellular():Boolean = checkSelfPermission(Manifest.permission.READ_PHONE_STATE)==PackageManager.PERMISSION_GRANTED
     private fun cellularBusy():Boolean {
         if(com.darkline.phone.telecom.Session.stream.value.calls.any { it.state!=android.telecom.Call.STATE_DISCONNECTED }) return true
@@ -135,7 +136,12 @@ class SipService : Service() {
         return START_NOT_STICKY
     }
     private fun start(){
-        val p=SipVault(this).read()?:throw IllegalArgumentException();profile=p
+        val p=SipVault(this).read()?:throw IllegalArgumentException()
+        if(!localPermissionGranted() && listOf(p.registrar,p.stun).any(SipAddress::localHost)) {
+            error("Grant local network access for this private SIP server in SIP settings.","Разрешите доступ к локальной сети для этого SIP-сервера в настройках SIP.")
+            stopSelf();return
+        }
+        profile=p
         val factory=Factory.instance()
         factory.enableLogcatLogs(false);factory.enableLogCollection(LogCollectionState.Disabled)
         // In-memory SDK config: account and digest secrets are never written into a plain linphonerc.
@@ -199,6 +205,7 @@ class SipService : Service() {
         check(SipActions.state.value.registered && c.callsNb==0)
         val dest=SipAddress.target(raw,p.domain)
         if(dest==null || emergency(dest)) {error("Invalid SIP address or emergency number. Use the system phone for emergencies.","Неверный SIP-адрес или экстренный номер. Используйте системный телефон.");return}
+        if(!localPermissionGranted() && SipAddress.localHost(dest.substringAfter('@'))){error("Grant local network access for this SIP destination.","Разрешите доступ к локальной сети для этого SIP-адреса.");return}
         val remote=c.createAddress(dest)?:return
         check(remote.setTransport(when(p.transport){"TLS"->TransportType.Tls;"TCP"->TransportType.Tcp;else->TransportType.Udp})==0)
         val a=callParams(c,null,false)?:return

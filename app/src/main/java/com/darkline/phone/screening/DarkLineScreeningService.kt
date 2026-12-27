@@ -16,6 +16,7 @@ import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.telephony.PhoneNumberUtils
 import android.telephony.TelephonyManager
+import com.darkline.phone.data.PortableBackupRecovery
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
@@ -41,12 +42,16 @@ class DarkLineScreeningService : CallScreeningService() {
         val rawNumber = callDetails.handle?.takeIf { !hidden && it.scheme == PhoneAccount.SCHEME_TEL }?.schemeSpecificPart
         val finished = AtomicBoolean(false)
         val cancellation = CancellationSignal()
+        val recovery = ScreeningRecoveryGuard(
+            PortableBackupRecovery::epoch,
+            { PortableBackupRecovery.hasPending(applicationContext) },
+        )
 
-        fun finish(proposed: ScreeningEvent) {
+        fun finish(proposed: ScreeningEvent, snapshotEpoch: Long? = null) {
             if (!finished.compareAndSet(false, true)) return
             val event = if (SystemClock.elapsedRealtime() - startedMs >= RESPONSE_BUDGET_MS) {
                 ScreeningEvent(receivedAt, null, ScreeningDecision(reason = ScreeningReason.TIMEOUT))
-            } else proposed
+            } else recovery.finalEvent(proposed, snapshotEpoch)
             try {
                 respondToCall(callDetails, event.decision.toPlatformResponse())
             } catch (_: RuntimeException) {
@@ -76,6 +81,7 @@ class DarkLineScreeningService : CallScreeningService() {
         try {
             screeningExecutor.execute {
                 if (finished.get()) return@execute
+                var snapshotEpoch: Long? = null
                 val event = runCatching {
                     val normalized = ScreeningPlatform.normalize(applicationContext, rawNumber)
                     val compact = rawNumber?.let(RuleEngine::compactNumber)
@@ -84,7 +90,15 @@ class DarkLineScreeningService : CallScreeningService() {
                     if (emergency) {
                         ScreeningEvent(receivedAt, null, ScreeningDecision(reason = ScreeningReason.EMERGENCY))
                     } else {
+                        // Telecom may start this process before an Activity recovers an interrupted
+                        // backup restore. Never let partially imported rules block a call.
+                        val capturedEpoch = recovery.capture()
+                            ?: return@runCatching ScreeningEvent(receivedAt, null, ScreeningDecision(reason = ScreeningReason.ERROR))
+                        snapshotEpoch = capturedEpoch
                         val database = ScreeningStore.snapshot(applicationContext, includeLabels = false)
+                        if (!recovery.isCurrent(capturedEpoch)) {
+                            return@runCatching ScreeningEvent(receivedAt, null, ScreeningDecision(reason = ScreeningReason.ERROR))
+                        }
                         val useContacts = database.rules.any { it.enabled && it.target in CONTACT_TARGETS }
                         val contact = if (useContacts && rawNumber != null && normalized != null) {
                             ScreeningPlatform.contactStatus(applicationContext, rawNumber, cancellation)
@@ -104,7 +118,7 @@ class DarkLineScreeningService : CallScreeningService() {
                 }.getOrElse { ScreeningEvent(receivedAt, null, ScreeningDecision(reason = ScreeningReason.ERROR)) }
                 main.post {
                     main.removeCallbacks(fallback)
-                    finish(event)
+                    finish(event, snapshotEpoch)
                 }
             }
         } catch (_: RejectedExecutionException) {
@@ -185,11 +199,23 @@ data class ProviderCallerLabel(val name: String, val source: String, val lookedU
 
 /** Local-only label lookups. All methods perform I/O; call on a worker thread. */
 object CallerLabels {
-    fun all(context: Context): Map<String, String> = runCatching { ScreeningStore.allLabels(context) }.getOrDefault(emptyMap())
+    private fun recovery(context: Context) = ScreeningRecoveryGuard(
+        PortableBackupRecovery::epoch, { PortableBackupRecovery.hasPending(context) },
+    )
+
+    fun all(context: Context): Map<String, String> = runCatching {
+        val guard = recovery(context)
+        val epoch = guard.capture() ?: return emptyMap()
+        val labels = ScreeningStore.allLabels(context)
+        if (guard.isCurrent(epoch)) labels else emptyMap()
+    }.getOrDefault(emptyMap())
 
     fun lookup(context: Context, rawNumber: String): String? = runCatching {
+        val guard = recovery(context)
+        val epoch = guard.capture() ?: return null
         val normalized = ScreeningPlatform.normalize(context, rawNumber) ?: return null
-        ScreeningStore.lookupLabel(context, normalized)
+        val label = ScreeningStore.lookupLabel(context, normalized)
+        if (guard.isCurrent(epoch)) label else null
     }.getOrNull()
 
     fun lookupProvider(context: Context, rawNumber: String): ProviderCallerLabel? = runCatching {

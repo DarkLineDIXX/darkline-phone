@@ -134,4 +134,7 @@
     <string name="ui_fullscreen_title">Полноэкранные оповещения</string>
     <string name="ui_fullscreen_body">При блокировке Android может показывать компактное уведомление вместо полного экрана вызова.</string>
     <string name="ui_alerts_action">Настроить оповещения</string>
+    <string name="ui_recovery_title">Восстановление настроек</string>
+    <string name="ui_recovery_busy">Завершаем активное или прерванное восстановление. Звонки и контакты доступны.</string>
+    <string name="ui_recovery_pending">Настройки нельзя менять, пока незавершённое восстановление не будет безопасно отменено или завершено. Можно вернуться к звонкам или повторить восстановление.</string>
 </resources>

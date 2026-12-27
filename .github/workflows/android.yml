@@ -37,6 +37,28 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Compile and test
         run: ./gradlew --no-daemon --continue :app:assembleDebug :app:testDebugUnitTest :app:lintDebug :app:assembleDebugAndroidTest
+      - name: Verify packaged APK metadata and assets (no publication)
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$apk" > app/build/reports/apk-badging.txt
+          python3 - <<'PYFILE'
+          import pathlib, zipfile
+          apk = pathlib.Path('app/build/outputs/apk/debug/app-debug.apk')
+          with zipfile.ZipFile(apk) as z:
+              files = z.namelist()
+          demos = [n for n in files if pathlib.PurePosixPath(n).suffix.lower() in {'.mkv','.mp3','.wav','.ogg','.m4a','.flac','.aac','.webm','.mp4'}]
+          if demos:
+              raise SystemExit('Bundled media requires origin/rights review: ' + repr(demos))
+          abis = {n.split('/')[1] for n in files if n.startswith('lib/') and n.endswith('.so') and len(n.split('/')) > 2}
+          expected = {'arm64-v8a','armeabi-v7a','x86','x86_64'}
+          if not expected <= abis:
+              raise SystemExit(f'Native ABI coverage is incomplete: {abis}')
+          print(f'No bundled media; native ABI coverage: {sorted(abis)}')
+          PYFILE
       - name: Upload test results only
         if: always()
         uses: actions/upload-artifact@v4
@@ -45,4 +67,5 @@ jobs:
           path: |
             app/build/reports/tests/
             app/build/reports/lint-results-debug.*
+            app/build/reports/apk-badging.txt
           if-no-files-found: warn

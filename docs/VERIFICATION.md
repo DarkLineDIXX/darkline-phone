@@ -1,0 +1,13 @@
+# Verification record (development)
+
+These are verified results for specific source revisions, not a declaration of release readiness. Later changes require their own CI and device validation.
+
+| Date (UTC) | Revision / run | Evidence | Outcome |
+|---|---|---|---|
+| 2026-12-27 | `7b7a2476d1935a3630b99aecaaaec7d9e42f62db`, [Android verification](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52075397890) | Gradle Android 37.2 build, debug APK, instrumentation APK, JVM suite, Lint | Passed; 59/59 JVM tests. |
+| 2026-12-27 | same revision, [API 37.2 emulator](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52075724473) | Installation, initial activity, 3 Android instrumentation tests, actual system roles and UI smoke | Passed; no physical SIM, audio or Bluetooth verification. |
+| 2026-12-27 | same revision, [API 29 emulator](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52075724473) | Installation and 3 Android instrumentation tests | 3/3 passed; shell role assignment timed out after 5 seconds, so overall smoke failed. Bounded role-confirmation retry is under verification. |
+
+| 2026-12-27 | `e128f17a186605d2f3f7335c55fab82ec39ee448`, [CI](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52076488085) | Bounded role-smoke retry and isolated SIP instrumentation fixture compile, full CI | Passed; emulator/SIP integration not yet established by this CI. |
+
+The subsequent isolated SIP loopback harness is development test code. It must report an actual passing instrumentation result, not a skipped test; it does not replace a physical-device/real-carrier test. A valid signed release additionally requires backup recovery and media/credential tests, dependency licensing, packaging, and all other applicable acceptance criteria in SPEC-RU.md / RELEASE-READINESS.md. No public 1.0 APK is published yet.

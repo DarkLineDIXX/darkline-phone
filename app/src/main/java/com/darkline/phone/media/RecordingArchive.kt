@@ -1,6 +1,14 @@
 package com.darkline.phone.media
 
 import android.content.Context
+import android.app.Activity
+import android.app.KeyguardManager
+import android.os.PowerManager
+import android.os.Looper
+import android.media.MediaDataSource
+import java.io.RandomAccessFile
+import java.security.MessageDigest
+import java.security.DigestInputStream
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -22,17 +30,6 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-
-data class RecordingEntry(
-    val id: String,
-    val displayName: String,
-    val recordedAt: Long,
-    val durationMs: Long,
-    val source: String,
-    val mimeType: String,
-    val sizeBytes: Long,
-    val favorite: Boolean = false
-)
 
 /**
  * Private bounded local archive. Uses Android Keystore AES/GCM. Plaintext is opened only into
@@ -97,6 +94,7 @@ class RecordingArchive(context: Context) {
                 writeEncrypted(it, output, entry.sizeBytes, key, "audio:$id")
             } }
             writeEntry(entry, key)
+            archiveRevision++
         } catch (e: Exception) {
             dataFile(id).delete()
             metaFile(id).delete()
@@ -109,16 +107,25 @@ class RecordingArchive(context: Context) {
         entry
     }
 
-    fun listEntries(): List<RecordingEntry> = synchronized(lock) {
-        val candidates = archive.listFiles { f -> f.name.endsWith(".meta") }?.toList().orEmpty()
+    fun listEntries(): List<RecordingEntry> = listEntriesChecked(strict = false)
+
+    private fun listEntriesChecked(strict: Boolean, guard: () -> Unit = {}): List<RecordingEntry> = synchronized(lock) {
+        guard()
+        val candidates = archive.listFiles { f -> f.name.endsWith(".meta") }?.toList()
+            ?: if (archive.exists() && strict) throw IOException("Unable to enumerate recording archive") else emptyList()
         if (candidates.isEmpty()) return@synchronized emptyList()
         val key = archiveKey(false)
         val entries = candidates.mapNotNull { file ->
+            guard()
             val id = file.name.removeSuffix(".meta")
-            if (!validId(id) || !dataFile(id).isFile) return@mapNotNull null
-            // Do not hide a corrupt entry as a successful empty archive.
+            if (!validId(id) || !file.isFile || !dataFile(id).isFile) {
+                if (strict) throw IOException("Corrupt archive: recording metadata without audio")
+                return@mapNotNull null
+            }
+            // Do not conceal corrupt committed data in a portable backup.
             readEntry(id, key)
         }
+        guard()
         entries.sortedByDescending { it.recordedAt }
     }
 
@@ -142,11 +149,164 @@ class RecordingArchive(context: Context) {
         }
     }
 
+    /**
+     * Called only from the explicit successful device-credential result in a resumed backup UI.
+     * The returned capability becomes invalid on pause, lock, or close.
+     */
+    internal fun beginPortableSession(activity: Activity, deviceCredentialConfirmed: Boolean): PortableArchiveSession {
+        check(Looper.myLooper() == Looper.getMainLooper()) { "Begin backup session on the main thread" }
+        require(deviceCredentialConfirmed && activity.applicationContext === app) { "Device authentication required" }
+        val dedup = PortableDedupCache()
+        return PortableArchiveSession(
+            activity,
+            list = { guard -> synchronized(lock) {
+                guard()
+                listEntriesChecked(strict = true, guard = guard).filterNot { it.source == "greeting" }.also { entries ->
+                    require(entries.all(::isPortableRecording)) { "An archive entry cannot be safely exported" }
+                }
+            } },
+            export = { id, output, guard -> synchronized(lock) {
+                guard()
+                require(validId(id))
+                val entry = readEntry(id, archiveKey(false))
+                require(isPortableRecording(entry)) { "Greeting excluded from portable recording backups" }
+                exportPortableEntry(entry, output, guard)
+            } },
+            restore = { entry, input, guard, beforePublish -> restorePortable(entry, input, guard, dedup, beforePublish) },
+            deleteCreated = ::delete
+        )
+    }
+
+    private fun exportPortableEntry(entry: RecordingEntry, output: OutputStream, guard: () -> Unit) {
+        guard()
+        val key = archiveKey(false)
+        dataFile(entry.id).inputStream().buffered().use {
+            readEncrypted(it, output, key, "audio:${entry.id}", entry.sizeBytes, MAX_AUDIO_BYTES, guard)
+        }
+        guard()
+    }
+
+    /**
+     * No plaintext file: source bytes are validated, hashed and reencrypted directly from the
+     * authenticated backup stream. The encrypted staging file is inspected via random-access
+     * MediaDataSource before metadata becomes visible.
+     */
+    private fun restorePortable(original: RecordingEntry, input: InputStream, guard: () -> Unit,
+                                cache: PortableDedupCache, beforePublish: (String) -> Unit): PortableRestoreResult =
+        synchronized(lock) {
+            guard()
+            require(isPortableRecording(original)) { "Invalid portable recording metadata" }
+            ensureDirectory(archive)
+            val id = generateSequence { UUID.randomUUID().toString() }.first { !dataFile(it).exists() && !metaFile(it).exists() }
+            val restored = original.copy(id = id)
+            val hash = MessageDigest.getInstance("SHA-256")
+            val key = archiveKey(true)
+            try {
+                atomicWrite(dataFile(id)) { output ->
+                    writeEncrypted(DigestInputStream(input, hash), output, restored.sizeBytes, key,
+                        "audio:$id", verifyEnd = false, guard = guard)
+                }
+                guard()
+                val actualDigest = hash.digest().toHexKey()
+                val revision = archiveRevision
+                // A session-local hash index avoids quadratic re-decryption of same-metadata items.
+                val duplicate = cache.find(revision, original, actualDigest,
+                    snapshot = { listEntriesChecked(strict = true, guard = guard) },
+                    digestOf = { candidate ->
+                        val digest = MessageDigest.getInstance("SHA-256")
+                        val sink = object : OutputStream() {
+                            override fun write(b: Int) { digest.update(b.toByte()) }
+                            override fun write(b: ByteArray, off: Int, len: Int) { digest.update(b, off, len) }
+                        }
+                        exportPortableEntry(candidate, sink, guard)
+                        digest.digest().toHexKey()
+                    })
+                guard()
+                if (duplicate != null) {
+                    if (!dataFile(id).delete()) throw IOException("Could not clear duplicate staging file")
+                    return@synchronized PortableRestoreResult(duplicate, false)
+                }
+                // Validate that the reencrypted bytes are actual audio, without a cleartext file.
+                val actualDuration = encryptedDuration(dataFile(id), restored.sizeBytes, key, "audio:$id", guard)
+                require(actualDuration > 0) { "Unreadable portable audio" }
+                guard()
+                // Caller records this new ID in the durable restore journal before it is visible.
+                beforePublish(id)
+                guard()
+                writeEntry(restored, key)
+                guard()
+                archiveRevision++
+                cache.recordCreated(revision, archiveRevision, restored, actualDigest)
+                PortableRestoreResult(restored, true)
+            } catch (e: Exception) {
+                dataFile(id).delete()
+                metaFile(id).delete()
+                throw e
+            }
+        }
+
+    private fun encryptedDuration(file: File, length: Long, key: SecretKey, context: String, guard: () -> Unit): Long {
+        val retriever = MediaMetadataRetriever()
+        val source = object : MediaDataSource() {
+            val reader = RandomAccessFile(file, "r")
+            private var cachedIndex = -1
+            private var cached = ByteArray(0)
+            init {
+                require(reader.readInt() == MAGIC && reader.readLong() == length)
+            }
+            private fun block(index: Int): ByteArray {
+                guard()
+                if (cachedIndex == index) return cached
+                val position = index.toLong() * CHUNK
+                require(position in 0 until length)
+                val count = minOf(CHUNK.toLong(), length - position).toInt()
+                reader.seek(12L + index.toLong() * (CHUNK + IV_LENGTH + TAG_BYTES))
+                val iv = ByteArray(IV_LENGTH).also(reader::readFully)
+                val encrypted = ByteArray(count + TAG_BYTES).also(reader::readFully)
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
+                cipher.updateAAD(aad(context, length, index))
+                cached.fill(0)
+                cached = cipher.doFinal(encrypted)
+                cachedIndex = index
+                return cached
+            }
+            @Synchronized override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
+                guard()
+                if (position < 0 || position >= length) return -1
+                val count = minOf(size.toLong(), length - position).toInt()
+                var copied = 0
+                while (copied < count) {
+                    val absolute = position + copied
+                    val data = block((absolute / CHUNK).toInt())
+                    val from = (absolute % CHUNK).toInt()
+                    val take = minOf(data.size - from, count - copied)
+                    data.copyInto(buffer, offset + copied, from, from + take)
+                    copied += take
+                }
+                return copied
+            }
+            override fun getSize(): Long = length
+            @Synchronized override fun close() { cached.fill(0); runCatching { reader.close() } }
+        }
+        return try {
+            retriever.setDataSource(source)
+            val hasAudio = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes"
+            if (!hasAudio) 0L else retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+        } finally {
+            runCatching { retriever.release() }
+            runCatching { source.close() }
+        }
+    }
+
     fun setFavorite(id: String, favorite: Boolean) = synchronized(lock) {
         require(validId(id))
         val key = archiveKey(false)
         val entry = readEntry(id, key)
-        writeEntry(entry.copy(favorite = favorite), key)
+        if (entry.favorite != favorite) {
+            writeEntry(entry.copy(favorite = favorite), key)
+            archiveRevision++
+        }
     }
 
     fun delete(id: String): Boolean = synchronized(lock) {
@@ -154,19 +314,31 @@ class RecordingArchive(context: Context) {
         // Leave the metadata for a retry if deleting the audio failed.
         val data = dataFile(id)
         val meta = metaFile(id)
-        (!data.exists() || data.delete()) && (!meta.exists() || meta.delete())
+        val existed = data.exists() || meta.exists()
+        val removed = (!data.exists() || data.delete()) && (!meta.exists() || meta.delete())
+        if (existed) archiveRevision++
+        removed
     }
 
     fun prune(now: Long = System.currentTimeMillis(), retentionDays: Int) = synchronized(lock) {
-        if (retentionDays <= 0) return@synchronized
+        if (retentionDays <= 0 ||
+            runCatching { com.darkline.phone.data.PortableBackupRecovery.hasPending(app) }.getOrDefault(true)) return@synchronized
         val cutoff = now - retentionDays.toLong() * 86_400_000L
         listEntries().filter { retentionEligible(it.source, it.favorite, it.recordedAt, cutoff) }.forEach { delete(it.id) }
     }
 
     /** Remove abandoned temporary copies after an interrupted app process. */
-    fun cleanupStaleTemporaryFiles(now: Long = System.currentTimeMillis()) {
-        work.listFiles()?.filter { it.isFile && it.name.startsWith("audio-") && it.lastModified() < now - 86_400_000L }
+    fun cleanupStaleTemporaryFiles(now: Long = System.currentTimeMillis()) = synchronized(lock) {
+        val cutoff = now - 86_400_000L
+        work.listFiles()?.filter { it.isFile && it.name.startsWith("audio-") && it.lastModified() < cutoff }
             ?.forEach { it.delete() }
+        archive.listFiles()?.filter { file ->
+            if (!file.isFile || file.lastModified() >= cutoff) false
+            else if (file.name.startsWith(".archive-") && file.name.endsWith(".part")) true
+            else file.name.endsWith(".audio") && validId(file.name.removeSuffix(".audio")) &&
+                !metaFile(file.name.removeSuffix(".audio")).exists()
+        }?.forEach { it.delete() }
+        // Missing .audio for committed .meta is corruption and must not be removed silently.
     }
 
     private fun writeEntry(entry: RecordingEntry, key: SecretKey) {
@@ -244,6 +416,11 @@ class RecordingArchive(context: Context) {
 
     companion object {
         private val lock = Any()
+        // All archive mutation and revision reads are under lock, in the app's single process.
+        private var archiveRevision = 0L
+        private fun ByteArray.toHexKey(): String = joinToString("") {
+            "%02x".format(java.util.Locale.ROOT, it.toInt() and 255)
+        }
         private const val KEY_ALIAS = "darkline.voice.archive.v1"
         private const val MAGIC = 0x444C5631
         private const val CHUNK = 64 * 1024
@@ -265,7 +442,8 @@ class RecordingArchive(context: Context) {
                 .putLong(size).putInt(index).put(context.toByteArray(Charsets.UTF_8)).array()
 
         private fun writeEncrypted(input: InputStream, output: OutputStream, length: Long,
-                                   key: SecretKey, context: String) {
+                                   key: SecretKey, context: String, verifyEnd: Boolean = true,
+                                   guard: () -> Unit = {}) {
             val src = DataInputStream(input)
             val dst = DataOutputStream(output)
             dst.writeInt(MAGIC)
@@ -274,6 +452,7 @@ class RecordingArchive(context: Context) {
             var remaining = length
             var index = 0
             while (remaining > 0) {
+                guard()
                 val count = minOf(remaining, CHUNK.toLong()).toInt()
                 src.readFully(temp, 0, count)
                 val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -284,11 +463,12 @@ class RecordingArchive(context: Context) {
                 dst.write(cipher.doFinal(temp, 0, count))
                 remaining -= count
             }
-            if (src.read() != -1) throw IOException("Source length changed")
+            guard()
+            if (verifyEnd && src.read() != -1) throw IOException("Source length changed")
         }
 
         private fun readEncrypted(input: InputStream, out: OutputStream, key: SecretKey,
-                                  context: String, expectedLength: Long?, maxLength: Long) {
+                                  context: String, expectedLength: Long?, maxLength: Long, guard: () -> Unit = {}) {
             val src = DataInputStream(BufferedInputStream(input))
             if (src.readInt() != MAGIC) throw IOException("Invalid audio archive format")
             val length = src.readLong()
@@ -299,6 +479,7 @@ class RecordingArchive(context: Context) {
             val iv = ByteArray(IV_LENGTH)
             val encrypted = ByteArray(CHUNK + TAG_BYTES)
             while (remaining > 0) {
+                guard()
                 val count = minOf(remaining, CHUNK.toLong()).toInt()
                 src.readFully(iv)
                 src.readFully(encrypted, 0, count + TAG_BYTES)
@@ -308,6 +489,7 @@ class RecordingArchive(context: Context) {
                 out.write(cipher.doFinal(encrypted, 0, count + TAG_BYTES))
                 remaining -= count
             }
+            guard()
             if (src.read() != -1) throw IOException("Trailing content in audio archive")
         }
     }

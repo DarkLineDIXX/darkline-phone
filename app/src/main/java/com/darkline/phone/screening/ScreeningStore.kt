@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import com.darkline.phone.data.PortableBackupRecovery
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.KeyStore
@@ -29,6 +30,7 @@ object ScreeningStore {
     private const val MAX_RULE_BYTES = 256_000
     private const val MAX_EVENT_BYTES = 1_200_000
     private val lock = Any()
+    private val ruleRollback = RawPreferenceRollback()
 
     data class Snapshot(val rules: List<ScreeningRule>, val events: List<ScreeningEvent>, val labels: Map<String, String> = emptyMap())
 
@@ -37,22 +39,26 @@ object ScreeningStore {
     }
 
     fun addRule(context: Context, rule: ScreeningRule): Boolean = synchronized(lock) {
+        if (PortableBackupRecovery.hasPending(context)) return false
         val existing = loadRules(context)
         if (!usable(rule) || existing.size >= RuleEngine.MAX_RULES || existing.any { it.id == rule.id }) return false
         saveRules(context, existing + rule)
     }
 
     fun updateRule(context: Context, rule: ScreeningRule): Boolean = synchronized(lock) {
+        if (PortableBackupRecovery.hasPending(context)) return false
         val existing = loadRules(context)
         if (!usable(rule) || existing.none { it.id == rule.id }) return false
         saveRules(context, existing.map { if (it.id == rule.id) rule else it })
     }
 
     fun deleteRule(context: Context, id: String): Boolean = synchronized(lock) {
+        if (PortableBackupRecovery.hasPending(context)) return false
         saveRules(context, loadRules(context).filterNot { it.id == id })
     }
 
     fun moveRule(context: Context, id: String, delta: Int): Boolean = synchronized(lock) {
+        if (PortableBackupRecovery.hasPending(context)) return false
         val list = loadRules(context).toMutableList()
         val i = list.indexOfFirst { it.id == id }
         val destination = i + delta
@@ -99,10 +105,31 @@ object ScreeningStore {
         incoming.forEach { byId[it.id] = it }
         val labels = loadLabels(context) + incomingLabels
         if (byId.size > RuleEngine.MAX_RULES || labels.size > MAX_LABELS) return false
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString(RULES, encoded(RULES, rulesToJson(byId.values.toList())))
-            .putString(LABELS, encoded(LABELS, JSONObject(labels).toString()))
-            .commit()
+        replaceRuleData(context, byId.values.toList(), labels)
+    }
+
+    /** Exact replacement for the local authenticated portable-restore recovery journal only. */
+    internal fun restorePortableSnapshot(context: Context, payload: String): Boolean = synchronized(lock) {
+        require(payload.trimStart().startsWith("{")) // legacy rule arrays do not encode labels
+        val (rules, labels) = backupFromJson(payload)
+        replaceRuleData(context, rules, labels)
+    }
+
+    private fun replaceRuleData(context: Context, rules: List<ScreeningRule>, labels: Map<String, String>): Boolean =
+        replacePreferences(context, mapOf(
+            RULES to encoded(RULES, rulesToJson(rules)),
+            LABELS to encoded(LABELS, JSONObject(labels).toString()),
+        ))
+
+    private fun replacePreferences(context: Context, replacement: Map<String, String?>): Boolean {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return ruleRollback.replace(replacement, { prefs.getString(it, null) }) { values ->
+            val edit = prefs.edit()
+            values.forEach { (key, value) ->
+                if (value == null) edit.remove(key) else edit.putString(key, value)
+            }
+            edit.commit()
+        }
     }
 
     private fun backupFromJson(payload: String): Pair<List<ScreeningRule>, Map<String, String>> {
@@ -120,6 +147,7 @@ object ScreeningStore {
     }
 
     fun setLabel(context: Context, number: String, label: String): Boolean = synchronized(lock) {
+        if (PortableBackupRecovery.hasPending(context)) return false
         if (RuleEngine.compactNumber(number) != number || number.count(Char::isDigit) < 7 ||
             label.isBlank() || label.length > 80) return false
         val labels = loadLabels(context).toMutableMap()
@@ -129,6 +157,7 @@ object ScreeningStore {
     }
 
     fun removeLabel(context: Context, number: String): Boolean = synchronized(lock) {
+        if (PortableBackupRecovery.hasPending(context)) return false
         val updated = loadLabels(context).toMutableMap().apply { remove(number) }
         write(context, LABELS, JSONObject(updated).toString())
     }
@@ -161,7 +190,7 @@ object ScreeningStore {
     }
 
     internal fun clearProviderLabels(context: Context): Boolean = synchronized(lock) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(PROVIDER_LABELS).commit()
+        replacePreferences(context, mapOf(PROVIDER_LABELS to null))
     }
 
     private fun loadProviderCache(context: Context): Map<String, ProviderCallerLabel> {
@@ -284,8 +313,9 @@ object ScreeningStore {
     }
 
     private fun write(context: Context, pref: String, value: String): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString(pref, encoded(pref, value)).commit()
+        // Even an audit/cache edit writes the whole SharedPreferences memory map.
+        // Restore any uncertain prior rule rollback values before that map is persisted.
+        replacePreferences(context, mapOf(pref to encoded(pref, value)))
 
     private fun encoded(pref: String, value: String): String {
         val c = Cipher.getInstance("AES/GCM/NoPadding")
@@ -297,7 +327,8 @@ object ScreeningStore {
     }
 
     private fun read(context: Context, pref: String, maxBytes: Int): String? {
-        val b64 = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(pref, null) ?: return null
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val b64 = ruleRollback.read(pref) { prefs.getString(it, null) } ?: return null
         require(b64.length <= 2L * maxBytes)
         val data = Base64.decode(b64, Base64.NO_WRAP)
         require(data.size in 29..(maxBytes + 28))

@@ -27,6 +27,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.darkline.phone.R
+import com.darkline.phone.data.PortableBackupRecovery
 import com.darkline.phone.media.AutoAnswerScreen
 import com.darkline.phone.media.PhoneSettings
 import com.darkline.phone.screening.CallerLabels
@@ -39,6 +40,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private enum class Panel { Recent, Contacts, AutoAnswer, Keypad, Settings, PhoneSettings, Screening, Sip, Speed }
+private val recoveryGatedPanels = setOf(Panel.PhoneSettings, Panel.Screening, Panel.Sip, Panel.AutoAnswer)
 private data class PendingCall(val number: String, val video: Boolean)
 private data class ExportRequest(val format: ExportFormat, val rows: List<HistoryEvent>)
 
@@ -51,6 +53,18 @@ internal fun PhoneHome(activity: MainActivity) {
         if (id != null) task.launch { snack.showSnackbar(activity.getString(id)) }
     }
     var panel by rememberSaveable { mutableStateOf(Panel.Recent) }
+    val recoveryStatus by PortableBackupRecovery.status.collectAsState()
+    val recoveryGate = remember(recoveryStatus, activity.recoveryRetry, activity.changes, panel) {
+        activity.settingsRecoveryGate()
+    }
+    val canEditProtected = recoveryGate == SettingsRecoveryGate.Open
+    // Only a configuration screen admitted during a clean state may keep its in-progress
+    // backup operation alive. Never restore permission to edit on process recreation.
+    var admittedPhoneSettings by remember { mutableStateOf(false) }
+    SideEffect {
+        if (panel == Panel.PhoneSettings && canEditProtected) admittedPhoneSettings = true
+        else if (panel != Panel.PhoneSettings || recoveryGate == SettingsRecoveryGate.Blocked) admittedPhoneSettings = false
+    }
     var sipFromKeypad by rememberSaveable { mutableStateOf(false) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var search by rememberSaveable { mutableStateOf("") }
@@ -64,7 +78,8 @@ internal fun PhoneHome(activity: MainActivity) {
     var speedSlot by remember { mutableStateOf<String?>(null) }
     var blockConfirm by remember { mutableStateOf<QuickBlock?>(null) }
     var blockRevision by remember { mutableIntStateOf(0) }
-    val quickBlock by produceState<Pair<Long, QuickBlock>?>(null, openHistory?.latest?.id, blockRevision, activity.changes) {
+    val quickBlock by produceState<Pair<Long, QuickBlock>?>(null, openHistory?.latest?.id, blockRevision, activity.changes, canEditProtected) {
+        if (!canEditProtected) { value = null; return@produceState }
         val event = openHistory?.latest
         val raw = event?.number
         value = if (event != null && raw != null) withContext(Dispatchers.IO) {
@@ -97,9 +112,11 @@ internal fun PhoneHome(activity: MainActivity) {
             }
         }
     }
-    val localLabels by produceState<Map<String, String>>(emptyMap(), changes, panel) {
-        if (panel == Panel.Recent) value = withContext(Dispatchers.IO) { CallerLabels.all(activity) }
+    val loadedLabels by produceState<Map<String, String>>(emptyMap(), changes, panel, canEditProtected) {
+        if (!canEditProtected) value = emptyMap()
+        else if (panel == Panel.Recent) value = withContext(Dispatchers.IO) { CallerLabels.all(activity) }
     }
+    val localLabels = if (canEditProtected) loadedLabels else emptyMap()
     val grouped = remember(eventRows, search, filter, contactMap, region, panel, localLabels) {
         groupHistory(eventRows, if (panel == Panel.Recent) search else "", filter, region, contactMap, localLabels)
     }
@@ -128,7 +145,10 @@ internal fun PhoneHome(activity: MainActivity) {
     }
 
     fun navigate(next: Panel) {
-        panel = next
+        // Recheck durable journal at entry; a restore can start between UI recompositions.
+        val allowed = activity.settingsRecoveryGate() == SettingsRecoveryGate.Open
+        panel = if (next in recoveryGatedPanels && !allowed) Panel.Settings else next
+        admittedPhoneSettings = panel == Panel.PhoneSettings && allowed
         openHistory = null
         openContact = null
         searchOpen = false
@@ -207,6 +227,28 @@ internal fun PhoneHome(activity: MainActivity) {
         }
     }
     BackHandler(panel != Panel.Recent || openHistory != null || openContact != null || searchOpen, onBack = ::back)
+    LaunchedEffect(canEditProtected) {
+        if (!canEditProtected) blockConfirm = null
+    }
+    // A persisted protected page cannot mount before recovery. The only temporary exception
+    // is an already open PhoneSettings hosting the active backup/restore screen; that screen
+    // independently guards its own back navigation while a journal is present.
+    if (panel in recoveryGatedPanels && !canEditProtected &&
+        !(panel == Panel.PhoneSettings && admittedPhoneSettings && recoveryGate == SettingsRecoveryGate.Active)
+    ) {
+        Scaffold(topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.ui_settings)) },
+                navigationIcon = { GlyphButton(PhoneGlyph.Back, stringResource(R.string.ui_back), { navigate(Panel.Recent) }) },
+            )
+        }) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                SettingsRecoveryNotice(recoveryGate, activity::retrySettingsRecovery)
+            }
+        }
+        return
+    }
+
     when (panel) {
         Panel.PhoneSettings -> { PhoneSettings { navigate(Panel.Settings) }; return }
         Panel.Screening -> { ScreeningSettings { navigate(Panel.Settings) }; return }
@@ -315,7 +357,7 @@ internal fun PhoneHome(activity: MainActivity) {
                     onCopy = ::onCopy,
                     onContact = ::onCreateContact,
                     onChat = { raw, wa -> notify(activity.openChat(raw, wa)) },
-                    quickBlock = quickBlock?.takeIf { it.first == history.latest.id }?.second,
+                    quickBlock = quickBlock?.takeIf { canEditProtected && it.first == history.latest.id }?.second,
                     label = localLabels[history.key],
                     onBlock = { blockConfirm = it },
                 )
@@ -327,6 +369,7 @@ internal fun PhoneHome(activity: MainActivity) {
                     onContact = { if (!activity.contactCard(contact)) notify(R.string.ui_app_unavailable) },
                     onChat = { raw, wa -> notify(activity.openChat(raw, wa)) },
                 )
+                panel == Panel.Settings && !canEditProtected -> SettingsRecoveryNotice(recoveryGate, activity::retrySettingsRecovery)
                 panel == Panel.Settings -> SettingsHub(
                     onPhone = { navigate(Panel.PhoneSettings) },
                     onScreening = { navigate(Panel.Screening) },
@@ -423,7 +466,7 @@ internal fun PhoneHome(activity: MainActivity) {
         )
     }
 
-    blockConfirm?.let { block ->
+    blockConfirm?.takeIf { canEditProtected }?.let { block ->
         AlertDialog(
             onDismissRequest = { blockConfirm = null },
             title = { Text(stringResource(if (block.exists) R.string.ui_quick_unblock else R.string.ui_quick_block)) },
@@ -436,7 +479,11 @@ internal fun PhoneHome(activity: MainActivity) {
                     blockConfirm = null
                     task.launch {
                         val label = activity.getString(R.string.ui_quick_rule_label)
-                        val saved = withContext(Dispatchers.IO) { activity.applyQuickBlock(block, label) }
+                        val saved = withContext(Dispatchers.IO) {
+                            if (PortableBackupRecovery.status.value != PortableBackupRecovery.RecoveryStatus.IDLE ||
+                                runCatching { PortableBackupRecovery.hasPending(activity) }.getOrDefault(true)
+                            ) false else activity.applyQuickBlock(block, label)
+                        }
                         blockRevision++
                         notify(if (saved) R.string.ui_quick_saved else R.string.ui_quick_error)
                     }
@@ -481,4 +528,20 @@ internal fun PhoneHome(activity: MainActivity) {
             },
         )
     }
+}
+
+@Composable
+private fun SettingsRecoveryNotice(gate: SettingsRecoveryGate, onRetry: () -> Unit) {
+    if (gate == SettingsRecoveryGate.Active) {
+        Column(Modifier.fillMaxWidth().padding(top = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            CircularProgressIndicator(Modifier.size(26.dp))
+            StateContent(PhoneGlyph.Shield, R.string.ui_recovery_title, R.string.ui_recovery_busy)
+        }
+    } else StateContent(
+        PhoneGlyph.Shield,
+        R.string.ui_recovery_title,
+        R.string.ui_recovery_pending,
+        R.string.ui_retry,
+        onRetry,
+    )
 }
