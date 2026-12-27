@@ -2,6 +2,7 @@
 package com.darkline.phone.ui
 
 import android.Manifest
+import android.accessibilityservice.AccessibilityService
 import android.app.role.RoleManager
 import android.content.ContentProviderOperation
 import android.content.Intent
@@ -85,12 +86,22 @@ class DialerSurfaceAcceptanceTest {
                 }
                 awaitText(R.string.ui_recent)
                 awaitText(R.string.ui_history_empty)
-                awaitNode("answering-machine navigation accessibility") {
-                    it.isClickable && nodeContains(it, context.getString(R.string.ui_nav_answer_machine)) &&
-                        nodeContains(it, context.getString(R.string.ui_autoanswer))
+                val answeringTab = awaitNode("answering-machine navigation accessibility") {
+                    it.isClickable && it.isEnabled &&
+                        it.contentDescription?.toString() == context.getString(R.string.ui_autoanswer) &&
+                        it.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_CLICK }
                 }
                 evidence += "answering_navigation_labeled=true"
                 evidence += capture(scenario, output, "recents")
+                assertTrue("Answering tab action must open its own screen",
+                    answeringTab.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                // The navigation item is gone; the actual destination heading must render.
+                awaitNode("answering-machine destination title") {
+                    !it.isClickable && it.text?.toString() == context.getString(R.string.ui_autoanswer)
+                }
+                assertTrue(automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+                awaitText(R.string.ui_history_empty)
+                evidence += "answering_navigation_route=true"
                 // Footer navigation is a genuine clickable accessible node, not a screenshot assertion.
                 clickText(R.string.ui_keypad)
                 awaitText(R.string.ui_number_hint)
@@ -275,7 +286,15 @@ class DialerSurfaceAcceptanceTest {
             visibleNodes().firstOrNull(predicate)?.let { return it }
             Thread.sleep(200)
         } while (System.nanoTime() < deadline)
-        throw AssertionError("Missing production accessibility node: $description")
+        // This test is emulator-only and refuses any pre-existing contacts/call
+        // history. The visible app-only node summary therefore describes the
+        // synthetic fixture and can identify real platform semantics mismatches.
+        val summary = visibleNodes().filter { it.isClickable || it.isEditable }
+            .take(24).joinToString("\n") {
+                "class=${it.className}; enabled=${it.isEnabled}; click=${it.isClickable}; " +
+                    "text=${it.text?.toString()?.take(100)}; description=${it.contentDescription?.toString()?.take(100)}"
+            }
+        throw AssertionError("Missing production accessibility node: $description\nVisible synthetic controls:\n$summary")
     }
 
     private fun awaitAbsent(description: String, predicate: (AccessibilityNodeInfo) -> Boolean) {

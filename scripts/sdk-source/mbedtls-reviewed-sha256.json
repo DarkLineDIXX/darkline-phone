@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "component": "mbedtls-sha256-host-pilot",
+  "commit": "bd38a8932dd6ffb12d5916e6303115456f3346f1",
+  "project": "BC/public/external/mbedtls",
+  "license": "Apache-2.0 OR GPL-2.0-or-later",
+  "license_sha256": "9b405ef4c89342f5eae1dd828882f931747f71001cfba7d114801039b52ad09b",
+  "tree_dirs": [
+    "",
+    "include/mbedtls",
+    "library"
+  ],
+  "files": {
+    "LICENSE": "776ac77eaf5a0da545f95ad7386b9954378fa8ae",
+    "CMakeLists.txt": "77626b7a0bf86c46acffe21af27bdd453370bf34",
+    ".gitmodules": "4fb26b555e7a63a941124d116f47fdad1a3aba9b",
+    "library/CMakeLists.txt": "842fd27bfc750df15595f2274db43bdb18388df9",
+    "library/sha256.c": "06d2f53bc355098094aec83b76a9f7e7300fb3f8",
+    "library/common.h": "1f59b32426b3ece9b10cb947de09c52f2d0ed065",
+    "library/alignment.h": "534385355069a4a3c883b49ae1640a1df7a342c8",
+    "library/platform_util.c": "1cab42ffc05fd630cd32ccc6c6b79118147cee07",
+    "include/mbedtls/sha256.h": "ca568e291ea773825659a58600ee8a574277a06c",
+    "include/mbedtls/build_info.h": "61c75d1421f43c3e3cb5cf51598b4d1feb58826b",
+    "include/mbedtls/private_access.h": "580f3eb44695c7b2e0c0ebe693dc4dcddb46ea14",
+    "include/mbedtls/error.h": "635f7cd84294bf3514f80704d1079a00f9a2c38b",
+    "include/mbedtls/platform_util.h": "adad6bc3f856707cc315b3b0d07089941d518a3e",
+    "include/mbedtls/platform.h": "de78adbf72537c03cba980d5562fc14bd8c5c354",
+    "include/mbedtls/platform_time.h": "97f1963abaad236e74b5d5e55134b68e6e376015",
+    "include/mbedtls/config_adjust_legacy_crypto.h": "db684ad20d450a871f0140fd27bb22ae77f5d84a",
+    "include/mbedtls/config_adjust_ssl.h": "1f82d9c006c0fb3b46c8a649c619e34ebe78ab8e",
+    "include/mbedtls/config_adjust_x509.h": "cfb2d889164efc752f1951aeb0f32428db38650c",
+    "include/mbedtls/check_config.h": "aec5050b70a89f6a1fee34f383a446195c41e263",
+    "include/mbedtls/version.h": "637f9d38bf6df3ef5c45ca61f4c7a2c7e4d86675",
+    "include/mbedtls/threading.h": "bba608e5906a88ef880d723adf578aec72708477"
+  }
+}

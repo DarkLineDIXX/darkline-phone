@@ -23,6 +23,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -354,10 +355,19 @@ internal fun PhoneHome(activity: MainActivity) {
                 NavigationBar {
                     NavigationBarItem(panel == Panel.Recent, { navigate(Panel.Recent) }, { Glyph(PhoneGlyph.History) }, label = { Text(stringResource(R.string.ui_recent)) })
                     NavigationBarItem(panel == Panel.Contacts, { navigate(Panel.Contacts) }, { Glyph(PhoneGlyph.Person) }, label = { Text(stringResource(R.string.ui_contacts)) })
-                    NavigationBarItem(false, { navigate(Panel.AutoAnswer) }, {
-                        val fullLabel = stringResource(R.string.ui_autoanswer)
-                        Glyph(PhoneGlyph.AnswerMachine, Modifier.size(24.dp).semantics { contentDescription = fullLabel })
-                    }, label = { Text(stringResource(R.string.ui_nav_answer_machine), maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                    val answeringLabel = stringResource(R.string.ui_autoanswer)
+                    NavigationBarItem(
+                        selected = false,
+                        onClick = { navigate(Panel.AutoAnswer) },
+                        icon = { Glyph(PhoneGlyph.AnswerMachine) },
+                        // Publish one full accessible name on the actual tab. Keep its short
+                        // visual label without repeating or truncating the TalkBack name.
+                        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = answeringLabel },
+                        label = {
+                            Text(stringResource(R.string.ui_nav_answer_machine), Modifier.clearAndSetSemantics {},
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        },
+                    )
                     NavigationBarItem(panel == Panel.Keypad, { navigate(Panel.Keypad) }, { Glyph(PhoneGlyph.Keypad) }, label = { Text(stringResource(R.string.ui_keypad)) })
                 }
             }

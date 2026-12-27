@@ -1,0 +1,763 @@
+{
+  "schema": 1,
+  "vendor_url": "https://gitlab.linphone.org/BC/public/external/speex.git",
+  "vendor_api": "https://gitlab.linphone.org/api/v4/projects/BC%2Fpublic%2Fexternal%2Fspeex/repository",
+  "commit": "52f01d5a680efd0433df5e130997f01e1976939a",
+  "tree_entries": 364,
+  "license_sha256": "671bb5d8fd3c6b05a2e831d90f978ac27965c92bd8ea6d16b3df76e3440c0e9f",
+  "scope": "Android CMake codec+DSP; platform-independent, ARM+NEON+SSE, no Blackfin/Vorbis experimental implementation; retain vorbis_psy.h as unconditional scal.c include, tests or media. test_inline.c is CMake compile probe, not a fixture. scal.c is required production C despite upstream executable mode.",
+  "files": [
+    {
+      "path": "AUTHORS",
+      "blob": "395c3fec238a9916f046c249e21fa1962f760bde",
+      "mode": "100644",
+      "size": 502,
+      "sha256": "6e5a9d92c5f9ccd28fe0b15ad59443fbf435bfc6ab2221f532006d3717ddf642"
+    },
+    {
+      "path": "CMakeLists.txt",
+      "blob": "88317b5bcf9af2d6b04f10a12877ed0660245674",
+      "mode": "100644",
+      "size": 7613,
+      "sha256": "2b879aeb6f71caf27d9c480cfe3a72470d3ba5f511f94a43ee79e70f0bcb9e1b"
+    },
+    {
+      "path": "COPYING",
+      "blob": "de6fbe2c9158bdbaccf76a8c3c1221bfaa0c9244",
+      "mode": "100644",
+      "size": 1774,
+      "sha256": "671bb5d8fd3c6b05a2e831d90f978ac27965c92bd8ea6d16b3df76e3440c0e9f"
+    },
+    {
+      "path": "README",
+      "blob": "84fe74adb40414859fb326ed76da66958e21203f",
+      "mode": "100644",
+      "size": 591,
+      "sha256": "75151bf738e419a42dd99ff200b9f195c4870fb89d844a0dde03839a1b988986"
+    },
+    {
+      "path": "config.h.cmake",
+      "blob": "a8a1b64e74f09056a1810d72329861039e01f450",
+      "mode": "100644",
+      "size": 1007,
+      "sha256": "ec7a9930716e07b8b49229f845f13cda41ec269933d7330c93918d2ddd0cbd15"
+    },
+    {
+      "path": "include/CMakeLists.txt",
+      "blob": "882ca58b8459016dcda48e46a3e08fd132668dce",
+      "mode": "100644",
+      "size": 167,
+      "sha256": "f086b353a0f027c0807cfa8d0c33c5b8e6f687d7e244d253d2f18390afe01ad0"
+    },
+    {
+      "path": "include/speex/speex.h",
+      "blob": "08d9e5263f63a2e86171523a33a232782890af24",
+      "mode": "100644",
+      "size": 14282,
+      "sha256": "ee9a975435e14097085709c4a7e21cfc463e47fb6a351c9b82242d7210732962"
+    },
+    {
+      "path": "include/speex/speex_bits.h",
+      "blob": "234ec536a1dbf79583e4e87db552a45ca03b9797",
+      "mode": "100644",
+      "size": 6681,
+      "sha256": "ae915a4a25238fd55c120422d59325091d3ca14b7bba3eec91358babbf630a56"
+    },
+    {
+      "path": "include/speex/speex_buffer.h",
+      "blob": "59632b3cacb433d42f6446753fb4609571fb438e",
+      "mode": "100644",
+      "size": 2232,
+      "sha256": "1ccf592291357b31cc76df7589c7998fe5fd8dd2c71719e08f19124f06da8e6d"
+    },
+    {
+      "path": "include/speex/speex_callbacks.h",
+      "blob": "42bc9c3a60f194e03cb299b26ddb6ea5703bc0f0",
+      "mode": "100644",
+      "size": 5105,
+      "sha256": "5ffa5cb0e0e19076ba47c2803ee48a36249ff2e7d6e7208245ed4404253e7001"
+    },
+    {
+      "path": "include/speex/speex_config_types.h.cmake",
+      "blob": "6462e3ccc921caed9c80864e3875a57bb34fbf31",
+      "mode": "100644",
+      "size": 202,
+      "sha256": "67ee6d5bdc66783926f1fa3ab6516b8e1c15c5ef81d7f8d2da886432cdbd9bf5"
+    },
+    {
+      "path": "include/speex/speex_echo.h",
+      "blob": "dc4ad6f52ef1d4e5127ab67633151f4168409b83",
+      "mode": "100644",
+      "size": 8669,
+      "sha256": "48ad6f238f851fae95eea28b1c67526d1b43c12e2c513a7ffc3e02a7bc8f5455"
+    },
+    {
+      "path": "include/speex/speex_header.h",
+      "blob": "dfd1ce663635a6040a4353ae895f1b5d57337742",
+      "mode": "100644",
+      "size": 4163,
+      "sha256": "d5e3ad3aeec83f57c611e940ded117087f5939115bb108d29761d66772be025a"
+    },
+    {
+      "path": "include/speex/speex_jitter.h",
+      "blob": "977916b7dcf6315441233960c71b6d3b2991d56e",
+      "mode": "100644",
+      "size": 7279,
+      "sha256": "900e86936fd33b4d65c305cf1ed9d88da8b77d5b8693341c7a4b08e8aff92a1a"
+    },
+    {
+      "path": "include/speex/speex_preprocess.h",
+      "blob": "2730595cc1154c5dc90a6fa4d4bd6797293bcbfc",
+      "mode": "100644",
+      "size": 8669,
+      "sha256": "fcf1684aa9545d0ffa64cdcd0a06d01f1e90a5a3308638774c40e2d4408f0380"
+    },
+    {
+      "path": "include/speex/speex_resampler.h",
+      "blob": "4d5913fbb0c633f7baccf16e9999e653d2c3fef5",
+      "mode": "100644",
+      "size": 14791,
+      "sha256": "a8f1d76ba031dcc015f658dc4069830616bf01e853623cc26ac2f4bf83cefe37"
+    },
+    {
+      "path": "include/speex/speex_stereo.h",
+      "blob": "6eb6c12f45b25cdd5df613cf9e340521ab00f6fc",
+      "mode": "100644",
+      "size": 3785,
+      "sha256": "d92903ee104be10d7487674d4758efa06b406c17821d6c0bdd5de4484ac03a37"
+    },
+    {
+      "path": "include/speex/speex_types.h",
+      "blob": "59bb5b435f6b20ff1f16423035d47fa487df72c9",
+      "mode": "100644",
+      "size": 3673,
+      "sha256": "cb8a059fbc830fa30ccaa8fd0fc44bf5902af60a0253f81d5ba7ed49ee909803"
+    },
+    {
+      "path": "libspeex/CMakeLists.txt",
+      "blob": "8cf5c63e3953aabfedee8aecff4e81bf1d3b6062",
+      "mode": "100644",
+      "size": 3975,
+      "sha256": "a7d9bd143a5d3bfa517a2c82b39fc49e978e1a898d065c3e78dcd5b54651f096"
+    },
+    {
+      "path": "libspeex/_kiss_fft_guts.h",
+      "blob": "6571e79c0c96d3e2e3bc7d2a4cb9dce922fb8665",
+      "mode": "100644",
+      "size": 5685,
+      "sha256": "a814b56ca3f2bfa4e52aaf2a6476c4036babb58ddc5e3c2926576896a85c05cd"
+    },
+    {
+      "path": "libspeex/arch.h",
+      "blob": "25e2f16051c7316844077d0f94a119eb4875c170",
+      "mode": "100644",
+      "size": 7277,
+      "sha256": "d884c7747738aa379a22eb388ad3c5facfd4246b90aebec60c5ffa0973acd964"
+    },
+    {
+      "path": "libspeex/bits.c",
+      "blob": "95adbfd9596da0c06f12f5c276bcccfa57011878",
+      "mode": "100644",
+      "size": 10198,
+      "sha256": "dff42951cdcda28adcf1c2f66e850a2c3d7790762a24b175798cc1140ece9f78"
+    },
+    {
+      "path": "libspeex/buffer.c",
+      "blob": "e09480491d291d4cd37ade37a968c5f34b75ee4d",
+      "mode": "100644",
+      "size": 4780,
+      "sha256": "e37ea1887abc2babc3165d4f3363fcb76e1dba14a10e8a2f8ccce0b4396550ce"
+    },
+    {
+      "path": "libspeex/cb_search.c",
+      "blob": "db54642de39bd3c1067b3521ed6fb3eb31881e35",
+      "mode": "100644",
+      "size": 18298,
+      "sha256": "e52684b141a741fd5dccea677d157c78dffea4be31c7a0a022f3ec0d73ac2eff"
+    },
+    {
+      "path": "libspeex/cb_search.h",
+      "blob": "e4fa60b8dcf4f773b1d57291ebd271625d4d959c",
+      "mode": "100644",
+      "size": 3580,
+      "sha256": "a2dac6229a42d1fb8bf48e89609fb1a2e6e1cbda08af7fde0e39789d673c84f8"
+    },
+    {
+      "path": "libspeex/cb_search_arm4.h",
+      "blob": "19b752a4bc400770e26d0b1962c86289a0b77693",
+      "mode": "100644",
+      "size": 5020,
+      "sha256": "cd00291340f5cbd8205e339a48979a2b4077fd44adc6e3dd22b2d42c61a74f8a"
+    },
+    {
+      "path": "libspeex/cb_search_sse.h",
+      "blob": "8b039686fbfd02a411836908fc5202271c121276",
+      "mode": "100644",
+      "size": 3120,
+      "sha256": "6f7b8e1358f977b7f0c66f67957a2e4db4c3851e897737a8eda5c77b8be88798"
+    },
+    {
+      "path": "libspeex/exc_10_16_table.c",
+      "blob": "98ae357d8c4ef3cb228861962d594c0865e5ae4a",
+      "mode": "100644",
+      "size": 2167,
+      "sha256": "46d434b36a0d87b41cfbfef3344ba598cffe0d8519bcd124b287a1c1a2c12b33"
+    },
+    {
+      "path": "libspeex/exc_10_32_table.c",
+      "blob": "1ee56a25950227c186759680d9ac99b68aa0a498",
+      "mode": "100644",
+      "size": 2653,
+      "sha256": "64de2fd2c5140677d5b752e3b62b8e1e853469d7ee9fcf752c8bf5f25bb72fea"
+    },
+    {
+      "path": "libspeex/exc_20_32_table.c",
+      "blob": "e4098b8d1c8caca130042a7ae0de4c88222f370e",
+      "mode": "100644",
+      "size": 3575,
+      "sha256": "92d5ffa23a7e1e4d0f4a93dbf4779bab85d68069e8e803c52338da7ac2a1f020"
+    },
+    {
+      "path": "libspeex/exc_5_256_table.c",
+      "blob": "4137996d4f4f2daa2da36b0ca2ea2e7a91c5156c",
+      "mode": "100644",
+      "size": 6096,
+      "sha256": "e11023d85ea3988dc0232d60d187b9cdfbcc43f0a57bc60444bc063ab1dd385c"
+    },
+    {
+      "path": "libspeex/exc_5_64_table.c",
+      "blob": "2c66d5189edebb4187d365dcf2b887626b4a4200",
+      "mode": "100644",
+      "size": 2777,
+      "sha256": "9549d931ad6ee106946db8a6c73c3109bf97f0e7ec17e2de0f1164eb6b85f238"
+    },
+    {
+      "path": "libspeex/exc_8_128_table.c",
+      "blob": "17ee64b926a4222bdc252354d317cb91b128be22",
+      "mode": "100644",
+      "size": 5008,
+      "sha256": "ab08b7193b7d57bf0103b74a223d23ff1a211cc401743f9a95c92b59744f4f74"
+    },
+    {
+      "path": "libspeex/fftwrap.c",
+      "blob": "a14b1e4fb0859fe0afc243cd197eca27312d8c9d",
+      "mode": "100644",
+      "size": 10716,
+      "sha256": "3189935299cad874483a8aa6516ee231a823f65e18194bb0e14bec1de06148af"
+    },
+    {
+      "path": "libspeex/fftwrap.h",
+      "blob": "dfaf4894410a4efa5cf521fe58446008074a4298",
+      "mode": "100644",
+      "size": 2261,
+      "sha256": "258bf802b5ef8ecb3914a3ae2d9b27c5b4567a4d7c2b6dc73b9302042b9356a9"
+    },
+    {
+      "path": "libspeex/filterbank.c",
+      "blob": "e2fb71d4ba397925c32df93a8c766f041d341ec6",
+      "mode": "100644",
+      "size": 6838,
+      "sha256": "b69d62fa1c238c96adc0f03cdc1f28624a9ecb81a15517f00045361982dc5f85"
+    },
+    {
+      "path": "libspeex/filterbank.h",
+      "blob": "3e889a22f7913ada9949d62e714fb71db332b081",
+      "mode": "100644",
+      "size": 2268,
+      "sha256": "8b86cc1f52c52abe5685c751e30c91b2e24a5a60d30893027445886c30d0d249"
+    },
+    {
+      "path": "libspeex/filters.c",
+      "blob": "79f6546e964a4251c5f8ffaa880e77b97d773081",
+      "mode": "100644",
+      "size": 24884,
+      "sha256": "44b660e4ff4727df204d682e728a51755a367b0d6563ebc3ab97c58542b63619"
+    },
+    {
+      "path": "libspeex/filters.h",
+      "blob": "df148510c356bf4647e18f0e0866fc919e8ba18a",
+      "mode": "100644",
+      "size": 4588,
+      "sha256": "7164c72305b0ceb8effff7df635bdf2ab281bc15e6126b937b0093cfcf2048de"
+    },
+    {
+      "path": "libspeex/filters_arm4.h",
+      "blob": "d08d880a78a3b8f258a9f9d7fb6752840e5e74ce",
+      "mode": "100644",
+      "size": 3129,
+      "sha256": "4364091827369bc59678ad1355c937b147ecf93ac74ec0687fcbab06619cee2e"
+    },
+    {
+      "path": "libspeex/filters_sse.h",
+      "blob": "4bb333daf37c0d1bee9e066cd2e2f3dd5657ef4f",
+      "mode": "100644",
+      "size": 9945,
+      "sha256": "e0c6bdda1b984acd0e9a2ff211f2e4d27a87bd90fac54898c243d8a415020cea"
+    },
+    {
+      "path": "libspeex/fixed_arm4.h",
+      "blob": "b6981cae72507bf6943ac4f7bba50bb100aaf048",
+      "mode": "100644",
+      "size": 4526,
+      "sha256": "bada5586607d5ad07dfe7f14993d9a54f636666c43f601370ef554b5cb793c0b"
+    },
+    {
+      "path": "libspeex/fixed_arm5e.h",
+      "blob": "3ef1fbada58b4f074d8f2982ab354b997fb555d2",
+      "mode": "100644",
+      "size": 5292,
+      "sha256": "107001925f58a8c48360161168b2fe0d0d8338c34a3b9b5ce9fd933de62a7b36"
+    },
+    {
+      "path": "libspeex/fixed_debug.h",
+      "blob": "ffd5ffb8c10198f70740c355424b705657338c7c",
+      "mode": "100644",
+      "size": 14794,
+      "sha256": "cbb4dc78e9763e7cbcf6c99b00d9ec9fa666e3572d247c3f8aca2f04536be50b"
+    },
+    {
+      "path": "libspeex/fixed_generic.h",
+      "blob": "0a18f6e83ee8f78bd97a8d9e285ffe7eb3cec583",
+      "mode": "100644",
+      "size": 5229,
+      "sha256": "dc62b476a8f34bd58017f8b48c3f531ff52a089b738376796dda425a702e3ef3"
+    },
+    {
+      "path": "libspeex/fixed_neon.h",
+      "blob": "6193de7c65bb01e43305399a84d2823617ab8ac3",
+      "mode": "100644",
+      "size": 1663,
+      "sha256": "62f5b35705efcbf7b605898ab37c49fa0cd8afb9e68bbaa9b662ce29e7c731aa"
+    },
+    {
+      "path": "libspeex/gain_table.c",
+      "blob": "00b824425966ec6573a5a2170e2074f05d20b768",
+      "mode": "100644",
+      "size": 3822,
+      "sha256": "2c1991fc1360efa2453844ac1a8e5a01f4688dd7588d91ac58e091e26eab4234"
+    },
+    {
+      "path": "libspeex/gain_table_lbr.c",
+      "blob": "3c1c3dba990f6313171bb8524d39f040012f0c0a",
+      "mode": "100644",
+      "size": 2135,
+      "sha256": "07888c3d24e745a6a13ff032a8ba012f91c5d9b6f7884d8e9f3a8e9241078c8a"
+    },
+    {
+      "path": "libspeex/hexc_10_32_table.c",
+      "blob": "8dd408f2c379e34635a5019ca1950568fd28f48c",
+      "mode": "100644",
+      "size": 2976,
+      "sha256": "b3387ee60a1891589526968ebf49a0cc5d18f2ffa4145756b415411395935e08"
+    },
+    {
+      "path": "libspeex/hexc_table.c",
+      "blob": "268408a8d48279322577e8ee50f03950ea3a5ad3",
+      "mode": "100644",
+      "size": 6039,
+      "sha256": "63a8e47a5ebd9063252ff21f91b39280a34c2edf8caaf34105592bb125159b8d"
+    },
+    {
+      "path": "libspeex/high_lsp_tables.c",
+      "blob": "e82e87550de10b4c183d2a6a52ad72e9ba904429",
+      "mode": "100644",
+      "size": 5182,
+      "sha256": "6b42d936b9701eda568313a54e794c5a7a6959631e49ac0d7a0e790b202ed55d"
+    },
+    {
+      "path": "libspeex/jitter.c",
+      "blob": "68240f1ce4fe8534935e2a64a400ddcc096f0056",
+      "mode": "100644",
+      "size": 29569,
+      "sha256": "7d2bc882dce359049ea52ef7d61e43300bb21597efc2d5e12762928f2d33a4ae"
+    },
+    {
+      "path": "libspeex/kiss_fft.c",
+      "blob": "67782810fe4e75f4cfbbc686c97a829789bcce88",
+      "mode": "100644",
+      "size": 15873,
+      "sha256": "4b9338854495e57afef421b259316fb7adcecc714f3904cfd9fffdb6666224c7"
+    },
+    {
+      "path": "libspeex/kiss_fft.h",
+      "blob": "fa3f2c6042f22184ed6b3bfd1ff600dbf851f2ed",
+      "mode": "100644",
+      "size": 2887,
+      "sha256": "915b29fc7f329d0466104392d8d77adef5d55b4f1feb1185932f42366ee010c2"
+    },
+    {
+      "path": "libspeex/kiss_fftr.c",
+      "blob": "f6275b8794eab423423453183bc4db2b674475f7",
+      "mode": "100644",
+      "size": 10741,
+      "sha256": "9afccd34aa67f3daaeeac37197764fd6f334641e924a8f046eb8bede6908a1d5"
+    },
+    {
+      "path": "libspeex/kiss_fftr.h",
+      "blob": "7bfb423340fb1eae34b6ab4116c6e7f81537a8ab",
+      "mode": "100644",
+      "size": 1055,
+      "sha256": "013cab9a0b17006eeaf920f7b995d9e51eddfb9c0c8ad3725bcfc4558d6df995"
+    },
+    {
+      "path": "libspeex/lpc.c",
+      "blob": "141fd9db1bcf5e822c74c2adde8a590e3f53c068",
+      "mode": "100644",
+      "size": 5436,
+      "sha256": "543791101c628a03b0a29a4b9cf7c92d57868773a5d16ab4627799e4d3949ee7"
+    },
+    {
+      "path": "libspeex/lpc.h",
+      "blob": "952ecdd93399ef18dc5332960d5dc0a9507ed1e0",
+      "mode": "100644",
+      "size": 2142,
+      "sha256": "d22f6d77ab065128f516560b64ac04df68ad490f25355bc1031075fd1f62fb41"
+    },
+    {
+      "path": "libspeex/lsp.c",
+      "blob": "79ae3693807836f8d7a8442c97d1d2a529bb81d4",
+      "mode": "100644",
+      "size": 18213,
+      "sha256": "858863b91b2f6c3682ced3e3a67a2bb18abca8cda824fe2a007b76b31257872a"
+    },
+    {
+      "path": "libspeex/lsp.h",
+      "blob": "6560f85c3703edc9e1c356ac36beb5db4ed50abb",
+      "mode": "100644",
+      "size": 2612,
+      "sha256": "fb437517aec4fc28ef2be8d5ef13da93aa3e9eecca7988dd37a69e0e59b2fa52"
+    },
+    {
+      "path": "libspeex/lsp_tables_nb.c",
+      "blob": "16f2e1b64fc178fcfb88856f1bf0b45608e936e1",
+      "mode": "100644",
+      "size": 8315,
+      "sha256": "719037e6af0229611fd3ee782732030a2922055618a06d506a8476a75d98aa5c"
+    },
+    {
+      "path": "libspeex/ltp.c",
+      "blob": "12c269020bea5809df85b0954daddcd1bcc709d1",
+      "mode": "100644",
+      "size": 25044,
+      "sha256": "46a2a8679c7831c9ef9c72780e54996f91aed1d798ca5c5b8f91362a48f87125"
+    },
+    {
+      "path": "libspeex/ltp.h",
+      "blob": "7218ffecce5f70bc9b189044180c1fe591e4472a",
+      "mode": "100644",
+      "size": 5430,
+      "sha256": "80ba920c395794eccc7a49d590f12c40b460f67e4c613f5842119400f459a5e8"
+    },
+    {
+      "path": "libspeex/ltp_arm4.h",
+      "blob": "06fc7d184895e75223677ec10ec30011342bb298",
+      "mode": "100644",
+      "size": 6567,
+      "sha256": "b0120c98b608f8039d51317b83ecd9f7e318b84fd365c5e1843c7b768ca70586"
+    },
+    {
+      "path": "libspeex/ltp_sse.h",
+      "blob": "cdd4e6fa0dc00e49387665c5a0040086863bf418",
+      "mode": "100644",
+      "size": 3213,
+      "sha256": "28b2ef7b694290515ff5c35a19b1ec3591c736ba59971d531ca25f4db96d2a61"
+    },
+    {
+      "path": "libspeex/math_approx.h",
+      "blob": "9ca830755d0e9a6f9cc8702ba4356efdd0fefcb9",
+      "mode": "100644",
+      "size": 7608,
+      "sha256": "b63e5a72a548cefb603044b5597a57483978739ebe2b9098a86221d4d6b12363"
+    },
+    {
+      "path": "libspeex/mdf.c",
+      "blob": "ed97e9e42170f31504eddedbe92461fea471d8a6",
+      "mode": "100644",
+      "size": 46583,
+      "sha256": "d21f9debb6ac2ce552d100ca61330f9cc5145db54a910571b692756a4c51f47f"
+    },
+    {
+      "path": "libspeex/modes.c",
+      "blob": "5883a4a8cf5b1d0401b48a36a9b3e7a19e41c27b",
+      "mode": "100644",
+      "size": 9289,
+      "sha256": "0ba76d35782e0b15bd15e3491044ea2e53978903fb27e8f7ff6060ae2dd36404"
+    },
+    {
+      "path": "libspeex/modes.h",
+      "blob": "cc4d064a77049ba3aaa74a6fc284c4d3b55bcf8d",
+      "mode": "100644",
+      "size": 7087,
+      "sha256": "14f78ab2b75fe875733e72fbf43d33f46de495460cc26a274d723a70ad90d6f6"
+    },
+    {
+      "path": "libspeex/modes_wb.c",
+      "blob": "cfbcdf676ee6a08c1e34f470abd4d3c2b502fedd",
+      "mode": "100644",
+      "size": 7266,
+      "sha256": "ee3ed80d06f099e846348635a9f96abd9ff0f56b105b3afc0a5ca9e5a4d02ef5"
+    },
+    {
+      "path": "libspeex/nb_celp.c",
+      "blob": "ab2511dfb1ea7d548c22fa145326641176d97ecb",
+      "mode": "100644",
+      "size": 58427,
+      "sha256": "92187e001026a2c44d6c9330407284785b97e89473b34f29ae7b94c31961f99c"
+    },
+    {
+      "path": "libspeex/nb_celp.h",
+      "blob": "39be0b18e4245b2d368460b24346ac8cf860db7d",
+      "mode": "100644",
+      "size": 8974,
+      "sha256": "4e16dd34815e6f5592e757096421367428feb37bf503ae2de6c511121302df53"
+    },
+    {
+      "path": "libspeex/os_support.h",
+      "blob": "6b74b0c22f1384eaa935bf64c2af7b46053c87c1",
+      "mode": "100644",
+      "size": 5297,
+      "sha256": "2a34e13d99ca77d6bbb52c90b16878abd7080184e45b71553db8e01720954ad1"
+    },
+    {
+      "path": "libspeex/preprocess.c",
+      "blob": "3920a7670a3c726ef22e59429db9c86f3e2aeff2",
+      "mode": "100644",
+      "size": 41670,
+      "sha256": "042fbba9f99014f51291e6c3a661d5ed670195bc96ea890deac7271886d8f07f"
+    },
+    {
+      "path": "libspeex/pseudofloat.h",
+      "blob": "fa841a0101b1906346a14c51618f5c10bf40bb6b",
+      "mode": "100644",
+      "size": 8581,
+      "sha256": "c0f041a9b90bc9bbf2c77252f55238bf95aa8b0c6d2bc86ec34f3520cf52da20"
+    },
+    {
+      "path": "libspeex/quant_lsp.c",
+      "blob": "699716b3390483b3cecffa805be0f2276d799471",
+      "mode": "100644",
+      "size": 9909,
+      "sha256": "2bbc8e7dca336de8fef2dc1cc35a35a8db20a2d250a18334fabb1d4a244b2c9c"
+    },
+    {
+      "path": "libspeex/quant_lsp.h",
+      "blob": "2f89430eac644894896836208cf2ccfa0e0f391d",
+      "mode": "100644",
+      "size": 2833,
+      "sha256": "e5ae613aea994b13fb36101449ad16a9e71f5a4d8ea92593622cfbf1c6f6f6c7"
+    },
+    {
+      "path": "libspeex/resample.c",
+      "blob": "9a3337ffe9f52253dc18baf3299e52cd290cc808",
+      "mode": "100644",
+      "size": 41275,
+      "sha256": "6c22588cf791200ad81737cba5e6892e5a83e5ed7eabbbcd007e7d749c96346f"
+    },
+    {
+      "path": "libspeex/resample_neon.c",
+      "blob": "3aaf606b84cd21e18582559abc0cd7a8b19ba684",
+      "mode": "100644",
+      "size": 5137,
+      "sha256": "4db6f04e552d870ed87953588a3d9b3152f5f4328f64bcac19426d44f931c489"
+    },
+    {
+      "path": "libspeex/resample_neon.h",
+      "blob": "c7d3de5050efc475fdeb804ad79291848cf78f24",
+      "mode": "100644",
+      "size": 3460,
+      "sha256": "10266ae7e0034ea24f85385bcae5ca8427d1bb0a5a377c21d5b2b99295dbfccf"
+    },
+    {
+      "path": "libspeex/resample_sse.h",
+      "blob": "64be8a161612b8eece653be898f6a2b628f01eb2",
+      "mode": "100644",
+      "size": 4643,
+      "sha256": "aedea9fdf59b8f72308fd61311443801eecc88b0b360a3555224addcdfadf2ea"
+    },
+    {
+      "path": "libspeex/sb_celp.c",
+      "blob": "389309b8b2eb309668ef77ce01693eb1a14df883",
+      "mode": "100644",
+      "size": 45761,
+      "sha256": "f4d7af5c14e57c9ce702485b2ab2b637ddfa7aa74f73ef4744f2ac6ca16b8c4b"
+    },
+    {
+      "path": "libspeex/sb_celp.h",
+      "blob": "f60e86e8a076e5ba741b818235e4ae82d31e1348",
+      "mode": "100644",
+      "size": 5857,
+      "sha256": "b9da9da9026506b267a19c883ea9657807c8e5776bda64526181404e0d0e5452"
+    },
+    {
+      "path": "libspeex/scal.c",
+      "blob": "358f8179ddae4da5a2e3210af967dda49e9cbafb",
+      "mode": "100755",
+      "size": 8569,
+      "sha256": "028c022f18e7746b297022ef262800d98d5587418c127e1889213bd11239d38b"
+    },
+    {
+      "path": "libspeex/smallft.c",
+      "blob": "5c26d016fedab34d43fb2034cde737a24dbd784b",
+      "mode": "100644",
+      "size": 22276,
+      "sha256": "0193411918875904a9626bfe53b22a29c59a5ddeb04bb01487154c44f9953f1e"
+    },
+    {
+      "path": "libspeex/smallft.h",
+      "blob": "446e2f65b198462122fa39085f64a4ebf93af90b",
+      "mode": "100644",
+      "size": 1490,
+      "sha256": "715352e7efe55cb671f37fa341610ce7df893016625506e22175d9f1b1b817e9"
+    },
+    {
+      "path": "libspeex/speex.c",
+      "blob": "e2f014c1874e5df18ded4043f0572e61257270b8",
+      "mode": "100644",
+      "size": 5741,
+      "sha256": "fd965259e42500800ea9c1869f66c952b7812ee354a1b2b43d2bb0e249b1f6bd"
+    },
+    {
+      "path": "libspeex/speex_callbacks.c",
+      "blob": "27fd19a5fe1a20120c4643bac7bccb8ac8d87f97",
+      "mode": "100644",
+      "size": 4379,
+      "sha256": "e80422bc5da00931e0515bbc91b5ac994e6a743bb36c13acbe2d945540a1c621"
+    },
+    {
+      "path": "libspeex/speex_header.c",
+      "blob": "979fc9fae93745cfc855ef14b58510be23824615",
+      "mode": "100644",
+      "size": 6017,
+      "sha256": "cab37f7b6ed649a3ecbed3b5fb14289d270e54330d3014b632069ae9b7043f9b"
+    },
+    {
+      "path": "libspeex/speexdsp.c",
+      "blob": "3485eb774734e517f0c9093037332c1db6c8b107",
+      "mode": "100644",
+      "size": 2879,
+      "sha256": "1fe6bb75c56df505118e4912691f8fe7a791cde95375e3b2d4a00ee40beba121"
+    },
+    {
+      "path": "libspeex/stack_alloc.h",
+      "blob": "5264e666b04bca98172e38eff938483dbacc56ca",
+      "mode": "100644",
+      "size": 3373,
+      "sha256": "d9e654bc2cedacb4afe97fef8d187ca08630f77de132df3b819708eaaf4ce00f"
+    },
+    {
+      "path": "libspeex/stereo.c",
+      "blob": "02337efe1eb33f9089a6b870e7fd9bd7e301f6ae",
+      "mode": "100644",
+      "size": 10079,
+      "sha256": "be8f012854c894d2cb1d10677e53f6369cc813e43f3d91847795217504c64e0d"
+    },
+    {
+      "path": "libspeex/vbr.c",
+      "blob": "8b014d180e9a84fcfb016bacf3ce95d0ed691586",
+      "mode": "100644",
+      "size": 8661,
+      "sha256": "8e326a398fa2142488bdaccf99df1b2d1517814c66ebd3a0fbf46cac8ed7807d"
+    },
+    {
+      "path": "libspeex/vbr.h",
+      "blob": "81634402384148b311e7e967c98b753da494bc83",
+      "mode": "100644",
+      "size": 2323,
+      "sha256": "c1cc35ef0b411880cb9779a04d11520ec8a0418541d0b44bbc31e0ae989ab8dc"
+    },
+    {
+      "path": "libspeex/vorbis_psy.h",
+      "blob": "6871057753fe4378a30aad2e9e4af056a5d07efe",
+      "mode": "100644",
+      "size": 3286,
+      "sha256": "5c3d639c9455ab528fe06bd883ddee61d412dfd82df1ea066364d9f66753dc3e"
+    },
+    {
+      "path": "libspeex/vq.c",
+      "blob": "dd53d11e7cc6c5fd299742b7c89062bb1614a44f",
+      "mode": "100644",
+      "size": 4506,
+      "sha256": "6b712f37a142d5d25c1b209bd113ea1b5be5da49f911e874060260705649b888"
+    },
+    {
+      "path": "libspeex/vq.h",
+      "blob": "5a4ced249c189ae5dcdec6dddd536eef0b64f55d",
+      "mode": "100644",
+      "size": 2487,
+      "sha256": "3b4b9de5cf2467ded6728cefc1525974f097323d98b148b0b0a246157821d381"
+    },
+    {
+      "path": "libspeex/vq_arm4.h",
+      "blob": "9bc6aad82ad69502f9768abff9296a9213482655",
+      "mode": "100644",
+      "size": 3959,
+      "sha256": "5fbe4a06f966c4f4e21c2c1f2824ad48a7f25d977c7a7fbee4461d95e253840e"
+    },
+    {
+      "path": "libspeex/vq_sse.h",
+      "blob": "00a42ce354bd711dae41f0fea6d7ff2f39c0759a",
+      "mode": "100644",
+      "size": 3759,
+      "sha256": "be60dd46b7e705c3e9d45be1b30d78c6b95b9ee5a9a4ee517957a503e9e33f5c"
+    },
+    {
+      "path": "libspeex/window.c",
+      "blob": "fe5ee708e75418193691c2dc8e50c6033a776271",
+      "mode": "100644",
+      "size": 5676,
+      "sha256": "e7d5b35b620b5fdea3fd210058e087c21010a748f6d488aa0819bc9f84e01f01"
+    },
+    {
+      "path": "speex.pc.in",
+      "blob": "3e72a366471726b3884f054279b54bb1333732b3",
+      "mode": "100644",
+      "size": 298,
+      "sha256": "804a8e55f7ea4268d7d44e8d5e8a1f0e83186a66da7887d128cf5930e41ab351"
+    },
+    {
+      "path": "speexdsp.pc.in",
+      "blob": "bfa8ddcf352754a6d2239e48e441a6d357c1ecf7",
+      "mode": "100644",
+      "size": 359,
+      "sha256": "a6fb6b8b80b6f23c27c7fc3974463d137bbdf7f3b7acad3d10a83951780dbe02"
+    },
+    {
+      "path": "test_inline.c",
+      "blob": "e204cac1999dced1db4646cdec3ab8fe31aa68f6",
+      "mode": "100644",
+      "size": 129,
+      "sha256": "38ecc655a1eafefefab9f8b08fbf815acf20c1198b59a0b67997177eaa87e72e"
+    }
+  ],
+  "materialized_bytes": 848681,
+  "license": "BSD-3-Clause-style library notices; vendor CMake scripts GPL-2.0-or-later",
+  "source_package_complete": false,
+  "android_build_verified": false,
+  "verified_git_objects": 103,
+  "fetch_protocol": "Git protocol v2, blob:none filter, isolated exact object set",
+  "host_build": {
+    "verified": true,
+    "architecture": "Linux x86_64",
+    "cmake": "4.5.1",
+    "cc": "GCC 14.2.0",
+    "configuration": "Release, static codec+DSP, floating point, scalar; SSE/ARM_NEON/BLACKFIN/VORBIS optional paths disabled",
+    "command_options": [
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DBUILD_SHARED_LIBS=OFF",
+      "-DENABLE_SPEEX_CODEC=ON",
+      "-DENABLE_SPEEX_DSP=ON",
+      "-DENABLE_FIXED_POINT=OFF",
+      "-DENABLE_ARM_NEON_INTRINSICS=OFF",
+      "-DENABLE_VORBIS_PSY=OFF",
+      "-DENABLE_BLACKFIN_ASM=OFF",
+      "-DENABLE_SSE=OFF"
+    ],
+    "synthetic_smoke": "PASS: zero PCM narrowband encode/decode, zero and isolated impulse resampling, echo cancellation, preprocess",
+    "sha256": {
+      "libspeex.a": "80dcbce45bfad8438282df65a608ea1c3faf2b184b2b23ffa45ceec904c29481",
+      "libspeexdsp.a": "136173f9dff6714d29f1cc325e69183097999934b5679069a4ac5b4a59c325dc",
+      "speex-host-smoke": "b7faa738b77c8d2da45343e341d97fa6f4b608e6fd5bd42116159840e12dc9ac"
+    }
+  },
+  "license_notes": "Keep COPYING, AUTHORS, all per-file copyright/redistribution notices including Mark Borgerding KISS FFT and Xiphophorus smallft, and GPL-2.0-or-later notices in vendor CMake controls. Full distribution notice bundling still pending."
+}

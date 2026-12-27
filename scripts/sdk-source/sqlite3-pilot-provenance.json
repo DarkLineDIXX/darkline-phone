@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "commit": "ceb88c26e1bde0ab02b09d09cbb481d9baeeefc4",
+  "vendor_api": "https://gitlab.linphone.org/api/v4/projects/BC%2Fpublic%2Fexternal%2Fsqlite3/repository",
+  "tree_entries": 6,
+  "sqlite_version": "3.46.0",
+  "sqlite_source_id": "2024-05-23 13:25:27 96c92aba00c8375bc32fafcdf12429c58bd8aabfcadab6683e35bbb9cdebf19e",
+  "transport": "git-blob",
+  "notice": {
+    "CMakeLists.txt": "GPL-2.0-or-later; retain vendor copyright and full applicable GPL notice",
+    "sqlite3.c/.h/sqlite3ext.h": "SQLite upstream public-domain dedication; retain original comments"
+  },
+  "files": [
+    {
+      "path": "CMakeLists.txt",
+      "git_blob_sha": "7a20add2e1947f6ef89d2049d24f854c6a2d4f5a",
+      "sha256": "696243f072f2ddb7e6601792c1d9eb28c1692f8f8ce6c0f4885dd001b1ce8839",
+      "size": 2637
+    },
+    {
+      "path": "sqlite3.c",
+      "git_blob_sha": "eaa24a131073ed708f03da967f4cbb3686e10168",
+      "sha256": "c01235302fe80da901fb70c7622c39147e29d9f29b7f6eb746b23517f320c90d",
+      "size": 9089040
+    },
+    {
+      "path": "sqlite3.h",
+      "git_blob_sha": "57df8dcf2027a7cd058befe10c9a69b368142cb1",
+      "sha256": "d088aa96aa70db50f02acc5c86eca61a5d17556e4c363b9c06079239bf7f87b1",
+      "size": 644069
+    },
+    {
+      "path": "sqlite3ext.h",
+      "git_blob_sha": "ae0949baf75ae83bb4406ccef85f8d05d2542c07",
+      "sha256": "b184dd1586d935133d37ad76fa353faf0a1021ff2fdedeedcc3498fff74bbb94",
+      "size": 38149
+    }
+  ],
+  "excluded": [
+    {
+      "path": "shell.c",
+      "git_blob_sha": "7d46e4acac57a668501067e8e6b0961034fd9964",
+      "sha256_metadata": "8bf29000bbbe93a4cff05c07eb210536f7607b9dc8d007ef08b8c4b12368df01",
+      "size_metadata": 957898,
+      "reason": "not required by selected library target; body not fetched"
+    },
+    {
+      "path": "sqlite3.def",
+      "git_blob_sha": "5caff5ddf95fcf4a60d5a8e88010907369ebf88c",
+      "sha256_metadata": "965be38de2ad6f10d2afa16e6ba7dd0f9fa1f889cfbe9846547c158d77c7507b",
+      "size_metadata": 454,
+      "reason": "not required by selected library target; body not fetched"
+    }
+  ],
+  "materialized_bytes": 9773895,
+  "source_package_complete": false,
+  "android_build_verified": false,
+  "independent_file_api_verified": true,
+  "independent_file_api_byte_comparison": "All four selected files byte-identical to verified Git-blob staging and exact HEAD/GET SHA-256",
+  "host_smoke": {
+    "compiler": "cc (Debian 14.2.0-19) 14.2.0",
+    "target": "x86_64 Linux host only",
+    "flags": [
+      "-std=gnu11",
+      "-O0",
+      "-fPIC"
+    ],
+    "link": [
+      "-ldl",
+      "-pthread",
+      "-lm"
+    ],
+    "result": "PASS",
+    "assertions": [
+      "header and runtime version/source-id equality",
+      "in-memory open",
+      "prepared statement and bound string",
+      "commit",
+      "rollback",
+      "query result",
+      "unique constraint",
+      "close"
+    ],
+    "archive_sha256": "ea2e437ae4a62443a869b34c1f084a0eff35ae18df1efac7afae690887d897a1",
+    "smoke_executable_sha256": "25b7717820a9d8f82c0dce04233fa2d89fde05dcb0ecf215a2ba876b0a202e36"
+  }
+}

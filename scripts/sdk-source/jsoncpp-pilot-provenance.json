@@ -1,0 +1,260 @@
+{
+  "schema": 1,
+  "commit": "dadce78005ba1147c3f840167123d66e76e9707f",
+  "vendor_api": "https://gitlab.linphone.org/api/v4/projects/BC%2Fpublic%2Fexternal%2Fjsoncpp/repository",
+  "license": "MIT (dual public-domain option where recognized)",
+  "license_sha256": "cec0db5f6d7ed6b3a72647bd50aed02e13c3377fd44382b96dc2915534c042ad",
+  "tree_entries": 273,
+  "files": [
+    {
+      "path": "AUTHORS",
+      "git_blob_sha": "e1fa0fc3ad0b337ea6e5d776d19f04643821c26c",
+      "sha256": "0b21b1d9c90421380d30e8b55a02204949cd737535d98bf56076d661816deec4",
+      "size": 4200
+    },
+    {
+      "path": "CMakeLists.txt",
+      "git_blob_sha": "8c47a5b933fa575e3a0797bd63899c2ddc7e0a73",
+      "sha256": "29f046022b63d10da79ac6942cea3263f0967f6da4a844dd804d3a9b1fa60d9d",
+      "size": 8181
+    },
+    {
+      "path": "LICENSE",
+      "git_blob_sha": "c41a1d1c77489b0f4a72e6443e530bf34751f1f3",
+      "sha256": "cec0db5f6d7ed6b3a72647bd50aed02e13c3377fd44382b96dc2915534c042ad",
+      "size": 2714
+    },
+    {
+      "path": "cmake/JoinPaths.cmake",
+      "git_blob_sha": "2b376b73330169d3142b58ab7ceb6df3b8da2042",
+      "sha256": "861e8bba5577de156ccc23f8b128717648a774e1cefb88897a09105c11d38cc0",
+      "size": 819
+    },
+    {
+      "path": "include/CMakeLists.txt",
+      "git_blob_sha": "dc40d95e83272418e3772546e272c2b66713ed82",
+      "sha256": "ffa38de116275d748f250553c0459fb6b085fc89b9582bf519192959c1de221c",
+      "size": 122
+    },
+    {
+      "path": "include/PreventInBuildInstalls.cmake",
+      "git_blob_sha": "accfea64c12f51e8f147de496cbb8f91d1b72b42",
+      "sha256": "e9a62c62a516bd07cb765edec6c35cedba14b03cb7c5e3d221ac10cfa1d2bdf0",
+      "size": 297
+    },
+    {
+      "path": "include/PreventInSourceBuilds.cmake",
+      "git_blob_sha": "7ddda546a76c403220fa6c9975fa6007480a9034",
+      "sha256": "b1a4f5b374294ac9adb719e197eec93298040b4f144ee85fde87f34a81ce5a58",
+      "size": 1913
+    },
+    {
+      "path": "include/json/allocator.h",
+      "git_blob_sha": "75406428f54bda5d98550dfbcb73b9136eb78e0d",
+      "sha256": "bb272e8f679d50a416ed49a5b6e8bb7a46aaef4887a6b08f6fe733092e1c4bf7",
+      "size": 2459
+    },
+    {
+      "path": "include/json/assertions.h",
+      "git_blob_sha": "666fa7f542ccef943baa133f3bbf9e8b19845104",
+      "sha256": "ea30b8fb30ef70a52a6435f6e6efbc37de03555fa192b33832e65cbd159b68bb",
+      "size": 2817
+    },
+    {
+      "path": "include/json/config.h",
+      "git_blob_sha": "6359273a2228f822b1e9634a9221cc82f18bd491",
+      "sha256": "a607e32e34497e2c51df1c61e6627760618d7d6964d9f47dfa8165ad305063b9",
+      "size": 5272
+    },
+    {
+      "path": "include/json/forwards.h",
+      "git_blob_sha": "affe33a7f9ec662ede90eef7dd200da89aa7dede",
+      "sha256": "4e5144062f296c821107af272c39df31b7ac6fcfefbeb66637958738fc09a117",
+      "size": 917
+    },
+    {
+      "path": "include/json/json.h",
+      "git_blob_sha": "5c776a1609e6111bd156195956837cc762410ee2",
+      "sha256": "05ccb35afa55a068f8cc2a195db46d89a7f6a458d1943ae009465834c6404a67",
+      "size": 447
+    },
+    {
+      "path": "include/json/json_features.h",
+      "git_blob_sha": "e4a61d6f186bca1a8fe18b20844fd30e75a3516d",
+      "sha256": "9a3a209af311356da182e0b768c7c1f5993863df9d2d0f9dfa8f96d492282494",
+      "size": 1805
+    },
+    {
+      "path": "include/json/reader.h",
+      "git_blob_sha": "46975d86fe8a7fe28076d2fcc5deb06df6c1bf87",
+      "sha256": "f6db8a2cd6bcb54ca4b9af45c30a05318e3cf984b97da2155c19ba9b0122adfa",
+      "size": 14159
+    },
+    {
+      "path": "include/json/value.h",
+      "git_blob_sha": "15c517e1204bdbbeebc539b8d1e76b7b774dd69b",
+      "sha256": "dcb19d821d02b450c1c9bdf15ed79c013eec4c401a7d1ed89b0e6991ba281f51",
+      "size": 30311
+    },
+    {
+      "path": "include/json/version.h",
+      "git_blob_sha": "e931d0383e3776af0f80713772912a94e247535f",
+      "sha256": "752cdd61cb97aca4dcbb6d83d5b91849fcfe01e94bdf3048d543baa7a17fa001",
+      "size": 966
+    },
+    {
+      "path": "include/json/writer.h",
+      "git_blob_sha": "7d8cf4d63bc648fb26df76445030fe7a9fe14f6e",
+      "sha256": "220156ea68f6ddb135bcace0c529ce6888008f0ceb0e09eb1d8e28ac35e0ffb9",
+      "size": 12109
+    },
+    {
+      "path": "jsoncpp-namespaced-targets.cmake",
+      "git_blob_sha": "ac1504e00cc7575ad800452e72df0ff59e5416b3",
+      "sha256": "e85287799c83f067153877225a3c985d81a749ddfab40fa1fce5b437482f49ca",
+      "size": 360
+    },
+    {
+      "path": "jsoncppConfig.cmake.in",
+      "git_blob_sha": "76570bc3059451d26b906ddb5af8e02a3c094d4b",
+      "sha256": "9eb2d038022333a8815ba31bad154a924007f52c5e25d218bb0263f2edf987e5",
+      "size": 252
+    },
+    {
+      "path": "pkg-config/jsoncpp.pc.in",
+      "git_blob_sha": "2a2221069308e653a8e51626a976282fedc08da7",
+      "sha256": "f2e4b18953c7b9cb33d0a5c043d329aad8151fff12283671be05561202239ac5",
+      "size": 328
+    },
+    {
+      "path": "src/CMakeLists.txt",
+      "git_blob_sha": "0f82a74633121e40eb403103bc18ddb31c7bd5c8",
+      "sha256": "086c09ab7a410f40db8964d0e29ed2120ad110f78958b079468df70b39bf7e3b",
+      "size": 131
+    },
+    {
+      "path": "src/lib_json/CMakeLists.txt",
+      "git_blob_sha": "0868b220c449f985e3bf3512d36dd3f082494702",
+      "sha256": "8d44edeea5038ecfde224ed0b6e67c200aeb1a376e1fb1bd725cee90dd1c9f91",
+      "size": 8956
+    },
+    {
+      "path": "src/lib_json/json_reader.cpp",
+      "git_blob_sha": "1ac5e81ab771f9b5ad97c20d4582ae0b645b6c80",
+      "sha256": "a31f886afb92e425f33463eef05ddfa62e2131fb5f22f22ef272bd0f04990826",
+      "size": 58586
+    },
+    {
+      "path": "src/lib_json/json_tool.h",
+      "git_blob_sha": "b952c19167af92ddd6f6d12eec73657094850de1",
+      "sha256": "dd86b80bad3a960b34589b97047c63be63a34db1fcdd51a93dbc6aef150cfaf8",
+      "size": 3913
+    },
+    {
+      "path": "src/lib_json/json_value.cpp",
+      "git_blob_sha": "aa2b744ca83da5fba782e5cb42f1c2e27baf7d09",
+      "sha256": "140d9f2ed741d87d9492c0429c771209340461dad88d19f57a59026b2e2e4a33",
+      "size": 48173
+    },
+    {
+      "path": "src/lib_json/json_valueiterator.inl",
+      "git_blob_sha": "d6128b8edf091d57ca6e86af77069ddb9f098bc9",
+      "sha256": "5b37b47184f65f7a01ea9dbdc454a5be0eee472eff47829f3ffd06de798deaa4",
+      "size": 5214
+    },
+    {
+      "path": "src/lib_json/json_writer.cpp",
+      "git_blob_sha": "0dd160e452e24557084b526944d9878962fbe506",
+      "sha256": "967106ec558fad2c02b28ec632013d9d5a839d466ad2dbb76ebb0e71721866d0",
+      "size": 37186
+    },
+    {
+      "path": "version.in",
+      "git_blob_sha": "bfc03f7dd72966d27d9617202978b8924b591c0a",
+      "sha256": "72bde516ea1048f065568f467cb76ffbd42ad6fee2eb32632bedcb814c4a1bfd",
+      "size": 18
+    }
+  ],
+  "materialized_bytes": 252625,
+  "source_package_complete": false,
+  "android_build_verified": false,
+  "kind": "jsoncpp-exact-source-only-native-host-pilot",
+  "version": "1.9.5",
+  "native_host_build_verified": true,
+  "cmake_configure_verified": true,
+  "public_release_approved": false,
+  "source_git_url": "https://gitlab.linphone.org/BC/public/external/jsoncpp.git",
+  "build": {
+    "architecture": "x86_64 Linux",
+    "compiler": "g++ Debian 14.2.0-19",
+    "archiver": "GNU ar 2.44",
+    "compile_flags": [
+      "-std=c++11",
+      "-O2",
+      "-fPIC",
+      "-I<source>/include"
+    ],
+    "sources": [
+      "src/lib_json/json_reader.cpp",
+      "src/lib_json/json_value.cpp",
+      "src/lib_json/json_writer.cpp"
+    ],
+    "link_flags": [
+      "-std=c++11",
+      "-O2",
+      "-I<source>/include"
+    ],
+    "smoke_test": "scripts/sdk-source/jsoncpp_host_smoke.cpp",
+    "smoke_test_sha256": "ca99179184c7206b8ce507caa95e4385052ebc3a2e3e811879329993e627c68b",
+    "smoke_output": "JsonCpp 1.9.5 host smoke PASS",
+    "smoke_exit_code": 0,
+    "artifacts": [
+      {
+        "name": "libjsoncpp.a",
+        "sha256": "6d7a9210e329fb81758fd4f2fa40d20d98b7a317dc4b702b1c9c38ecf2d700d8",
+        "size": 409854
+      },
+      {
+        "name": "jsoncpp_host_smoke",
+        "sha256": "348eac06816c1047b9ef87b234db0f52ef92de87d7e05a5907c54bc5807682ef",
+        "size": 242304
+      }
+    ]
+  },
+  "limitations": [
+    "Native host static library successfully built using both direct compiler and CMake 4.5.1. This is not an Android build or full SDK corresponding source.",
+    "Source rights checked for exact license; final SDK requires separate component notice/source audit. No upstream tests or fixtures acquired."
+  ],
+  "cmake_host_build_verified": true,
+  "cmake_host_build": {
+    "version": "4.5.1",
+    "architecture": "x86_64 Linux",
+    "compiler": "GNU 14.2.0",
+    "options": {
+      "CMAKE_BUILD_TYPE": "Release",
+      "JSONCPP_WITH_TESTS": "OFF",
+      "JSONCPP_WITH_POST_BUILD_UNITTEST": "OFF",
+      "JSONCPP_WITH_EXAMPLE": "OFF",
+      "BUILD_SHARED_LIBS": "OFF",
+      "BUILD_STATIC_LIBS": "ON",
+      "BUILD_OBJECT_LIBS": "OFF"
+    },
+    "target": "jsoncpp_static",
+    "configure_exit_code": 0,
+    "build_exit_code": 0,
+    "smoke_exit_code": 0,
+    "smoke_output": "JsonCpp 1.9.5 host smoke PASS",
+    "artifacts": [
+      {
+        "name": "libjsoncpp.a",
+        "size": 415116,
+        "sha256": "861f91ce4d2e6fb8cbe4a8bd55303cb0313aadea22b8aca21361dcc80cbaa55d"
+      },
+      {
+        "name": "jsoncpp_host_smoke",
+        "size": 244352,
+        "sha256": "799a3158bfacb940c99b3abc38b9e3b4a3e482acb255f61a905d2099f4a88f40"
+      }
+    ]
+  }
+}

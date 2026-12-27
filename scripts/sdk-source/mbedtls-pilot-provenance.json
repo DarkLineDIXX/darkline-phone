@@ -1,0 +1,205 @@
+{
+  "schema": 1,
+  "component": "mbedtls-sha256-host-pilot",
+  "commit": "bd38a8932dd6ffb12d5916e6303115456f3346f1",
+  "project": "BC/public/external/mbedtls",
+  "license": "Apache-2.0 OR GPL-2.0-or-later",
+  "license_sha256": "9b405ef4c89342f5eae1dd828882f931747f71001cfba7d114801039b52ad09b",
+  "tree_dirs": [
+    "",
+    "include/mbedtls",
+    "library"
+  ],
+  "files": [
+    {
+      "path": ".gitmodules",
+      "git_blob_sha": "4fb26b555e7a63a941124d116f47fdad1a3aba9b",
+      "sha256": "56d749500767c558d812c09d22cd723ae779c798a5a778fa8d794a64f229b566",
+      "size": 95
+    },
+    {
+      "path": "CMakeLists.txt",
+      "git_blob_sha": "77626b7a0bf86c46acffe21af27bdd453370bf34",
+      "sha256": "06e1f1423f1677e6c146717cd3fd9361f196270f2e1909ff923a17365f80de06",
+      "size": 28627
+    },
+    {
+      "path": "LICENSE",
+      "git_blob_sha": "776ac77eaf5a0da545f95ad7386b9954378fa8ae",
+      "sha256": "9b405ef4c89342f5eae1dd828882f931747f71001cfba7d114801039b52ad09b",
+      "size": 29852
+    },
+    {
+      "path": "include/mbedtls/build_info.h",
+      "git_blob_sha": "61c75d1421f43c3e3cb5cf51598b4d1feb58826b",
+      "sha256": "9d65065665485d400e2e6106be1cbc4517ab171f3c8fcfa3106ced0102259554",
+      "size": 6163
+    },
+    {
+      "path": "include/mbedtls/check_config.h",
+      "git_blob_sha": "aec5050b70a89f6a1fee34f383a446195c41e263",
+      "sha256": "66696df9cc3f7cbbe84786046937242b18140963b94c34347404f7827c428efa",
+      "size": 48196
+    },
+    {
+      "path": "include/mbedtls/config_adjust_legacy_crypto.h",
+      "git_blob_sha": "db684ad20d450a871f0140fd27bb22ae77f5d84a",
+      "sha256": "f404960e2878c21c22a5d67caba6cd1d29f382b3d913a56ce856931dd15b2886",
+      "size": 21274
+    },
+    {
+      "path": "include/mbedtls/config_adjust_ssl.h",
+      "git_blob_sha": "1f82d9c006c0fb3b46c8a649c619e34ebe78ab8e",
+      "sha256": "2d37a7552566e9fbd8a5a8b3e6cf6d4e21125a5e48a7e24ca30f3c683d141871",
+      "size": 3417
+    },
+    {
+      "path": "include/mbedtls/config_adjust_x509.h",
+      "git_blob_sha": "cfb2d889164efc752f1951aeb0f32428db38650c",
+      "sha256": "92909d91c59340f13eb2b447cf44e0075a0ee742a18f22fb7843f6a18c5af5dc",
+      "size": 1517
+    },
+    {
+      "path": "include/mbedtls/error.h",
+      "git_blob_sha": "635f7cd84294bf3514f80704d1079a00f9a2c38b",
+      "sha256": "ddcb14c1bf9d6fd2f2f1d2eb62117ce9bf05a0f9430c6931d7555b23f9ed3ddb",
+      "size": 6543
+    },
+    {
+      "path": "include/mbedtls/platform.h",
+      "git_blob_sha": "de78adbf72537c03cba980d5562fc14bd8c5c354",
+      "sha256": "9b7495940d0e9c9eb885801414ccfc7a8fc9dfe3e0511540c7d6445f872a6a2b",
+      "size": 18996
+    },
+    {
+      "path": "include/mbedtls/platform_time.h",
+      "git_blob_sha": "97f1963abaad236e74b5d5e55134b68e6e376015",
+      "sha256": "5baf1588bccb5ef634e765012e4e1d680f1ded4d62e2a6573b5c238546f71327",
+      "size": 1938
+    },
+    {
+      "path": "include/mbedtls/platform_util.h",
+      "git_blob_sha": "adad6bc3f856707cc315b3b0d07089941d518a3e",
+      "sha256": "1237d849e96bc15b479e8086160e4568c1de86563bb51c60eead45b99ad1b4ac",
+      "size": 10759
+    },
+    {
+      "path": "include/mbedtls/private_access.h",
+      "git_blob_sha": "580f3eb44695c7b2e0c0ebe693dc4dcddb46ea14",
+      "sha256": "c897213b3e534e8d5db83629177f9c01d90461ed6fea57906836262dba87056d",
+      "size": 435
+    },
+    {
+      "path": "include/mbedtls/sha256.h",
+      "git_blob_sha": "ca568e291ea773825659a58600ee8a574277a06c",
+      "sha256": "a2ee050ca15b7598a8d227cac0e0ec9fd6c38615b817737a8007e90b3feab0d9",
+      "size": 6879
+    },
+    {
+      "path": "include/mbedtls/threading.h",
+      "git_blob_sha": "bba608e5906a88ef880d723adf578aec72708477",
+      "sha256": "7d4c4cc6b68f109b47799c5a38c8be841c93bdec5cf3d6ce6e32e35043b507d3",
+      "size": 7831
+    },
+    {
+      "path": "include/mbedtls/version.h",
+      "git_blob_sha": "637f9d38bf6df3ef5c45ca61f4c7a2c7e4d86675",
+      "sha256": "ed3e527b2f2ab3b9c9e2633a1a49a764fb3854fc44835afa07f325ce671334de",
+      "size": 2270
+    },
+    {
+      "path": "library/CMakeLists.txt",
+      "git_blob_sha": "842fd27bfc750df15595f2274db43bdb18388df9",
+      "sha256": "ff171bece0ace35f05f17894e3a8466dd21a0edef60dc69e136c7e2b2ad7963f",
+      "size": 14561
+    },
+    {
+      "path": "library/alignment.h",
+      "git_blob_sha": "534385355069a4a3c883b49ae1640a1df7a342c8",
+      "sha256": "fbfea3e00cbd45975a456a757b78424e22bcc721a81b8c6f52f474cf9c12b990",
+      "size": 27459
+    },
+    {
+      "path": "library/common.h",
+      "git_blob_sha": "1f59b32426b3ece9b10cb947de09c52f2d0ed065",
+      "sha256": "adfd493f8ecb11f87f7e75f270a97cbd05d1902345ef32db51d39c076e4f8fde",
+      "size": 18702
+    },
+    {
+      "path": "library/platform_util.c",
+      "git_blob_sha": "1cab42ffc05fd630cd32ccc6c6b79118147cee07",
+      "sha256": "83051fddcd37171831ff5706613dc3d336b2e53c42e6515f2f14ac0f8aa649f1",
+      "size": 8347
+    },
+    {
+      "path": "library/sha256.c",
+      "git_blob_sha": "06d2f53bc355098094aec83b76a9f7e7300fb3f8",
+      "sha256": "a3be9832001ab64f3b06a35c9fff65d437872feadcf555d7a500ce327d7f6f67",
+      "size": 30355
+    }
+  ],
+  "materialized_bytes": 294216,
+  "reviewed_tree_entries": 290,
+  "scope": "listed directories only, not full repository",
+  "nested_gitlinks": [
+    {
+      "path": "framework",
+      "commit": "ced31491c5ec907a6be533512f19dc1779230ac1"
+    }
+  ],
+  "source_package_complete": false,
+  "android_build_verified": false,
+  "kind": "mbedtls-isolated-sha256-source-and-host-pilot",
+  "source_git_url": "https://gitlab.linphone.org/BC/public/external/mbedtls.git",
+  "version": "3.6.8",
+  "host_build_verified": true,
+  "cmake_configure_verified": false,
+  "public_release_approved": false,
+  "content_manifest_sha256": "da668817fe2588542f22831f1dd521200d51c9c43a298bf5b311a5935d05c3e7",
+  "framework": {
+    "path": "framework",
+    "commit": "ced31491c5ec907a6be533512f19dc1779230ac1",
+    "git_url": "https://github.com/Mbed-TLS/mbedtls-framework",
+    "retrieved": false
+  },
+  "build": {
+    "architecture": "x86_64 Linux",
+    "compiler": "GCC Debian 14.2.0-19",
+    "archiver": "GNU ar 2.44",
+    "sources": [
+      "library/sha256.c",
+      "library/platform_util.c"
+    ],
+    "flags": [
+      "-std=c11",
+      "-O2",
+      "-fPIC",
+      "-I<source>/include",
+      "-Iscripts/sdk-source",
+      "-DMBEDTLS_CONFIG_FILE=\"mbedtls-sha256-host-config.h\""
+    ],
+    "config": "scripts/sdk-source/mbedtls-sha256-host-config.h",
+    "config_sha256": "13615d08dd12ae5373fd01d0fcb7de1339f239a09abba8913ecf77842152884a",
+    "smoke": "scripts/sdk-source/mbedtls-sha256-host-smoke.c",
+    "smoke_sha256": "aabd820d5200d84faf34166dafd2f2e42a34b7ba00050ee1e16faa548093593a",
+    "smoke_exit_code": 0,
+    "smoke_output": "Mbed TLS 3.6.8 SHA-256 host smoke PASS",
+    "artifacts": [
+      {
+        "name": "libmbedtls_sha256_pilot.a",
+        "size": 9512,
+        "sha256": "a4be9eca66c82ae8fc5034a0d6af1a277b9c4179b655ac7dc247d7b0ee5c0afc"
+      },
+      {
+        "name": "mbedtls_sha256_host_smoke",
+        "size": 20784,
+        "sha256": "c3719163d8b520197cc25b112c564c22312ca72f501856a23ff215a16c5917dd"
+      }
+    ]
+  },
+  "limitations": [
+    "Only SHA256 and platform_util isolated host pilot; not full mbedcrypto, TLS, CMake build, Android or SDK integration.",
+    "MbedTLS root CMake requires framework Gitlink and third-party directories unconditionally; full pinned closure requires further source/license audit.",
+    "No media, archives, upstream test data or unsupported resource fetched."
+  ]
+}

@@ -1,0 +1,578 @@
+{
+  "schema": "darkline-sdk-control-source-review-v1",
+  "source_git_url": "https://github.com/BelledonneCommunications/linphone-sdk.git",
+  "commit": "40a0da77344ad3a25e2d71dd72154239ba4cb4fe",
+  "tag": "5.5.52",
+  "files": [
+    {
+      "path": ".gitmodules",
+      "git_blob_sha": "e5a817e32cc6c3da2a738ea0a26330b25bea48fa",
+      "size": 3620,
+      "group": "p0_arm64_control",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "CMakeLists.txt",
+      "git_blob_sha": "09ba59ecf121561a495359c5682709a23e9058e3",
+      "size": 7946,
+      "group": "p0_arm64_control",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "CMakePresets.json",
+      "git_blob_sha": "0a2761e01ac13c52f1e8c4d8460a5029d75a2448",
+      "size": 21969,
+      "group": "p0_arm64_control",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "LICENSE.txt",
+      "git_blob_sha": "be3f7b28e564e7dd05eaf59d64adba1a4065ac0e",
+      "size": 34523,
+      "group": "p0_arm64_control",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "bctoolbox/CMakeLists.txt",
+      "git_blob_sha": "d6fc8b98e3b2082651bc9897c4b6cf3cbdd190f7",
+      "size": 6530,
+      "group": "p0_component_descriptors",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "bctoolbox/cmake/BCGitVersion.cmake",
+      "git_blob_sha": "a2dff168e43541309c23cb25a97ea0bf76df743b",
+      "size": 2179,
+      "group": "p0_arm64_control",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "bctoolbox/cmake/BCToolboxCMakeUtils.cmake",
+      "git_blob_sha": "6707d5400f1d6e22895670bc1e811fdcdd69f6ec",
+      "size": 14424,
+      "group": "p0_arm64_control",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "bctoolbox/cmake/BCToolboxConfig.cmake.in",
+      "git_blob_sha": "febba5baf467b6d646dbf38c971a6da576cd9094",
+      "size": 2912,
+      "group": "p0_component_descriptors",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "bctoolbox/cmake/FindDecaf.cmake",
+      "git_blob_sha": "6b6c42a9aeaa0105cae6ad8be10624f7a3134b8c",
+      "size": 2168,
+      "group": "p0_component_descriptors",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "bctoolbox/cmake/FindMbedTLS.cmake",
+      "git_blob_sha": "98fa0959aba6f8cb275651bdc694e5becc5f6b93",
+      "size": 4712,
+      "group": "p0_component_descriptors",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "bctoolbox/cmake/gitversion.h.in",
+      "git_blob_sha": "d90766473b9bbcad96580273948a24fb5a6479ab",
+      "size": 820,
+      "group": "p0_arm64_control",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "belle-sip/CMakeLists.txt",
+      "git_blob_sha": "b4ba4982cc9576ce9e8578cbcf7cd8dcfd4d7784",
+      "size": 7640,
+      "group": "p0_component_descriptors",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "belr/CMakeLists.txt",
+      "git_blob_sha": "eaf3b521f24507510091e59f5aca71e469b1c81f",
+      "size": 3749,
+      "group": "p0_component_descriptors",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "bzrtp/CMakeLists.txt",
+      "git_blob_sha": "ec48d8832fef4831ee4d838d9f602458ebf06324",
+      "size": 5014,
+      "group": "p0_component_descriptors",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/Android/CopyLibs.cmake",
+      "git_blob_sha": "e7997b6e2b5a979a12859e1f8ab20552fc4c771f",
+      "size": 2906,
+      "group": "p1_android_packaging",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/Android/GenerateSDK.cmake",
+      "git_blob_sha": "d98ba475629f6b7bd0ddd7217e96c5eb9d451725",
+      "size": 2051,
+      "group": "p1_android_packaging",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/Android/GradleClean.cmake",
+      "git_blob_sha": "33b217d01d66179606cec932e4d1966bf9377a21",
+      "size": 2050,
+      "group": "p1_android_packaging",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/Android/cpufeatures/CMakeLists.txt",
+      "git_blob_sha": "47c0d74731064969ab4d1c7e22624625c746ba25",
+      "size": 1929,
+      "group": "p1_android_packaging",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/Android/gdbserver/CMakeLists.txt",
+      "git_blob_sha": "ab2727ef5aa427459b10e702d8bcaffcb1e5fbc3",
+      "size": 2157,
+      "group": "p0_arm64_control",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/Android/gdbserver/gdb.setup.in",
+      "git_blob_sha": "d50869ba0e792d821ef52a4fcd2a57a325c84ecf",
+      "size": 109,
+      "group": "p0_arm64_control",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/Android/gradle/LinphoneSdkManifestNoVideo.xml.cmake",
+      "git_blob_sha": "e0646928c9dde0297a02c418a1d4f9761dae95a5",
+      "size": 1756,
+      "group": "p1_android_packaging",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/Android/gradle/build.gradle.cmake",
+      "git_blob_sha": "7dab7d23c905c21aa41692d4d39a2172db17312a",
+      "size": 6914,
+      "group": "p1_android_packaging",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/Android/gradle/gradle.properties.cmake",
+      "git_blob_sha": "93bd5bf02d1435b6f8994ff1dfe848b7e95089a3",
+      "size": 508,
+      "group": "p1_android_packaging",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/Android/gradle/upload.gradle.cmake",
+      "git_blob_sha": "c453105a9ba46592ca79220d9d056a7c492d990d",
+      "size": 3741,
+      "group": "p1_android_packaging",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/Android/gradle/wrapper/gradle-wrapper.properties",
+      "git_blob_sha": "41dee7b6a8feeab3a11e69c4670caae9b687ca02",
+      "size": 234,
+      "group": "p1_android_packaging",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/Android/gradlew",
+      "git_blob_sha": "cccdd3d517fc5249beaefa600691cf150f2fa3e6",
+      "size": 5296,
+      "group": "p1_android_packaging",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/Android/strip.sh.cmake",
+      "git_blob_sha": "e394210b28a1ceaa2affe37e3e4f5f55603f24ea",
+      "size": 28,
+      "group": "p0_arm64_control",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/Android/support/CMakeLists.txt",
+      "git_blob_sha": "dd2830577ac07deb82c70be6c2ae40dc4df31b07",
+      "size": 2499,
+      "group": "p1_android_packaging",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/Autotools/Autotools.cmake.in",
+      "git_blob_sha": "f7f893ba810385b38f7e8125b9a4c784627d418a",
+      "size": 2768,
+      "group": "conditional_external_glue",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/Autotools/CMakeLists.txt",
+      "git_blob_sha": "f2af5702c455f4610e3883e7c3f8a700cb49bc06",
+      "size": 1269,
+      "group": "conditional_external_glue",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/Autotools/build.sh.cmake",
+      "git_blob_sha": "eaa70aca32eb3e5777712dfb76a3743a3ae0c956",
+      "size": 903,
+      "group": "conditional_external_glue",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/Autotools/configure.sh.cmake",
+      "git_blob_sha": "59ebcc949ce53b9fc8b53f3d7aca372d9f2f1fab",
+      "size": 983,
+      "group": "conditional_external_glue",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/Autotools/install.sh.cmake",
+      "git_blob_sha": "2972fed3c535784338370e8ab4c0df0c3d00b32b",
+      "size": 904,
+      "group": "conditional_external_glue",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/BCProjects.cmake",
+      "git_blob_sha": "0d51a38bba96a216405c05afb6bc3a65f5bebf1c",
+      "size": 7493,
+      "group": "p0_arm64_control",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/CheckBuildToolsAndroid.cmake",
+      "git_blob_sha": "4343b3dc87ab4f24c41b3318bf1f950476241223",
+      "size": 2307,
+      "group": "p0_arm64_control",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/CheckBuildToolsCommon.cmake",
+      "git_blob_sha": "f05d18a937fe49b6b267d795e8d6bf62d67d294d",
+      "size": 8128,
+      "group": "p0_arm64_control",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/ExternalDependencies.cmake",
+      "git_blob_sha": "56ec7b1a7cb20857d332e4f3f303e9cbb3aa408b",
+      "size": 58973,
+      "group": "p0_arm64_control",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/LinphoneSdkUtils.cmake",
+      "git_blob_sha": "49c555bf060c50fba45e4f3652dde7dd8e8b8d53",
+      "size": 6921,
+      "group": "p0_arm64_control",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/Modules/FindBCToolbox.cmake",
+      "git_blob_sha": "61c7c38857b8133739a479f679c2caaa07d65dfe",
+      "size": 2664,
+      "group": "conditional_external_glue",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/Modules/FindBZRTP.cmake",
+      "git_blob_sha": "9de1787aaa262b2216afe94426186a9714a7eee9",
+      "size": 1714,
+      "group": "conditional_external_glue",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/Modules/FindBelleSIP.cmake",
+      "git_blob_sha": "38e040b6812ad5f62f721ae7f0a78f03e34078d1",
+      "size": 1975,
+      "group": "conditional_external_glue",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/Modules/FindBelr.cmake",
+      "git_blob_sha": "c32d116e8fb877ba55a505342c7932c265b2e5dd",
+      "size": 1696,
+      "group": "conditional_external_glue",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/Modules/FindCpuFeatures.cmake",
+      "git_blob_sha": "4593f712006bb0030baf219445ffa3ed1f63b5bf",
+      "size": 2151,
+      "group": "conditional_external_glue",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/Modules/FindLibLinphone.cmake",
+      "git_blob_sha": "bc9abb9222649af3af350ba064739cee8d6b132a",
+      "size": 2015,
+      "group": "conditional_external_glue",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/Modules/FindMediastreamer2.cmake",
+      "git_blob_sha": "ae5be9574f3f39b89f185f2ca07fa8c125b2232a",
+      "size": 2079,
+      "group": "conditional_external_glue",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/Modules/FindOrtp.cmake",
+      "git_blob_sha": "30f15192fa2c7fada889e77d4d3a8e5aa46c2f01",
+      "size": 1696,
+      "group": "conditional_external_glue",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/Modules/FindSupport.cmake",
+      "git_blob_sha": "b71957afc781ef85f74d604fce6d03ae1ecf923a",
+      "size": 1881,
+      "group": "conditional_external_glue",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/Options.cmake",
+      "git_blob_sha": "050daa84ecd7951f8fe1bbe4fc87c1938af713ec",
+      "size": 17082,
+      "group": "p0_arm64_control",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/PlatformAndroid.cmake",
+      "git_blob_sha": "ac32d03f00a4baacc2f31f74e0d38da4448266e9",
+      "size": 4615,
+      "group": "p0_arm64_control",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/PlatformCommon.cmake",
+      "git_blob_sha": "a5f757cabb3decc2bda359c870f84ec6f5c0f200",
+      "size": 3653,
+      "group": "p0_arm64_control",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/TasksAndroid.cmake",
+      "git_blob_sha": "0508f27085c4abf111a7fdf970814f313e493059",
+      "size": 4539,
+      "group": "p0_arm64_control",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/toolchains/toolchain-android-arm64.cmake",
+      "git_blob_sha": "a82a0ba93a216eaa866f231d939cb3118bfbc4b8",
+      "size": 1144,
+      "group": "p0_arm64_control",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/toolchains/toolchain-android-armv7.cmake",
+      "git_blob_sha": "2886bf8899c24009b9894c3e0a127b1717b1403a",
+      "size": 1156,
+      "group": "p2_additional_abis",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/toolchains/toolchain-android-common.cmake",
+      "git_blob_sha": "3fc8d46d462a695a7b1f9379827db74905c0e704",
+      "size": 3475,
+      "group": "p0_arm64_control",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/toolchains/toolchain-android-x86.cmake",
+      "git_blob_sha": "1a2d1584319d97a32053e6306bf4c4ee3607be33",
+      "size": 1136,
+      "group": "p2_additional_abis",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "cmake/toolchains/toolchain-android-x86_64.cmake",
+      "git_blob_sha": "005ac49100cc3ddf47093a8c30bda93278fce03d",
+      "size": 1142,
+      "group": "p2_additional_abis",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "liblinphone/CMakeLists.txt",
+      "git_blob_sha": "72eca0cd86cb3d56a4319496498a74f5682c4406",
+      "size": 17329,
+      "group": "p0_component_descriptors",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "liblinphone/share/CMakeLists.txt",
+      "git_blob_sha": "4d10341089879916f9b93a4f1ef6b10f086e0299",
+      "size": 2518,
+      "group": "p1_non_media_runtime",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "liblinphone/share/rootca.pem",
+      "git_blob_sha": "23176df6b548f070a2c9fccf3d105226009519b6",
+      "size": 200090,
+      "group": "p1_non_media_runtime",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "liblinphone/tools/abstractapi.py",
+      "git_blob_sha": "c12d03a8c2376fbd26c540d902a0408324b3c843",
+      "size": 51061,
+      "group": "p1_generated_java_jni",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "liblinphone/tools/genapixml.py",
+      "git_blob_sha": "f852f1cb5aa9086be577102866d753fedea3da81",
+      "size": 31239,
+      "group": "p1_generated_java_jni",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "liblinphone/tools/lpconfig_items.py",
+      "git_blob_sha": "cd2a2cebd030e97135265749847d162f92e1cfb7",
+      "size": 2130,
+      "group": "p1_generated_java_jni",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "liblinphone/tools/metadoc.py",
+      "git_blob_sha": "fc8e92c9a8b36bb3346a06c87d1d7b4d8e9b8ea0",
+      "size": 30975,
+      "group": "p1_generated_java_jni",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "liblinphone/tools/metaname.py",
+      "git_blob_sha": "f229ac7cb3a191cbc95ecd544581f8500c8f69ed",
+      "size": 13578,
+      "group": "p1_generated_java_jni",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "liblinphone/wrappers/java/CMakeLists.txt",
+      "git_blob_sha": "724d87e7f94a584af65c2ae93fabda8d0f05893e",
+      "size": 7670,
+      "group": "p1_generated_java_jni",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "liblinphone/wrappers/java/genwrapper.py",
+      "git_blob_sha": "22cd5a5bbef62176473f1f59225552617b97f8d5",
+      "size": 49875,
+      "group": "p1_generated_java_jni",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "liblinphone/wrappers/java/java_class.mustache",
+      "git_blob_sha": "c7c1b259e2b5586114fa04981963875564e5c24e",
+      "size": 12726,
+      "group": "p1_generated_java_jni",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "liblinphone/wrappers/java/java_enum.mustache",
+      "git_blob_sha": "ba5cc79f65f68119ebaec3db1a0e63a2e4161a8e",
+      "size": 2547,
+      "group": "p1_generated_java_jni",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "liblinphone/wrappers/java/java_enum_old.mustache",
+      "git_blob_sha": "6a97a7f73e628f4ec39a4ca2cb770ad14302a743",
+      "size": 2056,
+      "group": "p1_generated_java_jni",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "liblinphone/wrappers/java/java_interface.mustache",
+      "git_blob_sha": "c7d3d011cf611f0d167e4cb7c79a5eebfd9d13d9",
+      "size": 1513,
+      "group": "p1_generated_java_jni",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "liblinphone/wrappers/java/java_interface_stub.mustache",
+      "git_blob_sha": "efae8150ab0d9156402582debc9639a61ad21e86",
+      "size": 1284,
+      "group": "p1_generated_java_jni",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "liblinphone/wrappers/java/jni.mustache",
+      "git_blob_sha": "61ddf96a0977adc2fa2a3473474a16a304f40c42",
+      "size": 28777,
+      "group": "p1_generated_java_jni",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "liblinphone/wrappers/java/proguard.mustache",
+      "git_blob_sha": "b04d8c5e3bee38041008c0279cbeb27b844dc77f",
+      "size": 1533,
+      "group": "p1_generated_java_jni",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "liblinphone/wrappers/java/tombstone.proto",
+      "git_blob_sha": "f9ba7c5a76bb066d2f012c36b6651b62d6adf973",
+      "size": 4389,
+      "group": "p1_generated_java_jni",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "mediastreamer2/CMakeLists.txt",
+      "git_blob_sha": "8139196084558981e0e66c5e0a95e54bcd9c0ad6",
+      "size": 30293,
+      "group": "p0_component_descriptors",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "msaaudio/CMakeLists.txt",
+      "git_blob_sha": "4751235eb791a98524b1811889aa3e739cec06bd",
+      "size": 3510,
+      "group": "p0_component_descriptors",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "mswebrtc/CMakeLists.txt",
+      "git_blob_sha": "bf1187fdc6576b2f0fc2f10ae4cda5660043abef",
+      "size": 13838,
+      "group": "p0_component_descriptors",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    },
+    {
+      "path": "ortp/CMakeLists.txt",
+      "git_blob_sha": "bfb2a6f8ef00419091d511d6ad4453de0f4bf82e",
+      "size": 7471,
+      "group": "p0_component_descriptors",
+      "review_scope": "official pinned regular text build control, source generator, license or non-media certificate/grammar; source-only retrieval approved, no execution approval"
+    }
+  ],
+  "source_package_complete": false,
+  "public_release_approved": false,
+  "excluded_generated_runtime_grammars": [
+    {
+      "path": "liblinphone/share/cpim_grammar.belr",
+      "git_blob_sha": "c89e4f87f05c19ac615b1ef4b24bc4a8957230ce",
+      "reason": "Generated binary or LFS grammar representation; regenerate from separately reviewed text grammar, do not fetch."
+    },
+    {
+      "path": "liblinphone/share/ics_grammar.belr",
+      "git_blob_sha": "d005f9ed243fd05697615521de6d47cf5d6fad47",
+      "reason": "Generated binary or LFS grammar representation; regenerate from separately reviewed text grammar, do not fetch."
+    },
+    {
+      "path": "liblinphone/share/identity_grammar.belr",
+      "git_blob_sha": "1cb16fb383000346866c7b5d3c5eeca5f5a6809f",
+      "reason": "Generated binary or LFS grammar representation; regenerate from separately reviewed text grammar, do not fetch."
+    },
+    {
+      "path": "liblinphone/share/mwi_grammar.belr",
+      "git_blob_sha": "9539560cfed20f7fda066a1b5ea20d76bd5edb8c",
+      "reason": "Generated binary or LFS grammar representation; regenerate from separately reviewed text grammar, do not fetch."
+    }
+  ]
+}

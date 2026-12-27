@@ -1,0 +1,47 @@
+{
+  "direct": {
+    "host": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "compiler": "cc (Debian 14.2.0-19) 14.2.0",
+    "library_sha256": "142507a2139307fc91d47397f6107e9cc496b80710efa0f0dbf4460138322547",
+    "smoke_sha256": "3f88c84f520de69bd20aa09728b208b56ba995795d3d63551f8e63e444cd0ffe",
+    "compiled_sources": [
+      "srtp/srtp.c",
+      "crypto/cipher/cipher.c",
+      "crypto/cipher/cipher_test_cases.c",
+      "crypto/cipher/null_cipher.c",
+      "crypto/cipher/aes.c",
+      "crypto/cipher/aes_icm.c",
+      "crypto/hash/auth.c",
+      "crypto/hash/auth_test_cases.c",
+      "crypto/hash/null_auth.c",
+      "crypto/hash/hmac.c",
+      "crypto/hash/sha1.c",
+      "crypto/kernel/alloc.c",
+      "crypto/kernel/crypto_kernel.c",
+      "crypto/kernel/err.c",
+      "crypto/kernel/key.c",
+      "crypto/math/datatypes.c",
+      "crypto/replay/rdb.c",
+      "crypto/replay/rdbx.c"
+    ],
+    "host_smoke_passed": true,
+    "android_build_verified": false
+  },
+  "upstream_cmake": {
+    "version": "4.5.1",
+    "compiler": "GNU 14.2.0",
+    "configuration": {
+      "CMAKE_BUILD_TYPE": "Release",
+      "LIBSRTP_TEST_APPS": "OFF",
+      "ENABLE_OPENSSL": "OFF",
+      "ENABLE_MBEDTLS": "OFF",
+      "ENABLE_NSS": "OFF",
+      "BUILD_SHARED_LIBS": "OFF"
+    },
+    "warning_as_error": "ON",
+    "host_smoke_passed": true,
+    "library_sha256": "bd18e2bd6d647af0657faa7b17edb48fcbf7e245bedbaa1c2d3afbb7b0d389e6",
+    "smoke_sha256": "9f57c3fedc5833da4c297309b9879d4b54d81bf75caf69787ad35121060628e8",
+    "android_build_verified": false
+  }
+}

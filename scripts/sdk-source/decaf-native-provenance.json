@@ -1,0 +1,694 @@
+{
+  "schema": 1,
+  "commit": "e5cc6240690d3ffdfcbdb1e4e851954b789cd5d9",
+  "repository": "https://gitlab.linphone.org/BC/public/external/decaf.git",
+  "tree_entries": 145,
+  "tree_pages": [
+    100,
+    45,
+    0
+  ],
+  "license": {
+    "path": "LICENSE.txt",
+    "git_blob_sha": "7da9007ebb59f11bb505d2973dd8d411418f6afe",
+    "sha256": "5766656100d5fee92e7f42c763fdc0fc4356d9158ac81bf0b89d594796cedc65",
+    "size": 1634,
+    "terms": "Native code primarily MIT; public domain/CC0 per file, Python wrapper BSD excluded; retain notices"
+  },
+  "files": [
+    {
+      "path": "CMakeLists.txt",
+      "git_blob_sha": "a65a34bc7dcec38a320a0371fa9072c92cf3fc43",
+      "sha256": "8e6a7dff0e00c18aa1bb70dbc26ab9dd2f936004f8792e386cd1b9a226dcedce",
+      "size": 4426,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": true
+    },
+    {
+      "path": "Doxyfile.in",
+      "git_blob_sha": "85ccd8b210b06609e099178d609844c58fc3fd4c",
+      "sha256": "be6e2450dee92ce79b6b6e12c4fcb8d755e01736e89f954d0fb75c3b77f4d555",
+      "size": 100392,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "LICENSE.txt",
+      "git_blob_sha": "7da9007ebb59f11bb505d2973dd8d411418f6afe",
+      "sha256": "5766656100d5fee92e7f42c763fdc0fc4356d9158ac81bf0b89d594796cedc65",
+      "size": 1634,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": true
+    },
+    {
+      "path": "README.md",
+      "git_blob_sha": "1387cf2f4fcf052395db4455811c2799bbdeb5b9",
+      "sha256": "f14f1e0165ec106221955f63162c3235bf39b3ba9f5bc933a6108e40bc82c33b",
+      "size": 6001,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "cmake/DecafConfig.cmake.in",
+      "git_blob_sha": "730dbbd72db8722d154d3c6f937f3199807ebeb6",
+      "sha256": "5c27c9cc14d101f964344d17d510393c4ee4d8ddfda234fc5fac97c10639ca0e",
+      "size": 1917,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/CMakeLists.txt",
+      "git_blob_sha": "1ad102ac8862f9b46f398c7c8b09f0d442874580",
+      "sha256": "db4b0bc07e134474daf424f2faeac19315c527d490d0371e240769690f24af01",
+      "size": 5323,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": true
+    },
+    {
+      "path": "src/curve25519/CMakeLists.txt",
+      "git_blob_sha": "76cbe10fa051b7360d57221d98f104abbb02416a",
+      "sha256": "02366bded3d7f925b2f4a0fdc1c30df4480b429fd4fe0cfa1241806cef40de16",
+      "size": 1221,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/curve25519/decaf_tables.c",
+      "git_blob_sha": "5e34a0cdf5f4b9503dd3f5ba687492ff471264b1",
+      "sha256": "07d497db118b9d4317191d02ac7e68a79469da702465e49edc3e4b9b5021e5ed",
+      "size": 28446,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/ed448goldilocks/CMakeLists.txt",
+      "git_blob_sha": "1e18eeb750cf979b6425cd9b0507f8badc1cc862",
+      "sha256": "14c52744edba02fcb4002657bead831e247edd6c3e42a27fef728cdfa6674b90",
+      "size": 1246,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/ed448goldilocks/decaf_tables.c",
+      "git_blob_sha": "ab4e6d79c4a13804eb6b93e2fb0633833cd3a6c5",
+      "sha256": "32718e5c90dc966b5dd5b707c1dbc437cc498f534f11884d2a6eb74be3d85743",
+      "size": 58866,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/generator/CMakeLists.txt",
+      "git_blob_sha": "09292c20a222810aa0708b08bf3fc427b2ca9f20",
+      "sha256": "4e8b72b95718b7423488fa576c66829620095e4ddc92aa54d3ca74750d557c4a",
+      "size": 7560,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": true
+    },
+    {
+      "path": "src/generator/curve25519/CMakeLists.txt",
+      "git_blob_sha": "6e134344e253580e49bb9c5d49112944c055a0c6",
+      "sha256": "e35512fafdb28bd2886738e7bf2b313cb804bf494cee1704e4c63ee32861a36c",
+      "size": 5853,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": true
+    },
+    {
+      "path": "src/generator/curve_data.py",
+      "git_blob_sha": "f1773be7e9a0ff0a76465ab56e33a002d61c10d8",
+      "sha256": "bbbf2cf6060380bb6b427f846ea3e757e22cf749457f1f89f0e2bf2a164de194",
+      "size": 4806,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/generator/ed448goldilocks/CMakeLists.txt",
+      "git_blob_sha": "6739d29a74c396fe17bf6f6f35ea8092cde182a5",
+      "sha256": "fc57b848e09011557a9448739759818aa1aee993ce77309c8c4dbc09d211d9d2",
+      "size": 6039,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": true
+    },
+    {
+      "path": "src/generator/template.py",
+      "git_blob_sha": "4eed2fd3d263526a9e35af8fd5346ed82aac3ca5",
+      "sha256": "1d67587f841db802838a446e3020c28ca81a30d72ee348efb592b257fdf4dac9",
+      "size": 3539,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/include/arch_32/arch_intrinsics.h",
+      "git_blob_sha": "46be539c587a25d43599dfa8f862a24ffd484605",
+      "sha256": "896b1f7df257de0e4bb8146ebeb12b2da08743c6ef7a447104b164e80295f35d",
+      "size": 711,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/include/arch_arm_32/arch_intrinsics.h",
+      "git_blob_sha": "f7ab29b000669cab620bcc782760b1d96f546746",
+      "sha256": "a5161bc408ffd814657c79cff00f47ca974feee9404e57348eb5bd88546f4297",
+      "size": 723,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/include/arch_neon/arch_intrinsics.h",
+      "git_blob_sha": "1a1e14b36ce132786703d3b2bc5aeff639caf915",
+      "sha256": "ed160f98bab7f5aeafb1f48a6fde7fa3bc67e33e7674f22ec159abafa63521df",
+      "size": 717,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/include/arch_ref64/arch_intrinsics.h",
+      "git_blob_sha": "4b34ea552057579a40a9aae7f2cc07bf986860ed",
+      "sha256": "14103fa931bf83742a73d436a20777929d1788912f8c9c00dcf1e7937bba32e9",
+      "size": 626,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": true
+    },
+    {
+      "path": "src/include/arch_x86_64/arch_intrinsics.h",
+      "git_blob_sha": "ebef4aaa69f7b9aed02fd6547e6f628b75db66df",
+      "sha256": "1b6656d238dfc499e5fe8aa70c2c38cbe6d0263419482d412ea1c03a59cefb57",
+      "size": 8647,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/include/constant_time.h",
+      "git_blob_sha": "025ffe1729f713cddaf3e4c783b518b7452eac15",
+      "sha256": "d2cdbc40c4327d8a096dd6cf9739a608b77f59c7df90c557c279524554ee2003",
+      "size": 12427,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": true
+    },
+    {
+      "path": "src/include/decaf/crypto.tmpl.hxx",
+      "git_blob_sha": "8214e634d4c9ea0f1b9a1a300d20ea1aa49f8c5b",
+      "sha256": "6ae62917cb06d01a270b61789bda276a47bd5ffa61044c77f9233cb5b69e4350",
+      "size": 346,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/include/field.h",
+      "git_blob_sha": "c536a51b660ba95c9e66bcdde7e2518e59b7c653",
+      "sha256": "e9f901bafb1568e04d6bb700a4d725ae5c39ec39bda4a7bdb1a942cfa56499e7",
+      "size": 2568,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/include/keccak_internal.h",
+      "git_blob_sha": "62d199fd28303bb1f6fab23739370925a4c7a753",
+      "sha256": "993e6f1be576a6e8e410e2acfa31814afdd701483df7086f0f97d3aafa010e22",
+      "size": 1405,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": true
+    },
+    {
+      "path": "src/include/portable_endian.h",
+      "git_blob_sha": "100674edd49565553c4b24dbe323b0ff4ace43a1",
+      "sha256": "c8d70a11b0f3a2d5ac3890e8d4a1c9b44528b9c061293416667b2f9bf8030573",
+      "size": 1240,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": true
+    },
+    {
+      "path": "src/include/word.h",
+      "git_blob_sha": "adfdb825d4773aeb1fe383fe5606a4f5b68ea471",
+      "sha256": "9236fe6b041d564ce5da1799a90447f6f6a3fd08da22e9de0b1661df46160b0d",
+      "size": 9005,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": true
+    },
+    {
+      "path": "src/p25519/CMakeLists.txt",
+      "git_blob_sha": "48918d3d82074da4adee6eb4a5669e66b256dc03",
+      "sha256": "45fc001dc6274432c7dfd7624076a8b0990c39976ac3c733e06c5b59a95b5127",
+      "size": 1006,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/p25519/arch_32/f_impl.c",
+      "git_blob_sha": "ea1165893462c7843557b3d833c728ee658b9abe",
+      "sha256": "9a266c85d70510335d2f5cd1e95b0b4690a9b3e32ea8d1a1cba47ee37237b3fe",
+      "size": 2259,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/p25519/arch_32/f_impl.h",
+      "git_blob_sha": "d2d0de9765473acdea1abdaa18f4e5bdf18b17c1",
+      "sha256": "7a34d8ba88b32ef76dfd431da8257737b61203f974ede4a20a9eb7879318b2b5",
+      "size": 1352,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/p25519/arch_ref64/f_impl.c",
+      "git_blob_sha": "484dadfe603bf2f5250bec523d001d4807d0a5f1",
+      "sha256": "04317985db501dfc4bd391fe57235e34209d96977acfa7a7dab527cbb5db9459",
+      "size": 1399,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/p25519/arch_ref64/f_impl.h",
+      "git_blob_sha": "61d9e03abad0dd22946f7f964be4b730d0f871a9",
+      "sha256": "8b3f1dd08a5b76646b5bc5c860a4d46ce225d4f4597106eb98c846b61f202df2",
+      "size": 1007,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/p25519/arch_x86_64/f_impl.c",
+      "git_blob_sha": "ecc27a34d122ec0a3930d3ecd8e8d4f59d80da87",
+      "sha256": "bb41754da798444dcbc5aa394107cd7df49308b99c985a89f16a3c57e97df058",
+      "size": 4119,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/p25519/arch_x86_64/f_impl.h",
+      "git_blob_sha": "7e9ee695d894570213f015b2daa89c337ddb2021",
+      "sha256": "dde20adaa3843966a381fbf5a99de87f5ab044f4420d5d362002f73969a57c57",
+      "size": 976,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/p25519/f_arithmetic.c",
+      "git_blob_sha": "e4a19622f74d9b13f74a8799b587a8ccca8129aa",
+      "sha256": "0c011b272d0a3b07e7818ca9d3011432bd0aff7390c8924f3d99bd7ddba0ed5b",
+      "size": 1284,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/p448/CMakeLists.txt",
+      "git_blob_sha": "5c4baef01a59ffae13a69d8f51cfafc8f163f6f6",
+      "sha256": "eb15829986fa7ebbb98d4ad8e77ca24825ca2c9a92134dadb704e6a18d917e81",
+      "size": 970,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/p448/arch_32/f_impl.c",
+      "git_blob_sha": "b5256682211e8c40381942317eeb393d400f2262",
+      "sha256": "3cb14851ba25f824e1935e259878de1e185b37e33abcb879d8e14c9173aa119b",
+      "size": 2600,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/p448/arch_32/f_impl.h",
+      "git_blob_sha": "c3687888c02d4e0524255c76f4e3d7839f8b239e",
+      "sha256": "42317b46838fad3ba3b49b22f6079d30b42314d518fcf5a3ad6e57b0a4d481b7",
+      "size": 1240,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/p448/arch_arm_32/f_impl.c",
+      "git_blob_sha": "0454bd6f294f54834593720bb0b200fe76be6e46",
+      "sha256": "fb04fce28fb94ef92f5c64bc61aeebf9d60dde34d30f1efcb624b6cb16be5bab",
+      "size": 23515,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/p448/arch_arm_32/f_impl.h",
+      "git_blob_sha": "09d77aafddf129546ba2022b4da2d697263530a4",
+      "sha256": "c08eb4546c2afe431394917e3a02ae35ae90934a78c79678a087e7b1d6e781bf",
+      "size": 1612,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/p448/arch_neon/f_impl.c",
+      "git_blob_sha": "5e998f9f371081d8baebb4185d01c1b57a44218c",
+      "sha256": "5f206e49f9b0d8fe2d16b848736745c54a89ad95961601c0cc639222ffec90b9",
+      "size": 21062,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/p448/arch_neon/f_impl.h",
+      "git_blob_sha": "ba48d8cee20e6c83c8d91b014df926a679f82ae4",
+      "sha256": "d09291a9580a145dab8ee37ed46851898abd56a2f48e828c5f9b700efb57322f",
+      "size": 1746,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/p448/arch_ref64/f_impl.c",
+      "git_blob_sha": "526810012ad3bdb57ceb1c20aa49715e883b19e3",
+      "sha256": "c0bc3a1eaf7a81db04aff28002b1dc1cfe4532b824e6ac834aa7aafe5bb5d9c3",
+      "size": 7647,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/p448/arch_ref64/f_impl.h",
+      "git_blob_sha": "05206bf988a532bb905d3a12f0639e63168e3488",
+      "sha256": "54dc41a717710555e3f094be80fa2cfdb763b089f2774eb23fcd1cada73f76de",
+      "size": 1053,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/p448/arch_x86_64/f_impl.c",
+      "git_blob_sha": "1f689f28cefdbe9a357078ea203ec0f352592091",
+      "sha256": "aa565abc4d8c9fce69e6ba0d919bac2b34799335ca83707446d49aa80581273c",
+      "size": 7212,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/p448/arch_x86_64/f_impl.h",
+      "git_blob_sha": "a85044a7f4cc85f3c5d5d91d7eb82a68fc9c9000",
+      "sha256": "8d6fb744ca7eb7beec7204d4bbbd254ec969bfee083deae013851b106114fccc",
+      "size": 1861,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/p448/f_arithmetic.c",
+      "git_blob_sha": "cf685196867cfdd9dbff8c97693fbf3aa8c3a1e0",
+      "sha256": "9c3914b56e643dcc5464ca6c1966d719d7fd0a4fd893d39b2d220ec58d4d2a72",
+      "size": 1172,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/per_curve/decaf.tmpl.c",
+      "git_blob_sha": "0e6b64bdd89052540290188c51fb39ddad0a069d",
+      "sha256": "d2d304e14888bffbdd46edde30e7c198ed98462966171316e484dc4d11ab0d2f",
+      "size": 48041,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/per_curve/decaf_gen_tables.tmpl.c",
+      "git_blob_sha": "a368c449c224df60f1460fb42be2ca755520391f",
+      "sha256": "b107a530e8476a03dcd8babfc9053c936f7aec0e291114c7b1418c1fdc6cbaf7",
+      "size": 3546,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/per_curve/eddsa.tmpl.c",
+      "git_blob_sha": "2119c7c15c684a81928cd8f14d290271425f59a9",
+      "sha256": "64959b8ae6f2e6da1b2150ed83da432da8bb77f7f5358c5689b101ae769df668",
+      "size": 14867,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/per_curve/eddsa.tmpl.h",
+      "git_blob_sha": "1b414b498101d25f3a7b694bc9dae2ef89a5e1fc",
+      "sha256": "b507376b96fc9ffcba1cbf98b8dfe3680bc1b58301d608e1985033b63f06791f",
+      "size": 14394,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/per_curve/eddsa.tmpl.hxx",
+      "git_blob_sha": "7adde57e3e3076d5f7d46dccf3011bfd3c89208f",
+      "sha256": "53326843b4ee55004da3e11d4613b79826f598451a2e13d4de37cac7f24e84dc",
+      "size": 14387,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/per_curve/elligator.tmpl.c",
+      "git_blob_sha": "0210d0aa90af7b4e9310b3895b1f900636d372fb",
+      "sha256": "9bfbcca9b4712feb0b590b8170fdfa91028502035befd1a5b5e3652e57fd2f5d",
+      "size": 5346,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/per_curve/point.tmpl.h",
+      "git_blob_sha": "0474c3208b5d3895411c8b556a88e88fe5c4e3b3",
+      "sha256": "97dfa267c1a562738c51ec06c870250d6a0c583ac3c67a0b2210b22e4e5d6d98",
+      "size": 25291,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/per_curve/point.tmpl.hxx",
+      "git_blob_sha": "1f95fbf097b9407834f377e3de791ea1a67d2528",
+      "sha256": "b79dbab50f4d84777e1f09153a6bc6bfaab46125772b620a4409ba016df91069",
+      "size": 29553,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/per_curve/scalar.tmpl.c",
+      "git_blob_sha": "6a79a440239707339f0dd38467f5f64e163cea97",
+      "sha256": "2ad1333897cbf06bf3245cb1c4bbfdc10d908a5684806dff30757ba38158e9c6",
+      "size": 8667,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/per_field/f_field.tmpl.h",
+      "git_blob_sha": "1c0ac3d5cb407a8aa7117cdcd3340131fadb7ef8",
+      "sha256": "ed8bbd5e00542bac58bf4f076a02523e187241a22b48b277ae6c6af6dd20aa74",
+      "size": 3265,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/per_field/f_generic.tmpl.c",
+      "git_blob_sha": "33110f1b37ef428a03660faed3096982b0138a91",
+      "sha256": "006e740545f439bcb07f1ff35ffe8cb8e5e2fb2ce285c346535bdbbb57250a12",
+      "size": 3774,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/public_include/decaf.tmpl.h",
+      "git_blob_sha": "93bab526d4eb1d643164a5840716603ef6072433",
+      "sha256": "2eda911d48bd3867cc89148736926f567feb23db1028e36e3e268dcbb673571d",
+      "size": 749,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/public_include/decaf.tmpl.hxx",
+      "git_blob_sha": "1d349ec7065564e5de4b67ad75644eca37f937cf",
+      "sha256": "9b23add38c13dfc581248d694112f027c8074f3b4e2d389e22ae09889d951e5d",
+      "size": 509,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/public_include/decaf/common.h",
+      "git_blob_sha": "0abde453de9b38e7a04cf01a229b5f19af21feee",
+      "sha256": "262df17662ba81b1b35630705d2183035a0ec7d968fb90ef25a21c22cee98317",
+      "size": 5809,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": true
+    },
+    {
+      "path": "src/public_include/decaf/eddsa.tmpl.hxx",
+      "git_blob_sha": "a3793130a83f90d74bd442c3d189bb162368152b",
+      "sha256": "285e43ac7e194d8996545eaa231e399a393f2ba92dd2465d25ca71f80a3fcf85",
+      "size": 433,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/public_include/decaf/secure_buffer.hxx",
+      "git_blob_sha": "a0685a82072416f116af0b93e4680f385dcafc3d",
+      "sha256": "97a657da08840b4add604ed6203fac27465d5a80a43f80169f961c85b33bde3c",
+      "size": 16656,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/public_include/decaf/sha512.h",
+      "git_blob_sha": "dfe580881417ead44cf00cebcd9d2b41ccefe87e",
+      "sha256": "6b9a8fbc8c588938c398e59879ecdeef98b51bdc6278a37f9b4de89c2b2dd980",
+      "size": 2064,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": true
+    },
+    {
+      "path": "src/public_include/decaf/sha512.hxx",
+      "git_blob_sha": "32e86a32458af74b6e95ee22850a909d66e0426f",
+      "sha256": "552e3ed353a94f18d747d1d764ece329bbc014943115746696cc95c9f4968879",
+      "size": 3278,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/public_include/decaf/shake.h",
+      "git_blob_sha": "9e847d1300a7a990c02282549b061aa9692c1865",
+      "sha256": "c852cb829096c06f7a8197d1896c1dd888f09d756f35eacfd4e8e115067fd1bf",
+      "size": 11058,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": true
+    },
+    {
+      "path": "src/public_include/decaf/shake.hxx",
+      "git_blob_sha": "7eda93cebdafbb43ddbb8317debbef2d0431b916",
+      "sha256": "a8fc1592694953438a4c1001f4a09939421ac36c1af69c5e00b810ad98c477c6",
+      "size": 7383,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/public_include/decaf/spongerng.h",
+      "git_blob_sha": "7b0836aba89e28e7deb939d2644cc1c03b5aeab8",
+      "sha256": "7e8b986eb29712817e10299c714e5f52576ba600f456208e5ff66e8c96194bf0",
+      "size": 3497,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/public_include/decaf/spongerng.hxx",
+      "git_blob_sha": "e299e13947cd8d5afd56e5ca396b358772b3c85a",
+      "sha256": "0afe659c568b031d19924c761b43cec89e0b41911a1500e15c4769ce8d2ade7c",
+      "size": 3174,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/sha512.c",
+      "git_blob_sha": "364bc3e6eb962a112b4bb9f8806c4f3524ff1abc",
+      "sha256": "21e44d0365b0cba16338958c8bd438dbc3a963c189c229716223019ec544facb",
+      "size": 7040,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": true
+    },
+    {
+      "path": "src/shake.c",
+      "git_blob_sha": "5205c86e7c40f82065e6846a677e18552bb746c6",
+      "sha256": "6f3a62e94675f40994faac805b997ff91cf1e1f573a4841e930f8f8cd2faa679",
+      "size": 7421,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": true
+    },
+    {
+      "path": "src/spongerng.c",
+      "git_blob_sha": "c44d44681d12b3d16b136249e44a0e1a95afa5df",
+      "sha256": "80517b2a60e8374cf6ad8d9d78414c4c0b45ec703a3a4561b377c2224bf0dde8",
+      "size": 6535,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": false
+    },
+    {
+      "path": "src/utils.c",
+      "git_blob_sha": "0ab0172369cf53c1d1b9c2e2439b982f27ad6cb6",
+      "sha256": "b5091e09264ca2f8f2cdc996e9b57b0085a33045535d005da2363d265f72c832",
+      "size": 1084,
+      "vendor_tree_blob_verified": true,
+      "explicit_blob_object_set_verified": true,
+      "vendor_head_get_verified": true
+    }
+  ],
+  "materialized_bytes": 608597,
+  "scope": "Exact pinned Decaf native source/build and notice subset; all production src and architecture variants, no tests/fixtures/media/archives. Full corresponding source not claimed because upstream test/aux/Python binding files omitted and build linkage unverified.",
+  "explicit_blob_object_count": 72,
+  "all_objects_blob_and_exact_allowlist": true,
+  "native_build_source_allowlist_complete": true,
+  "source_package_complete": false,
+  "host_build_verified": true,
+  "android_build_verified": false,
+  "host_build": {
+    "platform": "Linux x86_64 host",
+    "cmake": "4.5.1",
+    "c_compiler": "GNU 14.2.0",
+    "python": "3.12.16",
+    "configure": "-DCMAKE_BUILD_TYPE=Release -DENABLE_TESTS=OFF -DENABLE_SHARED=OFF -DENABLE_STATIC=ON -DENABLE_STRICT=ON -DCMAKE_DISABLE_FIND_PACKAGE_Doxygen=TRUE",
+    "library_sha256": "32c8575ffd027b0173d9efa8f13d15717674c454696db6f80ab4222022779f61",
+    "smoke_executable_sha256": "f2a2ac3f098047022db0b7a35765b4a7c021de367fb2e5968252230f4e450e1c",
+    "checks": [
+      "SHA-512 synthetic multi-block input compared with hashlib",
+      "SHAKE-256 synthetic input compared with hashlib",
+      "Ed448 sign and verify synthetic key/message",
+      "Ed448 tampered-message rejection",
+      "X448 nonzero mutual agreement",
+      "X25519 nonzero mutual agreement"
+    ],
+    "binary_in_source_cache": false
+  }
+}

@@ -1,0 +1,343 @@
+{
+  "schema": 1,
+  "gitlink": "external/srtp",
+  "commit": "930ec54bf0c5b63b7e319d8551028af897127f8c",
+  "vendor_url": "https://gitlab.linphone.org/BC/public/external/srtp.git",
+  "vendor_api": "https://gitlab.linphone.org/api/v4/projects/BC%2Fpublic%2Fexternal%2Fsrtp/repository",
+  "upstream_version": "2.7.0",
+  "license": "BSD-3-Clause",
+  "license_sha256": "8e19d42a1eec9561f3f347253ddf2e385c55f392f025bb0fd41b88dbf38db5ae",
+  "cmake_sha256": "15c1b13a7744ea3338178d70d8f8719174d6f2a9946db2b61c3e22400841dce8",
+  "tree_scope_counts": {
+    "cmake": 7,
+    "include": 5,
+    "crypto": 64,
+    "srtp": 1,
+    "root": 31
+  },
+  "component_tree_complete": false,
+  "source_plan_metadata_only": [
+    {
+      "path": "crypto/cipher/aes_gcm_ossl.c",
+      "git_blob_sha": "a769c9bbeb02e6aaeb88c64b702a2f93fba49e3d",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/cipher/aes_icm_ossl.c",
+      "git_blob_sha": "911e9f84f4f84adfc387cb796dd7c0b428374dfb",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/cipher/aes_gcm_mbedtls.c",
+      "git_blob_sha": "05b83804b068faca8d46a5c061f0e0edd3af6582",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/cipher/aes_icm_mbedtls.c",
+      "git_blob_sha": "bb5c4b79fb68e3156be24b90ab8d16f9efb70b3d",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/hash/hmac_ossl.c",
+      "git_blob_sha": "4bdfe53f65f500186c38ef2607e6dca1d8e6d66d",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/hash/hmac_mbedtls.c",
+      "git_blob_sha": "d109791fad725164d10cb89ecf34bd3ba5dc68d5",
+      "mode": "100644"
+    },
+    {
+      "path": "cmake/FindMbedTLS.cmake",
+      "git_blob_sha": "0be58b3d2f42cd0b67d46db24e8def3a864b20e7",
+      "mode": "100644"
+    },
+    {
+      "path": "cmake/LTO.cmake",
+      "git_blob_sha": "eb42a33a8524be982972351e030afdb0c63a7863",
+      "mode": "100644"
+    },
+    {
+      "path": "cmake/Sanitizer.cmake",
+      "git_blob_sha": "bd300af0fa2ba50398753c317a3447c86354fa5e",
+      "mode": "100644"
+    }
+  ],
+  "source_package_complete": false,
+  "android_build_verified": false,
+  "reviewed_internal_crypto_files": [
+    {
+      "path": "LICENSE",
+      "git_blob_sha": "af0a2ac312708a0f9d15aa68472e6863de0156ff",
+      "mode": "100644"
+    },
+    {
+      "path": "CMakeLists.txt",
+      "git_blob_sha": "aeff13206f5a80764631166d7387e23e7012172f",
+      "mode": "100644"
+    },
+    {
+      "path": "config_in_cmake.h",
+      "git_blob_sha": "4a198dcfdce6caac4255df392282998904694195",
+      "mode": "100644"
+    },
+    {
+      "path": "Config.cmake.in",
+      "git_blob_sha": "0ad9b1777948f10a9c32ba75efa995ce9fddfc90",
+      "mode": "100644"
+    },
+    {
+      "path": "cmake/ConfigSafeGuards.cmake",
+      "git_blob_sha": "fe7240f2eaa2d5e00fab10de98fc9f4ed6a568fb",
+      "mode": "100644"
+    },
+    {
+      "path": "cmake/Warnings.cmake",
+      "git_blob_sha": "4383aed6ee57213af2fc7e099f48e68f330ca15c",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/include/alloc.h",
+      "git_blob_sha": "1fc041014d8f8c5e0a7bf6d624df88d5878d3fd2",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/include/datatypes.h",
+      "git_blob_sha": "696defb355964104eeeaaaea5458c0f4a3afb763",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/include/err.h",
+      "git_blob_sha": "6624d018f23428f167bfdca9d0c34050775835ff",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/include/integers.h",
+      "git_blob_sha": "f2cd7c064d719dbbc4a6c0ef0e4c4da0b98d6a5b",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/include/rdb.h",
+      "git_blob_sha": "208dff3ff10dc63aacab2b30b1d448fcb0b6511a",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/include/rdbx.h",
+      "git_blob_sha": "2194178ee2ab3f4cc980a0af81c375d32879ce88",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/include/crypto_types.h",
+      "git_blob_sha": "7fd3178b0b04d2d560110673d23138dd49da0936",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/replay/rdb.c",
+      "git_blob_sha": "d8c2b3838e47d69ab09d3563dcab7b0c33762538",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/replay/rdbx.c",
+      "git_blob_sha": "e12005cd42363cd96c1774007b68a15db24ea699",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/math/datatypes.c",
+      "git_blob_sha": "52c713603f58edd8ed9685db5fd121b96a1fb64d",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/kernel/alloc.c",
+      "git_blob_sha": "3ebc31525911ae9d3b09a622bfb8ae5756e1f32e",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/kernel/err.c",
+      "git_blob_sha": "cfdf9851d1b6c576553d493d970d6086dca4623d",
+      "mode": "100644"
+    },
+    {
+      "path": "include/srtp.h",
+      "git_blob_sha": "73a38b3c8d1f4bb5ca407fbd131ee39a730b94fc",
+      "mode": "100644"
+    },
+    {
+      "path": "srtp/srtp.c",
+      "git_blob_sha": "0c9b7cb98d4928aa391327e48e53d9aa7bf9c1f1",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/cipher/cipher.c",
+      "git_blob_sha": "ddb265e26b89e356ded66ba0bd6c170b2484122a",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/cipher/null_cipher.c",
+      "git_blob_sha": "a58ba5c91c81ac720f2c7737349f68b6bf07f380",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/cipher/aes.c",
+      "git_blob_sha": "473fdeb0c681ade46f64847ae9932b5d1de77a51",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/cipher/aes_icm.c",
+      "git_blob_sha": "a5426dd2297341c5dc3cce0112d4d3380439f546",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/cipher/cipher_test_cases.c",
+      "git_blob_sha": "e4b8f0fcd8183dbc91d4cad5519215af377ae591",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/cipher/cipher_test_cases.h",
+      "git_blob_sha": "c8a92840023f7d3ca6fe9185ce5a9d4e6c25a4c3",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/hash/auth.c",
+      "git_blob_sha": "9be0ccfd369071cf22a84333d5592ef4ac7e9cf6",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/hash/null_auth.c",
+      "git_blob_sha": "ae723c2ca2ebfdc50576f48e981086b0b779b082",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/hash/hmac.c",
+      "git_blob_sha": "269c3f6a71282aacdc36184a58daacb5df63fd61",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/hash/sha1.c",
+      "git_blob_sha": "901a933250b29c429bdfbf5decd77433ccf91b39",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/hash/auth_test_cases.c",
+      "git_blob_sha": "22b9418434baa76ad8d79ab59da325962c93e994",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/hash/auth_test_cases.h",
+      "git_blob_sha": "9f37718205ccb2bdca2558ba2931574b095c1287",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/kernel/crypto_kernel.c",
+      "git_blob_sha": "ef0f03f38086fb46b01924c868f04707ba409446",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/kernel/key.c",
+      "git_blob_sha": "5e6a18872657afa1d2f0102a87338c1cfaba8947",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/include/aes.h",
+      "git_blob_sha": "779c3ac744ffa0129a35acb0934bc3731b402d41",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/include/aes_icm.h",
+      "git_blob_sha": "8ded156a2969c4fa1d6d1b05e186080138b56302",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/include/aes_gcm.h",
+      "git_blob_sha": "cd0dceed3eecfbff710381a79ebdcf7563865238",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/include/aes_icm_ext.h",
+      "git_blob_sha": "5b21c95dded15e408d90f8d005e689ec436d5fd4",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/include/auth.h",
+      "git_blob_sha": "774ea1687bb8dee025b78211400cfdbae43d832e",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/include/cipher.h",
+      "git_blob_sha": "43d453e6fe5460f2907a1fac9c687d555c8772c5",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/include/cipher_priv.h",
+      "git_blob_sha": "46848ea7c642e6fb01c0f2cf2b225566b778abfc",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/include/cipher_types.h",
+      "git_blob_sha": "28250d1624fa43445f7f6451fbbf0c5ad24976cc",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/include/crypto_kernel.h",
+      "git_blob_sha": "1f8dfa77128effa01dc1c717c67d703e87108161",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/include/hmac.h",
+      "git_blob_sha": "148818122c2386d45a1bd9d6e9581e373ab0b937",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/include/key.h",
+      "git_blob_sha": "4164722c7cc698f8e3f9662a4c377b4401ba9be6",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/include/null_auth.h",
+      "git_blob_sha": "0e57d67061647d33df8b8f424514fb8a27d319cf",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/include/null_cipher.h",
+      "git_blob_sha": "5e8c91c1349139a004b533ab3bafe0a40aba012e",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/include/sha1.h",
+      "git_blob_sha": "c9bf592dff357181542fd7ea3d3f9c868a53acbb",
+      "mode": "100644"
+    },
+    {
+      "path": "include/srtp_priv.h",
+      "git_blob_sha": "8e78489899364c24977d82432ae116adb8abb57b",
+      "mode": "100644"
+    },
+    {
+      "path": "include/stream_list_priv.h",
+      "git_blob_sha": "b61af188e963a27972bdd8356fe66164763fbd95",
+      "mode": "100644"
+    }
+  ],
+  "production_crypto_self_test_sources": [
+    {
+      "path": "crypto/cipher/cipher_test_cases.c",
+      "git_blob_sha": "e4b8f0fcd8183dbc91d4cad5519215af377ae591",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/cipher/cipher_test_cases.h",
+      "git_blob_sha": "c8a92840023f7d3ca6fe9185ce5a9d4e6c25a4c3",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/hash/auth_test_cases.c",
+      "git_blob_sha": "22b9418434baa76ad8d79ab59da325962c93e994",
+      "mode": "100644"
+    },
+    {
+      "path": "crypto/hash/auth_test_cases.h",
+      "git_blob_sha": "9f37718205ccb2bdca2558ba2931574b095c1287",
+      "mode": "100644"
+    }
+  ],
+  "scope_note": "Core SRTP 2.7.0 CMake default internal crypto backend only. Four required production cryptographic self-test C/H files expressly in scope. Other backends metadata only; no external tests, fixtures, archives, audio/media."
+}

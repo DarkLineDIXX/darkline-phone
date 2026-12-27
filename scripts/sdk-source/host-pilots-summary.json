@@ -1,0 +1,97 @@
+{
+  "schema": "darkline-host-source-pilots-v1",
+  "components": [
+    {
+      "component": "jsoncpp",
+      "commit": "dadce78005ba1147c3f840167123d66e76e9707f",
+      "files": 28,
+      "bytes": 252625,
+      "canonical_sha256": "d3cb1c5d16fea4758558fe07ab41b07eb6a888911798dfd71545c22f8e1459bd",
+      "scope": "host production build candidate only",
+      "host_verified": true,
+      "android_verified": false
+    },
+    {
+      "component": "libxml2",
+      "commit": "d6131eb375dd507006ed4d3541915cb1b3da5aa2",
+      "files": 111,
+      "bytes": 6325520,
+      "canonical_sha256": "7e7989d0872f6ef0d8e8aef03e4a16236f84a35acda062d3029ffe39a002b563",
+      "scope": "host production build candidate only",
+      "host_verified": true,
+      "android_verified": false
+    },
+    {
+      "component": "speex",
+      "commit": "52f01d5a680efd0433df5e130997f01e1976939a",
+      "files": 103,
+      "bytes": 848681,
+      "canonical_sha256": "4c0c79884c43375bd3e549ef27275bac2b80c12aa34540fe186a56f1221ff77e",
+      "scope": "host production build candidate only",
+      "host_verified": true,
+      "android_verified": false
+    },
+    {
+      "component": "opus",
+      "commit": "f86ad14bbbe9644efee876ebb73a5931b25c4627",
+      "files": 221,
+      "bytes": 2219994,
+      "canonical_sha256": "2ec7ce0e381dbd598dad67a7cb516619070c7e9e484c5af587032592c6496c90",
+      "scope": "host production build candidate only",
+      "host_verified": true,
+      "android_verified": false
+    },
+    {
+      "component": "srtp",
+      "commit": "930ec54bf0c5b63b7e319d8551028af897127f8c",
+      "files": 50,
+      "bytes": 612021,
+      "canonical_sha256": "7ac8f67e93a838bf2bf3f0d9ae978402d947dc96d9ed7b215ffccb66b51e3cd2",
+      "scope": "host production build candidate only",
+      "host_verified": true,
+      "android_verified": false
+    },
+    {
+      "component": "sqlite3",
+      "commit": "ceb88c26e1bde0ab02b09d09cbb481d9baeeefc4",
+      "files": 4,
+      "bytes": 9773895,
+      "canonical_sha256": "eb768737ccc99a566fd07d6cd8c504a8680de8832f2a21952aac74e5d7a85032",
+      "scope": "host production build candidate only",
+      "host_verified": true,
+      "android_verified": false
+    },
+    {
+      "component": "decaf",
+      "commit": "e5cc6240690d3ffdfcbdb1e4e851954b789cd5d9",
+      "files": 72,
+      "bytes": 608597,
+      "canonical_sha256": "62d86f5ccadba8c7ad5420caba137c8bb56f6004c21415d7521905924066564e",
+      "scope": "host production build candidate only",
+      "host_verified": true,
+      "android_verified": false
+    },
+    {
+      "component": "mbedtls-sha256",
+      "commit": "bd38a8932dd6ffb12d5916e6303115456f3346f1",
+      "files": 21,
+      "bytes": 294216,
+      "canonical_sha256": "babd9d3236cfe795bdb962619a1bd6c9710b3ecea55083dc8b56e947208d9368",
+      "scope": "partial hash primitive only",
+      "host_verified": true,
+      "android_verified": false
+    },
+    {
+      "component": "sdk-controls",
+      "commit": "40a0da77344ad3a25e2d71dd72154239ba4cb4fe",
+      "files": 78,
+      "bytes": 813248,
+      "canonical_sha256": "88f96bb0dce3d6a67483c12ede50315f587b45ffce61a10ca5a1430a0257684e",
+      "scope": "text build controls only",
+      "host_verified": false,
+      "android_verified": false
+    }
+  ],
+  "source_package_complete": false,
+  "public_release_approved": false
+}
