@@ -1,0 +1,32 @@
+{
+  "schema": "darkline-reviewed-blob-lock-v1",
+  "sdk_commit": "40a0da77344ad3a25e2d71dd72154239ba4cb4fe",
+  "components": [
+    {
+      "component": "ms2-rnnoise-extension",
+      "prefix": "mediastreamer2",
+      "commit": "40a0da77344ad3a25e2d71dd72154239ba4cb4fe",
+      "proof": "ms2-rnnoise-extension-provenance.json",
+      "files": [
+        {
+          "path": "src/audiofilters/msnoisesuppressor.c",
+          "git_blob_sha": "b7879903dfae016f22a1ac37fd54fee07b7cbe09",
+          "sha256": "4eff2f256263463f97afce1baeaeeb2b179e63dc4362cb5d94ec5d3e0916c95d",
+          "size": 7852,
+          "remote": "https://github.com/BelledonneCommunications/linphone-sdk.git"
+        },
+        {
+          "path": "cmake/FindRNNoise.cmake",
+          "git_blob_sha": "951d37e83c696781fa9be723feefa6b324d61b31",
+          "sha256": "e77ba38c730424a1c497b2d9b9611a34e9dc3d43e580956a63f192bbaa59f12d",
+          "size": 2310,
+          "remote": "https://github.com/BelledonneCommunications/linphone-sdk.git"
+        }
+      ]
+    }
+  ],
+  "missing_components": [],
+  "separately_acquired_reviewed_manifests": [],
+  "source_package_complete": false,
+  "public_release_approved": false
+}
