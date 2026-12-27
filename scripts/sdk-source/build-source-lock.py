@@ -10,7 +10,7 @@ COMMIT="40a0da77344ad3a25e2d71dd72154239ba4cb4fe"
 BASE=[
  ("sdk-controls","sdk-control-provenance.json","",SDK,COMMIT),
  ("jsoncpp","jsoncpp-pilot-provenance.json","external/jsoncpp",None,None),
- ("libxml2-batch","libxml2-pilot-provenance.json","external/libxml2",None,None),
+ ("libxml2-batch","libxml2-2.15.4-source-provenance.json","external/libxml2","https://github.com/GNOME/libxml2.git","96498992efa48d52b0e8b83058bd88dbdaf153c1"),
  ("speex","speex-pilot-provenance.json","external/speex",None,None),
  ("opus","opus-provenance.json","external/opus",None,None),
  ("srtp","srtp-source-provenance.json","external/srtp",None,None),

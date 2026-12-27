@@ -1,0 +1,31 @@
+--- a/cmake/ExternalDependencies.cmake
++++ b/cmake/ExternalDependencies.cmake
+@@ -973,7 +973,27 @@
+ 	function(add_xml2)
+ 		set(BUILD_SHARED_LIBS ${BUILD_LIBXML2_SHARED_LIBS})
+ 
++		# Official 2.15.4 uses LIBXML2_WITH_* options and a LibXml2 target.
++		# Preserve the previous SDK XML feature defaults (including no external
++		# HTTP/FTP, dynamic modules or compressed XML); enable thread safety.
++		foreach(feature PROGRAMS TESTS DOCS PYTHON C14N CATALOG DEBUG HTML HTTP
++		                ICONV ICU ISO8859X LEGACY MODULES SCHEMATRON ZLIB
++		                XINCLUDE XPTR THREAD_ALLOC READLINE TLS)
++			set(LIBXML2_WITH_${feature} OFF)
++		endforeach()
++		foreach(feature OUTPUT PATTERN PUSH READER REGEXPS SAX1 SCHEMAS
++		                RELAXNG VALID WRITER XPATH THREADS)
++			set(LIBXML2_WITH_${feature} ON)
++		endforeach()
+ 		add_subdirectory("external/libxml2")
+-		add_dependencies(sdk xml2)
++		if(NOT TARGET LibXml2 OR NOT TARGET LibXml2::LibXml2)
++			message(FATAL_ERROR "Expected verified LibXML2 2.15.4 production targets")
++		endif()
++		# bc_find_package(LibXml2 LibXml2::LibXml2 xml2 ...) accepts this
++		# alias to the real in-tree target; build sdk depends on that target.
++		if(NOT TARGET xml2)
++			add_library(xml2 ALIAS LibXml2)
++		endif()
++		add_dependencies(sdk LibXml2)
+ 	endfunction()
+ 	add_xml2()

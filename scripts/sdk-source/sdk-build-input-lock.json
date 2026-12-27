@@ -1,7 +1,7 @@
 {
   "schema": "darkline-reviewed-blob-lock-index-v1",
   "sdk_commit": "40a0da77344ad3a25e2d71dd72154239ba4cb4fe",
-  "compiled_lock_sha256": "7289c6967653ea6bfa423af76963ca977e0b6fda9d5e66c6ea73a93820f5a662",
+  "compiled_lock_sha256": "d7d723c599ce32e7b531c9f0f9248239828f835b12017b911a1367f7ae1894c1",
   "components": [
     {
       "component": "sdk-controls",
@@ -19,10 +19,10 @@
     },
     {
       "component": "libxml2-batch",
-      "commit": "d6131eb375dd507006ed4d3541915cb1b3da5aa2",
-      "proof": "libxml2-pilot-provenance.json",
+      "commit": "96498992efa48d52b0e8b83058bd88dbdaf153c1",
+      "proof": "libxml2-2.15.4-source-provenance.json",
       "prefix": "external/libxml2",
-      "file_count": 111
+      "file_count": 123
     },
     {
       "component": "speex",
