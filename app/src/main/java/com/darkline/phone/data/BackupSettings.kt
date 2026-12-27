@@ -51,7 +51,7 @@ fun BackupSettings(onBack: () -> Unit) {
     var password by remember { mutableStateOf("") }
     var repeat by remember { mutableStateOf("") }
     val exportSecret = remember { arrayOfNulls<CharArray>(1) }
-    DisposableEffect(Unit) { onDispose { exportSecret[0]?.fill(0); exportSecret[0] = null } }
+    DisposableEffect(Unit) { onDispose { exportSecret[0]?.fill('\u0000'); exportSecret[0] = null } }
 
     fun error(e: Exception): String = when ((e as? BackupCipher.InvalidBackup)?.kind) {
         BackupCipher.InvalidBackup.Kind.INTEGRITY -> tr(
@@ -71,7 +71,7 @@ fun BackupSettings(onBack: () -> Unit) {
             if (uri != null) notice = tr("Экспорт отменён. Начните заново.", "Export canceled. Start again.")
             busy = false
         } else if (uri == null) {
-            secret.fill(0)
+            secret.fill('\u0000')
             busy = false
         } else scope.launch {
             try {
@@ -79,7 +79,7 @@ fun BackupSettings(onBack: () -> Unit) {
                 notice = tr("Зашифрованная копия сохранена.", "Encrypted backup saved.")
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { notice = error(e) }
-            finally { secret.fill(0); busy = false }
+            finally { secret.fill('\u0000'); busy = false }
         }
     }
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -149,7 +149,7 @@ fun BackupSettings(onBack: () -> Unit) {
                             importFile = null
                         } catch (e: CancellationException) { throw e }
                         catch (e: Exception) { notice = error(e) }
-                        finally { secret.fill(0); busy = false }
+                        finally { secret.fill('\u0000'); busy = false }
                     }
                 }) { Text(tr("Посмотреть содержимое", "Preview contents")) }
             }

@@ -36,6 +36,7 @@ import com.darkline.phone.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,6 +49,10 @@ internal fun TwilioLookupScreen(onBack: () -> Unit) {
     var number by remember { mutableStateOf("") }
     var confirmNumber by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<TwilioLookup.Result?>(null) }
+    var resultSource by remember { mutableStateOf<Pair<String, Instant>?>(null) }
+    var cacheMessage by remember { mutableStateOf<Int?>(null) }
+    var cacheBusy by remember { mutableStateOf(false) }
+    var clearCache by remember { mutableStateOf(false) }
     var running by remember { mutableStateOf(false) }
     var documentationError by remember { mutableStateOf(false) }
     val validNumber = remember(number) { TwilioLookup.canonicalUsNumber(number) }
@@ -68,6 +73,10 @@ internal fun TwilioLookupScreen(onBack: () -> Unit) {
                         }.onFailure { documentationError = true }
                     }) { Text(stringResource(R.string.screening_twilio_docs)) }
                     if (documentationError) Text(stringResource(R.string.screening_twilio_docs_error), style = MaterialTheme.typography.bodySmall)
+                    TextButton(enabled = !cacheBusy, onClick = { clearCache = true }) {
+                        Text(stringResource(R.string.screening_twilio_cache_clear))
+                    }
+                    cacheMessage?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
                 }
             }
             OutlinedTextField(sid, { sid = it.trim().take(34) }, enabled = !running,
@@ -79,13 +88,13 @@ internal fun TwilioLookupScreen(onBack: () -> Unit) {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 visualTransformation = PasswordVisualTransformation(),
                 supportingText = { Text(stringResource(R.string.screening_twilio_key_hint)) })
-            OutlinedTextField(number, { number = it.take(64); result = null }, enabled = !running,
+            OutlinedTextField(number, { number = it.take(64); result = null; resultSource = null; cacheMessage = null }, enabled = !running && !cacheBusy,
                 label = { Text(stringResource(R.string.screening_twilio_number)) },
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 isError = number.isNotEmpty() && validNumber == null)
             Button(
-                enabled = !running && validNumber != null && TwilioLookup.credentialsValid(sid, secret),
+                enabled = !running && !cacheBusy && validNumber != null && TwilioLookup.credentialsValid(sid, secret),
                 onClick = { confirmNumber = validNumber },
             ) { Text(stringResource(if (running) R.string.screening_twilio_pending else R.string.screening_twilio_lookup)) }
             when (val value = result) {
@@ -99,6 +108,21 @@ internal fun TwilioLookupScreen(onBack: () -> Unit) {
                                 TwilioLookup.Kind.UNKNOWN -> R.string.screening_twilio_no_kind
                             }), style = MaterialTheme.typography.bodySmall)
                             Text(stringResource(R.string.screening_twilio_unverified), style = MaterialTheme.typography.bodySmall)
+                            val cached = resultSource
+                            if (cached != null) TextButton(
+                                enabled = !cacheBusy && cacheMessage != R.string.screening_twilio_saved,
+                                onClick = {
+                                    if (cacheBusy) return@TextButton
+                                    cacheBusy = true
+                                    scope.launch {
+                                        val ok = withContext(Dispatchers.IO) { runCatching {
+                                            ScreeningStore.saveProviderLabel(context.applicationContext, cached.first, value.name, cached.second)
+                                        }.getOrDefault(false) }
+                                        cacheMessage = if (ok) R.string.screening_twilio_saved else R.string.screening_twilio_cache_error
+                                        cacheBusy = false
+                                    }
+                                },
+                            ) { Text(stringResource(R.string.screening_twilio_save)) }
                         }
                     }
                 }
@@ -111,6 +135,24 @@ internal fun TwilioLookupScreen(onBack: () -> Unit) {
             }
         }
     }
+    if (clearCache) AlertDialog(
+        onDismissRequest = { clearCache = false },
+        title = { Text(stringResource(R.string.screening_twilio_cache_clear)) },
+        text = { Text(stringResource(R.string.screening_twilio_cache_clear_note)) },
+        confirmButton = { TextButton(enabled = !cacheBusy, onClick = {
+            if (cacheBusy) return@TextButton
+            clearCache = false
+            cacheBusy = true
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) { runCatching {
+                    ScreeningStore.clearProviderLabels(context.applicationContext)
+                }.getOrDefault(false) }
+                cacheMessage = if (ok) R.string.screening_twilio_cache_cleared else R.string.screening_twilio_cache_error
+                cacheBusy = false
+            }
+        }) { Text(stringResource(R.string.screening_clear)) } },
+        dismissButton = { TextButton(onClick = { clearCache = false }) { Text(stringResource(R.string.screening_cancel)) } },
+    )
     confirmNumber?.let { authorizedNumber ->
         AlertDialog(
             onDismissRequest = { confirmNumber = null },
@@ -123,9 +165,13 @@ internal fun TwilioLookupScreen(onBack: () -> Unit) {
                 confirmNumber = null
                 running = true
                 result = null
+                resultSource = null
+                cacheMessage = null
                 scope.launch {
                     try {
-                        result = withContext(Dispatchers.IO) { TwilioLookup.query(authorizedNumber, key, password) }
+                        val response = withContext(Dispatchers.IO) { TwilioLookup.query(authorizedNumber, key, password) }
+                        resultSource = if (response is TwilioLookup.Result.Found) authorizedNumber to Instant.now() else null
+                        result = response
                     } finally { running = false }
                 }
             }) { Text(stringResource(R.string.screening_twilio_send)) } },

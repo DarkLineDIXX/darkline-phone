@@ -18,7 +18,7 @@ DarkLine Phone — независимая нативная звонилка Andr
 
 ## Build
 
-Install JDK 17 or 21, Android SDK platform 37 and build-tools 36.0.0. Run `./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug` (or `gradlew.bat` on Windows). CI is for internal verification, not a public app release.
+Install JDK 17 or 21, Android SDK platform 37.2 and build-tools 36.0.0. Run `./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug` (or `gradlew.bat` on Windows). CI is for internal verification, not a public app release.
 
 ## License
 

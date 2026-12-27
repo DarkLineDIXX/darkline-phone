@@ -577,7 +577,7 @@ internal fun ArchiveScreen(messagesOnly: Boolean, onBack: () -> Unit) {
     // File picker pauses the activity; hold its result without decrypting/exporting until the user
     // returns and reauthenticates the archive. Activity-result URI grants remain in effect.
     LaunchedEffect(authenticated, foreground, pendingImport, pendingExport) {
-        if (!authenticated || !foreground || !screenUsable() || busy) return@LaunchedEffect
+        if (!archiveCanReveal(authenticated, foreground, screenUsable()) || busy) return@LaunchedEffect
         pendingImport?.let { uri ->
             busy = true
             try {
@@ -608,7 +608,7 @@ internal fun ArchiveScreen(messagesOnly: Boolean, onBack: () -> Unit) {
         }
     }
     LaunchedEffect(authenticated, foreground, version) {
-        if (!authenticated || !foreground || !screenUsable()) return@LaunchedEffect
+        if (!archiveCanReveal(authenticated, foreground, screenUsable())) return@LaunchedEffect
         try {
             entries = withContext(Dispatchers.IO) {
                 archive.cleanupStaleTemporaryFiles()
@@ -623,7 +623,7 @@ internal fun ArchiveScreen(messagesOnly: Boolean, onBack: () -> Unit) {
         if (messagesOnly) t(russian, "Answering messages", "Сообщения автоответчика") else t(russian, "Recordings", "Записи"),
         onBack
     ) {
-        if (!authenticated || !foreground) {
+        if (!archiveCanReveal(authenticated, foreground, screenUsable())) {
             Info(t(russian, "Unlock the archive with your device screen lock.", "Откройте архив с помощью блокировки устройства."))
             Button(onClick = {
                 @Suppress("DEPRECATION")
@@ -666,7 +666,7 @@ internal fun ArchiveScreen(messagesOnly: Boolean, onBack: () -> Unit) {
                             busy = true
                             try {
                                 val file = withContext(Dispatchers.IO) { archive.openForPlayback(entry) }
-                                if (authenticated && foreground && screenUsable()) {
+                                if (archiveCanReveal(authenticated, foreground, screenUsable())) {
                                     playback = entry to file; status = null
                                 } else file.delete()
                             } catch (e: CancellationException) { throw e }

@@ -4,7 +4,7 @@ plugins {
 }
 android {
     namespace = "com.darkline.phone"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
         applicationId = "com.darkline.phone"
         minSdk = 29

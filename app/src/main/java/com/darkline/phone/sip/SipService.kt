@@ -83,6 +83,9 @@ class SipService : Service() {
         if(incoming) b.setCategory(Notification.CATEGORY_CALL).setFullScreenIntent(pi,true)
         return b.build()
     }
+    private fun notifyIfAllowed(id:Int,n:Notification){
+        if(Build.VERSION.SDK_INT<33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED) nc.notify(id,n)
+    }
     override fun onStartCommand(intent:Intent?,flags:Int,id:Int):Int {
         val act=intent?.action
         if(!SipActionGuard.permits(act,callToken,intent?.getStringExtra("call_token"))){
@@ -200,7 +203,7 @@ class SipService : Service() {
         a.mediaEncryption=if(profile?.srtp==true) MediaEncryption.SRTP else MediaEncryption.None
         c.setNoiseSuppressionEnabled(prefs.sipNoiseSuppression)
         runCatching {
-            val f=RecordingArchive(this).newTemporaryFile("wav");nextFile=f
+            val f=RecordingArchive(this).newTemporaryFile("wav");check(f.delete());nextFile=f
             a.recordFile=f.absolutePath
         }.onFailure{error("Recording storage unavailable","Хранилище для записи недоступно")}
         return a
@@ -292,7 +295,7 @@ class SipService : Service() {
             finally {f.delete()}
         } else f?.delete()
         nextFile=null;captured=false;recordingEndedAt=0;machine=false;machineStarted=false;muted=false;startedAt=0;current=null;callToken=null;sequence++
-        nc.cancel(806);nc.notify(804,notification(false));view{it.copy(peer="",phase="",muted=false,recording=false,encrypted=false,recordedSegment=false,voicemail=false,routes= emptyList(),selectedRoute=null,callToken=null)}
+        nc.cancel(806);notifyIfAllowed(804,notification(false));view{it.copy(peer="",phase="",muted=false,recording=false,encrypted=false,recordedSegment=false,voicemail=false,routes= emptyList(),selectedRoute=null,callToken=null)}
     }
     private val listener=object:CoreListenerStub(){
         override fun onAudioDeviceChanged(c:Core,d:AudioDevice){ports()}
@@ -315,7 +318,7 @@ class SipService : Service() {
             when(state){
                 Call.State.IncomingReceived -> {
                     if(cellularBusy()){call.decline(Reason.Busy);return}
-                    nc.notify(806,notification(true))
+                    notifyIfAllowed(806,notification(true))
                     val num=matchAddress(call)
                     if(prefs.shouldAnswerSip(num))job=tasks.launch{
                         delay(if(prefs.routesToAnsweringImmediately(num)) 0L else prefs.answeringDelaySeconds.coerceIn(1,120)*1000L)
@@ -337,7 +340,7 @@ class SipService : Service() {
                         }
                     }
                 }
-                Call.State.StreamsRunning -> {nc.cancel(806);nc.notify(804,notification(false));ports();afterStreams(call,token)}
+                Call.State.StreamsRunning -> {nc.cancel(806);notifyIfAllowed(804,notification(false));ports();afterStreams(call,token)}
                 Call.State.Connected -> nc.cancel(806)
                 else->Unit
             }

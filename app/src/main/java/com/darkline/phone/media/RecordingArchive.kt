@@ -160,7 +160,7 @@ class RecordingArchive(context: Context) {
     fun prune(now: Long = System.currentTimeMillis(), retentionDays: Int) = synchronized(lock) {
         if (retentionDays <= 0) return@synchronized
         val cutoff = now - retentionDays.toLong() * 86_400_000L
-        listEntries().filter { !it.favorite && it.source != "greeting" && it.recordedAt < cutoff }.forEach { delete(it.id) }
+        listEntries().filter { retentionEligible(it.source, it.favorite, it.recordedAt, cutoff) }.forEach { delete(it.id) }
     }
 
     /** Remove abandoned temporary copies after an interrupted app process. */

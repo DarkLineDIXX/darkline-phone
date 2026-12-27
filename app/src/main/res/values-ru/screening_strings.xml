@@ -81,7 +81,7 @@
     <string name="screening_delete_label">Удалить метку?</string>
     <string name="screening_twilio_title">Ручная проверка Twilio CNAM</string>
     <string name="screening_twilio_coverage">Только номера США. Номера Узбекистана (+998) не поддерживаются.</string>
-    <string name="screening_twilio_privacy">Используется ваш ключ Twilio. Проверки не запускаются сами, ключ и результат не сохраняются. Twilio может списать плату за каждый поддерживаемый запрос.</string>
+    <string name="screening_twilio_privacy">Используется ваш ключ Twilio. Проверки не запускаются сами, ключ не сохраняется. Сохранение результата на телефоне только по вашему выбору. Twilio может списать плату за каждый поддерживаемый запрос.</string>
     <string name="screening_twilio_docs">Открыть документацию Twilio</string>
     <string name="screening_twilio_docs_error">Не удалось открыть документацию Twilio.</string>
     <string name="screening_twilio_key">Идентификатор ключа Twilio (SK…)</string>
@@ -101,4 +101,10 @@
     <string name="screening_twilio_bad_key">Twilio отказал в доступе. Проверьте ключ и разрешения Lookup.</string>
     <string name="screening_twilio_throttled">Twilio ограничил число запросов. Автоповтора не будет.</string>
     <string name="screening_twilio_unavailable">Не удалось выполнить проверку. Автоповтора не будет.</string>
+    <string name="screening_twilio_save">Показывать при звонке 24 часа</string>
+    <string name="screening_twilio_saved">Сохранено на телефоне. Метка будет доступна 24 часа с момента проверки и не подтверждает личность звонящего.</string>
+    <string name="screening_twilio_cache_clear">Удалить сохранённые результаты Twilio</string>
+    <string name="screening_twilio_cache_clear_note">Удалятся только полученные метки Twilio. Контакты и ваши личные метки останутся.</string>
+    <string name="screening_twilio_cache_cleared">Сохранённые результаты Twilio удалены.</string>
+    <string name="screening_twilio_cache_error">Не удалось обновить зашифрованный кэш Twilio.</string>
 </resources>
