@@ -50,6 +50,7 @@
   "preflight_reviewed": true,
   "source_inventory_reviewed": true,
   "source_notice_bytes_reviewed": true,
-  "verification_attempt": 1,
-  "verification_scope": "Non-publishing verification only. Factual reviewed source/notice digests, exact baseline/engineering/clean evidence and certificate identity authorize only disposable signed build and actual mandatory emulator acceptance. No source package completeness, final security acceptance, same-run binding or public publication approval asserted before actual tests. No private key, APK, AAR or source-bundle upload; no release or tag creation. Only exact text proof retained; no verified binary retained."
+  "verification_attempt": 2,
+  "verification_scope": "Non-publishing verification only. Factual reviewed source/notice digests, exact baseline/engineering/clean evidence and certificate identity authorize only disposable signed build and actual mandatory emulator acceptance. No source package completeness, final security acceptance, same-run binding or public publication approval asserted before actual tests. No private key, APK, AAR or source-bundle upload; no release or tag creation. Only exact text proof retained; no verified binary retained.",
+  "verification_retry_reason": "Run 52172653068 gate failed only when GitHub CLI refused terminal escape sequences in trusted job log capture. Limit raw byte capture to exact reviewed job log endpoints; strip only color formatting before strict validation; no raw logs rendered and no test/approval flags changed."
 }

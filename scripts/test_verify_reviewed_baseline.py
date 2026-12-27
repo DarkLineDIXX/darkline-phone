@@ -53,6 +53,18 @@ class ReviewedBaseline(unittest.TestCase):
         M["check_archive"](raw,{"archive_sha256":M["sha"](raw)})
     def test_exact_log(self):
         self.verify_log(log())
+    def test_colored_log_is_parsed_without_rendering(self):
+        colored=b"\n".join(b"\x1b[36;1m"+line+b"\x1b[0m" for line in log().split(b"\n"))
+        self.verify_log(colored)
+    def test_non_sgr_control_does_not_create_marker(self):
+        with self.assertRaises(ValueError):self.verify_log(log().replace(b"  ref:",b"\x1b[2J  ref:"))
+    def test_non_lf_control_does_not_create_marker(self):
+        with self.assertRaises(ValueError):self.verify_log(log().replace(b"\n  system-image",b"\x0b  system-image"))
+    def test_escape_flag_only_for_exact_job_log_endpoint(self):
+        e="repos/DarkLineDIXX/darkline-phone/actions/jobs/3/logs"
+        self.assertEqual(M["gh_command"](e),["gh","api","--allow-escape-sequences",e])
+        for invalid in ("repos/Other/Repo/actions/jobs/3/logs",e+"?x=1","repos/DarkLineDIXX/darkline-phone/actions/runs/1","repos/DarkLineDIXX/darkline-phone/actions/artifacts/3/zip"):
+            self.assertEqual(M["gh_command"](invalid),["gh","api",invalid])
     def test_wrong_checkout(self):
         with self.assertRaises(ValueError):self.verify_log(log().replace(SOURCE.encode(),b"c"*40))
     def test_wrong_api(self):

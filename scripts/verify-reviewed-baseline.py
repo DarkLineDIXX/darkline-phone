@@ -64,7 +64,10 @@ def check_log(raw, source, run_id, api, row):
     # GitHub actions/checkout logs exact input, checkout command and git log HEAD.
     # The same job's upload-action log links the exact artifact ID and ZIP digest.
     require(len(raw) <= 16*1024*1024, "oversized job log")
-    lines = raw.decode("utf-8").splitlines()
+    # Only remove SGR color formatting, never interpret cursor/OSC escape codes.
+    # Split only actual LF records; do not normalize other control separators into lines.
+    lines = raw.decode("utf-8").split("\n")
+    lines = [re.sub(r"\x1b\[[0-9;:]*m", "", l.removesuffix("\r")) for l in lines]
     lines = [re.sub(r"^\d{4}-\d\d-\d\dT\S+Z ", "", l) for l in lines]
     markers = [
         f"  ref: {source}",
@@ -162,6 +165,18 @@ def verify(approved, repo, source, cache, approval_commit, api_get):
         check_archive(raw, row)
     print("Exact source Android verification and both trusted baseline emulator artifacts verified.")
 
+def gh_command(endpoint):
+    command = ["gh", "api"]
+    # The CLI protects terminals from escape sequences. Allow only exact
+    # trusted-repository Actions job log endpoints, captured as bytes in memory.
+    # Never pass this option to arbitrary API/JSON calls or render raw job logs.
+    if re.fullmatch(r"repos/DarkLineDIXX/darkline-phone/actions/jobs/[1-9][0-9]*/logs", endpoint):
+        command.append("--allow-escape-sequences")
+    return [*command, endpoint]
+
+def gh(endpoint):
+    return subprocess.check_output(gh_command(endpoint), stderr=subprocess.PIPE, timeout=90)
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--approval", type=pathlib.Path, required=True)
@@ -170,8 +185,6 @@ def main():
     p.add_argument("--cache", required=True)
     p.add_argument("--approval-commit", required=True)
     a = p.parse_args()
-    def gh(endpoint):
-        return subprocess.check_output(["gh", "api", endpoint], timeout=90)
     verify(json_bytes(a.approval.read_bytes()), a.repo, a.source, a.cache, a.approval_commit, gh)
 
 if __name__ == "__main__":
