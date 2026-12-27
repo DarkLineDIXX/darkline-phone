@@ -23,19 +23,36 @@ internal class CallNotices(private val c: Context) {
         // Switching channel requires re-posting rather than updating an existing notification.
         if(lastChannel!=null && channel!=lastChannel) nm.cancel(1909)
         last=call; lastChannel=channel
+        val posted = runCatching {
+            nm.notify(1909, buildNotification(call, channel))
+            nm.areNotificationsEnabled() && nm.getNotificationChannel(channel)?.importance != NotificationManager.IMPORTANCE_NONE
+        }.getOrDefault(false)
+        // A user-disabled notification may remove all means of answering; try the system-permitted in-call UI.
+        if(ringing && !posted) runCatching { c.startActivity(InCallActivity.intent(c,false).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+
+    /**
+     * Notification visibility is also controlled by the user/system. Never pass caller
+     * identifiers to Notification extras or CallStyle Person: VISIBILITY_PRIVATE can
+     * still expose full content on a lockscreen where sensitive content is allowed.
+     * The unlocked in-call Activity shows caller details separately.
+     */
+    internal fun buildNotification(call: LiveCall, channel: String): Notification {
+        val ringing = call.state == Call.STATE_RINGING
+        val genericIdentity = c.tr("Phone call", "Телефонный вызов")
         val open = PendingIntent.getActivity(c, 1909, InCallActivity.intent(c,false), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val privateVersion=Notification.Builder(c,channel)
             .setSmallIcon(android.R.drawable.sym_action_call).setContentTitle("DarkLine Phone")
             .setContentText(callState(c,call.state)).build()
         val b=Notification.Builder(c,channel).setSmallIcon(android.R.drawable.sym_action_call)
-            .setContentTitle(call.title(c)).setContentText(callState(c,call.state))
+            .setContentTitle(genericIdentity).setContentText(callState(c,call.state))
             .setCategory(Notification.CATEGORY_CALL).setContentIntent(open)
             .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(privateVersion)
             .setOnlyAlertOnce(true).setOngoing(true).setLocalOnly(true)
         val end=action(call.id,if(ringing)"reject" else "end")
         val answer=action(call.id,"answer")
         if(Build.VERSION.SDK_INT>=31) {
-            val who=Person.Builder().setName(call.title(c)).build()
+            val who=Person.Builder().setName(genericIdentity).build()
             b.setStyle(if(ringing) Notification.CallStyle.forIncomingCall(who,end,answer) else Notification.CallStyle.forOngoingCall(who,end))
         } else {
             if(ringing) b.addAction(Notification.Action.Builder(null,c.tr("Answer","Ответить"),answer).build())
@@ -43,9 +60,7 @@ internal class CallNotices(private val c: Context) {
         }
         if(ringing) b.setFullScreenIntent(open,true)
         if(call.state==Call.STATE_ACTIVE && call.since>0) b.setWhen(call.since).setUsesChronometer(true).setShowWhen(true)
-        val posted=runCatching { nm.notify(1909,b.build()); nm.areNotificationsEnabled() && nm.getNotificationChannel(channel)?.importance!=NotificationManager.IMPORTANCE_NONE }.getOrDefault(false)
-        // A user-disabled notification may remove all means of answering; try the system-permitted in-call UI.
-        if(ringing && !posted) runCatching { c.startActivity(InCallActivity.intent(c,false).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        return b.build()
     }
     private fun action(id:String, verb:String): PendingIntent {
         val intent=Intent(c,CallActionReceiver::class.java).setAction(verb)

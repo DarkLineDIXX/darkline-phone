@@ -55,8 +55,18 @@ class MediaPreferences(context: Context) {
         set(value) { writeSet("record_numbers", value) }
 
     var retentionDays: Int
-        get() = prefs.getInt("retention_days", 0).coerceIn(0, 3650)
-        set(value) { prefs.edit().putInt("retention_days", value.coerceIn(0, 3650)).apply() }
+        get() = retentionDaysOrNull() ?: 0
+        set(value) {
+            require(value in 0..3650)
+            synchronized(retentionPolicyLock) {
+                prefs.edit().putInt("retention_days", value).apply()
+            }
+        }
+
+    // Do not interpret corrupt, unreadable, or out-of-range policy as permission to erase.
+    internal fun retentionDaysOrNull(): Int? = runCatching {
+        prefs.getInt("retention_days", 0).takeIf { it in 0..3650 }
+    }.getOrNull()
 
     var archiveLock: Boolean
         get() = prefs.getBoolean("archive_lock", false)

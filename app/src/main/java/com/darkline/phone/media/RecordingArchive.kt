@@ -1,6 +1,8 @@
 package com.darkline.phone.media
 
 import android.content.Context
+import com.darkline.phone.data.PhoneBackup
+import com.darkline.phone.data.PortableBackupRecovery
 import android.app.Activity
 import android.app.KeyguardManager
 import android.os.PowerManager
@@ -72,37 +74,40 @@ class RecordingArchive(context: Context) {
         durationMs: Long = 0L,
         source: String = "sip",
         mimeType: String = "audio/wav"
-    ): RecordingEntry = synchronized(lock) {
-        require(file.canonicalFile.parentFile == work.canonicalFile && file.isFile) { "Not an archive temporary file" }
-        require(file.length() in 1..MAX_AUDIO_BYTES) { "Empty or oversized recording" }
-        val decodedDuration = duration(file)
-        require(decodedDuration > 0) { "Unreadable recording" }
-        ensureDirectory(archive)
-        val id = UUID.randomUUID().toString()
-        val entry = RecordingEntry(
-            id, displayName.trim().filterNot { it.isISOControl() }.take(200).ifBlank { "Audio" },
-            recordedAt, durationMs.takeIf { it > 0 } ?: decodedDuration,
-            source.takeIf { it in SOURCES } ?: "import",
-            mimeType.takeIf { it.startsWith("audio/") && it.length < 100 } ?: "application/octet-stream",
-            file.length()
-        )
-        try {
-            val key = archiveKey(true)
-            atomicWrite(dataFile(id)) { output -> file.inputStream().buffered().use {
-                writeEncrypted(it, output, entry.sizeBytes, key, "audio:$id")
-            } }
-            writeEntry(entry, key)
-            archiveRevision++
-        } catch (e: Exception) {
-            dataFile(id).delete()
-            metaFile(id).delete()
-            throw e
+    ): RecordingEntry {
+        val committed = synchronized(lock) {
+            require(file.canonicalFile.parentFile == work.canonicalFile && file.isFile) { "Not an archive temporary file" }
+            require(file.length() in 1..MAX_AUDIO_BYTES) { "Empty or oversized recording" }
+            val decodedDuration = duration(file)
+            require(decodedDuration > 0) { "Unreadable recording" }
+            ensureDirectory(archive)
+            val id = UUID.randomUUID().toString()
+            val entry = RecordingEntry(
+                id, displayName.trim().filterNot { it.isISOControl() }.take(200).ifBlank { "Audio" },
+                recordedAt, durationMs.takeIf { it > 0 } ?: decodedDuration,
+                source.takeIf { it in SOURCES } ?: "import",
+                mimeType.takeIf { it.startsWith("audio/") && it.length < 100 } ?: "application/octet-stream",
+                file.length()
+            )
+            try {
+                val key = archiveKey(true)
+                atomicWrite(dataFile(id)) { output -> file.inputStream().buffered().use {
+                    writeEncrypted(it, output, entry.sizeBytes, key, "audio:$id")
+                } }
+                writeEntry(entry, key)
+                archiveRevision++
+            } catch (e: Exception) {
+                dataFile(id).delete()
+                metaFile(id).delete()
+                throw e
+            }
+            file.delete()
+            entry
         }
-        file.delete()
-        // Retention also runs when new recordings arrive, even if the archive is never opened.
-        // A cleanup failure must not misreport the already committed audio as unsuccessful.
-        runCatching { prune(retentionDays = MediaPreferences(app).retentionDays) }
-        entry
+        // Never take the backup monitor while holding the archive lock: export/restore
+        // take them in the opposite order. Cleanup cannot change a successful commit.
+        runCatching { prune() }
+        return committed
     }
 
     fun listEntries(): List<RecordingEntry> = listEntriesChecked(strict = false)
@@ -305,11 +310,39 @@ class RecordingArchive(context: Context) {
         removed
     }
 
-    fun prune(now: Long = System.currentTimeMillis(), retentionDays: Int) = synchronized(lock) {
-        if (retentionDays <= 0 ||
-            runCatching { com.darkline.phone.data.PortableBackupRecovery.hasPending(app) }.getOrDefault(true)) return@synchronized
-        val cutoff = now - retentionDays.toLong() * 86_400_000L
-        listEntries().filter { retentionEligible(it.source, it.favorite, it.recordedAt, cutoff) }.forEach { delete(it.id) }
+    /**
+     * A worker-only pass. The same monitor as portable export/restore serializes
+     * retention against those transactions; the durable journal is a restart gate.
+     * Re-read the explicit local policy before each unlink, under its setter lock.
+     */
+    internal fun prune(
+        now: Long = System.currentTimeMillis(),
+        active: () -> Boolean = { true },
+    ): Boolean = synchronized(PhoneBackup) backup@{
+        fun stable(): Boolean = active() &&
+            PortableBackupRecovery.epoch() % 2L == 0L &&
+            !PortableBackupRecovery.hasPending(app)
+        if (!stable()) return@backup false
+        synchronized(lock) archivePass@{
+            val prefs = MediaPreferences(app)
+            val days = synchronized(retentionPolicyLock) { prefs.retentionDaysOrNull() }
+                ?: return@archivePass false
+            if (days == 0) return@archivePass true
+            val cutoff = retentionCutoff(now, days) ?: return@archivePass false
+            if (!stable()) return@archivePass false
+            val entries = listEntriesChecked(strict = true) {
+                if (!stable()) throw IOException("Retention interrupted")
+            }
+            for (entry in entries) {
+                if (!retentionEligible(entry.source, entry.favorite, entry.recordedAt, cutoff)) continue
+                val removed = synchronized(retentionPolicyLock) {
+                    if (!stable() || prefs.retentionDaysOrNull() != days) false
+                    else delete(entry.id)
+                }
+                if (!removed) return@archivePass false
+            }
+            true
+        }
     }
 
     /** Remove abandoned temporary copies after an interrupted app process. */

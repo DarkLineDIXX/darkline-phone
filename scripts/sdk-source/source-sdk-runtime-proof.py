@@ -109,11 +109,13 @@ def combine(reports,commit,meta):
         require(p["status"]=="passed" and p["suite_status"]=={"ui":0,"backup":0,"sip":0},"missing passing suites")
         require(p["baseline_test_count"]>0 and p["source_package_complete"] is False and p["public_release_approved"] is False,"invalid runtime proof scope")
         require(read_json(f.parent/"execution-status.json")["exit_status"]==0,"runtime evidence collection did not finish")
+        privacy=subprocess.check_output(["python3","-B",str(pathlib.Path(__file__).with_name("baseline-privacy-evidence.py")),"--output",str(f.parent/"baseline-privacy")],text=True,timeout=30).strip()
+        require(p["baseline_privacy_proof_sha256"]==privacy,"required actual baseline privacy evidence differs")
         apk_proof=f.parent/"apk-proof.json"
         require(digest(apk_proof)==p["apk_proof_sha256"],"debug APK proof changed after acceptance")
         q=read_json(apk_proof)
         require(q["debug_apk_sha256"]==p["debug_apk_sha256"] and q["test_apk_sha256"]==p["test_apk_sha256"],"app APK evidence mismatch")
-        files[api]={"path":str(f.relative_to(reports)),"sha256":digest(f),"debug_apk_sha256":p["debug_apk_sha256"],"test_apk_sha256":p["test_apk_sha256"]}
+        files[api]={"path":str(f.relative_to(reports)),"sha256":digest(f),"debug_apk_sha256":p["debug_apk_sha256"],"test_apk_sha256":p["test_apk_sha256"],"baseline_privacy_proof_sha256":privacy}
     for field in ("aar_sha256","pom_sha256","sdk_proof_sha256","sdk_derived_chain_sha256","app_release_proof_sha256"):
         require(proofs[0][field]==proofs[1][field]==meta[field],"two API proofs differ or no longer match local SDK: "+field)
     for field in ("debug_apk_sha256","test_apk_sha256"):

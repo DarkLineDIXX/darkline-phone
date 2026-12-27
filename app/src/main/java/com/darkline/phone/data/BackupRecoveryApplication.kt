@@ -11,6 +11,8 @@ class BackupRecoveryApplication : Application() {
         // durable journal is present, screening fails open and automatic media work is paused.
         Thread({
             runCatching { PhoneBackup.reconcileInterruptedRestore(applicationContext) }
+            // Best effort: a failed journal recovery still prevents every deletion.
+            com.darkline.phone.media.ArchiveRetentionScheduler.refresh(applicationContext, immediate = true)
         }, "darkline-backup-recovery").apply { isDaemon = true }.start()
     }
 }

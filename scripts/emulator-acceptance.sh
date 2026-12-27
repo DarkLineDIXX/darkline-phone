@@ -9,6 +9,9 @@ mkdir -p app/build/acceptance
 bash scripts/emulator-smoke.sh
 mkdir -p app/build/sip-test/baseline
 cp -a app/build/outputs/androidTest-results app/build/sip-test/baseline/
+# Privacy regressions must actually execute, not be counted among gated skips.
+rm -rf -- app/build/acceptance/baseline-privacy
+python3 -B scripts/sdk-source/baseline-privacy-evidence.py --baseline app/build/sip-test/baseline --output app/build/acceptance/baseline-privacy
 # A failure in one independent suite must not hide a failure (or pass) in the next.
 # All statuses, including process death and visual capture, remain blocking.
 rc=0

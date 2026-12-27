@@ -301,7 +301,10 @@ def bind(reports,repo,apk,commit,run):
     for api,e in runtime["api_results"].items():
         expected=reports/"runtime"/api/"runtime-acceptance.json"
         require(e["path"]==f"runtime/{api}/runtime-acceptance.json" and digest(expected)==e["sha256"],"runtime per-API receipt differs")
-        require(jsonfile(expected)["suite_status"]=={"ui":0,"backup":0,"sip":0},"required suite failed")
+        api_proof=jsonfile(expected)
+        require(api_proof["suite_status"]=={"ui":0,"backup":0,"sip":0},"required suite failed")
+        privacy=subprocess.check_output(["python3","-B",str(Path(__file__).parent/"sdk-source/baseline-privacy-evidence.py"),"--output",str(expected.parent/"baseline-privacy")],text=True,timeout=30).strip()
+        require(api_proof["baseline_privacy_proof_sha256"]==e["baseline_privacy_proof_sha256"]==privacy,"required baseline privacy evidence changed")
     for n,h in chain["files"].items():
         require(safe(n).as_posix()==n and digest(reports/n)==h,"derived chain file changed "+n)
     graph=(reports/"app-release-runtime-dependencies.txt").read_text()

@@ -265,6 +265,12 @@ def runtime_review_inputs(reports,commit,expected_aar,pack):
         apk_proof=f"runtime/{api}/apk-proof.json";execution=f"runtime/{api}/execution-status.json"
         require(sha(regular(reports,apk_proof).read_bytes())==api_proof["apk_proof_sha256"] and json_file(reports,execution)["exit_status"]==0,"changed emulator evidence")
         for n in (rel,apk_proof,execution):pack.copy(reports,n,"evidence/"+n,"same-source debug emulator acceptance proof")
+        priv=f"runtime/{api}/baseline-privacy"
+        privdir=reports/priv
+        verified_privacy=subprocess.check_output(["python3","-B",str(pathlib.Path(__file__).with_name("baseline-privacy-evidence.py")),"--output",str(privdir)],text=True,timeout=30).strip()
+        require(api_proof["baseline_privacy_proof_sha256"]==verified_privacy,"required named baseline privacy evidence changed")
+        for p in sorted(privdir.iterdir()):
+            n=priv+"/"+p.name;pack.copy(reports,n,"evidence/"+n,"actual named baseline privacy test proof")
     graph=json_file(reports,"resolved-runtime-inventory.json")
     apk=json_file(reports,"apk-library-inventory.json")
     index=json_file(reports,"runtime-notices-index.json")

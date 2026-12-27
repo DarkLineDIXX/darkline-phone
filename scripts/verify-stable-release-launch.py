@@ -24,7 +24,7 @@ def launch(folder,event,ref,accepted,manual_source,manual_arm):
 def metadata(a,run,art,repo):
     require(repo==REPO,"unexpected repository")
     require(str(run["id"])==a["clean_rebuild_run_id"] and run["head_branch"]=="main" and run["repository"]["full_name"]==repo and run["head_repository"]["full_name"]==repo,"untrusted clean rebuild run")
-    require(run["status"]=="completed" and run["conclusion"]=="success" and run["event"] in ("push","workflow_dispatch") and run["path"].split("@")[0]==WORKFLOW and gate.COMMIT.fullmatch(run["head_sha"]),"clean archive rebuild did not pass")
+    require(run["status"]=="completed" and run["conclusion"]=="success" and run["event"] in ("push","workflow_dispatch","workflow_run") and run["path"].split("@")[0]==WORKFLOW and gate.COMMIT.fullmatch(run["head_sha"]),"clean archive rebuild did not pass")
     require(str(art["id"])==a["clean_rebuild_artifact_id"] and art["name"]==ARTIFACT and art["expired"] is False and type(art["size_in_bytes"]) is int and 0<art["size_in_bytes"]<=32*1024*1024,"untrusted clean text artifact")
     require(art["digest"]=="sha256:"+a["clean_rebuild_artifact_sha256"] and art["workflow_run"]["id"]==run["id"] and art["workflow_run"]["head_sha"]==run["head_sha"],"clean evidence digest or run differs")
 def sha(b):return hashlib.sha256(b).hexdigest()

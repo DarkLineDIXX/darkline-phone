@@ -1,11 +1,14 @@
 name: Clean engineering source archive rebuild
 on:
-  push:
-    branches: [main]
-    paths:
-      - .github/workflows/clean-source-rebuild.yml
-      - scripts/sdk-source/verify-clean-source-archive.py
+  workflow_run:
+    workflows: ["Local source-built SDK four-ABI engineering"]
+    types: [completed]
   workflow_dispatch:
+    inputs:
+      engineering_run_id:
+        description: "Successful trusted engineering source-only artifact run"
+        required: true
+        type: string
 permissions:
   contents: read
   actions: read
@@ -14,7 +17,11 @@ concurrency:
   cancel-in-progress: false
 jobs:
   clean-rebuild:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 240
     defaults:
@@ -23,53 +30,101 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: dfc568f69dd6a2a2261558453c9dbe0f492287b0
-          path: reference
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
           ref: ${{ github.sha }}
           path: workflow-controls
           persist-credentials: false
-      - name: Download only fixed trusted engineering source and ARM64 receipt artifacts
+      - name: Resolve exact successful trusted source-only engineering and ARM receipts
+        id: resolve
         shell: bash
         working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
+          AUTO_ENGINEERING: ${{ github.event.workflow_run.id }}
+          MANUAL_ENGINEERING: ${{ inputs.engineering_run_id }}
         run: |
           set -euo pipefail
           test "$GITHUB_REPOSITORY" = DarkLineDIXX/darkline-phone
-          mkdir -p "$RUNNER_TEMP/clean-input"
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52123827344" > "$RUNNER_TEMP/clean-input/source-run.json"
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52123269966" > "$RUNNER_TEMP/clean-input/arm-run.json"
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17984175040" > "$RUNNER_TEMP/clean-input/source-art.json"
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17981088813" > "$RUNNER_TEMP/clean-input/arm-art.json"
-          python3 -B - <<'PY'
-          import json,os,pathlib
-          p=pathlib.Path(os.environ["RUNNER_TEMP"])/"clean-input";repo=os.environ["GITHUB_REPOSITORY"];sha="dfc568f69dd6a2a2261558453c9dbe0f492287b0"
-          expected=[
-              ("source",52123827344,17984175040,".github/workflows/sdk-four-abi-engineering.yml","source-only-engineering-candidate-"+sha,"73c9b7e08b9c7431284d9e74916168f0aafd3f2121d0eaed4888c5412fcc1eab"),
-              ("arm",52123269966,17981088813,".github/workflows/sdk-arm64-pilot.yml","reviewed-arm64-install-attestation","041cc1c6b699c23bdd78ad49d23e8e668be14d1c3a2dd0952669f0cd6e49e0a2")]
-          for n,rid,aid,workflow,name,dig in expected:
-              run=json.loads((p/(n+"-run.json")).read_text());art=json.loads((p/(n+"-art.json")).read_text())
-              assert run["id"]==rid and run["head_sha"]==sha and run["head_branch"]=="main"
-              assert run["status"]=="completed" and run["conclusion"]=="success" and run["event"]=="workflow_run"
-              assert run["path"].split("@")[0]==workflow and run["repository"]["full_name"]==repo and run["head_repository"]["full_name"]==repo
-              assert art["id"]==aid and art["name"]==name and art["expired"] is False and 0<art["size_in_bytes"]<=90000000
-              assert art["digest"]=="sha256:"+dig
-              assert art["workflow_run"]["id"]==rid and art["workflow_run"]["head_sha"]==sha
+          [[ "$(git -C workflow-controls rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then engineering="$AUTO_ENGINEERING"; else engineering="$MANUAL_ENGINEERING"; fi
+          [[ "$engineering" =~ ^[1-9][0-9]*$ ]]
+          d="$RUNNER_TEMP/clean-input"
+          mkdir -p "$d"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$engineering" > "$d/source-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$engineering/artifacts?per_page=100" > "$d/source-artifacts.json"
+          python3 -B - "$d" "$engineering" <<'PY'
+          import json,os,pathlib,re,sys
+          p=pathlib.Path(sys.argv[1]);rid=int(sys.argv[2]);repo=os.environ["GITHUB_REPOSITORY"]
+          r=json.loads((p/"source-run.json").read_text());inv=json.loads((p/"source-artifacts.json").read_text())
+          assert r["id"]==rid and r["head_branch"]=="main" and r["repository"]["full_name"]==repo and r["head_repository"]["full_name"]==repo
+          assert r["status"]=="completed" and r["conclusion"]=="success" and r["event"] in ("workflow_run","workflow_dispatch")
+          assert r["path"].split("@")[0]==".github/workflows/sdk-four-abi-engineering.yml" and re.fullmatch(r"[0-9a-f]{40}",r["head_sha"])
+          assert inv["total_count"]<=100
+          arts=[a for a in inv["artifacts"] if re.fullmatch(r"source-only-engineering-candidate-[0-9a-f]{40}",a["name"]) and a["expired"] is False]
+          assert len(arts)==1,"unique source-only artifact required"
+          a=arts[0];sha=a["name"].removeprefix("source-only-engineering-candidate-")
+          assert a["workflow_run"]["id"]==rid and a["workflow_run"]["head_sha"]==r["head_sha"] and 0<a["size_in_bytes"]<=90000000
+          assert type(a["id"]) is int and a["id"]>0 and re.fullmatch(r"sha256:[0-9a-f]{64}",a["digest"])
+          (p/"source-meta").write_text(" ".join((sha,str(a["id"]),a["digest"][7:],str(a["size_in_bytes"])))+"\n")
           PY
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17984175040/zip" > "$RUNNER_TEMP/clean-input/source.zip"
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17981088813/zip" > "$RUNNER_TEMP/clean-input/arm.zip"
-          echo "73c9b7e08b9c7431284d9e74916168f0aafd3f2121d0eaed4888c5412fcc1eab  $RUNNER_TEMP/clean-input/source.zip" | sha256sum -c -
-          echo "041cc1c6b699c23bdd78ad49d23e8e668be14d1c3a2dd0952669f0cd6e49e0a2  $RUNNER_TEMP/clean-input/arm.zip" | sha256sum -c -
+          read -r sha source_art source_sha256 source_size < "$d/source-meta"
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...$GITHUB_SHA" --jq .status)
+          [[ "$status" == ahead || "$status" == identical ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$source_art/zip" > "$d/source.zip"
+          [[ "$(stat -c %s "$d/source.zip")" == "$source_size" ]]
+          echo "$source_sha256  $d/source.zip" | sha256sum -c -
+          python3 -B workflow-controls/scripts/sdk-source/verify-clean-source-archive.py \
+            --inspect-source --source-zip "$d/source.zip" --source-commit "$sha" \
+            --source-zip-sha256 "$source_sha256" --source-archive-run "$engineering" --source-artifact-id "$source_art" > "$d/prior.json"
+          read -r cache arm arm_head attempt < <(python3 -B - "$d/prior.json" <<'PY'
+          import json,sys
+          p=json.load(open(sys.argv[1]));print(p["source_cache_run_id"],p["native_run_id"],p["native_workflow_head_sha"],p["native_run_attempt"])
+          PY
+          )
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$cache" > "$d/cache-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$arm" > "$d/arm-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$arm/artifacts?per_page=100" > "$d/arm-artifacts.json"
+          python3 -B - "$d" "$sha" "$cache" "$arm" "$arm_head" "$attempt" <<'PY'
+          import json,os,pathlib,re,sys
+          p=pathlib.Path(sys.argv[1]);sha,cache,arm,head,attempt=sys.argv[2:];repo=os.environ["GITHUB_REPOSITORY"]
+          for name,run_id,workflow,expected_head in (("cache",cache,".github/workflows/sdk-source-cache.yml",sha),("arm",arm,".github/workflows/sdk-arm64-pilot.yml",head)):
+              r=json.loads((p/(name+"-run.json")).read_text());assert str(r["id"])==run_id and r["head_sha"]==expected_head and r["head_branch"]=="main"
+              assert r["repository"]["full_name"]==repo and r["head_repository"]["full_name"]==repo and r["status"]=="completed" and r["conclusion"]=="success"
+              assert r["path"].split("@")[0]==workflow
+              if name=="arm":assert r["event"]=="workflow_run" and str(r["run_attempt"])==attempt
+          inv=json.loads((p/"arm-artifacts.json").read_text());assert inv["total_count"]<=100
+          arts=[a for a in inv["artifacts"] if a["name"]=="reviewed-arm64-install-attestation" and a["expired"] is False]
+          assert len(arts)==1,"unique ARM source install receipt required";a=arts[0]
+          assert str(a["workflow_run"]["id"])==arm and a["workflow_run"]["head_sha"]==head and 0<a["size_in_bytes"]<=90000000
+          assert type(a["id"]) is int and a["id"]>0 and re.fullmatch(r"sha256:[0-9a-f]{64}",a["digest"])
+          (p/"arm-meta").write_text(" ".join((str(a["id"]),a["digest"][7:],str(a["size_in_bytes"])))+"\n")
+          PY
+          read -r arm_art arm_sha256 arm_size < "$d/arm-meta"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$arm_art/zip" > "$d/arm.zip"
+          [[ "$(stat -c %s "$d/arm.zip")" == "$arm_size" ]]
+          echo "$arm_sha256  $d/arm.zip" | sha256sum -c -
+          printf 'source_sha=%s\nsource_run=%s\nsource_artifact=%s\nsource_digest=%s\narm_run=%s\narm_head=%s\narm_digest=%s\n' "$sha" "$engineering" "$source_art" "$source_sha256" "$arm" "$arm_head" "$arm_sha256" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.resolve.outputs.source_sha }}
+          path: reference
+          persist-credentials: false
       - name: Verify and unpack exact archived source, never rebuild from the reference checkout
         shell: bash
         working-directory: .
+        env:
+          VERIFIED_SOURCE_SHA: ${{ steps.resolve.outputs.source_sha }}
+          VERIFIED_SOURCE_RUN: ${{ steps.resolve.outputs.source_run }}
+          VERIFIED_SOURCE_ART: ${{ steps.resolve.outputs.source_artifact }}
+          VERIFIED_SOURCE_DIGEST: ${{ steps.resolve.outputs.source_digest }}
+          VERIFIED_ARM_RUN: ${{ steps.resolve.outputs.arm_run }}
+          VERIFIED_ARM_HEAD: ${{ steps.resolve.outputs.arm_head }}
+          VERIFIED_ARM_DIGEST: ${{ steps.resolve.outputs.arm_digest }}
         run: |
           set -euo pipefail
           python3 -B workflow-controls/scripts/sdk-source/verify-clean-source-archive.py \
-            --source-zip "$RUNNER_TEMP/clean-input/source.zip" --arm-zip "$RUNNER_TEMP/clean-input/arm.zip" --out rebuilt --reference reference
+            --source-zip "$RUNNER_TEMP/clean-input/source.zip" --arm-zip "$RUNNER_TEMP/clean-input/arm.zip" --out rebuilt --reference reference \
+            --source-commit "$VERIFIED_SOURCE_SHA" --source-archive-run "$VERIFIED_SOURCE_RUN" --source-artifact-id "$VERIFIED_SOURCE_ART" --source-zip-sha256 "$VERIFIED_SOURCE_DIGEST" \
+            --arm-run "$VERIFIED_ARM_RUN" --arm-trigger-head "$VERIFIED_ARM_HEAD" --arm-zip-sha256 "$VERIFIED_ARM_DIGEST"
           cd rebuilt/payload/app-src
           python3 -B scripts/sdk-source/build-source-lock.py --include-ready --output engineering-reports/clean-compiled-lock.json
           cmp engineering-reports/clean-compiled-lock.json ../evidence/compiled-lock.json

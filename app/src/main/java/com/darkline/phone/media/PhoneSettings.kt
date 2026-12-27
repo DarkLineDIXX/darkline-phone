@@ -121,6 +121,7 @@ private fun RecordingOptions(onBack: () -> Unit) {
     var hidden by remember { mutableStateOf(prefs.recordHidden) }
     var numbers by remember { mutableStateOf(prefs.recordNumbers) }
     var retention by remember { mutableIntStateOf(prefs.retentionDays) }
+    var retentionScheduleError by remember { mutableStateOf(false) }
     var locked by remember { mutableStateOf(prefs.archiveLock) }
     var consent by remember { mutableStateOf(false) }
     var settingsError by remember { mutableStateOf(false) }
@@ -149,9 +150,14 @@ private fun RecordingOptions(onBack: () -> Unit) {
         ChoiceRows(t(russian, "Retention", "Срок хранения"), listOf(
             0 to t(russian, "No expiry", "Бессрочно"), 7 to t(russian, "7 days", "7 дней"),
             30 to t(russian, "30 days", "30 дней"), 90 to t(russian, "90 days", "90 дней")
-        ), retention) { retention = it; prefs.retentionDays = it }
-        Info(t(russian, "Starred recordings are excluded from automatic cleanup.",
-            "Избранные записи не удаляются автоматически."))
+        ), retention) {
+            retention = it; prefs.retentionDays = it
+            retentionScheduleError = !ArchiveRetentionScheduler.refresh(context, immediate = true)
+        }
+        Info(t(russian, "Expired recordings are removed in the background when Android permits. Starred recordings and greetings are kept.",
+            "Просроченные записи удаляются в фоне, когда Android это позволяет. Избранные записи и приветствия сохраняются."))
+        if (retentionScheduleError) Info(t(russian, "Background cleanup could not be scheduled. Reopen the app to retry.",
+            "Не удалось запланировать фоновую очистку. Откройте приложение снова для повтора."))
         val deviceSecure = context.getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
         Toggle(t(russian, "Protect archive with device screen lock", "Защита архива блокировкой устройства"),
             locked, enabled = deviceSecure) { requested ->
@@ -622,7 +628,7 @@ internal fun ArchiveScreen(messagesOnly: Boolean, onBack: () -> Unit) {
         try {
             entries = withContext(Dispatchers.IO) {
                 archive.cleanupStaleTemporaryFiles()
-                archive.prune(retentionDays = prefs.retentionDays)
+                archive.prune()
                 archive.listEntries().filter { it.source != "greeting" && (it.source == "answering") == messagesOnly }
             }
         } catch (e: CancellationException) { throw e }

@@ -2,12 +2,9 @@
 """Fail-closed unpacking of the exact previously verified engineering source archive.
 No release approval; no binary assets; only exact tracked Gradle tool exception.
 """
-import argparse, hashlib, json, os, pathlib, re, stat, subprocess, tarfile, zipfile
+import argparse, hashlib, io, json, os, pathlib, re, stat, subprocess, tarfile, zipfile
 
-SRC="dfc568f69dd6a2a2261558453c9dbe0f492287b0"
-OUTER="73c9b7e08b9c7431284d9e74916168f0aafd3f2121d0eaed4888c5412fcc1eab"
-ARM_OUTER="041cc1c6b699c23bdd78ad49d23e8e668be14d1c3a2dd0952669f0cd6e49e0a2"
-ARM_RUN="52123269966"
+SRC=OUTER=ARM_OUTER=ARM_RUN=ARM_HEAD=SOURCE_RUN=SOURCE_ARTIFACT=None
 SOURCE_ARCHIVE="DarkLine-Phone-1.0.0-engineering-source.tar.gz"
 MANIFEST="SOURCE-CANDIDATE-MANIFEST.json"
 NOTICE="THIRD_PARTY_NOTICES-CANDIDATE.txt"
@@ -75,6 +72,35 @@ def zip_exact(p,wanted,digest_expected,limit):
 def git(ref,*args):
     return subprocess.run(["git","-C",str(ref),*args],check=True,capture_output=True,timeout=120,
         env={**os.environ,"GIT_NO_LAZY_FETCH":"1","GIT_CONFIG_COUNT":"1","GIT_CONFIG_KEY_0":"protocol.allow","GIT_CONFIG_VALUE_0":"never"}).stdout
+
+def inspect_source(source_zip):
+    """Read only the manifest-identified original prerequisite JSON before ARM lookup."""
+    z=zip_exact(source_zip,{SOURCE_ARCHIVE,MANIFEST,NOTICE,SUMS},OUTER,MAX_FILE)
+    checks={}
+    for line in text(SUMS,z[SUMS]).decode().splitlines():
+        m=re.fullmatch(r"([0-9a-f]{64})  (.+)",line);need(m and m[2] not in checks,"bad/duplicate inner checksum");checks[m[2]]=m[1]
+    need(set(checks)=={SOURCE_ARCHIVE,MANIFEST,NOTICE} and all(sha(z[n])==h for n,h in checks.items()),"source archive inner checksums differ")
+    manifest=unique_json(text(MANIFEST,z[MANIFEST]))
+    need(manifest["schema"]=="darkline-corresponding-source-candidate-v1" and manifest["app_commit"]==SRC,"unexpected source manifest revision")
+    for k in ("native_4abi_aar_chain_verified","archived_source_only_stage_reproduced","same_source_debug_emulator_evidence_included","actual_resolved_runtime_metadata_and_notice_texts_included"):need(manifest[k] is True,"engineering source proof incomplete")
+    for k in ("source_package_complete","notices_complete","public_release_approved","clean_archive_rebuild_verified","signed_release_runtime_verified","physical_device_runtime_verified"):need(manifest[k] is False,"engineering source proof overclaims")
+    prior_name="evidence/prerequisite-runs.json";wanted=set(manifest["files"])|{MANIFEST};seen=set();total=0;prior=None
+    need(len(wanted)<=12000 and prior_name in wanted,"invalid manifest scope")
+    with tarfile.open(fileobj=io.BytesIO(z[SOURCE_ARCHIVE]),mode="r:gz") as t:
+        for member in t:
+            n=member.name;safe(n)
+            need(n in wanted and n not in seen and member.isreg() and not member.issparse(),"unexpected archive member")
+            seen.add(n);total+=member.size;need(0<=member.size<=MAX_FILE and total<=MAX_TOTAL,"archive size bound")
+            if n==prior_name:
+                e=manifest["files"][n];need(0<member.size<=65536 and member.size==e["size"] and member.mode==int(e["mode"],8),"invalid prerequisite member")
+                with t.extractfile(member) as f:b=f.read(member.size+1)
+                need(len(b)==member.size and sha(b)==e["sha256"],"prerequisite member hash")
+                prior=unique_json(text(n,b))
+    need(seen==wanted and prior is not None,"source archive inventory incomplete")
+    need(prior["source_sha"]==SRC and prior["actual_native_install_attested"] is True,"source prerequisite mismatch")
+    for k in ("source_cache_run_id","native_run_id","native_run_attempt"):need(type(prior[k]) is str and re.fullmatch(r"[1-9][0-9]*",prior[k]),"invalid prerequisite ID "+k)
+    need(re.fullmatch(r"[0-9a-f]{40}",prior["native_workflow_head_sha"]) and re.fullmatch(r"[0-9a-f]{64}",prior["attestation_sha256"]),"invalid prerequisite identity")
+    return prior
 
 def unpack(source_zip,out,reference):
     z=zip_exact(source_zip,{SOURCE_ARCHIVE,MANIFEST,NOTICE,SUMS},OUTER,MAX_FILE)
@@ -151,7 +177,7 @@ def arm_unpack(archive,app,payload,manifest,inner_digest,manifest_digest):
         need(len(z[n])==e["size"] and sha(z[n])==e["sha256"],"ARM prior text receipt differs "+n)
     old=unique_json((payload/"evidence/prerequisite-runs.json").read_bytes())
     need(old["source_sha"]==SRC and old["source_cache_run_id"]==marker["source_cache_run_id"] and old["native_run_id"]==ARM_RUN and old["native_run_attempt"]==marker["native_run_attempt"] and old["attestation_sha256"]==sha(z["native-install-attestation.json"]) and old["actual_native_install_attested"] is True,"archive does not bind prior ARM marker")
-    need(old["native_workflow_head_sha"]==SRC,"ARM trigger revision differs")
+    need(old["native_workflow_head_sha"]==ARM_HEAD,"ARM trigger revision differs")
     for n in ("darkline-assembly-provenance.json","darkline-grammar-provenance.json","darkline-optional-audio-provenance.json"):
         need((payload/"evidence"/n).read_bytes()==z[n],"archive source differs from prior ARM receipt "+n)
     p=app/"arm64-prior-report";fresh(p)
@@ -159,17 +185,28 @@ def arm_unpack(archive,app,payload,manifest,inner_digest,manifest_digest):
     reports=app/"engineering-reports";fresh(reports)
     put(reports,"prerequisite-runs.json",(payload/"evidence/prerequisite-runs.json").read_bytes())
     put(reports,"native-install-attestation.json",z["native-install-attestation.json"])
-    proof={"scope":"clean source archive input verification, engineering only","app_commit":SRC,"source_archive_run_id":"52123827344","source_artifact_id":"17984175040","archive_zip_sha256":OUTER,"archive_inner_sha256":inner_digest,"archive_manifest_sha256":manifest_digest,"archive_notice_sha256":manifest["files"][NOTICE]["sha256"],"archive_manifest_files":len(manifest["files"]),"exact_app_git_tree_verified":True,"wrapper_git_blob_sha":WRAPPER_BLOB,"arm64_original_run_id":ARM_RUN,"arm64_original_zip_sha256":ARM_OUTER,"original_aar_sha256":manifest["sdk_aar_sha256"],"source_package_complete":False,"notices_complete":False,"public_release_approved":False}
+    proof={"scope":"clean source archive input verification, engineering only","app_commit":SRC,"source_archive_run_id":SOURCE_RUN,"source_artifact_id":SOURCE_ARTIFACT,"archive_zip_sha256":OUTER,"archive_inner_sha256":inner_digest,"archive_manifest_sha256":manifest_digest,"archive_notice_sha256":manifest["files"][NOTICE]["sha256"],"archive_manifest_files":len(manifest["files"]),"exact_app_git_tree_verified":True,"wrapper_git_blob_sha":WRAPPER_BLOB,"arm64_original_run_id":ARM_RUN,"arm64_original_zip_sha256":ARM_OUTER,"original_aar_sha256":manifest["sdk_aar_sha256"],"source_package_complete":False,"notices_complete":False,"public_release_approved":False}
     put(reports,"clean-archive-input.json",(json.dumps(proof,indent=2)+"\n").encode())
     return marker
 
 def main():
+    global SRC,OUTER,ARM_OUTER,ARM_RUN,ARM_HEAD,SOURCE_RUN,SOURCE_ARTIFACT
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--source-zip",type=pathlib.Path,required=True);p.add_argument("--arm-zip",type=pathlib.Path,required=True);p.add_argument("--out",type=pathlib.Path,required=True);p.add_argument("--reference",type=pathlib.Path,required=True)
-    a=p.parse_args();m,app,payload,inner_digest,manifest_digest=unpack(a.source_zip,a.out,a.reference)
+    p.add_argument("--inspect-source",action="store_true")
+    for k in ("source-zip","arm-zip","out","reference"):p.add_argument("--"+k,type=pathlib.Path,required=k=="source-zip")
+    for k in ("source-commit","source-zip-sha256","source-archive-run","source-artifact-id","arm-zip-sha256","arm-run","arm-trigger-head"):p.add_argument("--"+k,required=k in ("source-commit","source-zip-sha256","source-archive-run","source-artifact-id"))
+    a=p.parse_args();SRC=a.source_commit;OUTER=a.source_zip_sha256;SOURCE_RUN=a.source_archive_run;SOURCE_ARTIFACT=a.source_artifact_id
+    need(re.fullmatch(r"[0-9a-f]{40}",SRC) and re.fullmatch(r"[0-9a-f]{64}",OUTER),"invalid source identity")
+    need(all(re.fullmatch(r"[1-9][0-9]*",v) for v in (SOURCE_RUN,SOURCE_ARTIFACT)),"invalid source artifact/run ID")
+    if a.inspect_source:
+        print(json.dumps(inspect_source(a.source_zip),sort_keys=True));return
+    need(all((a.arm_zip,a.out,a.reference,a.arm_zip_sha256,a.arm_run,a.arm_trigger_head)),"full verified extraction inputs required")
+    ARM_OUTER=a.arm_zip_sha256;ARM_RUN=a.arm_run;ARM_HEAD=a.arm_trigger_head
+    need(re.fullmatch(r"[0-9a-f]{64}",ARM_OUTER) and re.fullmatch(r"[1-9][0-9]*",ARM_RUN) and re.fullmatch(r"[0-9a-f]{40}",ARM_HEAD),"invalid ARM identity")
+    m,app,payload,inner_digest,manifest_digest=unpack(a.source_zip,a.out,a.reference)
     marker=arm_unpack(a.arm_zip,app,payload,m,inner_digest,manifest_digest)
     with open(os.environ["GITHUB_ENV"],"a") as f:
-        for k,v in (("SOURCE_SHA",SRC),("SOURCE_RUN_ID",marker["source_cache_run_id"]),("ARM_RUN_ID",ARM_RUN),("ARM_ATTEMPT",marker["native_run_attempt"]),("ARM_TRIGGER_HEAD",SRC)):
+        for k,v in (("SOURCE_SHA",SRC),("SOURCE_RUN_ID",marker["source_cache_run_id"]),("ARM_RUN_ID",ARM_RUN),("ARM_ATTEMPT",marker["native_run_attempt"]),("ARM_TRIGGER_HEAD",ARM_HEAD)):
             need(re.fullmatch("[a-zA-Z0-9_]+",str(v)),"unsafe environment receipt");f.write(f"{k}={v}\n")
     print("Verified archive sources, exact app Git tree, Gradle wrapper and prior ARM64 receipts; no release approval.")
 if __name__=="__main__":main()

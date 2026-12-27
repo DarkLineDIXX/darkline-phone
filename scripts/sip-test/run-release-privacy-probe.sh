@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Extra test-only release-readiness probe on exact dfc disposable emulator.
+# Extra test-only release-readiness probe on the exact workflow-attested source revision.
 # Run from exact original app source root AFTER source-sdk-emulator-acceptance.
 # This script lives outside that revision; no SDK native rebuild, no signing.
 set -Eeuo pipefail
 [[ $# == 1 ]] || { echo 'usage: run-release-privacy-probe.sh 29|37.2' >&2; exit 2; }
 api="$1"; [[ "$api" == 29 || "$api" == 37.2 ]] || exit 2
-sha_source=dfc568f69dd6a2a2261558453c9dbe0f492287b0
-[[ "${SOURCE_SHA:-}" == "$sha_source" && "$(git rev-parse HEAD)" == "$sha_source" ]] || { echo 'Exact original source revision required.' >&2; exit 2; }
+sha_source="${SOURCE_SHA:-}"
+[[ "$sha_source" =~ ^[0-9a-f]{40}$ && "$(git rev-parse HEAD)" == "$sha_source" ]] || { echo 'Exact workflow-attested source revision required.' >&2; exit 2; }
 [[ "${GITHUB_ACTIONS:-}" == true || "${DARKLINE_DISPOSABLE_EMULATOR:-}" == 1 ]] || { echo 'Refusing non-disposable runner.' >&2; exit 2; }
 root="$PWD"; patch="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/release-privacy-probe.patch"
 test -s "$patch"
@@ -39,12 +39,12 @@ release=app/build/outputs/apk/release/app-release-unsigned.apk
 test_apk=app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 digest(){ sha256sum "$1" | cut -d' ' -f1; }
 debug_before="$(digest "$apk")"; release_before="$(digest "$release")"; test_before="$(digest "$test_apk")"
-python3 -B - "$baseline" "$reports" "$api" "$sdk_sha" "$debug_before" "$release_before" "$test_before" <<'PY'
+python3 -B - "$baseline" "$reports" "$api" "$sha_source" "$sdk_sha" "$debug_before" "$release_before" "$test_before" <<'PY'
 import json,pathlib,sys
-b,r=map(pathlib.Path,sys.argv[1:3]);api,sdk,debug,release,test=sys.argv[3:]
+b,r=map(pathlib.Path,sys.argv[1:3]);api,source,sdk,debug,release,test=sys.argv[3:]
 a=json.loads((b/"runtime-acceptance.json").read_text());p=json.loads((b/"apk-proof.json").read_text());u=json.loads((r/"app-source-sdk-proof.json").read_text())
 assert a["status"]=="passed" and a["api"]==api and a["suite_status"]=={"ui":0,"backup":0,"sip":0}
-assert a["source_commit"]==p["source_commit"]=="dfc568f69dd6a2a2261558453c9dbe0f492287b0"
+assert a["source_commit"]==p["source_commit"]==source
 assert a["aar_sha256"]==p["aar_sha256"]==u["sdk_aar_sha256"]==sdk
 assert a["debug_apk_sha256"]==p["debug_apk_sha256"]==debug and a["test_apk_sha256"]==p["test_apk_sha256"]==test
 assert u["apk_sha256"]==release
@@ -78,10 +78,10 @@ cleanup(){
   cp -- "$temp/test.apk" "$test_apk" || rc=1
   [[ "$(digest "$test_apk")" == "$test_before" && "$(digest "$apk")" == "$debug_before" && "$(digest "$release")" == "$release_before" ]] || rc=1
   rm -rf -- "$temp"
-  python3 -B - "$out" "$rc" "$api" "$sdk_sha" "$debug_before" "$release_before" "$test_before" "$overlay_test_sha" "$probe_pass" <<'PY' || rc=1
+  python3 -B - "$out" "$rc" "$api" "$sha_source" "$sdk_sha" "$debug_before" "$release_before" "$test_before" "$overlay_test_sha" "$probe_pass" <<'PY' || rc=1
 import json,pathlib,sys
-out=pathlib.Path(sys.argv[1]);rc=int(sys.argv[2]);api,sdk,debug,release,test,overlay=sys.argv[3:9];passed=rc==0 and sys.argv[9]=="1"
-r={"scope":"same-source debug-only synthetic SIP privacy probe; not signed APK or physical hardware","source_commit":"dfc568f69dd6a2a2261558453c9dbe0f492287b0","api":api,"aar_sha256":sdk,"debug_apk_sha256_before":debug,"unsigned_release_apk_sha256_before":release,"original_test_apk_sha256":test,"overlay_test_apk_sha256":overlay,"exit_status":rc,"actual_stale_dtmf_record_and_active_keyguard_test_passed":passed,"production_and_debug_apk_bytes_unchanged":passed,"test_overlay_restored":passed,"physical_device_runtime_verified":False,"signed_release_runtime_verified":False,"source_package_complete":False,"public_release_approved":False}
+out=pathlib.Path(sys.argv[1]);rc=int(sys.argv[2]);api,source,sdk,debug,release,test,overlay=sys.argv[3:10];passed=rc==0 and sys.argv[10]=="1"
+r={"scope":"same-source debug-only synthetic SIP privacy probe; not signed APK or physical hardware","source_commit":source,"api":api,"aar_sha256":sdk,"debug_apk_sha256_before":debug,"unsigned_release_apk_sha256_before":release,"original_test_apk_sha256":test,"overlay_test_apk_sha256":overlay,"exit_status":rc,"actual_stale_dtmf_record_and_active_keyguard_test_passed":passed,"production_and_debug_apk_bytes_unchanged":passed,"test_overlay_restored":passed,"physical_device_runtime_verified":False,"signed_release_runtime_verified":False,"source_package_complete":False,"public_release_approved":False}
 (out/"release-sip-privacy-proof.json").write_text(json.dumps(r,indent=2)+"\n")
 PY
   exit "$rc"

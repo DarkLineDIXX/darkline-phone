@@ -80,15 +80,18 @@ python3 -B "$proof" --repo "$repo" --reports "$reports" --commit "$SOURCE_SHA" -
   --apk "$apk" --test-apk "$test_apk" --readelf "$readelf" --output "$out/apk-proof.json" \
   --debug-graph "$out/debug-runtime-dependencies.txt" --test-graph "$out/test-runtime-dependencies.txt"
 bash scripts/emulator-acceptance.sh
+cp -a app/build/acceptance/baseline-privacy "$out/baseline-privacy"
+privacy_sha=$(python3 -B scripts/sdk-source/baseline-privacy-evidence.py --output "$out/baseline-privacy")
+[[ "$privacy_sha" =~ ^[0-9a-f]{64}$ ]]
 # Verify actual suite output and that no nested Gradle invocation rebuilt with a
 # different SDK or app/test APK. Existing runner explicitly installs the APK and
 # verifies role/UI; its SIP test verifies actual local PBX registration, calls
 # and remote 997 Hz signal inside the encrypted recording.
 [[ "$(python3 -B "$proof" --repo "$repo" --reports "$reports" --commit "$SOURCE_SHA" --mode repo)" == "$sha" ]]
-python3 -B - "$out" "$api" "$serial" "$sdk" "$full" "$minor" "$apk" "$test_apk" <<'PY'
+python3 -B - "$out" "$api" "$serial" "$sdk" "$full" "$minor" "$apk" "$test_apk" "$privacy_sha" <<'PY'
 import hashlib,json,pathlib,sys
 from xml.etree import ElementTree as ET
-out=pathlib.Path(sys.argv[1]);api,serial,sdk,full,minor=sys.argv[2:7];apk,testapk=map(pathlib.Path,sys.argv[7:9])
+out=pathlib.Path(sys.argv[1]);api,serial,sdk,full,minor=sys.argv[2:7];apk,testapk=map(pathlib.Path,sys.argv[7:9]);privacy_sha=sys.argv[9]
 p=json.loads((out/"apk-proof.json").read_text())
 def digest(path):
     with path.open("rb") as f:return hashlib.file_digest(f,"sha256").hexdigest()
@@ -102,7 +105,8 @@ for f in baseline.rglob("*.xml"):
         assert case.find("error") is None and case.find("failure") is None,"Baseline instrumentation failure"
         if case.find("skipped") is None:passed+=1
 assert passed>0,"No actual passing baseline instrumented tests"
+assert digest(out/"baseline-privacy/baseline-privacy-proof.json")==privacy_sha,"missing actual baseline privacy proof"
 meta={k:p[k] for k in ("source_commit","aar_sha256","pom_sha256","sdk_proof_sha256","sdk_derived_chain_sha256","app_release_proof_sha256","debug_apk_sha256","test_apk_sha256")}
-result={**meta,"schema":1,"scope":"actual debug app on isolated synthetic x86_64 emulator","status":"passed","api":api,"emulator_serial":serial,"emulator_abi":"x86_64","observed_api_major":sdk,"observed_api_full":full,"observed_api_minor":minor,"baseline_test_count":passed,"suite_status":{"ui":0,"backup":0,"sip":0},"apk_proof_sha256":digest(out/"apk-proof.json"),"source_package_complete":False,"public_release_approved":False}
+result={**meta,"schema":1,"scope":"actual debug app on isolated synthetic x86_64 emulator","status":"passed","api":api,"emulator_serial":serial,"emulator_abi":"x86_64","observed_api_major":sdk,"observed_api_full":full,"observed_api_minor":minor,"baseline_test_count":passed,"baseline_privacy_proof_sha256":privacy_sha,"suite_status":{"ui":0,"backup":0,"sip":0},"apk_proof_sha256":digest(out/"apk-proof.json"),"source_package_complete":False,"public_release_approved":False}
 (out/"runtime-acceptance.json").write_text(json.dumps(result,indent=2)+"\n")
 PY
