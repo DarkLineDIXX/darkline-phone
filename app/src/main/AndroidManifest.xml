@@ -28,7 +28,7 @@
         <package android:name="com.whatsapp" />
         <package android:name="org.telegram.messenger" />
     </queries>
-    <application android:allowBackup="false" android:fullBackupContent="false" android:label="@string/app_name"
+    <application android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction_rules" android:label="@string/app_name"
         android:icon="@drawable/ic_launcher" android:theme="@style/Theme.DarkLinePhone" android:usesCleartextTraffic="false"
         android:supportsRtl="true">
         <activity android:name=".ui.MainActivity" android:exported="true" android:launchMode="singleTop">

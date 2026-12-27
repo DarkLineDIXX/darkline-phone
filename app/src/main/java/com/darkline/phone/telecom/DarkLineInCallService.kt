@@ -10,7 +10,10 @@ import android.os.OutcomeReceiver
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.telecom.*
-import android.annotation.TargetApi
+import android.annotation.SuppressLint
+import android.app.role.RoleManager
+import android.widget.Toast
+import androidx.annotation.RequiresApi
 import com.darkline.phone.media.CallAnnouncer
 import com.darkline.phone.media.MediaPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -151,7 +154,7 @@ class DarkLineInCallService : InCallService() {
             CallAudioState.ROUTE_WIRED_HEADSET to tr("Headset","Гарнитура"),CallAudioState.ROUTE_BLUETOOTH to "Bluetooth")
             .filter { (route,_) -> (a.supportedRouteMask and route) != 0 }.map { AudioPort(it.first.toString(),it.second) }
     }
-    @TargetApi(34)
+    @RequiresApi(34)
     override fun onAvailableCallEndpointsChanged(availableEndpoints: List<CallEndpoint>) {
         ports = availableEndpoints.map { AudioPort(it.identifier.toString(), it.endpointName.toString()) }
         modernRoute = { key -> availableEndpoints.find { it.identifier.toString()==key }?.let { endpoint ->
@@ -162,15 +165,41 @@ class DarkLineInCallService : InCallService() {
         }; Unit }
         refresh()
     }
-    @TargetApi(34) override fun onCallEndpointChanged(callEndpoint: CallEndpoint) {
+    @RequiresApi(34) override fun onCallEndpointChanged(callEndpoint: CallEndpoint) {
         currentPort=callEndpoint.identifier.toString(); routeError=false; refresh()
     }
-    @TargetApi(34) override fun onMuteStateChanged(isMuted: Boolean) { muted=isMuted; refresh() }
+    @RequiresApi(34) override fun onMuteStateChanged(isMuted: Boolean) { muted=isMuted; refresh() }
     private var modernRoute: ((String)->Unit)? = null
     internal fun route(key: String) {
         if (ports.none { it.key==key }) return
         runCatching { if(Build.VERSION.SDK_INT>=34) modernRoute?.invoke(key) else key.toIntOrNull()?.let { setAudioRoute(it) } }
             .onFailure { routeError=true; refresh() }
+    }
+    override fun onSilenceRinger() {
+        // Also respect Android's own hardware-volume silencing action for spoken caller announcements.
+        announcer?.close()
+        announcer = null
+    }
+
+    /**
+     * Public Android Telecom API explicitly permits the current default dialer as an alternative
+     * to the signature-only permission which lint models:
+     * https://developer.android.com/reference/android/telecom/TelecomManager#silenceRinger()
+     * Guard the documented role at runtime; Telecom remains authoritative.
+     */
+    @SuppressLint("MissingPermission")
+    private fun silenceIncomingRinger() {
+        val tm = getSystemService(TelecomManager::class.java)
+        val success = try {
+            if (tm != null && getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_DIALER) == true &&
+                tm.defaultDialerPackage == packageName && entries.keys.any { it.state == Call.STATE_RINGING }) {
+                tm.silenceRinger()
+                onSilenceRinger()
+                true
+            } else false
+        } catch (_: SecurityException) { false }
+          catch (_: RuntimeException) { false }
+        if (!success) Toast.makeText(this, tr("Use a volume button to silence the ringtone", "Чтобы заглушить мелодию, нажмите кнопку громкости"), Toast.LENGTH_SHORT).show()
     }
     internal fun apply(id: String, action: String) {
         val c = entries.entries.firstOrNull { it.value.id==id }?.key ?: return
@@ -179,7 +208,7 @@ class DarkLineInCallService : InCallService() {
             "continue-dtmf", "cancel-dtmf" -> if (entries[c]?.postDialWait==true && c.state==Call.STATE_ACTIVE) {
                 entries[c]?.postDialWait=false; c.postDialContinue(action=="continue-dtmf"); refresh()
             }
-            "quiet" -> if(c.state==Call.STATE_RINGING) runCatching { getSystemService(TelecomManager::class.java)?.silenceRinger() }
+            "quiet" -> if(c.state==Call.STATE_RINGING) silenceIncomingRinger()
             "answer-video" -> if(c.state==Call.STATE_RINGING && c.videoCall != null && VideoProfile.isVideo(c.details.videoState)) c.answer(c.details.videoState)
             "answer" -> if(c.state==Call.STATE_RINGING) c.answer(VideoProfile.STATE_AUDIO_ONLY)
             "reject" -> if(c.state==Call.STATE_RINGING) c.reject(false,null)

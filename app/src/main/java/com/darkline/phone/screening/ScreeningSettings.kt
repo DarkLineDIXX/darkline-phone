@@ -49,6 +49,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -361,15 +362,25 @@ private fun RuleEditor(initial: ScreeningRule, confirm: (ScreeningRule) -> Unit,
     var count by remember(initial.id) { mutableStateOf(initial.frequency?.count?.toString() ?: "3") }
     var minutes by remember(initial.id) { mutableStateOf(initial.frequency?.windowMinutes?.toString() ?: "60") }
     var sample by remember(initial.id) { mutableStateOf("") }
-    val accounts = remember(context) {
-        runCatching {
-            val tm = requireNotNull(context.getSystemService(TelecomManager::class.java))
+    // SIM-specific screening is optional. Do not prompt for additional permissions
+    // just to enumerate SIMs; continue with unrestricted rules or the saved selector.
+    val accountAccess = context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
+    val accounts = remember(context, accountAccess) {
+        if (context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
+            emptyList()
+        } else try {
+            val tm = context.getSystemService(TelecomManager::class.java) ?: return@remember emptyList()
             tm.callCapablePhoneAccounts.mapNotNull { handle ->
                 val info = tm.getPhoneAccount(handle) ?: return@mapNotNull null
                 if (!info.hasCapabilities(PhoneAccount.CAPABILITY_SIM_SUBSCRIPTION)) return@mapNotNull null
                 ScreeningPlatform.accountKey(handle) to info.label?.toString().orEmpty()
             }
-        }.getOrDefault(emptyList())
+        } catch (_: SecurityException) {
+            // The caller can revoke this permission between the check and the system request.
+            emptyList()
+        } catch (_: IllegalStateException) {
+            emptyList()
+        }
     }
 
     val numericTarget = target in setOf(ScreeningTarget.EXACT, ScreeningTarget.PREFIX, ScreeningTarget.MASK)
@@ -445,12 +456,12 @@ private fun RuleEditor(initial: ScreeningRule, confirm: (ScreeningRule) -> Unit,
                     OutlinedTextField(end, { end = it.take(5) }, modifier = Modifier.weight(1f), singleLine = true,
                         label = { Text(stringResource(R.string.screening_end)) }, supportingText = { Text("HH:mm") })
                 }
-                val locale = LocalContext.current.resources.configuration.locales[0]
+                val locale = LocalConfiguration.current.locales[0] ?: Locale.ENGLISH
                 DayOfWeek.entries.chunked(4).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         row.forEach { day ->
                             FilterChip(selected = day in days, onClick = { days = if (day in days) days - day else days + day },
-                                label = { Text(day.getDisplayName(TextStyle.SHORT, locale ?: Locale.getDefault())) })
+                                label = { Text(day.getDisplayName(TextStyle.SHORT, locale)) })
                         }
                     }
                 }

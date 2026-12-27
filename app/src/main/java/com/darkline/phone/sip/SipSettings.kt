@@ -97,11 +97,12 @@ fun SipSettings(onBack:()->Unit,initialDestination:String=""){
     }
     val perm=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){
         if(ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED &&
+            ctx.checkSelfPermission(Manifest.permission.READ_PHONE_STATE)==PackageManager.PERMISSION_GRANTED &&
             (Build.VERSION.SDK_INT<33 || ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)) send(SipActions.START)
-        else notice=tr("Enable microphone and call notifications in permissions to receive SIP calls.","Разрешите микрофон и уведомления, чтобы принимать SIP-звонки.")
+        else notice=tr("Enable microphone, phone and call notifications permissions to receive SIP calls without interfering with cellular calls.","Разрешите микрофон, доступ к телефону и уведомления для SIP, чтобы не мешать звонкам через SIM.")
     }
     fun connect(){
-        val req=mutableListOf(Manifest.permission.RECORD_AUDIO)
+        val req=mutableListOf(Manifest.permission.RECORD_AUDIO,Manifest.permission.READ_PHONE_STATE)
         if(Build.VERSION.SDK_INT>=33)req.add(Manifest.permission.POST_NOTIFICATIONS)
         if(req.all{ctx.checkSelfPermission(it)==PackageManager.PERMISSION_GRANTED})send(SipActions.START) else perm.launch(req.toTypedArray())
     }

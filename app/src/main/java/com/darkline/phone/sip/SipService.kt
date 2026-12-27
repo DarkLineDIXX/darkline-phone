@@ -54,8 +54,15 @@ class SipService : Service() {
     private var playerListener:PlayerListenerStub?=null
     private var job:Job?=null
     private var muted=false
-    private fun cellularBusy():Boolean = com.darkline.phone.telecom.Session.stream.value.calls.any { it.state!=android.telecom.Call.STATE_DISCONNECTED } ||
-        runCatching {getSystemService(android.telecom.TelecomManager::class.java).isInCall}.getOrDefault(false)
+    private fun canCheckCellular():Boolean = checkSelfPermission(Manifest.permission.READ_PHONE_STATE)==PackageManager.PERMISSION_GRANTED
+    private fun cellularBusy():Boolean {
+        if(com.darkline.phone.telecom.Session.stream.value.calls.any { it.state!=android.telecom.Call.STATE_DISCONNECTED }) return true
+        // Never assume the telephone is idle if Android cannot confirm it: that could seize audio during another call.
+        if(checkSelfPermission(Manifest.permission.READ_PHONE_STATE)!=PackageManager.PERMISSION_GRANTED) return true
+        return try { getSystemService(android.telecom.TelecomManager::class.java)?.isInCall ?: true }
+        catch(_:SecurityException){true}
+        catch(_:RuntimeException){true}
+    }
     private fun ports(){val c=core?:return
         val outputs=c.extendedAudioDevices.filter{it.hasCapability(AudioDevice.Capabilities.CapabilityPlay)}
         view{it.copy(routes=outputs.map { d->d.id to (d.deviceName+" ("+d.type+")") },selectedRoute=current?.outputAudioDevice?.id)}
@@ -95,6 +102,7 @@ class SipService : Service() {
         if(act==SipActions.START){
             if(core!=null) return START_NOT_STICKY
             if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) {error("Microphone permission is required","Нет доступа к микрофону");stopSelf();return START_NOT_STICKY}
+            if(!canCheckCellular()){error("Phone permission is required to avoid interfering with cellular calls.","Нужен доступ к телефону, чтобы не мешать звонкам через SIM.");stopSelf();return START_NOT_STICKY}
             try {
                 val n=notification(false)
                 if(Build.VERSION.SDK_INT>=34) startForeground(804,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
@@ -186,7 +194,8 @@ class SipService : Service() {
     }
     private fun dial(raw:String){
         val c=core?:return;val p=profile?:return
-        if(cellularBusy()){error("End the cellular call before calling via SIP","Завершите звонок через SIM перед SIP-вызовом");return}
+        if(!canCheckCellular()){error("Phone permission is required to avoid interfering with cellular calls.","Нужен доступ к телефону, чтобы не мешать звонкам через SIM.");return}
+        if(cellularBusy()){error("The cellular line is busy or its state is unavailable. Try again when the line is idle.","Линия SIM занята или её состояние недоступно. Повторите, когда линия освободится.");return}
         check(SipActions.state.value.registered && c.callsNb==0)
         val dest=SipAddress.target(raw,p.domain)
         if(dest==null || emergency(dest)) {error("Invalid SIP address or emergency number. Use the system phone for emergencies.","Неверный SIP-адрес или экстренный номер. Используйте системный телефон.");return}
