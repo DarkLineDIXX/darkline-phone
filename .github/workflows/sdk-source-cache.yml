@@ -30,6 +30,11 @@ on:
       - scripts/sdk-source/source-sdk-emulator-acceptance.sh
       - scripts/sdk-source/source-sdk-runtime-proof.py
       - scripts/sdk-source/test_source_sdk_runtime_proof.py
+      - scripts/sdk-source/inspect-resolved-runtime.py
+      - scripts/sdk-source/runtime-inventory.init.gradle
+      - scripts/sdk-source/test_inspect_resolved_runtime.py
+      - scripts/sdk-source/build-corresponding-source-candidate.py
+      - scripts/sdk-source/test_corresponding_source_candidate.py
       - .github/workflows/sdk-local-aar-tests.yml
       - scripts/sdk-source/*.patch
       - .github/workflows/sdk-arm64-pilot.yml
