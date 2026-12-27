@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -84,6 +85,11 @@ class DialerSurfaceAcceptanceTest {
                 }
                 awaitText(R.string.ui_recent)
                 awaitText(R.string.ui_history_empty)
+                awaitNode("answering-machine navigation accessibility") {
+                    it.isClickable && nodeContains(it, context.getString(R.string.ui_nav_answer_machine)) &&
+                        nodeContains(it, context.getString(R.string.ui_autoanswer))
+                }
+                evidence += "answering_navigation_labeled=true"
                 evidence += capture(scenario, output, "recents")
                 // Footer navigation is a genuine clickable accessible node, not a screenshot assertion.
                 clickText(R.string.ui_keypad)
@@ -99,6 +105,33 @@ class DialerSurfaceAcceptanceTest {
                         it.id == AccessibilityNodeInfo.ACTION_CLICK && it.label?.toString() == context.getString(R.string.ui_suggestion_insert)
                     } && nodeContains(node, syntheticName) && compactDigits(nodeText(node)).contains("12025550100")
                 }
+                // Verify call targets, including last keypad row, fit the actual viewport.
+                // Never perform the call action: only inspect its accessible enabled state.
+                val callTitle = context.getString(R.string.ui_call)
+                val callAction = awaitNode("enabled pinned call action") {
+                    it.isVisibleToUser && it.isEnabled && it.isClickable &&
+                        it.contentDescription?.toString()?.startsWith(callTitle) == true
+                }
+                val lastKey = awaitNode("fully visible last keypad row") {
+                    it.isVisibleToUser && it.isClickable && nodeText(it).trim() == "#"
+                }
+                val navTitle = context.getString(R.string.ui_keypad)
+                val nav = awaitNode("visible keypad navigation") {
+                    it.isClickable && (it.text?.toString() == navTitle ||
+                        it.contentDescription?.toString() == navTitle || nodeText(it).trim() == navTitle)
+                }
+                val callBounds = Rect().apply { callAction.getBoundsInScreen(this) }
+                val lastBounds = Rect().apply { lastKey.getBoundsInScreen(this) }
+                val navBounds = Rect().apply { nav.getBoundsInScreen(this) }
+                var minTargetPx = 0
+                scenario.onActivity { activity -> minTargetPx = (48f * activity.resources.displayMetrics.density).toInt() }
+                assertTrue("Call action minimum touch height", callBounds.height() >= minTargetPx)
+                assertTrue("Last digit minimum touch height", lastBounds.height() >= minTargetPx)
+                assertTrue("Call action above bottom navigation", callBounds.bottom <= navBounds.top)
+                assertTrue("Last digit not hidden by pinned call row", lastBounds.bottom <= callBounds.top)
+                evidence += "call_action_visible_enabled=true"
+                evidence += "keypad_last_row_visible=true"
+                if (variant == "compact") evidence += "compact_keypad_visible=true"
                 evidence += capture(scenario, output, "keypad")
                 assertTrue("Suggestion click must succeed", suggested.performAction(AccessibilityNodeInfo.ACTION_CLICK))
                 awaitExact(firstNumber)
@@ -119,18 +152,14 @@ class DialerSurfaceAcceptanceTest {
                 awaitText(R.string.ui_number_hint)
                 evidence += "erase_and_clear=true"
 
-                if (variant != "compact") {
-                    val one = awaitNode("digit one") { it.isClickable && nodeText(it).trim() == "1" }
-                    assertTrue(one.performAction(AccessibilityNodeInfo.ACTION_CLICK))
-                    awaitExact("1")
-                    evidence += "keypad_digit=true"
-                } else {
-                    // A shorter screen must still expose the keypad's lower actions through scrolling.
-                    val scroll = awaitNode("compact keypad scroll action") { it.isScrollable &&
-                        it.actionList.any { a -> a.id == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD } }
-                    assertTrue(scroll.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD))
-                    evidence += "compact_scroll=true"
+                awaitNode("call action disabled on empty keypad") {
+                    !it.isEnabled && it.contentDescription?.toString()?.startsWith(callTitle) == true
                 }
+                evidence += "empty_call_action_disabled=true"
+                val one = awaitNode("digit one") { it.isClickable && nodeText(it).trim() == "1" }
+                assertTrue(one.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                awaitExact("1")
+                evidence += "keypad_digit=true"
 
                 clickText(R.string.ui_contacts)
                 val firstContact = awaitNode("visible synthetic contact") { nodeContains(it, syntheticName) && it.isClickable }

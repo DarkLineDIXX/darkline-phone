@@ -139,4 +139,5 @@
     <string name="ui_recovery_pending">Настройки нельзя менять, пока незавершённое восстановление не будет безопасно отменено или завершено. Можно вернуться к звонкам или повторить восстановление.</string>
     <string name="ui_suggestion_insert">Подставить номер на клавиатуру</string>
     <string name="ui_insert_plus">Вставить международный префикс</string>
+    <string name="ui_nav_answer_machine">Автоответ</string>
 </resources>

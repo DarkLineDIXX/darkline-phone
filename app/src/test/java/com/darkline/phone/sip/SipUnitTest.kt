@@ -38,4 +38,33 @@ class SipUnitTest {
         bytes[0]=0;f.writeBytes(bytes);assertEquals(SipPcm.Result.UNSUPPORTED,SipPcm.inspect(f))
         f.delete();assertEquals(SipPcm.Result.MISSING,SipPcm.inspect(f))
     }}
+    @Test fun nativeRecorderOverwriteHeaderCanBeNormalizedWithoutInventingAudio(){wave(3200){f->
+        val bytes=f.readBytes();val actual=bytes.size-44
+        val hdr=ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        hdr.putInt(4,bytes.size+32);hdr.putInt(40,bytes.size);f.writeBytes(bytes)
+        assertEquals(SipPcm.Result.TRUNCATED,SipPcm.inspect(f))
+        assertTrue(SipPcm.normalizeNativeHeader(f));assertTrue(SipPcm.hasSignal(f))
+        val fixed=f.readBytes();val fixedHdr=ByteBuffer.wrap(fixed).order(ByteOrder.LITTLE_ENDIAN)
+        assertEquals(bytes.size,fixed.size);assertEquals(fixed.size-8,fixedHdr.getInt(4));assertEquals(actual,fixedHdr.getInt(40))
+        assertArrayEquals(bytes.copyOfRange(44,bytes.size),fixed.copyOfRange(44,fixed.size))
+    }}
+    @Test fun nativeRiffOffByFourPreservesCompletePcmAndSilenceStillFails(){wave(0){f->
+        val bytes=f.readBytes();ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).putInt(4,bytes.size-12);f.writeBytes(bytes)
+        assertTrue(SipPcm.normalizeNativeHeader(f));assertEquals(SipPcm.Result.SILENT,SipPcm.inspect(f))
+        assertArrayEquals(bytes.copyOfRange(44,bytes.size),f.readBytes().copyOfRange(44,bytes.size))
+    }}
+    @Test fun ordinaryTruncatedWaveIsNeverNormalized(){wave(3200){f->
+        val bytes=f.readBytes();f.writeBytes(bytes.copyOf(bytes.size-44));assertFalse(SipPcm.normalizeNativeHeader(f));assertFalse(SipPcm.hasSignal(f))
+    }}
+    @Test fun malformedNativeSizesAndFormatAreNeverNormalized(){wave(3200){f->
+        val bytes=f.readBytes();val hdr=ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        hdr.putInt(4,bytes.size+32);hdr.putInt(40,bytes.size);hdr.putInt(28,1);f.writeBytes(bytes)
+        assertFalse(SipPcm.normalizeNativeHeader(f));assertFalse(SipPcm.hasSignal(f))
+    }}
+
+    @Test fun oneSidedPlausibleSizeMismatchIsNotTheNativeQuirk(){wave(3200){f->
+        val bytes=f.readBytes();ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).putInt(40,bytes.size);f.writeBytes(bytes)
+        assertEquals(SipPcm.Result.TRUNCATED,SipPcm.inspect(f));assertFalse(SipPcm.normalizeNativeHeader(f));assertArrayEquals(bytes,f.readBytes())
+    }}
+
 }

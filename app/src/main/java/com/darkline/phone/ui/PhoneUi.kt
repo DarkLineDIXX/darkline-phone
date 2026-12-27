@@ -46,7 +46,7 @@ import java.util.concurrent.TimeUnit
 
 internal enum class PhoneGlyph {
     Call, History, Person, Keypad, AnswerMachine, Settings, Search, Back, More,
-    Add, In, Out, Missed, Block, Delete, Close, Copy, Video, Chevron, Shield, Link, Tune,
+    Add, In, Out, Missed, Block, Delete, Close, Copy, Paste, Video, Chevron, Shield, Link, Tune,
 }
 
 @Composable
@@ -123,6 +123,11 @@ internal fun Glyph(
             PhoneGlyph.Copy -> {
                 path(7 to 5, 7 to 3, 21 to 3, 21 to 17, 19 to 17)
                 drawRoundRect(tint, o(3, 7), Size(13 * sx, 14 * sy), CornerRadius(2 * sx), style = Stroke(stroke))
+            }
+            PhoneGlyph.Paste -> {
+                path(8 to 5, 4 to 5, 4 to 21, 20 to 21, 20 to 5, 16 to 5)
+                drawRoundRect(tint, o(8, 3), Size(8 * sx, 5 * sy), CornerRadius(1.5f * sx), style = Stroke(stroke))
+                line(8, 12, 16, 12); line(8, 16, 16, 16)
             }
             PhoneGlyph.Video -> {
                 drawRoundRect(tint, o(3, 7), Size(12 * sx, 10 * sy), CornerRadius(2 * sx), style = Stroke(stroke))

@@ -253,137 +253,175 @@ internal fun DialPad(
     val ru = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]?.language == "ru"
     val letters = if (ru) listOf("", "АБВГ", "ДЕЖЗ", "ИЙКЛ", "МНОП", "РСТУ", "ФХЦЧ", "ШЩЪЫ", "ЬЭЮЯ")
     else listOf("", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ")
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        item {
-            Surface(
-                Modifier.widthIn(max = 500.dp).fillMaxWidth(),
-                shape = RoundedCornerShape(26.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Keep conventional keypad dimensions on larger screens; at phone-sized
+        // viewports use a compact density but retain >=48dp touch targets.
+        val compact = maxHeight < 540.dp || maxWidth < 400.dp
+        val sidePadding = if (compact) 12.dp else 18.dp
+        val spacing = if (compact) 5.dp else 8.dp
+        val keyHeight = if (compact) 52.dp else 65.dp
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                contentPadding = PaddingValues(horizontal = sidePadding, vertical = spacing),
+                verticalArrangement = Arrangement.spacedBy(spacing),
             ) {
-                Column(Modifier.padding(start = 14.dp, end = 8.dp, top = 14.dp, bottom = 8.dp)) {
-                    SectionLabel(stringResource(R.string.ui_status_keypad)) {
-                        TextButton(onClick = onPaste) { Text(stringResource(R.string.ui_paste_number)) }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 46.dp)) {
-                        Text(
-                            number.ifBlank { stringResource(R.string.ui_number_hint) },
-                            Modifier.weight(1f),
-                            style = if (number.length > 18) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
-                            color = if (number.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                            maxLines = 2,
-                        )
-                        val eraseLabel = stringResource(R.string.ui_delete_digit)
-                        val clearLabel = stringResource(R.string.ui_clear_number)
-                        if (number.isNotEmpty()) Box(
-                            Modifier.size(48.dp).clip(CircleShape).combinedClickable(
-                                onClick = onErase, onLongClick = onClear, role = Role.Button, onLongClickLabel = clearLabel,
-                            ).semantics { contentDescription = eraseLabel },
-                            contentAlignment = Alignment.Center,
-                        ) { Glyph(PhoneGlyph.Delete) }
-                    }
-                }
-            }
-        }
-        if (suggestions.isNotEmpty()) item {
-            LazyRow(Modifier.widthIn(max = 500.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                items(suggestions, key = { it.id }) { c ->
-                    val target = c.suggestedDialString() ?: return@items
-                    val insertLabel = stringResource(R.string.ui_suggestion_insert)
+                item {
                     Surface(
-                        modifier = Modifier.widthIn(min = 140.dp, max = 210.dp).heightIn(min = 56.dp)
-                            .clip(RoundedCornerShape(18.dp)).combinedClickable(
-                                role = Role.Button, onClickLabel = insertLabel, onClick = { onSuggested(c) },
-                            ),
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        Modifier.widthIn(max = 500.dp).fillMaxWidth(),
+                        shape = RoundedCornerShape(26.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
                     ) {
-                        Column(Modifier.padding(horizontal = 13.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(c.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(displayNumber(target, region), style = MaterialTheme.typography.bodySmall)
+                        Column(Modifier.padding(start = if (compact) 10.dp else 14.dp, end = 6.dp,
+                            top = if (compact) 4.dp else 14.dp, bottom = if (compact) 4.dp else 8.dp)) {
+                            if (!compact) SectionLabel(stringResource(R.string.ui_status_keypad)) {
+                                TextButton(onClick = onPaste) { Text(stringResource(R.string.ui_paste_number)) }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text(
+                                    number.ifBlank { stringResource(R.string.ui_number_hint) },
+                                    Modifier.weight(1f),
+                                    style = when {
+                                        number.length > 18 -> MaterialTheme.typography.titleMedium
+                                        compact -> MaterialTheme.typography.titleLarge
+                                        else -> MaterialTheme.typography.headlineMedium
+                                    },
+                                    color = if (number.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 2,
+                                )
+                                if (compact) GlyphButton(PhoneGlyph.Paste, stringResource(R.string.ui_paste_number), onPaste)
+                                val eraseLabel = stringResource(R.string.ui_delete_digit)
+                                val clearLabel = stringResource(R.string.ui_clear_number)
+                                if (number.isNotEmpty()) Box(
+                                    Modifier.size(48.dp).clip(CircleShape).combinedClickable(
+                                        onClick = onErase, onLongClick = onClear, role = Role.Button, onLongClickLabel = clearLabel,
+                                    ).semantics { contentDescription = eraseLabel },
+                                    contentAlignment = Alignment.Center,
+                                ) { Glyph(PhoneGlyph.Delete) }
+                            }
                         }
                     }
                 }
-            }
-        }
-        item {
-            Column(Modifier.widthIn(max = 408.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                val all = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#")
-                all.chunked(3).forEach { trio ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (digit in trio) {
-                            val sub = if (digit == "0") "+" else digit.toIntOrNull()?.takeIf { it in 1..9 }?.let { letters[it - 1] }.orEmpty()
-                            val holdLabel = when {
-                                digit == "0" && number.isEmpty() -> stringResource(R.string.ui_insert_plus)
-                                digit in "23456789" -> stringResource(R.string.ui_speed_slot, digit)
-                                else -> null
-                            }
+                if (suggestions.isNotEmpty()) item {
+                    LazyRow(Modifier.widthIn(max = 500.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        items(suggestions, key = { it.id }) { c ->
+                            val target = c.suggestedDialString() ?: return@items
+                            val insertLabel = stringResource(R.string.ui_suggestion_insert)
                             Surface(
-                                Modifier.weight(1f).heightIn(min = 65.dp).clip(RoundedCornerShape(22.dp))
-                                    .combinedClickable(
-                                        role = Role.Button,
-                                        onClick = { onKey(digit) },
-                                        onLongClick = if (holdLabel != null) { { onDigitHold(digit) } } else null,
-                                        onLongClickLabel = holdLabel,
+                                modifier = Modifier.widthIn(min = 140.dp, max = 210.dp).heightIn(min = if (compact) 48.dp else 56.dp)
+                                    .clip(RoundedCornerShape(18.dp)).combinedClickable(
+                                        role = Role.Button, onClickLabel = insertLabel, onClick = { onSuggested(c) },
                                     ),
-                                shape = RoundedCornerShape(22.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer,
                             ) {
-                                Column(Modifier.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center) {
-                                    Text(digit, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Medium)
-                                    if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Column(Modifier.padding(horizontal = 13.dp, vertical = if (compact) 5.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)) {
+                                    Text(c.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(displayNumber(target, region), style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
                     }
                 }
-            }
-        }
-        item {
-            Row(
-                Modifier.widthIn(max = 408.dp).fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (basic.size == 2) {
-                    basic.forEach { account ->
-                        Button(modifier = Modifier.weight(1f).heightIn(min = 56.dp), onClick = { onDial(account, false) }, enabled = valid) {
-                            Glyph(PhoneGlyph.Call, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
-                            Text(lineLabel(account), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                item {
+                    Column(Modifier.widthIn(max = 408.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing)) {
+                        val all = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#")
+                        all.chunked(3).forEach { trio ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                for (digit in trio) {
+                                    val sub = if (digit == "0") "+" else digit.toIntOrNull()?.takeIf { it in 1..9 }?.let { letters[it - 1] }.orEmpty()
+                                    val holdLabel = when {
+                                        digit == "0" && number.isEmpty() -> stringResource(R.string.ui_insert_plus)
+                                        digit in "23456789" -> stringResource(R.string.ui_speed_slot, digit)
+                                        else -> null
+                                    }
+                                    Surface(
+                                        Modifier.weight(1f).heightIn(min = keyHeight).clip(RoundedCornerShape(22.dp))
+                                            .combinedClickable(
+                                                role = Role.Button,
+                                                onClick = { onKey(digit) },
+                                                onLongClick = if (holdLabel != null) { { onDigitHold(digit) } } else null,
+                                                onLongClickLabel = holdLabel,
+                                            ),
+                                        shape = RoundedCornerShape(22.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainer,
+                                    ) {
+                                        Column(Modifier.padding(vertical = if (compact) 3.dp else 6.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center) {
+                                            Text(digit, style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Medium)
+                                            if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
-                } else {
-                    Button(modifier = Modifier.weight(1f).heightIn(min = 56.dp), onClick = { onDial(basic.singleOrNull(), false) }, enabled = valid) {
-                        Glyph(PhoneGlyph.Call, Modifier.size(20.dp)); Spacer(Modifier.width(9.dp)); Text(stringResource(R.string.ui_call))
+                }
+                item {
+                    LazyRow(Modifier.widthIn(max = 500.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        if (video.isNotEmpty()) item {
+                            AssistChip(
+                                onClick = { onDial(video.singleOrNull(), true) }, enabled = valid,
+                                label = { Text(stringResource(R.string.ui_video_call)) },
+                                leadingIcon = { Glyph(PhoneGlyph.Video, Modifier.size(16.dp)) },
+                            )
+                        }
+                        item { AssistChip(onClick = { onChat(false) }, enabled = valid, label = { Text(stringResource(R.string.ui_telegram)) }) }
+                        item { AssistChip(onClick = { onChat(true) }, enabled = valid, label = { Text(stringResource(R.string.ui_whatsapp)) }) }
+                        item { AssistChip(onClick = onSip, label = { Text("SIP") }) }
+                        item {
+                            AssistChip(
+                                onClick = onContact, enabled = valid,
+                                label = { Text(stringResource(R.string.ui_add_contact)) },
+                                leadingIcon = { Glyph(PhoneGlyph.Add, Modifier.size(16.dp)) },
+                            )
+                        }
                     }
                 }
             }
-            if (accounts.size > 2) TextButton(onClick = { onDial(null, false) }, enabled = valid, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.ui_choose_sim))
-            }
-        }
-        item {
-            LazyRow(Modifier.widthIn(max = 500.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                if (video.isNotEmpty()) item {
-                    AssistChip(
-                        onClick = { onDial(video.singleOrNull(), true) }, enabled = valid,
-                        label = { Text(stringResource(R.string.ui_video_call)) },
-                        leadingIcon = { Glyph(PhoneGlyph.Video, Modifier.size(16.dp)) },
-                    )
-                }
-                item { AssistChip(onClick = { onChat(false) }, enabled = valid, label = { Text(stringResource(R.string.ui_telegram)) }) }
-                item { AssistChip(onClick = { onChat(true) }, enabled = valid, label = { Text(stringResource(R.string.ui_whatsapp)) }) }
-                item { AssistChip(onClick = onSip, label = { Text("SIP") }) }
-                item {
-                    AssistChip(
-                        onClick = onContact, enabled = valid,
-                        label = { Text(stringResource(R.string.ui_add_contact)) },
-                        leadingIcon = { Glyph(PhoneGlyph.Add, Modifier.size(16.dp)) },
-                    )
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.surface,
+            ) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Row(
+                        modifier = Modifier.widthIn(max = 444.dp).fillMaxWidth()
+                            .padding(horizontal = sidePadding, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val callLabel = stringResource(R.string.ui_call)
+                        if (basic.size == 2) {
+                            basic.forEach { account ->
+                                val label = lineLabel(account)
+                                Button(
+                                    modifier = Modifier.weight(1f).heightIn(min = 52.dp)
+                                        .semantics { contentDescription = "$callLabel • $label" },
+                                    onClick = { onDial(account, false) }, enabled = valid,
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                ) {
+                                    Glyph(PhoneGlyph.Call, Modifier.size(18.dp))
+                                    Spacer(Modifier.width(5.dp))
+                                    Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        } else {
+                            Button(
+                                modifier = Modifier.weight(1f).heightIn(min = 52.dp)
+                                    .semantics { contentDescription = callLabel },
+                                onClick = { onDial(basic.singleOrNull(), false) }, enabled = valid,
+                            ) {
+                                Glyph(PhoneGlyph.Call, Modifier.size(20.dp))
+                                Spacer(Modifier.width(9.dp))
+                                Text(callLabel)
+                            }
+                        }
+                        if (accounts.size > 2) {
+                            GlyphButton(PhoneGlyph.More, stringResource(R.string.ui_choose_sim),
+                                { onDial(null, false) }, enabled = valid)
+                        }
+                    }
                 }
             }
         }

@@ -323,6 +323,14 @@ class SipService : Service() {
                 // Retry bounded transient header states on the archive worker, never on the UI thread.
                 var inspection=SipPcm.inspect(f)
                 repeat(10){if(inspection in setOf(SipPcm.Result.MISSING,SipPcm.Result.EMPTY,SipPcm.Result.TRUNCATED,SipPcm.Result.IO_ERROR)) {Thread.sleep(100);inspection=SipPcm.inspect(f)}}
+                if(applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0)
+                    android.util.Log.d("DarkLineSipArchive","before=${inspection.name} bytes=${f.length()} ${SipPcm.nativeDiagnostics(f)}")
+                // Normalize a precisely identified MSFileRec header bug on our private native file only.
+                // Ordinary malformed/truncated WAVs still fail; actual PCM must independently pass inspection.
+                if(SipPcm.normalizeNativeHeader(f)){
+                    inspection=SipPcm.inspect(f)
+                    debugRecording("NATIVE_HEADER_NORMALIZED_"+inspection.name,f.length())
+                }
                 debugRecording(inspection.name,f.length())
                 if(inspection!=SipPcm.Result.AUDIBLE){
                     reportFailure("No valid audible SIP recording (${inspection.name})","Доступная запись SIP не содержит звука или повреждена (${inspection.name})")

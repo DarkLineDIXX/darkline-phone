@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "kind": "explicit-reviewed-source-allowlist",
+  "upstream_commit": "40a0da77344ad3a25e2d71dd72154239ba4cb4fe",
+  "files": [
+    {
+      "path": "bctoolbox/cmake/BCToolboxCMakeUtils.cmake",
+      "git_blob_sha": "6707d5400f1d6e22895670bc1e811fdcdd69f6ec",
+      "reviewed": true,
+      "reason": "Explicitly authorized pinned regular CMake code for build dependency closure review; exact upstream metadata and source path policy checked. No media."
+    },
+    {
+      "path": "cmake/BCProjects.cmake",
+      "git_blob_sha": "0d51a38bba96a216405c05afb6bc3a65f5bebf1c",
+      "reviewed": true,
+      "reason": "Explicitly authorized pinned regular CMake code for build dependency closure review; exact upstream metadata and source path policy checked. No media."
+    },
+    {
+      "path": "cmake/ExternalDependencies.cmake",
+      "git_blob_sha": "56ec7b1a7cb20857d332e4f3f303e9cbb3aa408b",
+      "reviewed": true,
+      "reason": "Explicitly authorized pinned regular CMake code for build dependency closure review; exact upstream metadata and source path policy checked. No media."
+    }
+  ]
+}

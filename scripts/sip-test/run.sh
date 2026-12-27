@@ -106,7 +106,9 @@ for n in $(seq 1 30); do
   if pbx_exec asterisk -C "$conf" -rx 'pjsip show endpoint dlp-fixture' > "$logdir/endpoint.txt" 2>/dev/null && grep -q 'dlp-fixture' "$logdir/endpoint.txt" && ! grep -q 'Unable to find' "$logdir/endpoint.txt"; then break; fi
   sleep 1
 done
-pbx_exec asterisk -C "$conf" -rx 'pjsip show endpoint dlp-fixture' | tee "$logdir/endpoint.txt" | grep -q 'fixture-tcp'
+# Capture full CLI output before grep; grep -q in a pipeline can SIGPIPE Asterisk/tee under pipefail.
+pbx_exec asterisk -C "$conf" -rx 'pjsip show endpoint dlp-fixture' > "$logdir/endpoint.txt"
+grep -q 'fixture-tcp' "$logdir/endpoint.txt"
 # Packet header statistics only (synthetic fixture); no SIP payload or audio dumps.
 pbx_exec asterisk -C "$conf" -rx 'rtp set debug on' > "$logdir/rtp-debug.txt"
 # Verify the actual signalling socket (not merely its configuration).

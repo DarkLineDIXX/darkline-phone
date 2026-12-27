@@ -1,0 +1,156 @@
+{
+  "conditional_source_wave": [
+    {
+      "build_flag": "BUILD_ZLIB=ON",
+      "commit": "446edd4aeeaec542ce2b3ef78286d2c1088c93ea",
+      "conditional": true,
+      "evidence": "ExternalDependencies 110\u2013111,1459\u20131467; Android preset BUILD_ZLIB=OFF",
+      "feature": "only if approved NDK system Zlib not suitable",
+      "native_link_verified": false,
+      "path": "external/zlib",
+      "source_git_url": "https://gitlab.linphone.org/BC/public/external/zlib.git",
+      "source_retrieved": false,
+      "submodule_tree_verified": false
+    }
+  ],
+  "first_source_review_wave": [
+    {
+      "build_flag": "BUILD_DECAF=ON",
+      "commit": "e5cc6240690d3ffdfcbdb1e4e851954b789cd5d9",
+      "conditional": false,
+      "evidence": "ExternalDependencies 43\u201344, 411\u2013432",
+      "feature": "ENABLE_DECAF=ON",
+      "native_link_verified": false,
+      "path": "external/decaf",
+      "source_git_url": "https://gitlab.linphone.org/BC/public/external/decaf.git",
+      "source_retrieved": false,
+      "submodule_tree_verified": false
+    },
+    {
+      "build_flag": "BUILD_JSONCPP=ON",
+      "commit": "dadce78005ba1147c3f840167123d66e76e9707f",
+      "conditional": false,
+      "evidence": "Options 222; ExternalDependencies 54\u201355, 686\u2013709",
+      "feature": "ENABLE_JSONCPP forced ON",
+      "native_link_verified": false,
+      "path": "external/jsoncpp",
+      "source_git_url": "https://gitlab.linphone.org/BC/public/external/jsoncpp.git",
+      "source_retrieved": false,
+      "submodule_tree_verified": false
+    },
+    {
+      "build_flag": "BUILD_LIBXML2=ON",
+      "commit": "d6131eb375dd507006ed4d3541915cb1b3da5aa2",
+      "conditional": false,
+      "evidence": "ExternalDependencies 68\u201369, 972\u2013980",
+      "feature": "conservative source retention",
+      "native_link_verified": false,
+      "path": "external/libxml2",
+      "source_git_url": "https://gitlab.linphone.org/BC/public/external/libxml2.git",
+      "source_retrieved": false,
+      "submodule_tree_verified": false
+    },
+    {
+      "build_flag": "BUILD_MBEDTLS=ON",
+      "commit": "bd38a8932dd6ffb12d5916e6303115456f3346f1",
+      "conditional": false,
+      "evidence": "ExternalDependencies 74\u201376, 994\u20131016",
+      "feature": "ENABLE_MBEDTLS=ON",
+      "native_link_verified": false,
+      "path": "external/mbedtls",
+      "source_git_url": "https://gitlab.linphone.org/BC/public/external/mbedtls.git",
+      "source_retrieved": false,
+      "submodule_tree_verified": false
+    },
+    {
+      "build_flag": "BUILD_OPUS=ON",
+      "commit": "f86ad14bbbe9644efee876ebb73a5931b25c4627",
+      "conditional": false,
+      "evidence": "ExternalDependencies 89\u201390, 1362\u20131380",
+      "feature": "ENABLE_OPUS=ON",
+      "native_link_verified": false,
+      "path": "external/opus",
+      "source_git_url": "https://gitlab.linphone.org/BC/public/external/opus.git",
+      "source_retrieved": false,
+      "submodule_tree_verified": false
+    },
+    {
+      "build_flag": "BUILD_SPEEX=ON",
+      "commit": "52f01d5a680efd0433df5e130997f01e1976939a",
+      "conditional": false,
+      "evidence": "ExternalDependencies 98\u201399, 1422\u20131430",
+      "feature": "ENABLE_SPEEX=ON",
+      "native_link_verified": false,
+      "path": "external/speex",
+      "source_git_url": "https://gitlab.linphone.org/BC/public/external/speex.git",
+      "source_retrieved": false,
+      "submodule_tree_verified": false
+    },
+    {
+      "build_flag": "BUILD_SQLITE3=ON",
+      "commit": "ceb88c26e1bde0ab02b09d09cbb481d9baeeefc4",
+      "conditional": false,
+      "evidence": "ExternalDependencies 101\u2013102, 1383\u20131391",
+      "feature": "conservative source retention",
+      "native_link_verified": false,
+      "path": "external/sqlite3",
+      "source_git_url": "https://gitlab.linphone.org/BC/public/external/sqlite3.git",
+      "source_retrieved": false,
+      "submodule_tree_verified": false
+    },
+    {
+      "build_flag": "BUILD_LIBSRTP2=ON",
+      "commit": "930ec54bf0c5b63b7e319d8551028af897127f8c",
+      "conditional": false,
+      "evidence": "ExternalDependencies 63\u201364, 1161\u20131170",
+      "feature": "ENABLE_SRTP=ON",
+      "native_link_verified": false,
+      "path": "external/srtp",
+      "source_git_url": "https://gitlab.linphone.org/BC/public/external/srtp.git",
+      "source_retrieved": false,
+      "submodule_tree_verified": false
+    }
+  ],
+  "full_corresponding_source_complete": false,
+  "kind": "reviewed-p0-source-controls-and-initial-configure-closure-not-build-approval",
+  "public_release_approved": false,
+  "schema": 1,
+  "sdk_configure_verified": false,
+  "source_acquisition": {
+    "completion_marker": "reviewed-source-batch-not-complete-sdk",
+    "materialized_bytes": 80890,
+    "method": "Exact official GitHub mirror commit-file API base64 text; independently verified live Git tree, hash and size, strict acquisition validator. Raw HTTP retry timed out with no partial output.",
+    "reviewed_files": [
+      {
+        "git_blob_sha": "6707d5400f1d6e22895670bc1e811fdcdd69f6ec",
+        "license_header": "GPL-2.0-or-later",
+        "path": "bctoolbox/cmake/BCToolboxCMakeUtils.cmake",
+        "reason": "Explicitly authorized pinned regular CMake code for build dependency closure review; exact upstream metadata and source path policy checked. No media.",
+        "sha256": "9a255bc07f79a17828fa517bb2aef82f3ac050826515839f6891a2d07da434be",
+        "size": 14424
+      },
+      {
+        "git_blob_sha": "0d51a38bba96a216405c05afb6bc3a65f5bebf1c",
+        "license_header": "AGPL-3.0-or-later",
+        "path": "cmake/BCProjects.cmake",
+        "reason": "Explicitly authorized pinned regular CMake code for build dependency closure review; exact upstream metadata and source path policy checked. No media.",
+        "sha256": "4da9fdd4d95750e940a258266edae3a986bd6e6f5bdfb4c972b70f59219e4fd1",
+        "size": 7493
+      },
+      {
+        "git_blob_sha": "56ec7b1a7cb20857d332e4f3f303e9cbb3aa408b",
+        "license_header": "GPL-2.0-or-later",
+        "path": "cmake/ExternalDependencies.cmake",
+        "reason": "Explicitly authorized pinned regular CMake code for build dependency closure review; exact upstream metadata and source path policy checked. No media.",
+        "sha256": "2d55c3bcff05fd771b601041b5cf33a38ef274ba4b59fd633d28b20234a43c4a",
+        "size": 58973
+      }
+    ]
+  },
+  "upstream_commit": "40a0da77344ad3a25e2d71dd72154239ba4cb4fe",
+  "warnings": [
+    "JSONCPP forced ON by Options; XML2 and SQLite3 independent source-build options retained conservatively; do not conflate flags with link graph.",
+    "BCToolbox version helpers may invoke Git outside top-level overrides; inspect component descriptors and BCGitVersion before configuring non-Git source.",
+    "Source batch is a 3-file review, not complete SDK source; nested gitlinks, native compilation and actual link graph remain unverified."
+  ]
+}
