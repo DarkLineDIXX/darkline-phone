@@ -14,6 +14,7 @@ jobs:
       - name: Test fail-closed release and source provenance gates
         run: |
           python3 scripts/test_release_source_gate.py
+          python3 -B scripts/test_release_source_gate_v2.py
           python3 scripts/test_emulator_acceptance.py
           python3 -m unittest discover -s scripts/sdk-source -p 'test_*.py'
           python3 scripts/sdk-source/verify_sdk_source.py --help >/dev/null
