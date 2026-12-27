@@ -100,11 +100,17 @@ jobs:
             cc -std=c99 -O2 -Wall -Wextra -I"$src/include" \
               scripts/sdk-source/opus-host-smoke.c "$b/libopus.a" -lm -o "$b/opus-smoke"
             "$b/opus-smoke" | tee "$RUNNER_TEMP/opus-host-smoke-$mode.txt"
-            grep -F 'Opus host smoke PASS (libopus 1.6.1)' "$RUNNER_TEMP/opus-host-smoke-$mode.txt"
+            case "$mode" in
+              OFF) expected='Opus host smoke PASS (libopus 1.6.1)' ;;
+              ON) expected='Opus host smoke PASS (libopus 1.6.1-fixed)' ;;
+              *) exit 1 ;;
+            esac
+            grep -Fx "$expected" "$RUNNER_TEMP/opus-host-smoke-$mode.txt"
             nm -g --defined-only "$b/libopus.a" > "$b/exported-symbols.txt"
             for symbol in opus_encoder_create opus_encode opus_decoder_create opus_decode opus_packet_get_nb_samples; do
               grep -E "[[:space:]]$symbol$" "$b/exported-symbols.txt" >/dev/null
             done
+            echo "Exported Opus API symbols verified for OPUS_FIXED_POINT=$mode"
           done
       - name: Record host-only status (never release acceptance)
         shell: bash
@@ -113,7 +119,7 @@ jobs:
           python3 -B - "$RUNNER_TEMP" <<'PY'
           import json,pathlib,sys
           p=pathlib.Path(sys.argv[1])
-          d={"commit":"22244de5a79bd1d6d623c32e72bf1954b56235be","source_paths":354,"generic_float_host_verified":True,"generic_fixed_host_verified":True,"android_build_verified":False,"release_approved":False,"results":{m:(p/f"opus-host-smoke-{m}.txt").read_text().strip() for m in ("OFF","ON")}}
+          d={"commit":"22244de5a79bd1d6d623c32e72bf1954b56235be","source_paths":354,"generic_float_host_verified":True,"generic_fixed_host_verified":True,"required_exports_verified":True,"android_build_verified":False,"release_approved":False,"results":{m:(p/f"opus-host-smoke-{m}.txt").read_text().strip() for m in ("OFF","ON")}}
           (p/"opus-host-candidate-result.json").write_text(json.dumps(d,indent=2)+"\n")
           print(json.dumps(d))
           PY
