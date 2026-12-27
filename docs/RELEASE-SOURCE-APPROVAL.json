@@ -28,5 +28,7 @@
   "security_acceptance_confirmed": true,
   "hardware_support_unverified_acknowledged": true,
   "launch_stable_release": true,
-  "review_scope": "Independent factual preflight review of exact source inputs and verified engineering evidence. Actual same-run alias/NDK/debug privacy/signed APK tests and asset checks remain mandatory prior to publication; physical devices and universal carrier support not verified."
+  "review_scope": "Independent factual preflight review of exact source inputs and verified engineering evidence. Actual same-run alias/NDK/debug privacy/signed APK tests and asset checks remain mandatory prior to publication; physical devices and universal carrier support not verified.",
+  "launch_attempt": 2,
+  "launch_retry_reason": "Correct strict approval-path guard to use exact Git diff pathname rather than tab-regex parsing; identical reviewed source and evidence inputs."
 }

@@ -64,7 +64,7 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             # A normal push/code change may not reuse an existing approval. The final commit
             # must deliberately add or change the independent approval file, not remove it.
-            git -C release-approval diff --name-status HEAD^ HEAD -- docs/RELEASE-SOURCE-APPROVAL.json | grep -Eq $'^[AM]\\tdocs/RELEASE-SOURCE-APPROVAL\\.json$'
+            git -C release-approval diff --diff-filter=AM --name-only HEAD^ HEAD -- docs/RELEASE-SOURCE-APPROVAL.json | grep -Fxq "docs/RELEASE-SOURCE-APPROVAL.json"
           fi
           controls=release-approval/scripts/verify-stable-release-launch.py
           args=(--approval release-approval/docs --event "$GITHUB_EVENT_NAME" --ref "$GITHUB_REF" --accepted "$MANUAL_ACCEPTED" --manual-source "$MANUAL_SOURCE" --manual-arm "$MANUAL_ARM")
