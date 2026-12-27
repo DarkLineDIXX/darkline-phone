@@ -8,7 +8,7 @@ api="$1"; [[ "$api" == 29 || "$api" == 37.2 ]] || exit 2
 source_sha=dfc568f69dd6a2a2261558453c9dbe0f492287b0
 [[ "$(git rev-parse HEAD)" == "$source_sha" ]] || { echo 'Exact baseline source revision required.' >&2; exit 2; }
 patch="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/release-privacy-probe.patch"
-patch_sha=c439b1af819dc5862204fe461e805a68de17065386fa579eaf61ab9f3b77a1aa
+patch_sha=fded8bbb77f67da51699cdbee5eee613528a5b588e9f2658947b553955b5af6c
 echo "$patch_sha  $patch" | sha256sum -c -
 mapfile -t devices < <(adb devices | awk '$2=="device"{print $1}')
 [[ "${#devices[@]}" == 1 && "${devices[0]}" =~ ^emulator-[0-9]+$ ]] || exit 2
