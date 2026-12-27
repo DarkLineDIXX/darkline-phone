@@ -1,0 +1,7 @@
+# Release validation
+
+No public 1.0 should be tagged solely because compilation or JVM tests pass. The acceptance conditions are in SPEC-RU.md. Record results per device, version, network/SIM and test date. Use only synthetic test fixtures; never call emergency services or real third parties for QA. API 29 is the minimum; test at least Android 10 and current stable Android on actual emulator images, then validate carrier audio and sensor behavior on actual target hardware. An emulator smoke check may be run using `scripts/emulator-smoke.sh` after building the debug APK. The script refuses physical devices. It does not test real call audio, route hardware, or establish real-network SIP compatibility.
+
+For release, verify final merged manifest permissions, dependencies and licenses, APK signature and digest, and update path preserving settings. Do not claim full device coverage without a test matrix. Unsupported SIM audio recording and greeting injection must remain unavailable and explained; only documented integration paths and real tests count. SIP audio/recording/voicemail need a compatible test server; local test success must not be confused with real provider interoperability.
+
+Portable backup currently covers allowed configuration, local labels and rules only; audio files, journal and device-local media grants are not bundled. This is a known release acceptance gap if full archive backup is required.

@@ -120,4 +120,18 @@
     <string name="ui_add_contact">Add to contacts</string>
     <string name="ui_cancel">Cancel</string>
     <string name="ui_delete_shortcut">Delete shortcut</string>
+    <string name="ui_quick_block">Add a rejection rule</string>
+    <string name="ui_quick_unblock">Remove quick rule</string>
+    <string name="ui_quick_inactive">DarkLine is not the active call filter. This rule is stored but cannot act here until DarkLine is selected.</string>
+    <string name="ui_quick_block_note">Decline incoming calls from %1$s if no higher-priority rule allows them.</string>
+    <string name="ui_quick_unblock_note">Remove the quick rule for %1$s. Other matching rules stay in effect.</string>
+    <string name="ui_quick_rule_label">Quick rejection</string>
+    <string name="ui_quick_saved">Rule updated.</string>
+    <string name="ui_quick_error">Could not save the rule.</string>
+    <string name="ui_local_label">Your local label</string>
+    <string name="ui_notifications_title">Allow call alerts</string>
+    <string name="ui_notifications_body">Incoming and ongoing calls may be missing from notifications when alerts are disabled.</string>
+    <string name="ui_fullscreen_title">Full-screen call alerts</string>
+    <string name="ui_fullscreen_body">Android can show a compact alert instead of the full incoming screen while locked.</string>
+    <string name="ui_alerts_action">Configure alerts</string>
 </resources>

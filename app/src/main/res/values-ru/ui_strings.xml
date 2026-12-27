@@ -120,4 +120,18 @@
     <string name="ui_add_contact">Добавить в контакты</string>
     <string name="ui_cancel">Отмена</string>
     <string name="ui_delete_shortcut">Удалить номер</string>
+    <string name="ui_quick_block">Добавить правило отклонения</string>
+    <string name="ui_quick_unblock">Снять быстрое правило</string>
+    <string name="ui_quick_inactive">DarkLine не выбран как фильтр звонков. Правило сохранится, но не сработает до выбора DarkLine.</string>
+    <string name="ui_quick_block_note">Отклонять входящие с %1$s, если их не разрешает более приоритетное правило.</string>
+    <string name="ui_quick_unblock_note">Удалить быстрое правило для %1$s. Другие подходящие правила останутся в силе.</string>
+    <string name="ui_quick_rule_label">Быстрое отклонение</string>
+    <string name="ui_quick_saved">Правило обновлено.</string>
+    <string name="ui_quick_error">Не удалось сохранить правило.</string>
+    <string name="ui_local_label">Ваша локальная метка</string>
+    <string name="ui_notifications_title">Разрешите оповещения о звонках</string>
+    <string name="ui_notifications_body">Без разрешения входящие и активные вызовы могут не отображаться в уведомлениях.</string>
+    <string name="ui_fullscreen_title">Полноэкранные оповещения</string>
+    <string name="ui_fullscreen_body">При блокировке Android может показывать компактное уведомление вместо полного экрана вызова.</string>
+    <string name="ui_alerts_action">Настроить оповещения</string>
 </resources>

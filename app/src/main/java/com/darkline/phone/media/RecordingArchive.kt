@@ -103,6 +103,9 @@ class RecordingArchive(context: Context) {
             throw e
         }
         file.delete()
+        // Retention also runs when new recordings arrive, even if the archive is never opened.
+        // A cleanup failure must not misreport the already committed audio as unsuccessful.
+        runCatching { prune(retentionDays = MediaPreferences(app).retentionDays) }
         entry
     }
 
@@ -157,7 +160,7 @@ class RecordingArchive(context: Context) {
     fun prune(now: Long = System.currentTimeMillis(), retentionDays: Int) = synchronized(lock) {
         if (retentionDays <= 0) return@synchronized
         val cutoff = now - retentionDays.toLong() * 86_400_000L
-        listEntries().filter { !it.favorite && it.recordedAt < cutoff }.forEach { delete(it.id) }
+        listEntries().filter { !it.favorite && it.source != "greeting" && it.recordedAt < cutoff }.forEach { delete(it.id) }
     }
 
     /** Remove abandoned temporary copies after an interrupted app process. */

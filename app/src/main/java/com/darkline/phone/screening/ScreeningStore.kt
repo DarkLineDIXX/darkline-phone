@@ -21,6 +21,9 @@ object ScreeningStore {
     private const val RULES = "rules_v1"
     private const val EVENTS = "events_v1"
     private const val LABELS = "labels_v1"
+    private const val PROVIDER_LABELS = "twilio_cache_v1"
+    private const val MAX_CACHED_LABELS = 100
+    private const val CACHE_SECONDS = 24 * 60 * 60L
     internal const val MAX_LABELS = 250
     private const val ALIAS = "DarkLinePhone.SCREENING.AES.v1"
     private const val MAX_RULE_BYTES = 256_000
@@ -110,6 +113,8 @@ object ScreeningStore {
         return rulesFromJson(o.getJSONArray("rules").toString()) to labelsFromJson(o.getJSONObject("labels"))
     }
 
+    internal fun allLabels(context: Context): Map<String, String> = synchronized(lock) { loadLabels(context) }
+
     internal fun lookupLabel(context: Context, number: String): String? = synchronized(lock) {
         loadLabels(context)[number]
     }
@@ -138,6 +143,45 @@ object ScreeningStore {
             json.getString(key).also { require(it.isNotBlank() && it.length <= 80) }
         }
     }
+
+    internal fun providerLabel(context: Context, number: String): ProviderCallerLabel? = synchronized(lock) {
+        loadProviderCache(context)[number]
+    }
+
+    /** Save only a result the user has elected to keep. Never backs up or triggers a lookup. */
+    internal fun saveProviderLabel(context: Context, number: String, name: String, lookedUpAt: Instant): Boolean = synchronized(lock) {
+        if (TwilioLookup.canonicalUsNumber(number) != number || name.isBlank() || name.length > 80 ||
+            !isFresh(lookedUpAt, Instant.now())) return false
+        val labels = loadProviderCache(context) + (number to ProviderCallerLabel(name, TWILIO_CNAM, lookedUpAt))
+        val json = JSONObject()
+        labels.entries.sortedByDescending { it.value.lookedUpAt }.take(MAX_CACHED_LABELS).forEach { (key, label) ->
+            json.put(key, JSONObject().put("name", label.name).put("at", label.lookedUpAt.toEpochMilli()))
+        }
+        write(context, PROVIDER_LABELS, json.toString())
+    }
+
+    internal fun clearProviderLabels(context: Context): Boolean = synchronized(lock) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(PROVIDER_LABELS).commit()
+    }
+
+    private fun loadProviderCache(context: Context): Map<String, ProviderCallerLabel> {
+        val json = JSONObject(read(context, PROVIDER_LABELS, MAX_RULE_BYTES) ?: "{}")
+        require(json.length() <= MAX_CACHED_LABELS)
+        val now = Instant.now()
+        return buildMap {
+            json.keys().forEach { number ->
+                val value = json.getJSONObject(number)
+                val at = Instant.ofEpochMilli(value.getLong("at"))
+                if (isFresh(at, now) && RuleEngine.compactNumber(number) == number) {
+                    val name = value.getString("name")
+                    if (name.isNotBlank() && name.length <= 80) put(number, ProviderCallerLabel(name, TWILIO_CNAM, at))
+                }
+            }
+        }
+    }
+
+    private fun isFresh(at: Instant, now: Instant): Boolean =
+        !at.isAfter(now) && at.isAfter(now.minusSeconds(CACHE_SECONDS))
 
     private fun usable(rule: ScreeningRule): Boolean =
         rule.id.length in 1..80 && rule.label.length in 1..80 &&

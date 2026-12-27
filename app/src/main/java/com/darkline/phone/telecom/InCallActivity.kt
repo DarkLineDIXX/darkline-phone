@@ -4,6 +4,8 @@ import android.app.KeyguardManager
 import android.telecom.VideoProfile
 import com.darkline.phone.ui.MainActivity
 import com.darkline.phone.media.DarkLinePhoneTheme
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -29,6 +31,22 @@ import java.util.Locale
 
 class InCallActivity: ComponentActivity() {
     private var keypad by mutableStateOf(false)
+    private var locked by mutableStateOf(true)
+    private var registered=false
+    private val lockEvents=object:BroadcastReceiver() {
+        override fun onReceive(context:Context,intent:Intent){
+            locked=intent.action==Intent.ACTION_SCREEN_OFF || secureScreen()
+        }
+    }
+    private fun secureScreen()=getSystemService(KeyguardManager::class.java)?.isKeyguardLocked!=false
+    override fun onStart() {
+        super.onStart(); locked=secureScreen()
+        val filter=IntentFilter().apply {addAction(Intent.ACTION_SCREEN_OFF);addAction(Intent.ACTION_SCREEN_ON);addAction(Intent.ACTION_USER_PRESENT)}
+        // Protected broadcasts originate from Android, not other applications.
+        registerReceiver(lockEvents,filter);registered=true
+    }
+    override fun onResume(){super.onResume();locked=secureScreen()}
+    override fun onStop(){if(registered){unregisterReceiver(lockEvents);registered=false};locked=true;super.onStop()}
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
         keypad=intent.getBooleanExtra("keypad",false)
@@ -41,7 +59,7 @@ class InCallActivity: ComponentActivity() {
                 if(session.calls.isEmpty()) { delay(650); if(Session.stream.value.calls.isEmpty()) finish() }
             }
             Surface(modifier=Modifier.fillMaxSize()) {
-                if(session.calls.isNotEmpty()) CallScreen(session,keypad,{keypad=it}) else Box(contentAlignment=Alignment.Center){
+                if(session.calls.isNotEmpty()) CallScreen(session,keypad,locked,{keypad=it}) else Box(contentAlignment=Alignment.Center){
                     Text(tr("No active call","Нет активного вызова"))
                 }
             }
@@ -58,12 +76,11 @@ class InCallActivity: ComponentActivity() {
 }
 
 @Composable
-private fun CallScreen(snapshot: LiveSnapshot, keypad:Boolean, showKeypad:(Boolean)->Unit) {
+private fun CallScreen(snapshot: LiveSnapshot, keypad:Boolean, locked:Boolean, showKeypad:(Boolean)->Unit) {
     val c=LocalContext.current
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     val ringing=snapshot.calls.firstOrNull { it.state==Call.STATE_RINGING }
     val call=ringing ?: snapshot.calls.find { it.id==selected } ?: snapshot.calls.first()
-    val locked=c.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked==true
     val title=if(locked) c.tr("Phone call","Вызов") else call.title(c)
     var chooseRoute by remember(call.id) { mutableStateOf(false) }
     val act: (String)->Unit = { Session.service?.apply(call.id,it) }

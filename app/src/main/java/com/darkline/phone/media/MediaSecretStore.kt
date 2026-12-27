@@ -20,7 +20,7 @@ internal class MediaSecretStore(private val prefs: SharedPreferences) {
         val encoded = Base64.decode(value, Base64.NO_WRAP)
         require(encoded.size in 28..(96 * 1024)) { "Invalid protected setting" }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, key(create = false), GCMParameterSpec(128, encoded.copyOfRange(0, 12)))
+        cipher.init(Cipher.DECRYPT_MODE, secretKey(create = false), GCMParameterSpec(128, encoded.copyOfRange(0, 12)))
         cipher.updateAAD(key.toByteArray(Charsets.UTF_8))
         cipher.doFinal(encoded, 12, encoded.size - 12).toString(Charsets.UTF_8)
     }
@@ -32,7 +32,7 @@ internal class MediaSecretStore(private val prefs: SharedPreferences) {
             val data = value.toByteArray(Charsets.UTF_8)
             require(data.size <= (90 * 1024)) { "Protected setting is too large" }
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.ENCRYPT_MODE, key(create = true))
+            cipher.init(Cipher.ENCRYPT_MODE, secretKey(create = true))
             check(cipher.iv.size == 12)
             cipher.updateAAD(key.toByteArray(Charsets.UTF_8))
             val encoded = Base64.encodeToString(cipher.iv + cipher.doFinal(data), Base64.NO_WRAP)
@@ -40,7 +40,7 @@ internal class MediaSecretStore(private val prefs: SharedPreferences) {
         }
     }
 
-    private fun key(create: Boolean): SecretKey {
+    private fun secretKey(create: Boolean): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getKey(ALIAS, null) as? SecretKey)?.let { return it }
         check(create) { "Protected settings key unavailable" }

@@ -19,6 +19,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -27,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.darkline.phone.R
 import com.darkline.phone.media.AutoAnswerScreen
 import com.darkline.phone.media.PhoneSettings
+import com.darkline.phone.screening.CallerLabels
 import com.darkline.phone.screening.ScreeningSettings
 import com.darkline.phone.sip.SipSettings
 import com.darkline.phone.telecom.DialAccount
@@ -59,11 +62,21 @@ internal fun PhoneHome(activity: MainActivity) {
     var exportMenu by remember { mutableStateOf(false) }
     var exportRequest by remember { mutableStateOf<ExportRequest?>(null) }
     var speedSlot by remember { mutableStateOf<String?>(null) }
+    var blockConfirm by remember { mutableStateOf<QuickBlock?>(null) }
+    var blockRevision by remember { mutableIntStateOf(0) }
+    val quickBlock by produceState<Pair<Long, QuickBlock>?>(null, openHistory?.latest?.id, blockRevision, activity.changes) {
+        val event = openHistory?.latest
+        val raw = event?.number
+        value = if (event != null && raw != null) withContext(Dispatchers.IO) {
+            activity.readQuickBlock(raw)?.let { event.id to it }
+        } else null
+    }
     var speedValues by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var loadRetry by remember { mutableIntStateOf(0) }
     val speed = remember(activity) { SpeedDialStore(activity) }
     val changes = activity.changes
     val isDialer = remember(changes) { activity.isDefaultDialer() }
+    val alertGate = remember(changes, isDialer) { if (isDialer) activity.notificationGate() else NotificationGate.None }
     val canCall = remember(changes) { activity.hasGrant(Manifest.permission.CALL_PHONE) }
     val canReadHistory = remember(changes) { activity.hasGrant(Manifest.permission.READ_CALL_LOG) }
     val canReadContacts = remember(changes) { activity.hasGrant(Manifest.permission.READ_CONTACTS) }
@@ -84,8 +97,11 @@ internal fun PhoneHome(activity: MainActivity) {
             }
         }
     }
-    val grouped = remember(eventRows, search, filter, contactMap, region, panel) {
-        groupHistory(eventRows, if (panel == Panel.Recent) search else "", filter, region, contactMap)
+    val localLabels by produceState<Map<String, String>>(emptyMap(), changes, panel) {
+        if (panel == Panel.Recent) value = withContext(Dispatchers.IO) { CallerLabels.all(activity) }
+    }
+    val grouped = remember(eventRows, search, filter, contactMap, region, panel, localLabels) {
+        groupHistory(eventRows, if (panel == Panel.Recent) search else "", filter, region, contactMap, localLabels)
     }
     val accountLabels = remember(accounts) {
         accounts.mapIndexed { index, a ->
@@ -217,6 +233,13 @@ internal fun PhoneHome(activity: MainActivity) {
     }
     val historyToExport = openHistory?.entries ?: if (panel == Panel.Recent) grouped.flatMap { it.entries }.sortedByDescending { it.timestamp } else emptyList()
     val keyboard = LocalSoftwareKeyboardController.current
+    val searchFocus = remember { FocusRequester() }
+    LaunchedEffect(searchOpen, detail, panel) {
+        if (searchOpen && !detail && panel in listOf(Panel.Contacts, Panel.Recent)) {
+            searchFocus.requestFocus()
+            keyboard?.show()
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -226,7 +249,7 @@ internal fun PhoneHome(activity: MainActivity) {
                         OutlinedTextField(
                             value = search,
                             onValueChange = { search = it.take(100) },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().focusRequester(searchFocus),
                             singleLine = true,
                             placeholder = {
                                 Text(
@@ -292,6 +315,9 @@ internal fun PhoneHome(activity: MainActivity) {
                     onCopy = ::onCopy,
                     onContact = ::onCreateContact,
                     onChat = { raw, wa -> notify(activity.openChat(raw, wa)) },
+                    quickBlock = quickBlock?.takeIf { it.first == history.latest.id }?.second,
+                    label = localLabels[history.key],
+                    onBlock = { blockConfirm = it },
                 )
                 contact != null -> ContactDetail(
                     contact = contact,
@@ -355,11 +381,14 @@ internal fun PhoneHome(activity: MainActivity) {
                     accounts = accountLabels,
                     isDialer = isDialer,
                     canRead = canReadHistory,
+                    alertGate = alertGate,
+                    localLabels = localLabels,
                     loading = snapshot == null,
                     failed = snapshot?.historyError == true,
                     filtered = search.isNotBlank() || filter != null,
                     onDefault = { notify(activity.requestDialerRole()) },
                     onPermission = activity::requestPhonePermissions,
+                    onAlerts = { if (!activity.openAlertSettings(alertGate)) notify(R.string.ui_app_unavailable) },
                     onAppSettings = { activity.appSettings() },
                     onOpen = { openHistory = it; keyboard?.hide() },
                     onDial = { dial(it) },
@@ -394,6 +423,28 @@ internal fun PhoneHome(activity: MainActivity) {
         )
     }
 
+    blockConfirm?.let { block ->
+        AlertDialog(
+            onDismissRequest = { blockConfirm = null },
+            title = { Text(stringResource(if (block.exists) R.string.ui_quick_unblock else R.string.ui_quick_block)) },
+            text = {
+                val status = if (block.isActive) "" else "\n\n" + stringResource(R.string.ui_quick_inactive)
+                Text(stringResource(if (block.exists) R.string.ui_quick_unblock_note else R.string.ui_quick_block_note, block.normalized) + status)
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    blockConfirm = null
+                    task.launch {
+                        val label = activity.getString(R.string.ui_quick_rule_label)
+                        val saved = withContext(Dispatchers.IO) { activity.applyQuickBlock(block, label) }
+                        blockRevision++
+                        notify(if (saved) R.string.ui_quick_saved else R.string.ui_quick_error)
+                    }
+                }) { Text(stringResource(if (block.exists) R.string.ui_quick_unblock else R.string.ui_quick_block)) }
+            },
+            dismissButton = { TextButton(onClick = { blockConfirm = null }) { Text(stringResource(R.string.ui_cancel)) } },
+        )
+    }
     speedSlot?.let { slot ->
         var shortcut by remember(slot) { mutableStateOf("") }
         LaunchedEffect(slot) { shortcut = withContext(Dispatchers.IO) { speed.get(slot).orEmpty() } }

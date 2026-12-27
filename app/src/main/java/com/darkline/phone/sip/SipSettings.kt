@@ -10,6 +10,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import android.view.WindowManager
+import android.content.ContextWrapper
+import android.app.Activity
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -23,23 +28,30 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** Isolated above-keyguard surface. Never render peer identifiers, previously entered destinations
+ * or account settings, even for a single frame during lock/unlock transitions. */
 class SipCallActivity:ComponentActivity(){
-    override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState)
+    override fun onCreate(savedInstanceState:Bundle?){
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        val targetToken=intent.getStringExtra("call_token")
         setContent{
             val state by SipActions.state.collectAsState()
-            val locked=getSystemService(KeyguardManager::class.java).isKeyguardLocked
+            val incoming=state.phase in setOf("IncomingReceived","IncomingEarlyMedia")
+            val forThisCall=targetToken!=null && state.callToken==targetToken
+            LaunchedEffect(state.callToken,state.running){
+                if(!state.running || targetToken!=null && !forThisCall)finish()
+            }
             MaterialTheme{Surface(Modifier.fillMaxSize()){
-                if(locked){
-                    // Do not expose stored account data, SIP settings or unrestricted dialing over the lock screen.
-                    val incoming=state.phase in setOf("IncomingReceived","IncomingEarlyMedia")
-                    if(state.phase.isEmpty())LaunchedEffect(Unit){finish()}
-                    else Column(Modifier.padding(24.dp),verticalArrangement=Arrangement.Center){
-                        Text(sipText("SIP call","SIP-звонок"),style=MaterialTheme.typography.headlineMedium)
-                        Text(state.peer)
-                        if(incoming) Button(onClick={SipActions.send(this@SipCallActivity,SipActions.ACCEPT)}){Text(sipText("Answer","Ответить"))}
-                        OutlinedButton(onClick={SipActions.send(this@SipCallActivity,SipActions.END)}){Text(sipText("End call","Завершить"))}
-                    }
-                }else SipSettings(onBack={finish()})
+                Column(Modifier.padding(24.dp),verticalArrangement=Arrangement.Center){
+                    Text(if(incoming && forThisCall) sipText("Incoming SIP call","Входящий SIP-звонок") else "DarkLine • SIP",
+                        style=MaterialTheme.typography.headlineMedium)
+                    if(forThisCall && state.phase.isNotEmpty()){
+                        if(incoming)Button(onClick={SipActions.send(this@SipCallActivity,SipActions.ACCEPT,callToken=targetToken)}){Text(sipText("Answer","Ответить"))}
+                        OutlinedButton(onClick={SipActions.send(this@SipCallActivity,SipActions.END,callToken=targetToken)}){Text(sipText("End call","Завершить"))}
+                    }else Text(sipText("Open the app to manage your SIP account.","Чтобы управлять SIP-аккаунтом, откройте приложение."))
+                    TextButton(onClick={finish()}){Text(sipText("Close","Закрыть"))}
+                }
             }}
         }
     }
@@ -62,18 +74,26 @@ fun SipSettings(onBack:()->Unit,initialDestination:String=""){
     var registrar by remember{mutableStateOf("")}
     var authName by remember{mutableStateOf("")}
     var stun by remember{mutableStateOf("")}
-    var consent by remember{mutableStateOf(false)}
+    var consentFor by remember{mutableStateOf<String?>(null)}
     var secret by remember{mutableStateOf("")} // deliberately NOT saved in Activity state
     var transport by remember{mutableStateOf("TLS")}
     var requireSrtp by remember{mutableStateOf(true)}
     var insecureOK by remember{mutableStateOf(false)}
     var dest by rememberSaveable(initialDestination){mutableStateOf(initialDestination)}
     var tone by remember{mutableStateOf("")}
+    DisposableEffect(editing,ctx) {
+        val activity=generateSequence(ctx as android.content.Context?){(it as? ContextWrapper)?.baseContext}.filterIsInstance<Activity>().firstOrNull()
+        val flag=WindowManager.LayoutParams.FLAG_SECURE
+        val added=editing && activity!=null && (activity.window.attributes.flags and flag)==0
+        if(added)activity?.window?.addFlags(flag)
+        onDispose{if(added)activity?.window?.clearFlags(flag)}
+    }
     var loaded by remember{mutableStateOf(false)}
     fun populate(p:SipProfile?){exists=p!=null;user=p?.user.orEmpty();registrar=p?.registrar.orEmpty();domain=p?.domain.orEmpty();authName=p?.authUser.orEmpty();transport=p?.transport?:"TLS";stun=p?.stun.orEmpty();requireSrtp=p?.srtp?:true;secret="";insecureOK=false}
     LaunchedEffect(vault){try{val p=withContext(Dispatchers.IO){vault.read()};populate(p);editing=p==null}catch(_:Exception){notice=tr("Stored account cannot be unlocked. Remove and enter it again.","Не удалось открыть сохранённый аккаунт. Удалите его и введите снова.");exists=true} finally{loaded=true}}
+    val renderedCallToken=state.callToken
     fun send(action:String,arg:String?=null){
-        runCatching{SipActions.send(ctx,action,arg)}.onFailure{notice=tr("Android did not allow this action","Android не разрешил это действие")}
+        runCatching{SipActions.send(ctx,action,arg,renderedCallToken)}.onFailure{notice=tr("Android did not allow this action","Android не разрешил это действие")}
     }
     val perm=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){
         if(ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED &&
@@ -112,7 +132,7 @@ fun SipSettings(onBack:()->Unit,initialDestination:String=""){
                     TextButton(enabled=state.phase!="PausedByRemote",onClick={send(SipActions.HOLD)}){Text(if(state.phase=="Paused")tr("Resume","Продолжить") else tr("Hold","Удержать"))}
                 }
                 if(state.phase=="StreamsRunning" && !state.voicemail){
-                    TextButton(enabled=!state.recordedSegment,onClick={if(state.recording)send(SipActions.RECORD) else consent=true}){Text(if(state.recording)tr("Stop recording","Остановить запись") else if(state.recordedSegment)tr("Recording stopped","Запись остановлена") else tr("Record this call","Записать разговор"))}
+                    TextButton(enabled=!state.recordedSegment,onClick={if(state.recording)send(SipActions.RECORD) else consentFor=renderedCallToken}){Text(if(state.recording)tr("Stop recording","Остановить запись") else if(state.recordedSegment)tr("Recording stopped","Запись остановлена") else tr("Record this call","Записать разговор"))}
                 }
                 if(state.routes.size>1){
                     Text(tr("Audio output","Вывод звука"))
@@ -141,7 +161,7 @@ fun SipSettings(onBack:()->Unit,initialDestination:String=""){
                 OutlinedTextField(domain,{domain=it.trim()},Modifier.fillMaxWidth(),singleLine=true,label={Text(tr("SIP domain (if different)","SIP-домен (если отличается)"))})
                 OutlinedTextField(stun,{stun=it.trim()},Modifier.fillMaxWidth(),singleLine=true,label={Text(tr("Provider STUN server (optional)","STUN-сервер провайдера (необязательно)"))})
                 OutlinedTextField(authName,{authName=it},Modifier.fillMaxWidth(),singleLine=true,label={Text(tr("Authentication ID (optional)","Логин авторизации (необязательно)"))})
-                OutlinedTextField(secret,{secret=it},Modifier.fillMaxWidth(),singleLine=true,visualTransformation=PasswordVisualTransformation(),label={Text(if(exists)tr("Password (blank: keep saved)","Пароль (пусто: оставить прежний)") else tr("Password","Пароль"))})
+                OutlinedTextField(secret,{secret=it},Modifier.fillMaxWidth(),singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),visualTransformation=PasswordVisualTransformation(),label={Text(if(exists)tr("Password (blank: keep saved)","Пароль (пусто: оставить прежний)") else tr("Password","Пароль"))})
                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     listOf("TLS","TCP","UDP").forEach { type-> FilterChip(transport==type,{transport=type;insecureOK=false;requireSrtp=type=="TLS"},{Text(type)}) }
                 }
@@ -168,7 +188,7 @@ fun SipSettings(onBack:()->Unit,initialDestination:String=""){
         }
         Text(tr("For emergency calls use the system phone, not SIP. An ongoing notification keeps your account available while connected.","Экстренные службы вызывайте через системный телефон, не через SIP. Пока аккаунт подключён, отображается постоянное уведомление."),style=MaterialTheme.typography.bodySmall)
     }
-    if(consent) AlertDialog(onDismissRequest={consent=false},title={Text(tr("Record this SIP call?","Записать этот SIP-разговор?"))},text={Text(tr("Inform the other party before recording. Audio is kept on this device.","Перед записью предупредите собеседника. Аудио сохраняется на устройстве."))},confirmButton={TextButton(onClick={consent=false;send(SipActions.RECORD)}){Text(tr("Record","Записать"))}},dismissButton={TextButton(onClick={consent=false}){Text(tr("Cancel","Отмена"))}})
+    if(consentFor!=null && consentFor==renderedCallToken) AlertDialog(onDismissRequest={consentFor=null},title={Text(tr("Record this SIP call?","Записать этот SIP-разговор?"))},text={Text(tr("Inform the other party before recording. Audio is kept on this device.","Перед записью предупредите собеседника. Аудио сохраняется на устройстве."))},confirmButton={TextButton(onClick={consentFor=null;send(SipActions.RECORD)}){Text(tr("Record","Записать"))}},dismissButton={TextButton(onClick={consentFor=null}){Text(tr("Cancel","Отмена"))}})
     if(forget) AlertDialog(onDismissRequest={forget=false},title={Text(tr("Remove SIP account?","Удалить SIP-аккаунт?"))},text={Text(tr("Saved credentials on this device will be deleted.","Сохранённые на устройстве реквизиты будут удалены."))},confirmButton={TextButton(onClick={
         forget=false;scope.launch {
             try{withContext(Dispatchers.IO){vault.forget()};populate(null);editing=true;notice=""}

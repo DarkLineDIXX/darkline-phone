@@ -2,6 +2,7 @@
 package com.darkline.phone.ui
 
 import android.Manifest
+import android.app.NotificationManager
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -9,6 +10,7 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.database.ContentObserver
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -118,6 +120,27 @@ class MainActivity : ComponentActivity() {
         if (wanted.isNotEmpty()) permissions.launch(wanted.toTypedArray())
     }
 
+    internal fun notificationGate(): NotificationGate {
+        val manager = getSystemService(NotificationManager::class.java) ?: return NotificationGate.None
+        if (!manager.areNotificationsEnabled()) return NotificationGate.Notifications
+        if (Build.VERSION.SDK_INT >= 34 && !manager.canUseFullScreenIntent()) return NotificationGate.FullScreen
+        return NotificationGate.None
+    }
+
+    internal fun openAlertSettings(gate: NotificationGate): Boolean {
+        if (gate == NotificationGate.FullScreen && Build.VERSION.SDK_INT >= 34) {
+            return launch(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.fromParts("package", packageName, null)))
+        }
+        if (gate == NotificationGate.Notifications) {
+            if (Build.VERSION.SDK_INT >= 33 && !hasGrant(Manifest.permission.POST_NOTIFICATIONS)) {
+                permissions.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+                return true
+            }
+            return launch(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+        }
+        return false
+    }
+
     internal fun appSettings(): Boolean =
         launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
 
@@ -141,7 +164,11 @@ class MainActivity : ComponentActivity() {
     }
 
     internal fun contactCard(contact: ContactNumber): Boolean =
-        contact.lookupUri?.let { launch(Intent(Intent.ACTION_VIEW, it)) } == true
+        contact.lookupKey?.let { key ->
+            ContactsContract.Contacts.getLookupUri(contact.contactId, key)?.let {
+                launch(Intent(Intent.ACTION_VIEW, it))
+            }
+        } == true
 
     internal fun createContact(number: String? = null): Boolean =
         launch(
@@ -192,3 +219,5 @@ class MainActivity : ComponentActivity() {
         false
     }
 }
+
+internal enum class NotificationGate { None, Notifications, FullScreen }

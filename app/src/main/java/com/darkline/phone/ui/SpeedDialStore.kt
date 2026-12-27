@@ -39,8 +39,8 @@ internal class SpeedDialStore(context: Context) {
             cipher.updateAAD(slot.toByteArray(Charsets.UTF_8))
             require(cipher.iv.size == 12)
             val blob = cipher.iv + cipher.doFinal(validated.toByteArray(Charsets.UTF_8))
-            prefs.edit().putString(slot, Base64.encodeToString(blob, Base64.NO_WRAP)).apply()
-        }.isSuccess
+            prefs.edit().putString(slot, Base64.encodeToString(blob, Base64.NO_WRAP)).commit()
+        }.getOrDefault(false)
     }
 
     fun remove(slot: String) {

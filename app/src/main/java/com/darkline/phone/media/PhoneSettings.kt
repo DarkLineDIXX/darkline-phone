@@ -188,6 +188,8 @@ fun AutoAnswerScreen(onBack: () -> Unit) {
     var hasGreeting by remember { mutableStateOf(prefs.hasGreeting) }
     var seconds by remember { mutableIntStateOf(prefs.answeringDelaySeconds) }
     var signal by remember { mutableStateOf(prefs.playAnsweringSignal) }
+    var signalHz by remember { mutableIntStateOf(prefs.answeringSignalHz) }
+    var testingTone by remember { mutableStateOf(false) }
     var days by remember { mutableStateOf(prefs.answeringDays) }
     var start by remember { mutableIntStateOf(prefs.answeringStartHour) }
     var end by remember { mutableIntStateOf(prefs.answeringEndHour) }
@@ -212,13 +214,17 @@ fun AutoAnswerScreen(onBack: () -> Unit) {
         }
     }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            if (persistRead(context.applicationContext, uri) && runCatching { prefs.greetingUri = uri }.isSuccess) {
+        if (uri != null) scope.launch {
+            val valid = withContext(Dispatchers.IO) {
+                runCatching { prefs.prepareImportedGreeting(uri)?.let { it.delete(); true } ?: false }.getOrDefault(false)
+            }
+            if (valid && persistRead(context.applicationContext, uri) && runCatching { prefs.greetingUri = uri }.isSuccess) {
                 val previous = prefs.recordedGreetingId
                 prefs.recordedGreetingId = null
                 hasGreeting = true; status = null
-                if (previous != null) scope.launch(Dispatchers.IO) { runCatching { archive.delete(previous) } }
-            } else status = t(russian, "Unable to keep access to the greeting.", "Не удалось сохранить доступ к приветствию.")
+                if (previous != null) withContext(Dispatchers.IO) { runCatching { archive.delete(previous) } }
+            } else status = t(russian, "Choose a readable PCM WAV file (16-bit, up to 30 seconds).",
+                "Выберите доступный PCM WAV-файл (16 бит, до 30 секунд).")
         }
     }
     val startRecording: () -> Unit = start@{
@@ -267,7 +273,7 @@ fun AutoAnswerScreen(onBack: () -> Unit) {
         ) { Text(if (recorder != null) t(russian, "Stop recording", "Остановить запись") else t(russian, "Record a greeting", "Записать приветствие")) }
         OutlinedButton(onClick = { launcher.launch(arrayOf("audio/*")) }, enabled = recorder == null,
             modifier = Modifier.fillMaxWidth()) {
-            Text(t(russian, "Choose audio file", "Выбрать аудиофайл"))
+            Text(t(russian, "Choose WAV greeting", "Выбрать WAV-приветствие"))
         }
         if (hasGreeting) {
             OutlinedButton(onClick = {
@@ -291,6 +297,21 @@ fun AutoAnswerScreen(onBack: () -> Unit) {
         status?.let { Info(it) }
         Toggle(t(russian, "Signal before recording", "Сигнал перед записью"), signal) {
             signal = it; prefs.playAnsweringSignal = it
+        }
+        if (signal) {
+            ChoiceRows(t(russian, "Recording signal", "Сигнал записи"), listOf(
+                650 to t(russian, "Low", "Низкий"), 850 to t(russian, "Standard", "Стандартный"),
+                1100 to t(russian, "High", "Высокий")
+            ), signalHz) { signalHz = it; prefs.answeringSignalHz = it }
+            OutlinedButton(enabled = !testingTone, onClick = {
+                testingTone = true
+                scope.launch {
+                    try { previewAnswerSignal(signalHz) }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { status = t(russian, "Unable to play the signal.", "Не удалось воспроизвести сигнал.") }
+                    finally { testingTone = false }
+                }
+            }) { Text(t(russian, "Play signal", "Прослушать сигнал")) }
         }
         Text(t(russian, "Answer after: $seconds s", "Ответить через $seconds с"))
         Slider(value = seconds.toFloat(), onValueChange = { seconds = it.roundToInt() },
@@ -418,8 +439,10 @@ private fun AlertSettings(onBack: () -> Unit) {
             "system" to t(russian, "System", "Системная"), "light" to t(russian, "Light", "Светлая"),
             "dark" to t(russian, "Dark", "Тёмная"), "amoled" to "AMOLED"), theme) { theme = it; prefs.themeMode = it }
         ChoiceRows(t(russian, "Announce incoming callers", "Озвучивание звонящего"), listOf(
-            "off" to t(russian, "Off", "Выкл."), "headset" to t(russian, "Headset only", "Только в гарнитуре"),
+            "off" to t(russian, "Off", "Выкл."), "headset" to t(russian, "Headset only (generic alert)", "Только гарнитура (без имени)"),
             "always" to t(russian, "Always", "Всегда")), announcement) { announcement = it; prefs.announceMode = it }
+        Info(t(russian, "Private headset mode uses a generic alert only; no name or number is spoken because Android may reroute audio.",
+            "В режиме гарнитуры произносится только общее оповещение: имя и номер не озвучиваются, поскольку Android может изменить аудиомаршрут."))
         Toggle(t(russian, "Announce when screen is locked", "Озвучивать при заблокированном экране"), locked) {
             locked = it; prefs.announceOnLock = it
         }
@@ -493,15 +516,69 @@ internal fun ArchiveScreen(messagesOnly: Boolean, onBack: () -> Unit) {
     var authenticated by remember { mutableStateOf(!prefs.archiveLock) }
     var entries by remember { mutableStateOf<List<RecordingEntry>?>(null) }
     var query by remember { mutableStateOf("") }
+    var page by remember { mutableIntStateOf(0) }
     var playback by remember { mutableStateOf<Pair<RecordingEntry, File>?>(null) }
     var deleteCandidate by remember { mutableStateOf<RecordingEntry?>(null) }
     var exportCandidate by remember { mutableStateOf<RecordingEntry?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var pendingImport by remember { mutableStateOf<Uri?>(null) }
+    var pendingExport by remember { mutableStateOf<Pair<RecordingEntry, Uri>?>(null) }
+    val activity = context.mediaActivity()
+    val lifecycle = (activity as? androidx.lifecycle.LifecycleOwner)?.lifecycle
+    fun screenUsable(): Boolean = context.isArchiveScreenUsable()
+    var foreground by remember { mutableStateOf(lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true) }
+    fun invalidate() {
+        authenticated = false
+        entries = null
+        query = ""
+        playback?.second?.delete()
+        playback = null
+        deleteCandidate = null
+    }
+    DisposableEffect(activity, lifecycle) {
+        val window = activity?.window
+        val wasSecure = window?.attributes?.flags?.and(android.view.WindowManager.LayoutParams.FLAG_SECURE) != 0
+        window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE,
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> { foreground = false; invalidate() }
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> {
+                    foreground = true
+                    if (!prefs.archiveLock && screenUsable()) authenticated = true
+                }
+                else -> Unit
+            }
+        }
+        lifecycle?.addObserver(observer)
+        onDispose {
+            lifecycle?.removeObserver(observer)
+            playback?.second?.delete()
+            if (!wasSecure) window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+    LaunchedEffect(authenticated, foreground) {
+        while (authenticated && foreground) {
+            if (!screenUsable()) { invalidate(); break }
+            delay(100)
+        }
+    }
     val authLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        authenticated = result.resultCode == Activity.RESULT_OK
+        authenticated = result.resultCode == Activity.RESULT_OK && screenUsable()
     }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null && !busy) scope.launch {
+        if (uri != null) pendingImport = uri
+    }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val item = exportCandidate
+        exportCandidate = null
+        if (item != null && uri != null) pendingExport = item to uri
+    }
+    // File picker pauses the activity; hold its result without decrypting/exporting until the user
+    // returns and reauthenticates the archive. Activity-result URI grants remain in effect.
+    LaunchedEffect(authenticated, foreground, pendingImport, pendingExport) {
+        if (!authenticated || !foreground || !screenUsable() || busy) return@LaunchedEffect
+        pendingImport?.let { uri ->
             busy = true
             try {
                 withContext(Dispatchers.IO) { archive.importDocument(uri) }
@@ -510,13 +587,10 @@ internal fun ArchiveScreen(messagesOnly: Boolean, onBack: () -> Unit) {
             catch (_: Exception) {
                 status = t(russian, "Unable to import. Choose a valid audio file under 128 MB.",
                     "Импорт не удался. Выберите исправный аудиофайл до 128 МБ.")
-            } finally { busy = false }
+            } finally { busy = false; pendingImport = null }
         }
-    }
-    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        val item = exportCandidate
-        exportCandidate = null
-        if (item != null && uri != null && !busy) scope.launch {
+        pendingExport?.let { (item, uri) ->
+            if (!authenticated || !foreground) return@let
             busy = true
             try {
                 withContext(Dispatchers.IO) {
@@ -530,11 +604,11 @@ internal fun ArchiveScreen(messagesOnly: Boolean, onBack: () -> Unit) {
                 status = t(russian, "Recording exported.", "Запись экспортирована.")
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { status = t(russian, "Unable to save the recording.", "Не удалось сохранить запись.") }
-            finally { busy = false }
+            finally { busy = false; pendingExport = null }
         }
     }
-    LaunchedEffect(authenticated, version) {
-        if (!authenticated) return@LaunchedEffect
+    LaunchedEffect(authenticated, foreground, version) {
+        if (!authenticated || !foreground || !screenUsable()) return@LaunchedEffect
         try {
             entries = withContext(Dispatchers.IO) {
                 archive.cleanupStaleTemporaryFiles()
@@ -549,7 +623,7 @@ internal fun ArchiveScreen(messagesOnly: Boolean, onBack: () -> Unit) {
         if (messagesOnly) t(russian, "Answering messages", "Сообщения автоответчика") else t(russian, "Recordings", "Записи"),
         onBack
     ) {
-        if (!authenticated) {
+        if (!authenticated || !foreground) {
             Info(t(russian, "Unlock the archive with your device screen lock.", "Откройте архив с помощью блокировки устройства."))
             Button(onClick = {
                 @Suppress("DEPRECATION")
@@ -562,7 +636,7 @@ internal fun ArchiveScreen(messagesOnly: Boolean, onBack: () -> Unit) {
             if (!messagesOnly) OutlinedButton(onClick = { open.launch(arrayOf("audio/*")) }, enabled = !busy) {
                 Text(t(russian, "Import audio", "Импортировать аудио"))
             }
-            OutlinedTextField(query, { if (it.length <= 160) query = it }, singleLine = true,
+            OutlinedTextField(query, { if (it.length <= 160) { query = it; page = 0 } }, singleLine = true,
                 label = { Text(t(russian, "Search", "Поиск")) }, modifier = Modifier.fillMaxWidth())
             playback?.let { (entry, file) ->
                 Text(entry.displayName, style = MaterialTheme.typography.titleMedium)
@@ -574,7 +648,9 @@ internal fun ArchiveScreen(messagesOnly: Boolean, onBack: () -> Unit) {
             if (entries?.isEmpty() == true) Info(t(russian, "No saved audio.", "Нет сохранённого аудио."))
             else if (entries == null && status == null) Info(t(russian, "Reading archive…", "Читаем архив…"))
             else if (entries != null && found.isEmpty()) Info(t(russian, "No matches.", "Совпадений нет."))
-            found.forEach { entry ->
+            val lastPage = if (found.isEmpty()) 0 else (found.size - 1) / 30
+            val displayPage = page.coerceIn(0, lastPage)
+            found.drop(displayPage * 30).take(30).forEach { entry ->
                 Text(entry.displayName, style = MaterialTheme.typography.titleMedium)
                 val source = when (entry.source) {
                     "import" -> t(russian, "Imported", "Импортировано")
@@ -590,7 +666,9 @@ internal fun ArchiveScreen(messagesOnly: Boolean, onBack: () -> Unit) {
                             busy = true
                             try {
                                 val file = withContext(Dispatchers.IO) { archive.openForPlayback(entry) }
-                                playback = entry to file; status = null
+                                if (authenticated && foreground && screenUsable()) {
+                                    playback = entry to file; status = null
+                                } else file.delete()
                             } catch (e: CancellationException) { throw e }
                             catch (_: Exception) { status = t(russian, "Audio unavailable.", "Аудио недоступно.") }
                             finally { busy = false }
@@ -621,10 +699,20 @@ internal fun ArchiveScreen(messagesOnly: Boolean, onBack: () -> Unit) {
                 }
                 HorizontalDivider()
             }
+            if (lastPage > 0) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically) {
+                TextButton(enabled = displayPage > 0, onClick = { page = displayPage - 1 }) {
+                    Text(t(russian, "Previous", "Назад"))
+                }
+                Text("${displayPage + 1} / ${lastPage + 1}")
+                TextButton(enabled = displayPage < lastPage, onClick = { page = displayPage + 1 }) {
+                    Text(t(russian, "Next", "Дальше"))
+                }
+            }
         }
         status?.let { Info(it) }
     }
-    deleteCandidate?.let { entry ->
+    deleteCandidate?.takeIf { authenticated && foreground }?.let { entry ->
         AlertDialog(onDismissRequest = { deleteCandidate = null },
             title = { Text(t(russian, "Delete this recording?", "Удалить эту запись?")) },
             confirmButton = {
@@ -654,21 +742,46 @@ private fun AudioPlayer(file: File, onFailure: () -> Unit) {
     var playing by remember(file) { mutableStateOf(false) }
     var at by remember(file) { mutableIntStateOf(0) }
     var duration by remember(file) { mutableIntStateOf(0) }
-    DisposableEffect(player) {
+    val context = LocalContext.current
+    val lifecycle = (context.mediaActivity() as? androidx.lifecycle.LifecycleOwner)?.lifecycle
+    DisposableEffect(player, lifecycle) {
+        var released = false
+        fun release() {
+            if (released) return
+            released = true
+            ready = false
+            playing = false
+            runCatching { player.setVolume(0f, 0f) }
+            runCatching { player.release() }
+            file.delete()
+        }
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE || event == androidx.lifecycle.Lifecycle.Event.ON_STOP) release()
+        }
+        lifecycle?.addObserver(observer)
         try {
             player.setDataSource(file.absolutePath)
             player.setAudioAttributes(android.media.AudioAttributes.Builder()
                 .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
                 .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
-            player.setOnPreparedListener { p -> duration = p.duration.coerceAtLeast(0); ready = true }
-            player.setOnCompletionListener { playing = false; at = 0; runCatching { player.seekTo(0) } }
-            player.setOnErrorListener { _, _, _ -> ready = false; playing = false; onFailure(); true }
+            player.setOnPreparedListener { p ->
+                if (!released && context.isArchiveScreenUsable()) {
+                    duration = p.duration.coerceAtLeast(0); ready = true
+                } else release()
+            }
+            player.setOnCompletionListener { if (!released) { playing = false; at = 0; runCatching { player.seekTo(0) } } }
+            player.setOnErrorListener { _, _, _ -> if (!released) { ready = false; playing = false; onFailure() }; true }
             player.prepareAsync()
         } catch (_: Exception) { onFailure() }
-        onDispose { runCatching { player.release() }; file.delete() }
+        onDispose { lifecycle?.removeObserver(observer); release() }
     }
     LaunchedEffect(player, playing) {
         while (playing) {
+            if (!context.isArchiveScreenUsable()) {
+                runCatching { player.setVolume(0f, 0f); player.pause() }
+                playing = false
+                break
+            }
             at = runCatching { player.currentPosition }.getOrDefault(at)
             delay(200)
         }
@@ -777,3 +890,19 @@ private fun NumberList(title: String, numbers: Set<String>, change: (Set<String>
         }
     }
 }
+
+private fun android.content.Context.mediaActivity(): Activity? {
+    var next: android.content.Context = this
+    while (next is android.content.ContextWrapper) {
+        if (next is Activity) return next
+        val base = next.baseContext
+        if (base === next) break
+        next = base
+    }
+    return next as? Activity
+}
+private fun android.content.Context.isArchiveScreenUsable(): Boolean = runCatching {
+    val lock = getSystemService(KeyguardManager::class.java) ?: return@runCatching false
+    val power = getSystemService(android.os.PowerManager::class.java) ?: return@runCatching false
+    power.isInteractive && !lock.isDeviceLocked && !lock.isKeyguardLocked
+}.getOrDefault(false)

@@ -49,6 +49,8 @@ class DarkLineInCallService : InCallService() {
     private val notices by lazy { CallNotices(this) }
     private var announcer: CallAnnouncer? = null
     private var announcedId: String? = null
+    private var gestures:IncomingGestures?=null
+    private var gesturesFor:String?=null
     private var ports: List<AudioPort> = emptyList()
     private var currentPort: String? = null
     private var muted = false
@@ -114,6 +116,20 @@ class DarkLineInCallService : InCallService() {
                 d.hasProperty(Call.Details.PROPERTY_CONFERENCE), d.connectTimeMillis,entry.postDialWait,d.videoState,call.videoCall!=null)
         }.sortedBy { when(it.state) {Call.STATE_RINGING -> 0; Call.STATE_ACTIVE -> 1; Call.STATE_HOLDING -> 3; else -> 2} }
         val ringing = list.firstOrNull { it.state == Call.STATE_RINGING }
+        val gestureTarget=ringing?.takeIf { list.size==1 && !it.number.isNullOrBlank() }
+        if(gesturesFor != gestureTarget?.id) {
+            gestures?.close(); gestures=null;gesturesFor=gestureTarget?.id
+            if(gestureTarget!=null) {
+                val source=entries.entries.find { it.value.id==gestureTarget.id }?.key
+                val normal=source!=null && !source.details.hasProperty(Call.Details.PROPERTY_EMERGENCY_CALLBACK_MODE) &&
+                    runCatching { getSystemService(android.telephony.TelephonyManager::class.java)?.isEmergencyNumber(gestureTarget.number.orEmpty())==false }.getOrDefault(false)
+                if(normal) gestures=IncomingGestures(this) { result ->
+                    val lone=Session.stream.value.calls.singleOrNull()
+                    if(lone?.id==gestureTarget.id && lone.state==Call.STATE_RINGING)
+                        apply(lone.id,if(result==GestureGate.Result.ANSWER)"answer" else "quiet")
+                }.also { it.start() }
+            }
+        }
         if (announcedId != ringing?.id) {
             announcer?.close(); announcer = null; announcedId = ringing?.id
             if (ringing != null) runCatching { announcer = CallAnnouncer(this).also { it.announce(ringing.number,ringing.name) } }
@@ -193,7 +209,7 @@ class DarkLineInCallService : InCallService() {
     }
     override fun onDestroy() {
         entries.forEach { (c,e) -> c.unregisterCallback(e.callback) }; entries.clear(); endTone()
-        announcer?.close(); announcer=null; modernRoute=null
+        announcer?.close(); announcer=null; gestures?.close(); gestures=null; modernRoute=null
         if (Session.service === this) { Session.service=null; Session.stream.value=LiveSnapshot(); notices.render(null) }
         super.onDestroy()
     }

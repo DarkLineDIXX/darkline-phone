@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.provider.Settings
 import android.telecom.PhoneAccount
 import android.telecom.TelecomManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -81,6 +82,7 @@ fun ScreeningSettings(onBack: () -> Unit) {
     var pendingDelete by remember { mutableStateOf<ScreeningRule?>(null) }
     var clearHistory by remember { mutableStateOf(false) }
     var auditVisible by remember { mutableStateOf(false) }
+    var onlineLookup by remember { mutableStateOf(false) }
     var labelsVisible by remember { mutableStateOf(false) }
     var labelEditor by remember { mutableStateOf<Pair<String, String>?>(null) }
     var pendingLabelDelete by remember { mutableStateOf<String?>(null) }
@@ -113,6 +115,11 @@ fun ScreeningSettings(onBack: () -> Unit) {
             }
         }
     }
+
+    BackHandler(enabled = onlineLookup || editing != null) {
+        if (onlineLookup) onlineLookup = false else editing = null
+    }
+    if (onlineLookup) { TwilioLookupScreen { onlineLookup = false }; return }
 
     val editor = editing
     if (editor != null) {
@@ -152,6 +159,9 @@ fun ScreeningSettings(onBack: () -> Unit) {
                                 .onFailure { error = R.string.screening_settings_error }
                         }) { Text(stringResource(R.string.screening_external)) }
                         Text(stringResource(R.string.screening_provider_note), style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = { onlineLookup = true }) {
+                            Text(stringResource(R.string.screening_twilio_title))
+                        }
                         if (!contactsGranted) {
                             Text(stringResource(R.string.screening_contacts_note), style = MaterialTheme.typography.bodySmall)
                             TextButton(onClick = { contactsLauncher.launch(Manifest.permission.READ_CONTACTS) }) {
@@ -195,13 +205,15 @@ fun ScreeningSettings(onBack: () -> Unit) {
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             TextButton(enabled = !busy, onClick = { editing = rule }) { Text(stringResource(R.string.screening_edit)) }
+                            TextButton(enabled = !busy, onClick = { pendingDelete = rule }) { Text(stringResource(R.string.screening_delete)) }
+                        }
+                        if (rules.size > 1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             TextButton(enabled = !busy && index > 0, onClick = { mutate { ScreeningStore.moveRule(app, rule.id, -1) } }) {
                                 Text(stringResource(R.string.screening_up))
                             }
                             TextButton(enabled = !busy && index < rules.lastIndex, onClick = { mutate { ScreeningStore.moveRule(app, rule.id, 1) } }) {
                                 Text(stringResource(R.string.screening_down))
                             }
-                            TextButton(enabled = !busy, onClick = { pendingDelete = rule }) { Text(stringResource(R.string.screening_delete)) }
                         }
                     }
                 }

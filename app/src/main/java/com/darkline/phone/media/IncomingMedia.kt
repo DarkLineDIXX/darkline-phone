@@ -2,6 +2,10 @@ package com.darkline.phone.media
 
 import android.app.KeyguardManager
 import android.content.Context
+import android.content.BroadcastReceiver
+import android.content.Intent
+import android.content.IntentFilter
+import androidx.core.content.ContextCompat
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -10,6 +14,12 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.os.Bundle
+import java.io.File
 import android.view.TextureView
 import android.view.Surface
 import android.graphics.Matrix
@@ -145,64 +155,179 @@ private class SilentVideoView(
     fun release() { disposed = true; surfaceTextureListener = null; closePlayer() }
 }
 
-/** Creates only local system speech; caller is responsible for stopping it when ringing ends. */
+/**
+ * Offline caller announcements. Speech is synthesized into an app-private temporary file, then
+ * playback is rechecked against current lock/ringer/route policy. Headset mode never includes PII:
+ * Android can change the audio route without an application-controlled atomic handoff.
+ */
 class CallAnnouncer(context: Context) : AutoCloseable {
     private val app = context.applicationContext
     private val preferences = MediaPreferences(app)
-    private var ready = false
-    private var closed = false
-    private var pending: String? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private val audio = app.getSystemService(AudioManager::class.java)
     private var engine: TextToSpeech? = null
+    private var player: MediaPlayer? = null
+    private var speech: File? = null
+    private var closed = false
+    private var mode = "off"
+    private var preferredId: Int? = null
+    private var deadline = 0L
+    private var routeDeadline = 0L
+    private var routeConfirmed = false
+    private var text: String? = null
+    private val utteranceId = java.util.UUID.randomUUID().toString()
+    private var stateReceiverRegistered = false
+    private val stateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            // Lock/ringer changes invalidate pending synthesis and currently playing audio immediately.
+            if (intent?.action == Intent.ACTION_SCREEN_OFF && !preferences.announceOnLock) close()
+            else if (!guard()) close()
+        }
+    }
+    private val guardian = object : Runnable {
+        override fun run() {
+            if (closed) return
+            if (!guard() || SystemClock.elapsedRealtime() > deadline) { close(); return }
+            val p = player
+            if (mode == "headset" && p != null && routeDeadline > 0) {
+                val routed = runCatching { p.routedDevice }.getOrNull()
+                if (routed != null && routed.id == preferredId && isPrivateHeadset(routed)) {
+                    if (!routeConfirmed) {
+                        routeConfirmed = true
+                        runCatching { p.setVolume(1f, 1f) }.onFailure { close() }
+                    }
+                } else if (routeConfirmed || SystemClock.elapsedRealtime() > routeDeadline) {
+                    // Never fall back to a speaker.
+                    close(); return
+                }
+            }
+            if (!closed) handler.postDelayed(this, 40)
+        }
+    }
 
     fun announce(number: String?, displayName: String?) {
-        if (closed || preferences.announceMode == "off") return
-        if (!preferences.announceOnLock && app.getSystemService(KeyguardManager::class.java)?.isDeviceLocked == true) return
-        val audio = app.getSystemService(AudioManager::class.java) ?: return
-        if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
-        if (preferences.announceMode == "headset" &&
-            audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).none { it.type in headsets }) return
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            handler.post { announce(number, displayName) }
+            return
+        }
+        if (closed || engine != null) return
+        mode = preferences.announceMode
+        if (mode == "headset") preferredId = availableHeadsets().firstOrNull()?.id
+        if (!guard()) return
+
         val locale = app.resources.configuration.locales[0] ?: Locale.getDefault()
-        val caller = displayName?.filterNot(Char::isISOControl)?.take(80)?.takeIf { it.isNotBlank() }
-            ?: number?.filter { it.isDigit() || it == '+' }?.take(20)?.toList()?.joinToString(" ")?.takeIf { it.isNotBlank() }
-        pending = if (locale.language == "ru") {
+        val caller = if (AnnouncementPrivacy.permitIdentity(mode)) {
+            displayName?.filterNot(Char::isISOControl)?.take(80)?.takeIf { it.isNotBlank() }
+                ?: number?.filter { it.isDigit() || it == '+' }?.take(20)?.toList()?.joinToString(" ")?.takeIf { it.isNotBlank() }
+        } else null
+        text = if (locale.language == "ru") {
             if (caller == null) "Входящий звонок" else "Звонит $caller"
         } else { if (caller == null) "Incoming call" else "Call from $caller" }
-        if (engine == null) {
+        deadline = SystemClock.elapsedRealtime() + 8_000
+        stateReceiverRegistered = runCatching {
+            ContextCompat.registerReceiver(app, stateReceiver, IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(AudioManager.RINGER_MODE_CHANGED_ACTION)
+            }, ContextCompat.RECEIVER_NOT_EXPORTED)
+            true
+        }.getOrDefault(false)
+        handler.post(guardian)
+        try {
             engine = TextToSpeech(app) { status ->
-                if (status == TextToSpeech.SUCCESS && !closed) {
-                    val tts = engine ?: return@TextToSpeech
-                    tts.setAudioAttributes(AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-                    // A network-only TTS voice could send caller data off-device.
+                handler.post {
+                    if (closed || status != TextToSpeech.SUCCESS || !guard()) { close(); return@post }
+                    val tts = engine ?: run { close(); return@post }
                     val voice = runCatching { tts.voices }.getOrNull()?.firstOrNull {
                         !it.isNetworkConnectionRequired && it.locale.language == locale.language
                     }
-                    ready = voice != null && tts.setVoice(voice) == TextToSpeech.SUCCESS
-                    if (ready) speak()
+                    if (voice == null || tts.setVoice(voice) != TextToSpeech.SUCCESS) { close(); return@post }
+                    val target = runCatching { File.createTempFile("call-announcement-", ".wav", app.cacheDir) }.getOrNull()
+                        ?: run { close(); return@post }
+                    speech = target
+                    tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                        override fun onStart(id: String?) = Unit
+                        override fun onDone(id: String?) {
+                            if (id == utteranceId) handler.post { if (!closed) playSpeech() }
+                        }
+                        @Deprecated("Deprecated in Java")
+                        override fun onError(id: String?) { handler.post { close() } }
+                    })
+                    val phrase = text ?: run { close(); return@post }
+                    text = null
+                    // No direct speak(): the engine's output route cannot be verified.
+                    if (!guard() || tts.synthesizeToFile(phrase, Bundle(), target, utteranceId) != TextToSpeech.SUCCESS) close()
                 }
             }
-        } else if (ready) speak()
+        } catch (_: Exception) { close() }
     }
 
-    private fun speak() {
-        val text = pending ?: return
-        pending = null
-        engine?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "darkline-incoming")
+    private fun playSpeech() {
+        if (!guard()) { close(); return }
+        val file = speech?.takeIf { it.length() in 45L..(4L * 1024 * 1024) } ?: run { close(); return }
+        try {
+            val p = MediaPlayer()
+            player = p
+            p.setAudioAttributes(AudioAttributes.Builder()
+                .setUsage(if (mode == "headset") AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            if (mode == "headset") {
+                val device = availableHeadsets().firstOrNull { it.id == preferredId } ?: run { close(); return }
+                if (!p.setPreferredDevice(device)) { close(); return }
+                p.setVolume(0f, 0f)
+            }
+            p.setDataSource(file.absolutePath)
+            p.setOnPreparedListener { mp ->
+                if (closed || player !== mp || !guard()) { close(); return@setOnPreparedListener }
+                if (mode == "headset") routeDeadline = SystemClock.elapsedRealtime() + 250
+                runCatching { mp.start() }.onFailure { close() }
+            }
+            p.setOnCompletionListener { close() }
+            p.setOnErrorListener { _, _, _ -> close(); true }
+            p.prepareAsync()
+        } catch (_: Exception) { close() }
     }
+
+    private fun guard(): Boolean = runCatching {
+        if (closed || preferences.announceMode != mode) return@runCatching false
+        val keyguard = app.getSystemService(KeyguardManager::class.java) ?: return@runCatching false
+        val power = app.getSystemService(PowerManager::class.java) ?: return@runCatching false
+        val locked = keyguard.isDeviceLocked || keyguard.isKeyguardLocked || !power.isInteractive
+        val normal = audio?.ringerMode == AudioManager.RINGER_MODE_NORMAL
+        val headset = mode != "headset" || availableHeadsets().any { it.id == preferredId }
+        AnnouncementPrivacy.permitted(mode, locked, preferences.announceOnLock, normal, headset)
+    }.getOrDefault(false)
+
+    private fun availableHeadsets(): List<AudioDeviceInfo> = runCatching {
+        audio?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)?.filter(::isPrivateHeadset).orEmpty()
+    }.getOrDefault(emptyList())
+
+    private fun isPrivateHeadset(device: AudioDeviceInfo): Boolean =
+        device.type in headsets || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && device.type == AudioDeviceInfo.TYPE_BLE_HEADSET)
 
     override fun close() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            handler.post { close() }; return
+        }
         closed = true
-        pending = null
-        engine?.stop()
-        engine?.shutdown()
+        if (stateReceiverRegistered) {
+            stateReceiverRegistered = false
+            runCatching { app.unregisterReceiver(stateReceiver) }
+        }
+        handler.removeCallbacksAndMessages(null)
+        text = null
+        runCatching { player?.setVolume(0f, 0f) }
+        runCatching { player?.release() }
+        player = null
+        runCatching { engine?.stop() }
+        runCatching { engine?.shutdown() }
         engine = null
+        speech?.delete()
+        speech = null
     }
 
     companion object {
-        private val headsets = setOf(AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
-            AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_USB_HEADSET,
-            AudioDeviceInfo.TYPE_BLE_HEADSET)
+        val headsets = setOf(AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+            AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_USB_HEADSET)
     }
 }
 

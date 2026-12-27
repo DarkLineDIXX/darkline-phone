@@ -38,11 +38,14 @@ internal fun HistoryPane(
     accounts: Map<String, String>,
     isDialer: Boolean,
     canRead: Boolean,
+    alertGate: NotificationGate,
+    localLabels: Map<String, String>,
     loading: Boolean,
     failed: Boolean,
     filtered: Boolean,
     onDefault: () -> Unit,
     onPermission: () -> Unit,
+    onAlerts: () -> Unit,
     onAppSettings: () -> Unit,
     onOpen: (HistoryGroup) -> Unit,
     onDial: (String) -> Unit,
@@ -67,6 +70,16 @@ internal fun HistoryPane(
             PermissionCard(R.string.ui_dialer_role_title, R.string.ui_dialer_role_body, R.string.ui_dialer_role_action, onDefault)
         } else if (!canRead) item {
             PermissionCard(R.string.ui_permission_title, R.string.ui_permission_body, R.string.ui_permission_call_log, onPermission, onAppSettings)
+        }
+        if (isDialer && alertGate != NotificationGate.None) item {
+            val full = alertGate == NotificationGate.FullScreen
+            PermissionCard(
+                if (full) R.string.ui_fullscreen_title else R.string.ui_notifications_title,
+                if (full) R.string.ui_fullscreen_body else R.string.ui_notifications_body,
+                R.string.ui_alerts_action,
+                onAlerts,
+                if (full) null else onAppSettings,
+            )
         }
         if (canRead) {
             item {
@@ -94,11 +107,13 @@ internal fun HistoryPane(
                 val event = group.latest
                 val number = event.number
                 val display = event.formatted ?: number?.let { displayNumber(it, region) }
-                val label = contacts[group.key]?.name ?: event.cachedName ?: display ?: stringResource(R.string.ui_hidden_caller)
+                val localLabel = localLabels[group.key]
+                val label = contacts[group.key]?.name ?: localLabel ?: event.cachedName ?: display ?: stringResource(R.string.ui_hidden_caller)
                 val matchingDate = stringResource(R.string.ui_label_time, eventDate(event.timestamp), timeLabel(event.timestamp))
                 var metadata = stringResource(event.kind.title) + " • " + matchingDate
                 event.accountId?.let(accounts::get)?.let { metadata += " • $it" }
                 if (group.entries.size > 1) metadata += " • " + stringResource(R.string.ui_count_calls, group.entries.size)
+                if (localLabel != null && contacts[group.key] == null) metadata += " • " + stringResource(R.string.ui_local_label)
 
                 Surface(
                     onClick = { onOpen(group) },
@@ -246,7 +261,7 @@ internal fun DialPad(
     ) {
         item {
             Surface(
-                Modifier.fillMaxWidth().widthIn(max = 500.dp),
+                Modifier.widthIn(max = 500.dp).fillMaxWidth(),
                 shape = RoundedCornerShape(26.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
             ) {
@@ -275,7 +290,7 @@ internal fun DialPad(
             }
         }
         if (suggestions.isNotEmpty()) item {
-            LazyRow(Modifier.fillMaxWidth().widthIn(max = 500.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            LazyRow(Modifier.widthIn(max = 500.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 items(suggestions, key = { it.id }) { c ->
                     SuggestionChip(
                         onClick = { onSuggested(c) },
@@ -335,7 +350,7 @@ internal fun DialPad(
             }
         }
         item {
-            LazyRow(Modifier.fillMaxWidth().widthIn(max = 500.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            LazyRow(Modifier.widthIn(max = 500.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 if (video.isNotEmpty()) item {
                     AssistChip(
                         onClick = { onDial(video.singleOrNull(), true) }, enabled = valid,
@@ -368,17 +383,29 @@ internal fun HistoryDetail(
     onCopy: (String) -> Unit,
     onContact: (String) -> Unit,
     onChat: (String, Boolean) -> Unit,
+    quickBlock: QuickBlock?,
+    label: String?,
+    onBlock: (QuickBlock) -> Unit,
 ) {
     val recent = group.latest
     val raw = recent.number
     val formatted = recent.formatted ?: raw?.let { displayNumber(it, region) }
-    val name = contacts[group.key]?.name ?: recent.cachedName ?: formatted ?: stringResource(R.string.ui_hidden_caller)
+    val name = contacts[group.key]?.name ?: label ?: recent.cachedName ?: formatted ?: stringResource(R.string.ui_hidden_caller)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         item {
             DetailHeader(name, formatted?.takeUnless { it == name })
+            if (label != null && contacts[group.key] == null) {
+                Text(stringResource(R.string.ui_local_label), Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+            }
             if (raw != null) {
                 NumberActions(raw, onDial, onCopy, onChat)
                 TextButton(onClick = { onContact(raw) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_add_contact)) }
+            }
+            if (quickBlock != null) {
+                TextButton(onClick = { onBlock(quickBlock) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(if (quickBlock.exists) R.string.ui_quick_unblock else R.string.ui_quick_block))
+                }
             }
         }
         item { SectionLabel(stringResource(R.string.ui_section_events), Modifier.padding(top = 4.dp, start = 4.dp)) }

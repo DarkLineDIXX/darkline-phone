@@ -56,8 +56,3 @@ internal fun Context.writeHistory(
     true
 }.getOrDefault(false)
 
-internal fun csvField(value: String): String {
-    // A text cell must not turn untrusted provider text into a spreadsheet formula.
-    val safe = if (value.dropWhile(Char::isWhitespace).firstOrNull() in setOf('=', '+', '-', '@')) "'$value" else value
-    return "\"" + safe.replace("\"", "\"\"") + "\""
-}

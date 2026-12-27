@@ -179,10 +179,21 @@ internal object ScreeningPlatform {
     }
 }
 
-/** User-authored local labels only. This method performs I/O; call on a worker thread. */
+internal const val TWILIO_CNAM = "Twilio CNAM"
+
+data class ProviderCallerLabel(val name: String, val source: String, val lookedUpAt: Instant)
+
+/** Local-only label lookups. All methods perform I/O; call on a worker thread. */
 object CallerLabels {
+    fun all(context: Context): Map<String, String> = runCatching { ScreeningStore.allLabels(context) }.getOrDefault(emptyMap())
+
     fun lookup(context: Context, rawNumber: String): String? = runCatching {
         val normalized = ScreeningPlatform.normalize(context, rawNumber) ?: return null
         ScreeningStore.lookupLabel(context, normalized)
+    }.getOrNull()
+
+    fun lookupProvider(context: Context, rawNumber: String): ProviderCallerLabel? = runCatching {
+        val normalized = ScreeningPlatform.normalize(context, rawNumber) ?: return null
+        ScreeningStore.providerLabel(context, normalized)
     }.getOrNull()
 }

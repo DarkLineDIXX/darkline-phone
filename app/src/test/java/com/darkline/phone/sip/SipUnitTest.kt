@@ -7,6 +7,11 @@ import java.nio.ByteOrder
 import java.io.File
 
 class SipUnitTest {
+    @Test fun staleActionsCannotAffectReplacementCall(){for(action in listOf("sip.accept","sip.end","sip.record","sip.route","sip.dtmf","sip.mute","sip.hold")) {
+        assertFalse(action,SipActionGuard.permits(action,"new","old"));assertTrue(action,SipActionGuard.permits(action,"new","new"))
+    }}
+    @Test fun liveActionsNeverAcceptMissingIdentity(){assertFalse(SipActionGuard.permits("sip.end",null,null));assertFalse(SipActionGuard.permits("sip.accept","new",null));assertFalse(SipActionGuard.permits("sip.record",null,"stale"))}
+    @Test fun registrationAndDialStaySeparateFromCallTokens(){for(a in listOf("sip.start","sip.stop","sip.dial"))assertTrue(SipActionGuard.permits(a,null,null));assertFalse(SipActionGuard.permits("other","a","a"))}
     @Test fun acceptsProviderAccountAndPhoneExtension(){assertEquals("sip:+998710000000@pbx.example:5061",SipAddress.target("+998710000000","pbx.example:5061"))}
     @Test fun explicitDestinationOverridesDefaultDomain(){assertEquals("sip:sales@pbx.example",SipAddress.target("sip:sales@pbx.example","local.invalid"))}
     @Test fun noHeaderOrParameterInjection(){for(s in listOf("110@pbx.example;transport=udp","bob%0d%0a","bob?x=1","sip:alice@a@b","12\r\nVia:evil")) assertNull(s,SipAddress.target(s,"example.com"))}

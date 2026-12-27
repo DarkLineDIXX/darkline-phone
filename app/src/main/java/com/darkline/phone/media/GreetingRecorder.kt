@@ -54,10 +54,10 @@ internal class GreetingRecorder(private val context: Context) {
                 if (bytes < rate / 2) throw IOException("Greeting is too short")
                 out.seek(0)
                 out.writeBytes("RIFF"); out.writeInt(Integer.reverseBytes(36 + bytes)); out.writeBytes("WAVE")
-                out.writeBytes("fmt "); out.writeInt(Integer.reverseBytes(16)); out.writeShort(Short.reverseBytes(1).toInt())
-                out.writeShort(Short.reverseBytes(1).toInt()); out.writeInt(Integer.reverseBytes(rate))
-                out.writeInt(Integer.reverseBytes(rate * 2)); out.writeShort(Short.reverseBytes(2).toInt())
-                out.writeShort(Short.reverseBytes(16).toInt()); out.writeBytes("data"); out.writeInt(Integer.reverseBytes(bytes))
+                out.writeBytes("fmt "); out.writeInt(Integer.reverseBytes(16)); out.writeShort(java.lang.Short.reverseBytes(1).toInt())
+                out.writeShort(java.lang.Short.reverseBytes(1).toInt()); out.writeInt(Integer.reverseBytes(rate))
+                out.writeInt(Integer.reverseBytes(rate * 2)); out.writeShort(java.lang.Short.reverseBytes(2).toInt())
+                out.writeShort(java.lang.Short.reverseBytes(16).toInt()); out.writeBytes("data"); out.writeInt(Integer.reverseBytes(bytes))
             }
         } finally {
             runCatching { record.stop() }

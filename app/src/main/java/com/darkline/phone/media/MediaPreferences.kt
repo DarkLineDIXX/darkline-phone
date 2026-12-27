@@ -71,6 +71,9 @@ class MediaPreferences(context: Context) {
     var playAnsweringSignal: Boolean
         get() = prefs.getBoolean("answering_signal", true)
         set(value) { prefs.edit().putBoolean("answering_signal", value).apply() }
+    var answeringSignalHz: Int
+        get() = prefs.getInt("answering_signal_hz", 850).takeIf { it in signalFrequencies } ?: 850
+        set(value) { if (value in signalFrequencies) prefs.edit().putInt("answering_signal_hz", value).apply() }
     var answeringExceptions: Set<String>
         get() = readSet("answering_exceptions")
         set(value) { writeSet("answering_exceptions", value) }
@@ -141,23 +144,19 @@ class MediaPreferences(context: Context) {
             val file = File.createTempFile("sip-greeting-", ".wav", app.cacheDir)
             try {
                 file.outputStream().use { RecordingArchive(app).export(id, it) }
-                return file
+                return file.takeIf(::validGreetingWav) ?: run { file.delete(); null }
             } catch (_: Exception) {
                 file.delete()
                 return null
             }
         }
-        val source = greetingUri ?: return null
+        return prepareImportedGreeting(greetingUri ?: return null)
+    }
+
+    internal fun prepareImportedGreeting(source: Uri): File? {
+        if (source.scheme != "content") return null
         val resolver = app.contentResolver
-        val ext = when (runCatching { resolver.getType(source) }.getOrNull()) {
-            "audio/wav", "audio/x-wav", "audio/wave" -> "wav"
-            "audio/ogg", "audio/opus" -> "ogg"
-            "audio/mpeg" -> "mp3"
-            "audio/aac" -> "aac"
-            "audio/mp4", "audio/x-m4a" -> "m4a"
-            else -> "wav"
-        }
-        val result = File.createTempFile("sip-greeting-", ".$ext", app.cacheDir)
+        val result = File.createTempFile("sip-greeting-", ".wav", app.cacheDir)
         return try {
             resolver.openInputStream(source)?.use { input ->
                 result.outputStream().use { out ->
@@ -171,7 +170,7 @@ class MediaPreferences(context: Context) {
                     }
                 }
             } ?: throw java.io.IOException("Greeting unavailable")
-            result.takeIf { it.length() > 0 } ?: run { result.delete(); null }
+            result.takeIf(::validGreetingWav) ?: run { result.delete(); null }
         } catch (_: Exception) {
             result.delete()
             null
@@ -192,6 +191,7 @@ class MediaPreferences(context: Context) {
     }
 
     companion object {
+        private val signalFrequencies = setOf(650, 850, 1100)
         private val announcementModes = setOf("off", "headset", "always")
         private val themes = setOf("system", "light", "dark", "amoled")
         private val defaultDays = (1..7).map(Int::toString).toSet()
