@@ -1,0 +1,95 @@
+name: Local SDK AAR packaging contract
+on:
+  push:
+    paths:
+      - 'scripts/sdk-source/prepare-local-aar.py'
+      - 'scripts/sdk-source/verify-local-aar.py'
+      - 'scripts/sdk-source/test_local_aar.py'
+      - 'scripts/sdk-source/local-aar-*'
+      - '.github/workflows/sdk-local-aar-tests.yml'
+  pull_request:
+    paths:
+      - 'scripts/sdk-source/prepare-local-aar.py'
+      - 'scripts/sdk-source/verify-local-aar.py'
+      - 'scripts/sdk-source/test_local_aar.py'
+      - 'scripts/sdk-source/local-aar-*'
+      - '.github/workflows/sdk-local-aar-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check scripts and synthetic ZIP contract (no APK, SDK or network)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B scripts/sdk-source/test_local_aar.py -v
+          python3 -B scripts/sdk-source/prepare-local-aar.py --help
+          python3 -B scripts/sdk-source/verify-local-aar.py --help
+  gradle-template:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install verified Android SDK platform and build tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${ANDROID_HOME:-}"
+          mkdir -p "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          if [ ! -f "$ANDROID_HOME/platforms/android-37.2/android.jar" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/platform-37.2_r02.zip -o "$RUNNER_TEMP/platform37.zip"
+            echo "d52b3062af96f7c4dfdca5a479cd1db33ae83762  $RUNNER_TEMP/platform37.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/platform37.zip" -d "$ANDROID_HOME/platforms"
+          fi
+          if [ ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/build-tools_r36_linux.zip -o "$RUNNER_TEMP/buildtools36.zip"
+            echo "b0b6376977657e8ad9b969bacf4093601da2c6fb  $RUNNER_TEMP/buildtools36.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/buildtools36.zip" -d "$ANDROID_HOME/build-tools"
+            mv "$ANDROID_HOME/build-tools/android-16" "$ANDROID_HOME/build-tools/36.0.0"
+          fi
+          test -s "$ANDROID_HOME/platforms/android-37.2/android.jar"
+      - uses: gradle/actions/wrapper-validation@v4
+      - name: Exercise staged Gradle template, synthetic Java only
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage=$(mktemp -d)
+          trap 'rm -rf -- "$stage"' EXIT
+          cp scripts/sdk-source/local-aar-build.gradle "$stage/build.gradle"
+          cp scripts/sdk-source/local-aar-settings.gradle "$stage/settings.gradle"
+          cp scripts/sdk-source/local-aar-gradle.properties "$stage/gradle.properties"
+          printf '%s\n' '{"plugins":[]}' > "$stage/darkline-aar-stage-provenance.json"
+          printf '%s\n' '# Synthetic rules only' > "$stage/consumer-rules.pro"
+          mkdir -p "$stage/src/main/java/org/linphone/core"
+          printf '%s\n' '<manifest xmlns:android="http://schemas.android.com/apk/res/android"/>' > "$stage/src/main/AndroidManifest.xml"
+          cat > "$stage/src/main/java/org/linphone/core/TemplateSmoke.java" <<'JAVA'
+          package org.linphone.core;
+          final class TemplateSmoke {
+              org.apache.commons.compress.archivers.zip.ZipArchiveInputStream zip;
+              com.google.protobuf.ByteString protobuf;
+              android.support.v4.media.MediaMetadataCompat media;
+              androidx.core.app.NotificationCompat.Builder notification;
+              com.google.firebase.messaging.RemoteMessage optionalPush;
+              int plugins() { return BuildConfig.PLUGINS_ARRAY.length; }
+              @androidx.annotation.NonNull String label() { return "synthetic"; }
+          }
+          JAVA
+          # Only official Maven Java/Android dependencies, never vendor SDK AAR.
+          ./gradlew --no-daemon -p "$stage" assembleRelease
+          ./gradlew --offline --no-daemon -p "$stage" assembleRelease
+          test -s "$stage/build/outputs/aar/linphone-sdk-android-dlp-release.aar"
+          # Synthetic Gradle output stays in tmp, is deleted and never published.
+          echo 'Synthetic AGP/Gradle template compiled; this is not a native SDK or APK.'

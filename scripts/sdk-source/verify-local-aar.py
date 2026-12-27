@@ -7,7 +7,9 @@ from xml.etree import ElementTree as ET
 FULL={"arm64-v8a","armeabi-v7a","x86","x86_64"}
 MEDIA={".wav",".mp3",".ogg",".flac",".m4a",".aac",".wma",".amr",".mid",".midi",".mp4",".mkv",".webm",".avi",".mov",".png",".jpg",".jpeg",".gif",".webp",".mpg"}
 REQUIRED_CLASSES={"org/linphone/core/"+x+".class" for x in ("Factory","FactoryImpl","Core","CoreListenerStub","Call","CallParams","Account","AccountParams","AuthInfo","Address","AudioDevice","Config","NatPolicy","Transports","MediaEncryption","TransportType","Reason","RegistrationState","LogCollectionState","Player","PlayerListenerStub","BuildConfig")} | {"org/linphone/core/tools/AndroidPlatformHelper.class","org/linphone/mediastream/MediastreamerAndroidContext.class"}
-RUNTIME=[("org.apache.commons","commons-compress","1.16.1"),("androidx.annotation","annotation","1.1.0"),("androidx.core","core","1.12.0"),("androidx.media","media","1.2.0"),("com.google.protobuf","protobuf-javalite","3.22.3")]
+GRAMMARS={"sip","sdp","cpim","ics","identity","mwi"}
+REQUIRED_ASSETS={"assets/org.linphone.core/share/linphone/rootca.pem"}|{"assets/org.linphone.core/share/belr/grammars/"+x+"_grammar.belr" for x in GRAMMARS}
+RUNTIME=[("org.apache.commons","commons-compress","1.28.0"),("androidx.annotation","annotation","1.11.0"),("androidx.core","core","1.20.0"),("androidx.media","media","1.8.0"),("com.google.protobuf","protobuf-javalite","4.37.1")]
 def require(ok,msg):
     if not ok:raise ValueError(msg)
 def sha(b):return hashlib.sha256(b).hexdigest()
@@ -44,6 +46,13 @@ def verify(aar,stageproof):
         catalog=entries(z)
         expected_assets={p.removeprefix("src/main/"):e for p,e in proof["files"].items() if p.startswith("src/main/assets/")}
         expected_native={p.removeprefix("src/main/jniLibs/"):e for paths in [proof["files"]] for p,e in paths.items() if p.startswith("src/main/jniLibs/")}
+        require(set(expected_assets)==REQUIRED_ASSETS,"invalid staged runtime asset inventory")
+        require(set(proof["native"])==expected,"invalid staged native ABI metadata")
+        native_receipt={abi+"/"+name:e for abi,libs in proof["native"].items() for name,e in libs.items()}
+        require(set(native_receipt)==set(expected_native),"native receipt and stage inventory differ")
+        require(all(abi+"/liblinphone.so" in expected_native for abi in expected),"staged liblinphone absent")
+        for name,e in native_receipt.items():
+            require(e["sha256"]==expected_native[name]["sha256"] and e["size"]==expected_native[name]["size"],"native receipt and stage hash differ "+name)
         names={n for n,x in catalog.items() if not x.is_dir()}
         assets={n for n in names if n.startswith("assets/")}
         native={n.removeprefix("jni/") for n in names if n.startswith("jni/")}
@@ -73,11 +82,12 @@ def verify(aar,stageproof):
         perms={e.get(ns+"name") for e in m.findall("uses-permission")}
         require("android.permission.RECORD_AUDIO" in perms and "android.permission.INTERNET" in perms,"required SIP permissions absent")
         require(not any("CAMERA" in (n or "") for n in perms),"video permission in source-built voice-only AAR")
+        require(not any(m.findall(".//"+tag) for tag in ("activity","activity-alias","service","receiver","provider")),"unexpected component in SDK manifest")
         require(catalog["proguard.txt"].file_size>0,"empty consumer ProGuard rules")
     with aar.open("rb") as f:
         digest=hashlib.sha256()
         for chunk in iter(lambda:f.read(1024*1024),b""):digest.update(chunk)
-    return {"schema":1,"origin":"verified local source-built AAR against exact staged installed outputs","upstream_version":"5.5.52","coordinate":"com.darkline.thirdparty:linphone-sdk-android:5.5.52-dlp.1","aar_sha256":digest.hexdigest(),"aar_size":aar.stat().st_size,"stage_provenance_sha256":sha(stageproof.read_bytes()),"abis":sorted(expected),"complete_abi_set":expected==FULL,"runtime_dependencies":[":".join(x) for x in RUNTIME],"optional_compile_only":["com.google.firebase:firebase-messaging:23.0.6"],"assets":expected_assets,"native":proof["native"],"native_build_flags":proof["native_build_flags"],"android_runtime_verified":False,"source_package_complete":False,"public_release_approved":False}
+    return {"schema":1,"origin":"verified local source-built AAR against exact staged installed outputs","upstream_version":"5.5.52","coordinate":"com.darkline.thirdparty:linphone-sdk-android:5.5.52-dlp.1","aar_sha256":digest.hexdigest(),"aar_size":aar.stat().st_size,"stage_provenance_sha256":sha(stageproof.read_bytes()),"abis":sorted(expected),"complete_abi_set":expected==FULL,"runtime_dependencies":[":".join(x) for x in RUNTIME],"optional_compile_only":["com.google.firebase:firebase-messaging:26.0.1"],"assets":expected_assets,"native":proof["native"],"native_build_flags":proof["native_build_flags"],"android_runtime_verified":False,"source_package_complete":False,"public_release_approved":False}
 def local_maven(aar,out,proof):
     require(proof["complete_abi_set"],"one-ABI engineering AAR cannot occupy full-ABI Maven coordinate")
     require(not out.exists() and out.parent.is_dir(),"fresh local Maven output required")
@@ -85,8 +95,11 @@ def local_maven(aar,out,proof):
         root=pathlib.Path(t)/"repo"
         dest=root/"com/darkline/thirdparty/linphone-sdk-android/5.5.52-dlp.1";dest.mkdir(parents=True)
         stem="linphone-sdk-android-5.5.52-dlp.1"
+        digest=hashlib.sha256();n=0
         with aar.open("rb") as i,(dest/(stem+".aar")).open("xb") as o:
-            while chunk:=i.read(1024*1024):o.write(chunk)
+            while chunk:=i.read(1024*1024):
+                o.write(chunk);digest.update(chunk);n+=len(chunk)
+        require(n==proof["aar_size"] and digest.hexdigest()==proof["aar_sha256"],"AAR changed after verification")
         # Explicit metadata, no remote publication, no vendor fallback.
         pom=ET.Element("project",{"xmlns":"http://maven.apache.org/POM/4.0.0"})
         def val(p,k,v):ET.SubElement(p,k).text=v
@@ -99,7 +112,9 @@ def local_maven(aar,out,proof):
             for k,x in (("groupId",g),("artifactId",a),("version",v),("scope","runtime")):val(d,k,x)
             if g in ("androidx.media","androidx.core"):val(d,"type","aar")
         ET.indent(pom)
-        (dest/(stem+".pom")).write_bytes(ET.tostring(pom,encoding="utf-8",xml_declaration=True))
+        pom_bytes=ET.tostring(pom,encoding="utf-8",xml_declaration=True)
+        (dest/(stem+".pom")).write_bytes(pom_bytes)
+        (dest/(stem+".pom.sha256")).write_text(sha(pom_bytes)+"\n")
         (dest/(stem+".aar.sha256")).write_text(proof["aar_sha256"]+"\n")
         (root/"sdk-build-provenance.json").write_text(json.dumps(proof,indent=2)+"\n")
         root.rename(out)

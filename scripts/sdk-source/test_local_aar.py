@@ -1,6 +1,10 @@
 """Unit checks for fail-closed local AAR staging/ZIP validation."""
 import importlib.util
 import io
+import hashlib
+import json
+import tempfile
+from unittest import mock
 import pathlib
 import unittest
 import warnings
@@ -48,4 +52,69 @@ class LocalAarTests(unittest.TestCase):
     def test_incomplete_sdk_cannot_take_full_maven_coordinate(self):
         with self.assertRaises(ValueError):
             verify.local_maven(pathlib.Path("missing"),pathlib.Path("missing"),{"complete_abi_set":False})
+    def test_native_cache_prefix_and_source_binding(self):
+        prefix=HERE/"fixture-install"; source=HERE/"fixture-source"
+        flags={"CMAKE_BUILD_TYPE":"Release","ENABLE_VIDEO":"OFF","ENABLE_ASSETS":"OFF","ENABLE_JAVA_WRAPPER":"ON","ENABLE_UNIT_TESTS":"OFF","ENABLE_TESTS_COMPONENT":"OFF","LINPHONESDK_VERSION":"5.5.52","CMAKE_INSTALL_PREFIX":str(prefix),"CMAKE_HOME_DIRECTORY":str(source)}
+        fake=mock.Mock()
+        fake.read_text.return_value="\n".join(k+":STRING="+v for k,v in flags.items())
+        self.assertEqual(stage.flags(fake,prefix,source)["CMAKE_BUILD_TYPE"],"Release")
+        with self.assertRaisesRegex(ValueError,"install prefix mismatch"):
+            stage.flags(fake,HERE/"wrong",source)
+        with self.assertRaisesRegex(ValueError,"source checkout mismatch"):
+            stage.flags(fake,prefix,HERE/"wrong")
+    def test_runtime_dependencies_match_gradle(self):
+        text=(HERE/"local-aar-build.gradle").read_text()
+        for coords in verify.RUNTIME:
+            self.assertIn("implementation '"+":".join(coords)+"'",text)
+        self.assertIn("compileOnly 'com.google.firebase:firebase-messaging:26.0.1'",text)
+        self.assertNotIn("commons-compress:1.16.1",text)
+        self.assertIn("version '9.5.3'",text)
+    def synthetic_aar(self, root, *, mutate=None):
+        # No executable Java or ELF: fixtures exercise only the packaging receipt and
+        # ZIP contract. Never use these as build artifacts or runtime evidence.
+        assets={name:("synthetic:"+name).encode() for name in verify.REQUIRED_ASSETS}
+        native={"arm64-v8a/liblinphone.so":b"synthetic non-ELF payload"}
+        def row(b):return {"sha256":hashlib.sha256(b).hexdigest(),"size":len(b)}
+        files={"src/main/"+name:row(b) for name,b in assets.items()}
+        files.update({"src/main/jniLibs/"+name:row(b) for name,b in native.items()})
+        proof={"schema":1,"origin":"locally built native SDK install outputs","upstream_version":"5.5.52","abis":["arm64-v8a"],"complete_abi_set":False,"files":files,"native":{"arm64-v8a":{"liblinphone.so":row(native["arm64-v8a/liblinphone.so"])}},"native_build_flags":{}}
+        jar=io.BytesIO()
+        with zipfile.ZipFile(jar,"w") as z:
+            for name in verify.REQUIRED_CLASSES:z.writestr(name,b"synthetic class placeholder")
+        rows={"classes.jar":jar.getvalue(),"AndroidManifest.xml":b'<manifest xmlns:android="http://schemas.android.com/apk/res/android"><uses-permission android:name="android.permission.RECORD_AUDIO"/><uses-permission android:name="android.permission.INTERNET"/></manifest>',"proguard.txt":b"# synthetic"}
+        rows.update(assets);rows.update({"jni/"+name:b for name,b in native.items()})
+        if mutate:mutate(proof,rows)
+        aar=root/"synthetic.aar";receipt=root/"stage.json"
+        with zipfile.ZipFile(aar,"w") as z:
+            for name,b in rows.items():z.writestr(name,b)
+        receipt.write_text(json.dumps(proof))
+        return aar,receipt
+    def test_synthetic_zip_contract_and_tampering(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d)
+            aar,receipt=self.synthetic_aar(root)
+            result=verify.verify(aar,receipt)
+            self.assertFalse(result["complete_abi_set"])
+            self.assertFalse(result["android_runtime_verified"])
+            self.assertFalse(result["public_release_approved"])
+            def damage(_proof,rows):rows["jni/arm64-v8a/liblinphone.so"]=b"changed"
+            aar,receipt=self.synthetic_aar(root,mutate=damage)
+            with self.assertRaisesRegex(ValueError,"entry changed"):verify.verify(aar,receipt)
+            def omit(proof,rows):
+                name=next(iter(verify.REQUIRED_ASSETS))
+                del rows[name];del proof["files"]["src/main/"+name]
+            aar,receipt=self.synthetic_aar(root,mutate=omit)
+            with self.assertRaisesRegex(ValueError,"runtime asset inventory"):verify.verify(aar,receipt)
+    def test_synthetic_native_receipt_cannot_lie(self):
+        with tempfile.TemporaryDirectory() as d:
+            def wrong(proof,_rows):proof["native"]["arm64-v8a"]["liblinphone.so"]["sha256"]="0"*64
+            aar,receipt=self.synthetic_aar(pathlib.Path(d),mutate=wrong)
+            with self.assertRaisesRegex(ValueError,"native receipt and stage hash differ"):verify.verify(aar,receipt)
+    def test_local_maven_rehashes_copy(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d);aar=root/"fake";aar.write_bytes(b"changed")
+            out=root/"repo"
+            with self.assertRaisesRegex(ValueError,"changed after verification"):
+                verify.local_maven(aar,out,{"complete_abi_set":True,"aar_sha256":"0"*64,"aar_size":7})
+            self.assertFalse(out.exists())
 if __name__=="__main__":unittest.main()

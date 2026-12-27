@@ -45,13 +45,17 @@ def records(manifest,prefix):
         regular(prefix,rel);out[rel]=p
     require(out,"empty install manifest")
     return out
-def flags(path):
+def flags(path,prefix=None,source=None):
     out={}
     for line in path.read_text().splitlines():
         if line.startswith(("//","#")) or "=" not in line or ":" not in line.split("=",1)[0]:continue
         left,val=line.split("=",1);out[left.split(":",1)[0]]=val
     for k,v in {"CMAKE_BUILD_TYPE":"Release","ENABLE_VIDEO":"OFF","ENABLE_ASSETS":"OFF","ENABLE_JAVA_WRAPPER":"ON","ENABLE_UNIT_TESTS":"OFF","ENABLE_TESTS_COMPONENT":"OFF","LINPHONESDK_VERSION":VERSION}.items():
         require(out.get(k)==v,"native cache flag not established: "+k+"="+str(out.get(k)))
+    if prefix is not None:
+        require(out.get("CMAKE_INSTALL_PREFIX") and pathlib.Path(out["CMAKE_INSTALL_PREFIX"]).resolve()==prefix.resolve(),"native cache install prefix mismatch")
+    if source is not None:
+        require(out.get("CMAKE_HOME_DIRECTORY") and pathlib.Path(out["CMAKE_HOME_DIRECTORY"]).resolve()==source.resolve(),"native cache source checkout mismatch")
     return out
 def elf_info(readelf,file,abi):
     out=subprocess.run([str(readelf),"-h","-l","-W","-d",str(file)],check=True,capture_output=True,text=True,timeout=30).stdout
@@ -91,7 +95,7 @@ def stage(a):
     receipt=json.loads((src/"darkline-assembly-provenance.json").read_text())["files"]
     grammar=json.loads((src/"darkline-grammar-provenance.json").read_text())
     gram={pathlib.PurePosixPath(p).name:(p,e) for p,e in grammar.items()}
-    require(set(gram)==GRAMMARS,"unexpected generated grammar set")
+    require(len(grammar)==len(gram)==len(GRAMMARS) and set(gram)==GRAMMARS,"unexpected generated grammar set")
     expected_assets={"share/linphone/rootca.pem":source_bytes(src,receipt,"liblinphone/share/rootca.pem")}
     for name,(p,e) in gram.items():expected_assets["share/belr/grammars/"+name]=source_bytes(src,{p:e},p)
     manifest=source_bytes(src,receipt,"cmake/Android/gradle/LinphoneSdkManifestNoVideo.xml.cmake")
@@ -106,7 +110,7 @@ def stage(a):
     require(any(n.endswith("AndroidPlatformHelper.java") for n in hand) and any(n.endswith("MediastreamerAndroidContext.java") for n in hand),"reviewed handwritten Java roots incomplete")
     native={};gen={};proguard={};plugins={};flagproof={}
     for abi in sorted(want):
-        root=prefixes[abi];rows=records(manifests[abi],root);f=flags(caches[abi]);flagproof[abi]={k:f.get(k) for k in ("ENABLE_VIDEO","ENABLE_ASSETS","ENABLE_JAVA_WRAPPER","ENABLE_UNIT_TESTS","ENABLE_TESTS_COMPONENT","ENABLE_RNNOISE","ENABLE_WEBRTC_AEC","ENABLE_WEBRTC_VAD","ENABLE_AAUDIO","ENABLE_MKV","ENABLE_DB_STORAGE","CMAKE_BUILD_TYPE","LINPHONESDK_VERSION")}
+        root=prefixes[abi];rows=records(manifests[abi],root);f=flags(caches[abi],root,src);flagproof[abi]={k:f.get(k) for k in ("ENABLE_VIDEO","ENABLE_ASSETS","ENABLE_JAVA_WRAPPER","ENABLE_UNIT_TESTS","ENABLE_TESTS_COMPONENT","ENABLE_RNNOISE","ENABLE_WEBRTC_AEC","ENABLE_WEBRTC_VAD","ENABLE_AAUDIO","ENABLE_MKV","ENABLE_DB_STORAGE","CMAKE_BUILD_TYPE","LINPHONESDK_VERSION")};flagproof[abi]["cmake_cache_sha256"]=sha(caches[abi].read_bytes());flagproof[abi]["install_manifest_sha256"]=sha(manifests[abi].read_bytes())
         libs={};pnames=set()
         for rel,p in rows.items():
             r=pathlib.PurePosixPath(rel)

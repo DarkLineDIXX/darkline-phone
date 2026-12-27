@@ -45,11 +45,13 @@ one-ABI diagnostic staging, which cannot occupy the full Maven coordinate.
       --install x86=sdk-x86-install --install-manifest x86=sdk-x86-build/install_manifest.txt --build-cache x86=sdk-x86-build/CMakeCache.txt \
       --install x86_64=sdk-x86_64-install --install-manifest x86_64=sdk-x86_64-build/install_manifest.txt --build-cache x86_64=sdk-x86_64-build/CMakeCache.txt
 
-This creates standalone Android library project using upstream AGP 8.0.0 and
-compile SDK 34, JDK17 source compatibility. Upstream wrapper properties specify
-Gradle 8.11.1. Obtain an official Gradle distribution separately with verified
-SHA256, never a source vendor wrapper jar; separately pin/verify official
-Android SDK platform 34 and build tools. Preseed an isolated Gradle user home
+This creates a standalone Android library project aligned with the app: AGP
+9.5.3, Gradle 9.6.0, compile SDK 37.2, minimum API 29, and Java 17 source
+compatibility. AGP 9.5 documents Gradle 9.6.0 and JDK 17 as the minimum;
+project CI uses JDK 21. The existing project wrapper pins the official Gradle
+9.6.0 distribution SHA256 (see gradle/wrapper/gradle-wrapper.properties);
+never use the vendor wrapper jar. Verify Android SDK platform 37.2 and build
+tools 36.0.0 by the exact checks already used in Android verification CI. Preseed an isolated Gradle user home
 with verified Maven dependencies and dependency checksums, then use offline
 assembly (no signing, no sdkZip, no Maven publication):
 
@@ -97,10 +99,15 @@ Runtime dependency review: upstream uses AndroidX media/core directly in
 AudioHelper/CoreService, annotation, commons-compress and optional tombstone
 protobuf / Firebase push. This candidate includes media, core, annotation,
 commons-compress and protobuf in the local runtime POM: app has SIP push
-disabled, Firebase remains compileOnly. Older upstream dependencies are only an
-engineering compatibility starting point: review/update security-vulnerable
-commons-compress and other versions, verify dependency graph and licenses, and
-test absence of Firebase linkage failures before any release. No production
+disabled, Firebase remains compileOnly. Pinned stable upstream versions as reviewed on 2026-12-27 are Commons Compress
+1.28.0, AndroidX annotation 1.11.0, core 1.20.0 and media 1.8.0,
+protobuf-javalite 4.37.1, and compile-only Firebase Messaging 26.0.1. Verify the
+resolved dependency graph, licenses and byte checksums; test absence of Firebase
+linkage failures before release. AndroidX media is superseded by Media3, but
+upstream wrapper still uses the old MediaMetadataCompat API; migration requires
+source changes and testing. Protobuf Java runtime 4.x supports 3.x generated code
+under its major-version compatibility window, but actual tombstone linkage and
+parsing still require validation. No external SDK download or vendor fallback. No production
 network calls are performed by this staging or verification.
 
 ## Remaining acceptance gates
@@ -119,5 +126,34 @@ network calls are performed by this staging or verification.
   exact SDK digest and complete reviewed corresponding-source/notice package.
   No protected music or unreviewed embedded resource; maintain release gate.
 
-The candidate staging/verification scripts have synthetic negative-case tests
-but cannot be validated on actual SDK outputs until native CI produces them.
+The synthetic packaging workflow runs the Python contract tests on push/PR
+changes scoped to these files (and on demand), and builds a tiny synthetic Java
+library with the actual Gradle template and verified platform/build tools.
+It publishes no binaries. The 14 Python tests passed from the candidate source
+strings with isolated temporary files and no checkout changes. Synthetic fake
+class/ELF bytes only test ZIP and proof checks, not executability. Actual SDK
+output checks still await complete native CI; the template Gradle task is not
+claimed successful until its CI logs confirm it.
+
+### Primary verification references
+
+- AGP compatibility / 9.5.3: https://developer.android.com/build/releases/agp-9-5-0-release-notes
+- Official Apache current stable release: https://commons.apache.org/ ; security fixes: https://commons.apache.org/proper/commons-compress/security.html
+- AndroidX annotation/core/media: https://developer.android.com/jetpack/androidx/releases/annotation ; https://developer.android.com/jetpack/androidx/releases/core ; https://developer.android.com/jetpack/androidx/releases/media
+- Protobuf v37.1 stable and Java 4.x runtime: https://github.com/protocolbuffers/protobuf/releases/tag/v37.1 ; https://protobuf.dev/support/version-support/ ; https://protobuf.dev/support/cross-version-runtime-guarantee/
+- Firebase Android release notes: https://firebase.google.com/support/release-notes/android
+- Pinned CMake presets, JNI templates, no-video manifest and installation source: https://github.com/BelledonneCommunications/linphone-sdk/tree/40a0da77344ad3a25e2d71dd72154239ba4cb4fe
+
+Exact repository-source review confirmed: native cache assembly receipt stores
+path→{size,git_blob_sha,sha256,component}; grammar proof contains two Belle-SIP
+and four Liblinphone assets; SDK Android preset sets ENABLE_JAVA_WRAPPER=ON;
+upstream source install rules place root CA in share/linphone and grammars in
+share/belr/grammars; wrappers/java/CMakeLists.txt installs share/linphonej/java
+and proguard.txt; JNI template defines all three checked export names. The
+native pilot script explicitly sets Release, Default, SDK 5.5.52, disabled
+video/assets/tests. Staging additionally binds the actual cache to the exact
+source and install prefix and records SHA256 of both cache and install manifest.
+No shader resources are staged by the AAR helper, which includes only exact
+source Java/AIDL, generated Java, verified voice-only manifest, JNI, grammars
+and root CA. This does not prove any native shader build fix. Verify actual
+native cache, generated outputs, and Android Gradle packaging before accepting.
