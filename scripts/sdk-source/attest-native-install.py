@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Create text-only success attestation for an actual maintained-Opus ARM64
-install. Does not publish binaries or approve a release. Old pilot input skips."""
+install with exact optional audio source and link proof. No binaries or release. Old pilot input skips."""
 import argparse, hashlib, json, pathlib, re, shutil, subprocess, sys, tempfile
 
-RECEIPTS=("darkline-assembly-provenance.json","darkline-grammar-provenance.json")
+RECEIPTS=("darkline-assembly-provenance.json","darkline-grammar-provenance.json","darkline-optional-audio-provenance.json")
+AUDIO_PROOF="optional-audio-native-attestation.json"
 BUILD_REPORTS=("CMakeCache.txt","install_manifest.txt","native-build.log")
 STAGE_PROOF="darkline-aar-stage-provenance.json"
 MARKER="native-install-attestation.json"
@@ -26,6 +27,8 @@ def attest(a):
         print("No full-ABI attestation: older or mixed Opus source.")
         return
     require("liblinphone/coreapi/help/doc/doxygen/provisioning_configuration_key.dox.in" in assembly["files"],"missing locked Java wrapper provisioning input")
+    audio=read_json(src/RECEIPTS[2])
+    require(set(audio["features"])=={"aaudio","rnnoise","webrtc"} and not audio["public_release_approved"],"Exact optional audio source stage absent")
     require(not out.exists() and out.parent.is_dir(),"attestation output must be fresh")
     reports={n:src/n for n in RECEIPTS}|{n:build/n for n in BUILD_REPORTS}
     for p in reports.values():file_hash(p)
@@ -40,25 +43,32 @@ def attest(a):
                         "--install","arm64-v8a="+str(install),
                         "--install-manifest","arm64-v8a="+str(build/"install_manifest.txt"),
                         "--build-cache","arm64-v8a="+str(build/"CMakeCache.txt")],check=True,timeout=600)
+        subprocess.run([sys.executable,"-B",str(prepare.with_name("attest-optional-audio.py")),"--profile","all","--abi","arm64-v8a",
+                        "--source",str(src),"--build",str(build),"--install",str(install),"--ndk",str(a.ndk.resolve()),
+                        "--source-sha",commit,"--source-run-id",a.source_run_id,"--output",str(work/AUDIO_PROOF)],check=True,timeout=600)
+        audioproof=read_json(work/AUDIO_PROOF)
         stageproof=read_json(stage/STAGE_PROOF)
         require(stageproof["abis"]==["arm64-v8a"] and not stageproof["complete_abi_set"] and not stageproof["public_release_approved"],"not an ARM64 engineering proof")
         info=stageproof["native"]["arm64-v8a"]["liblinphone.so"]
         require(info["machine"]=="AArch64" and info["class"]=="ELF64","wrong installed native ABI")
-        source=reports|{STAGE_PROOF:stage/STAGE_PROOF}
+        require(stageproof["optional_audio_profile"]=="all" and stageproof["optional_audio_stage_sha256"]==file_hash(src/RECEIPTS[2]),"AAR source overlay identity mismatch")
+        for name,e in audioproof["installed_libraries"].items():
+            require(stageproof["native"]["arm64-v8a"][name]["sha256"]==e["sha256"],"Actual AAR/audio native install differs "+name)
+        source=reports|{STAGE_PROOF:stage/STAGE_PROOF,AUDIO_PROOF:work/AUDIO_PROOF}
         hashes={}
         for name,p in source.items():
             original=file_hash(p);shutil.copyfile(p,result/name)
             require(file_hash(result/name)==original,"artifact receipt copy changed "+name)
             hashes[name]={"size":(result/name).stat().st_size,"sha256":original}
-        marker={"schema":1,"scope":"actual ARM64 native install and staging checks; engineering only",
+        marker={"schema":2,"scope":"actual ARM64 native install and staging checks; engineering only",
                 "source_sha":commit,"source_cache_run_id":a.source_run_id,"native_run_id":a.native_run_id,
                 "native_run_attempt":a.native_run_attempt,"abi":"arm64-v8a","maintained_opus_component":"opus-1.6.1",
-                "install_completed":True,"engineering_arm64_stage_verified":True,
+                "install_completed":True,"engineering_arm64_stage_verified":True,"optional_audio_profile":"all",
                 "liblinphone_sha256":info["sha256"],"files":hashes,
                 "android_runtime_verified":False,"source_package_complete":False,"public_release_approved":False}
         (result/MARKER).write_text(json.dumps(marker,indent=2)+"\n")
         result.rename(out)
-    print("Verified maintained-Opus ARM64 install attestation for "+commit)
+    print("Verified maintained-Opus + optional audio ARM64 install attestation for "+commit)
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     for n in ("checkout","source","build","install","ndk","output"):p.add_argument("--"+n,type=pathlib.Path,required=True)

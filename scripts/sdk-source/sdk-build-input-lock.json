@@ -1,7 +1,7 @@
 {
   "schema": "darkline-reviewed-blob-lock-index-v1",
   "sdk_commit": "40a0da77344ad3a25e2d71dd72154239ba4cb4fe",
-  "compiled_lock_sha256": "3a11c9add35c868ea5e93b7a5041ca06ee1938f089b59c9e862028f19416b3fd",
+  "compiled_lock_sha256": "86171240173d7df5db20d46f0d1cb9e6976b41f769cf05f4a86ad026321905e7",
   "components": [
     {
       "component": "sdk-controls",
@@ -149,6 +149,13 @@
       "proof": "rnnoise-source-provenance.json",
       "prefix": "external/rnnoise",
       "file_count": 42
+    },
+    {
+      "component": "ms2-rnnoise-extension",
+      "commit": "40a0da77344ad3a25e2d71dd72154239ba4cb4fe",
+      "proof": "ms2-rnnoise-extension-provenance.json",
+      "prefix": "mediastreamer2",
+      "file_count": 2
     }
   ],
   "separately_acquired_reviewed_manifests": [

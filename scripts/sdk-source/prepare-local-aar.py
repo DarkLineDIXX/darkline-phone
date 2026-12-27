@@ -109,8 +109,16 @@ def stage(a):
                 hand[n]=source_bytes(src,receipt,p)
     require(any(n.endswith("AndroidPlatformHelper.java") for n in hand) and any(n.endswith("MediastreamerAndroidContext.java") for n in hand),"reviewed handwritten Java roots incomplete")
     native={};gen={};proguard={};plugins={};flagproof={}
+    audio_marker=src/"darkline-optional-audio-provenance.json"
+    audio=json.loads(audio_marker.read_text()) if audio_marker.is_file() else None
+    if audio is not None:
+        require(set(audio["features"])=={"aaudio","rnnoise","webrtc"} and not audio["public_release_approved"],"Unexpected optional audio profile")
     for abi in sorted(want):
         root=prefixes[abi];rows=records(manifests[abi],root);f=flags(caches[abi],root,src);flagproof[abi]={k:f.get(k) for k in ("ENABLE_VIDEO","ENABLE_ASSETS","ENABLE_JAVA_WRAPPER","ENABLE_UNIT_TESTS","ENABLE_TESTS_COMPONENT","ENABLE_RNNOISE","ENABLE_WEBRTC_AEC","ENABLE_WEBRTC_VAD","ENABLE_AAUDIO","ENABLE_MKV","ENABLE_DB_STORAGE","CMAKE_BUILD_TYPE","LINPHONESDK_VERSION")};flagproof[abi]["cmake_cache_sha256"]=sha(caches[abi].read_bytes());flagproof[abi]["install_manifest_sha256"]=sha(manifests[abi].read_bytes())
+        if audio is not None:
+            for option in audio["replace_baseline_flags"]:
+                key,value=option.removeprefix("-D").split("=")
+                require(f.get(key)==value,"Actual optional audio CMake flag differs "+abi+"/"+key)
         libs={};pnames=set()
         for rel,p in rows.items():
             r=pathlib.PurePosixPath(rel)
@@ -121,6 +129,12 @@ def stage(a):
                 libs[r.name]=(b,info,rel)
                 if rel.startswith("lib/mediastreamer/plugins/"):pnames.add(r.name)
         require("liblinphone.so" in libs,"liblinphone.so missing "+abi)
+        if audio is not None:
+            require({"libmediastreamer2.so","libmsaaudio.so","libmswebrtc.so"}<=set(libs),"Optional audio JNI closure incomplete "+abi)
+            require({"libmsaaudio.so","libmswebrtc.so"}<=pnames,"Optional media plugin install path missing "+abi)
+            for name,symbol in (("libmsaaudio.so","libmsaaudio_init"),("libmswebrtc.so","libmswebrtc_init")):
+                sym=subprocess.run([str(readelf),"--dyn-syms","-W",str(root/libs[name][2])],check=True,capture_output=True,text=True,timeout=30).stdout
+                require(re.search(r"\b"+symbol+r"\b",sym),"Optional plugin exported init missing "+abi+"/"+name)
         symbols=subprocess.run([str(readelf),"--dyn-syms","-W",str(root/libs["liblinphone.so"][2])],check=True,capture_output=True,text=True,timeout=30).stdout
         for sym in ("JNI_OnLoad","Java_org_linphone_core_FactoryImpl_init","Java_org_linphone_core_FactoryImpl_enableLogcatLogs"):
             require(re.search(r"\b"+sym+r"\b",symbols),"required JNI bridge missing "+sym+" "+abi)
@@ -148,6 +162,9 @@ def stage(a):
     for n,b in gen[first].items():
         require(n not in java or java[n]==b,"handwritten/generated Java collision "+n);java[n]=b
     proof={"schema":1,"origin":"locally built native SDK install outputs","upstream_version":VERSION,"complete_abi_set":want==set(ABI_META),"source_package_complete":False,"public_release_approved":False,"android_runtime_verified":False,"abis":sorted(want),"native_build_flags":flagproof,"native":{},"files":{},"plugins":sorted(plugins[first]),"generated_java_classes":len(gen[first]),"handwritten_java_classes":len(hand)}
+    if audio is not None:
+        proof["optional_audio_profile"]="all"
+        proof["optional_audio_stage_sha256"]=sha(audio_marker.read_bytes())
     with tempfile.TemporaryDirectory(dir=target.parent,prefix=".aar-stage-") as t:
         s=pathlib.Path(t)/"stage";s.mkdir()
         def write(rel,b,origin):

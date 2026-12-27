@@ -16,12 +16,17 @@ on:
       - scripts/sdk-source/build-host-grammars.sh
       - scripts/sdk-source/configure-arm64-pilot.sh
       - scripts/sdk-source/assemble-locked-native.py
+      - scripts/sdk-source/stage-optional-audio.py
+      - scripts/sdk-source/ms2-rnnoise-extension-provenance.json
+      - scripts/sdk-source/ms2-rnnoise-extension-lock.json
+      - scripts/sdk-source/attest-optional-audio.py
+      - scripts/sdk-source/attest-native-install.py
+      - scripts/sdk-source/configure-android-abi.sh
+      - .github/workflows/sdk-four-abi-engineering.yml
       - scripts/sdk-source/local-aar-*
       - scripts/sdk-source/prepare-local-aar.py
       - scripts/sdk-source/verify-local-aar.py
       - scripts/sdk-source/test_local_aar.py
-      - scripts/sdk-source/attest-native-install.py
-      - .github/workflows/sdk-four-abi-engineering.yml
       - .github/workflows/sdk-local-aar-tests.yml
       - scripts/sdk-source/*.patch
       - .github/workflows/sdk-arm64-pilot.yml
@@ -29,6 +34,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   reviewed-source:
     runs-on: ubuntu-latest
@@ -45,27 +51,80 @@ jobs:
           expected=$(python3 -c 'import json; print(json.load(open("scripts/sdk-source/sdk-build-input-lock.json"))["compiled_lock_sha256"])')
           echo "$expected  $RUNNER_TEMP/sdk-compiled-lock.json" | sha256sum -c -
           python3 -B scripts/sdk-source/materialize-reviewed-lock.py --lock "$RUNNER_TEMP/sdk-compiled-lock.json"
-      - name: Materialize exact source-only development cache
-        run: python3 -B scripts/sdk-source/materialize-reviewed-lock.py --lock "$RUNNER_TEMP/sdk-compiled-lock.json" --execute --destination reviewed-source-cache
-      - name: Recover reviewed MbedTLS full production inputs
+      - name: Verify exact source cache transport and extract reviewed text only
+        env:
+          ARTIFACT_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -f scripts/sdk-source/mbedtls-full-acquire.py ]]; then
-            python3 -B scripts/sdk-source/mbedtls-full-acquire.py --retrieve reviewed-source-cache/mbedtls-full
-          fi
-      - name: Materialize official SQLite 3.55.0 production source
-        run: python3 -B scripts/sdk-source/sqlite3-upstream-3550000.py --download --vendor-cache reviewed-source-cache/sqlite3 --output reviewed-source-cache/sqlite3-upstream
-      - name: Recover exact model C sources and upstream WebRTC legal notices
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ -f scripts/sdk-source/rnnoise-model-acquire.py && -d reviewed-source-cache/rnnoise ]]; then
-            python3 -B scripts/sdk-source/rnnoise-model-acquire.py --output reviewed-source-cache/rnnoise/model-source --download
-          fi
-          if [[ -f scripts/sdk-source/msaudio-upstream-notices.py && -d reviewed-source-cache/mswebrtc ]]; then
-            python3 -B scripts/sdk-source/msaudio-upstream-notices.py --retrieve reviewed-source-cache/mswebrtc/upstream-notices
-          fi
+          test "$GITHUB_REPOSITORY" = DarkLineDIXX/darkline-phone
+          src_zip="$RUNNER_TEMP/verified-source-cache.zip"
+          curl --fail --silent --show-error --location --retry 2 --max-time 600 \
+            -H "Authorization: Bearer $ARTIFACT_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/DarkLineDIXX/darkline-phone/actions/artifacts/17972170927/zip" -o "$src_zip"
+          test "$(stat -c %s "$src_zip")" = 47895881
+          echo "ccfa4a6785f1202b664baf9ce6912c7ba35b9c71ebe1009b3744bde37ebf2af5  $src_zip" | sha256sum -c -
+          python3 -B - "$src_zip" <<'PY'
+          import pathlib, stat, sys, zipfile
+          root=pathlib.Path("reviewed-source-cache")
+          assert not root.exists()
+          forbidden={".wav",".mp3",".ogg",".flac",".aac",".m4a",".mp4",".mkv",".webm",".png",".jpg",".jpeg",".gif",".webp",".bin",".pth",".pt",".zip",".gz",".xz",".7z",".a",".o",".so",".aar",".apk",".jar",".belr",".blr"}
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              seen=set(); total=0
+              for item in z.infolist():
+                  p=pathlib.PurePosixPath(item.filename.rstrip("/"))
+                  assert p.parts and not p.is_absolute() and ".." not in p.parts and ".git" not in p.parts
+                  assert "\\" not in item.filename and p.as_posix()==item.filename.rstrip("/")
+                  mode=(item.external_attr>>16)
+                  assert not stat.S_ISLNK(mode)
+                  if item.is_dir(): continue
+                  assert p.as_posix() not in seen and p.suffix.lower() not in forbidden
+                  seen.add(p.as_posix()); total+=item.file_size
+                  assert item.file_size<=100_000_000 and total<=300_000_000
+              for item in z.infolist():
+                  if item.is_dir(): continue
+                  payload=z.read(item)
+                  assert b"\0" not in payload
+                  payload.decode("utf-8")
+                  p=root/pathlib.PurePosixPath(item.filename)
+                  p.parent.mkdir(parents=True,exist_ok=True)
+                  with p.open("xb") as out: out.write(payload)
+          print(f"Exact source-only cache ZIP: {len(seen)} regular UTF-8 entries, {total} bytes")
+          PY
+          rm "$src_zip"
+          # Acquire ONLY the two newly approved regular text blobs.
+          python3 -B scripts/sdk-source/materialize-reviewed-lock.py --lock scripts/sdk-source/ms2-rnnoise-extension-lock.json --execute --destination fresh-extension
+          test ! -e reviewed-source-cache/ms2-rnnoise-extension
+          mv fresh-extension/ms2-rnnoise-extension reviewed-source-cache/
+          cp fresh-extension/transport-provenance.json reviewed-source-cache/optional-extension-transport.json
+          python3 -B scripts/sdk-source/build-source-lock.py --include-ready --output "$RUNNER_TEMP/compiled-lock.json"
+          echo "86171240173d7df5db20d46f0d1cb9e6976b41f769cf05f4a86ad026321905e7  $RUNNER_TEMP/compiled-lock.json" | sha256sum -c -
+          python3 -B - "$RUNNER_TEMP/compiled-lock.json" <<'PY'
+          import hashlib,json,pathlib,sys
+          root=pathlib.Path("reviewed-source-cache")
+          lock=json.load(open(sys.argv[1]))
+          def rows(x):
+              return {f["path"]:(f["size"],f["git_blob_sha"],f["sha256"]) for f in x["files"]}
+          count=0
+          for c in lock["components"]:
+              p=root/c["component"]; receipt=json.loads((p/"provenance.json").read_text())
+              assert receipt["commit"]==c["commit"] and rows(receipt)==rows(c), c["component"]
+              assert {str(f.relative_to(p/"source")) for f in (p/"source").rglob("*") if f.is_file()}==set(rows(c))
+              for rel,(n,oid,dig) in rows(c).items():
+                  b=(p/"source"/rel).read_bytes()
+                  assert len(b)==n and hashlib.sha1(f"blob {n}\0".encode()+b).hexdigest()==oid and hashlib.sha256(b).hexdigest()==dig
+                  count+=1
+          assert count==3074,count
+          print("Current compiled lock: verified all",count,"exact source files")
+          PY
+          python3 -B scripts/sdk-source/materialize-reviewed-lock.py --lock "$RUNNER_TEMP/compiled-lock.json"
+          python3 -B scripts/sdk-source/stage-optional-audio.py --cache reviewed-source-cache --features aaudio webrtc rnnoise --check
+          python3 -B - <<'PY'
+          import json,pathlib
+          p=pathlib.Path("reviewed-source-cache/source-only-reuse-provenance.json")
+          p.write_text(json.dumps({"previous_source_run":52098312412,"previous_source_commit":"f6cb7e60f996edd48addbcd0aa3f4e9b6ea99659","previous_source_artifact":17972170927,"previous_source_artifact_sha256":"ccfa4a6785f1202b664baf9ce6912c7ba35b9c71ebe1009b3744bde37ebf2af5","new_compiled_lock_sha256":"86171240173d7df5db20d46f0d1cb9e6976b41f769cf05f4a86ad026321905e7","verified_git_paths":3074,"new_exact_blob_paths":2,"generated_model_source_reused":True,"no_model_archive_acquisition":True,"public_release_approved":False},indent=2)+"\n")
+          PY
       - name: Retain source and notices only (no APK or build binary)
         uses: actions/upload-artifact@v4
         with:

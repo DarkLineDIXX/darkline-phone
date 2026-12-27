@@ -113,6 +113,29 @@ class LocalAarTests(unittest.TestCase):
             def wrong(proof,_rows):proof["native"]["arm64-v8a"]["liblinphone.so"]["sha256"]="0"*64
             aar,receipt=self.synthetic_aar(pathlib.Path(d),mutate=wrong)
             with self.assertRaisesRegex(ValueError,"native receipt and stage hash differ"):verify.verify(aar,receipt)
+    def test_optional_audio_receipt_requires_exact_jni_plugins(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d)
+            def marker(proof,_rows):
+                proof.update({"optional_audio_profile":"all","optional_audio_stage_sha256":"a"*64,
+                              "plugins":["libmsaaudio.so","libmswebrtc.so"]})
+            aar,receipt=self.synthetic_aar(root,mutate=marker)
+            with self.assertRaisesRegex(ValueError,"Optional audio JNI closure absent"):
+                verify.verify(aar,receipt)
+            def complete(proof,rows):
+                marker(proof,rows)
+                for name in ("libmediastreamer2.so","libmsaaudio.so","libmswebrtc.so"):
+                    payload=("synthetic:"+name).encode()
+                    entry={"sha256":hashlib.sha256(payload).hexdigest(),"size":len(payload)}
+                    proof["native"]["arm64-v8a"][name]=entry
+                    proof["files"]["src/main/jniLibs/arm64-v8a/"+name]=entry
+                    rows["jni/arm64-v8a/"+name]=payload
+            aar,receipt=self.synthetic_aar(root,mutate=complete)
+            result=verify.verify(aar,receipt)
+            self.assertEqual(result["optional_audio_profile"],"all")
+            self.assertEqual(result["optional_audio_stage_sha256"],"a"*64)
+            self.assertFalse(result["android_runtime_verified"])
+            self.assertFalse(result["public_release_approved"])
     def test_compile_only_push_implementation_not_bundled(self):
         with tempfile.TemporaryDirectory() as d:
             root=pathlib.Path(d)

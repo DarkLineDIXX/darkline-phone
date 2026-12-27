@@ -30,7 +30,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if python3 -B scripts/sdk-source/assemble-locked-native.py --cache reviewed-source-cache --stage sdk-pilot-source --check; then
+          if python3 -B scripts/sdk-source/assemble-locked-native.py --cache reviewed-source-cache --stage sdk-pilot-source --check && \
+             python3 -B scripts/sdk-source/stage-optional-audio.py --cache reviewed-source-cache --features aaudio webrtc rnnoise --check; then
             echo 'ready=true' >> "$GITHUB_OUTPUT"
           else
             echo 'ready=false' >> "$GITHUB_OUTPUT"
@@ -68,6 +69,7 @@ jobs:
           set -euo pipefail
           export PYTHONDONTWRITEBYTECODE=1
           python3 -B scripts/sdk-source/assemble-locked-native.py --cache reviewed-source-cache --stage sdk-pilot-source
+          python3 -B scripts/sdk-source/stage-optional-audio.py --cache reviewed-source-cache --features aaudio webrtc rnnoise --stage sdk-pilot-source
           bash scripts/sdk-source/build-host-grammars.sh sdk-pilot-source "$RUNNER_TEMP/darkline-host-grammar"
       - name: Apply reviewed native build-only patches
         if: steps.ready.outputs.ready == 'true'
@@ -137,6 +139,7 @@ jobs:
           path: |
             sdk-pilot-source/darkline-assembly-provenance.json
             sdk-pilot-source/darkline-grammar-provenance.json
+            sdk-pilot-source/darkline-optional-audio-provenance.json
             sdk-pilot-build/configure.log
             sdk-pilot-build/native-build.log
             sdk-pilot-build/CMakeCache.txt

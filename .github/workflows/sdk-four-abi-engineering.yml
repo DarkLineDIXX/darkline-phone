@@ -94,14 +94,18 @@ jobs:
         run: |
           set -euo pipefail
           python3 -B - <<'PY'
-          import hashlib,json,os,pathlib,re
+          import hashlib,json,os,pathlib,re,sys
           p=pathlib.Path("native-attestation");r=pathlib.Path(os.environ["RUNNER_TEMP"])
-          names={"darkline-assembly-provenance.json","darkline-grammar-provenance.json","darkline-aar-stage-provenance.json","CMakeCache.txt","install_manifest.txt","native-build.log"}
+          names={"darkline-assembly-provenance.json","darkline-grammar-provenance.json","darkline-optional-audio-provenance.json","optional-audio-native-attestation.json","darkline-aar-stage-provenance.json","CMakeCache.txt","install_manifest.txt","native-build.log"}
           marker=p/"native-install-attestation.json"
           assert marker.is_file() and not marker.is_symlink() and 0<marker.stat().st_size<=65536
-          assert {x.name for x in p.iterdir()}==names|{marker.name}
           m=json.loads(marker.read_text())
-          assert m["schema"]==1 and m["scope"]=="actual ARM64 native install and staging checks; engineering only"
+          if m.get("schema")!=2 or m.get("optional_audio_profile")!="all":
+              if os.environ["GITHUB_EVENT_NAME"]=="workflow_dispatch":raise ValueError("Selected pilot predates exact optional-audio attestation")
+              print("Older baseline-only pilot; no new optional-audio full-ABI chain.")
+              sys.exit(0)
+          assert {x.name for x in p.iterdir()}==names|{marker.name}
+          assert m["scope"]=="actual ARM64 native install and staging checks; engineering only"
           assert m["native_run_id"]==os.environ["ARM_RUN"] and m["native_run_attempt"]==os.environ["ARM_ATTEMPT"],"stale attestation from different run/attempt"
           sha=m["source_sha"];source_run=m["source_cache_run_id"]
           assert re.fullmatch("[0-9a-f]{40}",sha) and re.fullmatch("[1-9][0-9]*",source_run)
@@ -123,6 +127,12 @@ jobs:
           assert proof["abis"]==["arm64-v8a"] and proof["complete_abi_set"] is False and proof["public_release_approved"] is False
           lib=proof["native"]["arm64-v8a"]["liblinphone.so"]
           assert lib["machine"]=="AArch64" and lib["class"]=="ELF64" and lib["sha256"]==m["liblinphone_sha256"]
+          audio=json.loads((p/"optional-audio-native-attestation.json").read_text())
+          assert audio["abi"]=="arm64-v8a" and audio["profile"]=="all" and audio["native_compile_verified"] is True
+          assert audio["source_cache_sha"]==sha and audio["source_cache_run_id"]==source_run
+          assert audio["stage_provenance_sha256"]==m["files"]["darkline-optional-audio-provenance.json"]["sha256"]
+          assert proof["optional_audio_profile"]=="all" and proof["optional_audio_stage_sha256"]==audio["stage_provenance_sha256"]
+          for name,e in audio["installed_libraries"].items():assert proof["native"]["arm64-v8a"][name]["sha256"]==e["sha256"],name
           flags=proof["native_build_flags"]["arm64-v8a"]
           assert flags["cmake_cache_sha256"]==m["files"]["CMakeCache.txt"]["sha256"]
           assert flags["install_manifest_sha256"]==m["files"]["install_manifest.txt"]["sha256"]
@@ -133,6 +143,7 @@ jobs:
           (r/"source-id").write_text(source_run)
           (r/"attestation-sha256").write_text(hashlib.sha256(marker.read_bytes()).hexdigest())
           PY
+          [[ -f "$RUNNER_TEMP/source-sha" ]] || exit 0 # older baseline-only attestation
           source_sha=$(cat "$RUNNER_TEMP/source-sha"); source_run=$(cat "$RUNNER_TEMP/source-id")
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$source_run" > "$RUNNER_TEMP/source-run.json"
           gh api "repos/$GITHUB_REPOSITORY/compare/$source_sha...main" --jq .status > "$RUNNER_TEMP/main-ancestry"
@@ -171,7 +182,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$(git rev-parse HEAD)" == "$SOURCE_SHA" ]]
-          for p in opus-1.6.1-reviewed.json opus-1.6.1-no-dnn-arm.patch opus-1.6.1-sdk-integration.patch liblinphone-java-no-provisioning-doc.patch configure-android-abi.sh apply-maintained-sdk-patches.sh native-source-inventory.py; do
+          for p in opus-1.6.1-reviewed.json opus-1.6.1-no-dnn-arm.patch opus-1.6.1-sdk-integration.patch liblinphone-java-no-provisioning-doc.patch configure-android-abi.sh apply-maintained-sdk-patches.sh native-source-inventory.py stage-optional-audio.py attest-optional-audio.py; do
             test -f "scripts/sdk-source/$p"
           done
           mkdir -p engineering-reports
@@ -254,6 +265,7 @@ jobs:
           export PYTHONDONTWRITEBYTECODE=1
           test -f reviewed-source-cache/opus-1.6.1/provenance.json
           python3 -B scripts/sdk-source/assemble-locked-native.py --cache reviewed-source-cache --stage sdk-matrix-source
+          python3 -B scripts/sdk-source/stage-optional-audio.py --cache reviewed-source-cache --features aaudio webrtc rnnoise --stage sdk-matrix-source
           python3 -B - <<'PY'
           import json,pathlib
           s=pathlib.Path("sdk-matrix-source");p=json.loads((s/"darkline-assembly-provenance.json").read_text())
@@ -262,13 +274,14 @@ jobs:
           assert "liblinphone/coreapi/help/doc/doxygen/provisioning_configuration_key.dox.in" in p["files"],"Missing reviewed provisioning input"
           # Actual host compiler receipt is source-only; verify prior run really reached install.
           old=pathlib.Path("arm64-prior-report")
-          for name in ("darkline-assembly-provenance.json","darkline-grammar-provenance.json","native-build.log","CMakeCache.txt"):
+          for name in ("darkline-assembly-provenance.json","darkline-grammar-provenance.json","darkline-optional-audio-provenance.json","optional-audio-native-attestation.json","native-build.log","CMakeCache.txt"):
               match=list(old.rglob(name));assert len(match)==1 and match[0].is_file() and match[0].stat().st_size>0,"Missing actual ARM64 report "+name
           log=next(old.rglob("native-build.log")).read_text(errors="replace")
           assert "-- Installing:" in log or "-- Up-to-date:" in log,"Prior ARM64 install not observed"
           cache=next(old.rglob("CMakeCache.txt")).read_text()
           assert "LINPHONESDK_VERSION:" in cache and "5.5.52" in cache
           assert (src_receipt:=s/"darkline-assembly-provenance.json").read_bytes()==(old/src_receipt.name).read_bytes(),"Exact source receipt mismatch with ARM64 pilot"
+          assert (s/"darkline-optional-audio-provenance.json").read_bytes()==(old/"darkline-optional-audio-provenance.json").read_bytes(),"Exact optional audio stage differs from ARM64 proof"
           reports=pathlib.Path("engineering-reports"); receipts=reports/"source-receipts";receipts.mkdir()
           for component in sorted(pathlib.Path("reviewed-source-cache").iterdir()):
               f=component/"provenance.json"
@@ -282,7 +295,8 @@ jobs:
           src=pathlib.Path("sdk-matrix-source");rep=pathlib.Path("engineering-reports")
           name="darkline-grammar-provenance.json"
           assert (src/name).read_bytes()==(pathlib.Path("arm64-prior-report")/name).read_bytes(),"Exact generated grammar proof differs"
-          for n in ("darkline-assembly-provenance.json",name):shutil.copyfile(src/n,rep/n)
+          for n in ("darkline-assembly-provenance.json","darkline-optional-audio-provenance.json",name):shutil.copyfile(src/n,rep/n)
+          shutil.copyfile("reviewed-source-cache/source-only-reuse-provenance.json",rep/"source-only-reuse-provenance.json")
           PY
       - name: Apply reviewed native build controls and record immutable source stage
         shell: bash
@@ -293,7 +307,7 @@ jobs:
           python3 -B - <<'PY'
           import hashlib,json,pathlib
           root=pathlib.Path("scripts/sdk-source")
-          names=["sdk-source-only-configure.patch","liblinphone-asset-free-ringback.patch","liblinphone-local-aar-packaging.patch","mediastreamer-ortp-no-video.patch","mediastreamer-android-stdbool.patch","liblinphone-java-no-provisioning-doc.patch","apply-libxml2-sdk-target.py","srtp-mbedtls-in-tree.patch","decaf-clang21-zero-length-sentinel.patch","opus-1.6.1-no-dnn-arm.patch","opus-1.6.1-sdk-integration.patch","configure-android-abi.sh","apply-maintained-sdk-patches.sh"]
+          names=["sdk-source-only-configure.patch","liblinphone-asset-free-ringback.patch","liblinphone-local-aar-packaging.patch","mediastreamer-ortp-no-video.patch","mediastreamer-android-stdbool.patch","liblinphone-java-no-provisioning-doc.patch","apply-libxml2-sdk-target.py","srtp-mbedtls-in-tree.patch","decaf-clang21-zero-length-sentinel.patch","opus-1.6.1-no-dnn-arm.patch","opus-1.6.1-sdk-integration.patch","configure-android-abi.sh","apply-maintained-sdk-patches.sh","stage-optional-audio.py","attest-optional-audio.py","rnnoise-offline-model.patch"]
           result={n:hashlib.sha256((root/n).read_bytes()).hexdigest() for n in names}
           pathlib.Path("engineering-reports/build-control-hashes.json").write_text(json.dumps(result,indent=2)+"\n")
           PY
@@ -322,6 +336,10 @@ jobs:
             python3 -B scripts/sdk-source/native-source-inventory.py --source sdk-matrix-source --check engineering-reports/patched-source-inventory.json
             # Keep exact text manifests/cache and install prefix, discard bulky object tree.
             reports="engineering-reports/native/$abi"; mkdir "$reports"
+            python3 -B scripts/sdk-source/attest-optional-audio.py --profile all --abi "$abi" \
+              --source sdk-matrix-source --build "sdk-matrix/build/$abi" --install "sdk-matrix/install/$abi" \
+              --ndk "$ANDROID_NDK_HOME" --source-sha "$SOURCE_SHA" --source-run-id "$SOURCE_RUN_ID" \
+              --output "$reports/optional-audio-native-attestation.json"
             cp "sdk-matrix/build/$abi/"{CMakeCache.txt,install_manifest.txt,configure.log,native-build.log} "$reports/"
             if test -f "sdk-matrix/build/$abi/CMakeFiles/CMakeConfigureLog.yaml"; then cp "sdk-matrix/build/$abi/CMakeFiles/CMakeConfigureLog.yaml" "$reports/"; fi
             rm -rf -- "sdk-matrix/build/$abi"
@@ -338,6 +356,17 @@ jobs:
           done
           python3 -B scripts/sdk-source/prepare-local-aar.py --source sdk-matrix-source --ndk "$ANDROID_NDK_HOME" --output sdk-matrix/local-aar-stage "${args[@]}"
           cp sdk-matrix/local-aar-stage/darkline-aar-stage-provenance.json engineering-reports/
+          python3 -B - <<'PY'
+          import json,pathlib,hashlib
+          root=pathlib.Path("engineering-reports");stage=json.loads((root/"darkline-aar-stage-provenance.json").read_text())
+          assert stage["optional_audio_profile"]=="all"
+          assert stage["optional_audio_stage_sha256"]==hashlib.sha256((root/"darkline-optional-audio-provenance.json").read_bytes()).hexdigest()
+          for abi,libs in stage["native"].items():
+              proof=json.loads((root/"native"/abi/"optional-audio-native-attestation.json").read_text())
+              assert proof["abi"]==abi and proof["profile"]=="all" and proof["native_compile_verified"] is True
+              assert proof["stage_provenance_sha256"]==stage["optional_audio_stage_sha256"]
+              for name,e in proof["installed_libraries"].items():assert libs[name]["sha256"]==e["sha256"],(abi,name)
+          PY
       - name: Assemble real source-built AAR and verify exact binary/asset hashes
         shell: bash
         run: |
@@ -359,9 +388,10 @@ jobs:
           python3 -B - <<'PY'
           import hashlib,json,pathlib,os
           p=pathlib.Path("engineering-reports")
-          names=["prerequisite-runs.json","darkline-assembly-provenance.json","darkline-grammar-provenance.json","patched-source-inventory.json","build-control-hashes.json","darkline-aar-stage-provenance.json","sdk-build-provenance.json"]
+          names=["prerequisite-runs.json","darkline-assembly-provenance.json","darkline-grammar-provenance.json","darkline-optional-audio-provenance.json","source-only-reuse-provenance.json","patched-source-inventory.json","build-control-hashes.json","darkline-aar-stage-provenance.json","sdk-build-provenance.json"]+[f"native/{abi}/optional-audio-native-attestation.json" for abi in ("arm64-v8a","armeabi-v7a","x86","x86_64")]
           sdk=json.loads((p/"sdk-build-provenance.json").read_text())
           assert sdk["complete_abi_set"] and not sdk["public_release_approved"]
+          assert sdk["optional_audio_profile"]=="all" and sdk["optional_audio_stage_sha256"]==hashlib.sha256((p/"darkline-optional-audio-provenance.json").read_bytes()).hexdigest()
           def h(n):return hashlib.sha256((p/n).read_bytes()).hexdigest()
           assert sdk["stage_provenance_sha256"]==h("darkline-aar-stage-provenance.json")
           receipt={"app_commit":os.environ["SOURCE_SHA"],"scope":"local engineering builds only","files":{n:h(n) for n in names},"aar_sha256":sdk["aar_sha256"],"abis":sdk["abis"],"source_package_complete":False,"android_runtime_verified":False,"public_release_approved":False}
@@ -409,6 +439,7 @@ jobs:
             engineering-reports/*.json
             engineering-reports/app-release-runtime-dependencies.txt
             engineering-reports/source-receipts/*.json
+            engineering-reports/native/*/optional-audio-native-attestation.json
             engineering-reports/native/*/configure.log
             engineering-reports/native/*/native-build.log
             engineering-reports/native/*/CMakeCache.txt

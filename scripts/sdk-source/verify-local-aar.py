@@ -53,6 +53,10 @@ def verify(aar,stageproof):
         native_receipt={abi+"/"+name:e for abi,libs in proof["native"].items() for name,e in libs.items()}
         require(set(native_receipt)==set(expected_native),"native receipt and stage inventory differ")
         require(all(abi+"/liblinphone.so" in expected_native for abi in expected),"staged liblinphone absent")
+        if proof.get("optional_audio_profile"):
+            require(proof["optional_audio_profile"]=="all" and re.fullmatch(r"[0-9a-f]{64}",proof.get("optional_audio_stage_sha256","")),"Invalid optional audio source proof")
+            require({"libmsaaudio.so","libmswebrtc.so"}<=set(proof["plugins"]),"Optional audio plugin inventory missing")
+            require(all(abi+"/"+name in expected_native for abi in expected for name in ("libmediastreamer2.so","libmsaaudio.so","libmswebrtc.so")),"Optional audio JNI closure absent")
         for name,e in native_receipt.items():
             require(e["sha256"]==expected_native[name]["sha256"] and e["size"]==expected_native[name]["size"],"native receipt and stage hash differ "+name)
         names={n for n,x in catalog.items() if not x.is_dir()}
@@ -90,7 +94,11 @@ def verify(aar,stageproof):
     with aar.open("rb") as f:
         digest=hashlib.sha256()
         for chunk in iter(lambda:f.read(1024*1024),b""):digest.update(chunk)
-    return {"schema":1,"origin":"verified local source-built AAR against exact staged installed outputs","upstream_version":"5.5.52","coordinate":"com.darkline.thirdparty:linphone-sdk-android:5.5.52-dlp.1","aar_sha256":digest.hexdigest(),"aar_size":aar.stat().st_size,"stage_provenance_sha256":sha(stageproof.read_bytes()),"abis":sorted(expected),"complete_abi_set":expected==FULL,"runtime_dependencies":[":".join(x) for x in RUNTIME],"optional_compile_only":OPTIONAL_COMPILE_ONLY,"assets":expected_assets,"native":proof["native"],"native_build_flags":proof["native_build_flags"],"android_runtime_verified":False,"source_package_complete":False,"public_release_approved":False}
+    result={"schema":1,"origin":"verified local source-built AAR against exact staged installed outputs","upstream_version":"5.5.52","coordinate":"com.darkline.thirdparty:linphone-sdk-android:5.5.52-dlp.1","aar_sha256":digest.hexdigest(),"aar_size":aar.stat().st_size,"stage_provenance_sha256":sha(stageproof.read_bytes()),"abis":sorted(expected),"complete_abi_set":expected==FULL,"runtime_dependencies":[":".join(x) for x in RUNTIME],"optional_compile_only":OPTIONAL_COMPILE_ONLY,"assets":expected_assets,"native":proof["native"],"native_build_flags":proof["native_build_flags"],"android_runtime_verified":False,"source_package_complete":False,"public_release_approved":False}
+    if proof.get("optional_audio_profile"):
+        result["optional_audio_profile"]=proof["optional_audio_profile"]
+        result["optional_audio_stage_sha256"]=proof["optional_audio_stage_sha256"]
+    return result
 def local_maven(aar,out,proof):
     require(proof["complete_abi_set"],"one-ABI engineering AAR cannot occupy full-ABI Maven coordinate")
     require(not out.exists() and out.parent.is_dir(),"fresh local Maven output required")

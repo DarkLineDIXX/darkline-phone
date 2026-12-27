@@ -31,7 +31,8 @@ MORE=[
  ("liblinphone","liblinphone-native-source-provenance.json","liblinphone",SDK,COMMIT),
  ("msaaudio","msaudio-aaudio-provenance.json","msaaudio",SDK,COMMIT),
  ("mswebrtc","msaudio-webrtc-provenance.json","mswebrtc",SDK,COMMIT),
- ("rnnoise","rnnoise-source-provenance.json","external/rnnoise",None,None)
+ ("rnnoise","rnnoise-source-provenance.json","external/rnnoise",None,None),
+ ("ms2-rnnoise-extension","ms2-rnnoise-extension-provenance.json","mediastreamer2",SDK,COMMIT)
 ]
 FORBIDDEN={".wav",".mp3",".ogg",".flac",".m4a",".aac",".mp4",".mkv",".webm",".avi",".zip",".gz",".xz",".7z",".jar",".aar",".apk",".so",".a",".o",".belr",".blr",".png",".jpg",".jpeg",".gif",".webp"}
 def normalize(component,proof,prefix,remote,commit,submodules):

@@ -176,21 +176,54 @@ def materialize(plan,aux,features,output,stage):
         require(inventory(overlay)==set(plan),"Build-control transform created extra files")
         marker="darkline-optional-audio-provenance.json"
         report={"features":sorted(features),"files":{p:r for p,(s,r) in sorted(plan.items())},"auxiliary":aux,"build_control_transforms":transforms,"replace_baseline_flags":cmake_args(features),"source_package_complete":False,"public_release_approved":False}
-        (overlay/marker).write_text(json.dumps(report,indent=2)+"\n")
-        if output:overlay.rename(output);return
-        # All outputs must be absent; never overwrite existing baseline inputs.
+        if output:
+            (overlay/marker).write_text(json.dumps(report,indent=2)+"\n")
+            overlay.rename(output);return
+        # The verified baseline's SDK control component deliberately includes
+        # two exact plugin descriptors even while audio plugins are disabled.
+        # Only those explicit, identical originals may overlap. AAudio remains
+        # untouched; WebRTC may become the one reviewed build-control derivative.
+        pinned={
+            "msaaudio/CMakeLists.txt":"76ee221367ff122d8ff53d3ecfd45c271e8219a2bfdc600f067353be2da6876c",
+            "mswebrtc/CMakeLists.txt":WEBRTC_CMAKE_SHA,
+        }
         paths=sorted(inventory(overlay))
+        original_bytes={}
+        descriptors={}
         for rel in paths:
-            f=nosymlink(stage,rel);require(not f.exists(),"Stage overlap "+rel)
-        written=[]
+            f=nosymlink(stage,rel)
+            if not f.exists():continue
+            require(rel in pinned,"Stage overlap "+rel)
+            row=plan[rel][1];base=baseline["files"].get(rel,{})
+            require(base.get("component")=="sdk-controls" and
+                    all(base.get(k)==row[k] for k in ("size","git_blob_sha","sha256")) and
+                    row["sha256"]==pinned[rel],"Unexpected baseline descriptor identity "+rel)
+            require(digest(f,row["size"],row["git_blob_sha"])==pinned[rel],"Changed baseline descriptor "+rel)
+            source=f.read_bytes();prepared=(overlay/rel).read_bytes()
+            expected=(pinned[rel] if rel.startswith("msaaudio/") else
+                      "a374c34230112fc3ba5fe029656070bf0dc96b28f77c2533be7cea506eabca5a")
+            require(hashlib.sha256(prepared).hexdigest()==expected,"Unexpected reviewed descriptor transform "+rel)
+            original_bytes[rel]=source
+            descriptors[rel]={"from_sha256":pinned[rel],"to_sha256":expected,"replaced":source!=prepared}
+        report["baseline_descriptor_overlap"]=descriptors
+        require(not nosymlink(stage,marker).exists(),"Stage already has optional marker")
+        (overlay/marker).write_text(json.dumps(report,indent=2)+"\n")
+        paths.append(marker)
+        written=[];replaced=[]
         try:
             for rel in paths:
                 f=nosymlink(stage,rel);f.parent.mkdir(parents=True,exist_ok=True)
+                if rel in original_bytes:
+                    if descriptors[rel]["replaced"]:
+                        replaced.append(rel)
+                        f.write_bytes((overlay/rel).read_bytes())
+                    continue
                 with f.open("xb") as dst:
                     written.append(f)
                     with (overlay/rel).open("rb") as src:shutil.copyfileobj(src,dst)
         except BaseException:
             for f in reversed(written):f.unlink(missing_ok=True)
+            for rel in reversed(replaced):(stage/rel).write_bytes(original_bytes[rel])
             raise
 def main():
     a=argparse.ArgumentParser(description=__doc__);a.add_argument("--cache",type=pathlib.Path,required=True)
