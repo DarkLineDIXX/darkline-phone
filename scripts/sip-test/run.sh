@@ -8,13 +8,27 @@ command -v adb >/dev/null
 command -v iptables >/dev/null
 command -v ip6tables >/dev/null
 command -v ss >/dev/null
+command -v dpkg-query >/dev/null
 sudo -n true
 [[ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 || "$(adb shell getprop ro.boot.qemu | tr -d '\r')" == 1 ]] || { echo 'Refusing non-emulator target.' >&2; exit 1; }
 root=$(mktemp -d /tmp/darkline-sip.XXXXXX)
 logdir="${SIP_TEST_LOG_DIR:-app/build/sip-test}"
 mkdir -p "$logdir"
 logdir=$(realpath "$logdir")
-mkdir -p "$root"/{etc,run,lib,db,spool,log}
+mkdir -p "$root"/{etc,run,lib,db,spool,log,share/documentation,share/documentation/thirdparty}
+# Asterisk 22's configuration framework requires its installed XML documentation
+# even at startup. An empty AST_DATA_DIR aborts Stasis initialization. Copy only
+# read-only, package-owned documentation assets, never the host PBX configuration.
+mapfile -t docs < <(dpkg-query -L asterisk asterisk-modules 2>/dev/null | grep -E '/documentation/((thirdparty/)?[^/]+-[[:alpha:]]{2}_[[:alpha:]]{2}\.xml|appdocsxml\.dtd)$' | sort -u)
+for doc in "${docs[@]}"; do
+  [[ -f "$doc" && -r "$doc" ]] || continue
+  suffix=${doc#*/documentation/}
+  install -m 0444 "$doc" "$root/share/documentation/$suffix"
+done
+if [[ ! -s "$root/share/documentation/core-en_US.xml" ]]; then
+  echo 'Missing packaged Asterisk core-en_US.xml; refusing to launch with incomplete runtime assets.' >&2
+  exit 1
+fi
 conf="$root/etc/asterisk.conf"
 module=$(find /usr/lib -type f -name chan_pjsip.so -print -quit)
 [[ -n "$module" ]] || { echo 'Asterisk PJSIP module missing' >&2; exit 1; }
@@ -26,7 +40,7 @@ astmoddir => $(dirname "$module")
 astvarlibdir => $root/lib
 astdbdir => $root/db
 astkeydir => $root/lib
-astdatadir => $root/lib
+astdatadir => $root/share
 astagidir => $root/lib
 astspooldir => $root/spool
 astrundir => $root/run
@@ -40,13 +54,16 @@ CONFIG
 pbx_pid= control_pid= in_tcp= in_rtp= out4= out6= pbx_uid= user_created=
 pbx_user="dlpsip_$$_${RANDOM}"
 rule="darkline-sip-test-$$"
+# GitHub checkout directories may not be traversable by the unique PBX user.
+# A fixed argv-only shell enters its own runtime cwd, then replaces itself with exec.
+pbx_exec(){ sudo -n -u "$pbx_user" sh -c 'cd "$1" && shift && exec "$@"' sh "$root/run" "$@"; }
 cleanup(){
   local status=$?
   trap - EXIT
   set +e
   [[ -z "$control_pid" ]] || kill "$control_pid" 2>/dev/null
   if [[ -n "$pbx_pid" ]]; then
-    sudo -n -u "$pbx_user" asterisk -C "$conf" -rx 'core stop now' >/dev/null 2>&1
+    pbx_exec asterisk -C "$conf" -rx 'core stop now' >/dev/null 2>&1
     # Only processes belonging to the unique disposable PBX UID, never the normal Asterisk service.
     sudo -n pkill -TERM -u "$pbx_uid" 2>/dev/null
     sudo -n pkill -KILL -u "$pbx_uid" 2>/dev/null
@@ -73,13 +90,13 @@ sudo -n iptables -I OUTPUT 1 -m owner --uid-owner "$pbx_uid" ! -o lo -m comment 
 sudo -n ip6tables -I OUTPUT 1 -m owner --uid-owner "$pbx_uid" ! -o lo -m comment --comment "$rule" -j REJECT; out6=1
 sudo -n iptables -I INPUT 1 ! -i lo -p tcp --dport 15060:15061 -m comment --comment "$rule" -j DROP; in_tcp=1
 sudo -n iptables -I INPUT 1 ! -i lo -p udp --dport 22000:22020 -m comment --comment "$rule" -j DROP; in_rtp=1
-sudo -n -u "$pbx_user" asterisk -C "$conf" -f -g -vv > "$logdir/pbx.log" 2>&1 & pbx_pid=$!
+pbx_exec asterisk -C "$conf" -f -g -vv > "$logdir/pbx.log" 2>&1 & pbx_pid=$!
 for n in $(seq 1 30); do
   if ! kill -0 "$pbx_pid" 2>/dev/null; then cat "$logdir/pbx.log"; exit 1; fi
-  if sudo -n -u "$pbx_user" asterisk -C "$conf" -rx 'pjsip show endpoint dlp-fixture' > "$logdir/endpoint.txt" 2>/dev/null && grep -q 'dlp-fixture' "$logdir/endpoint.txt" && ! grep -q 'Unable to find' "$logdir/endpoint.txt"; then break; fi
+  if pbx_exec asterisk -C "$conf" -rx 'pjsip show endpoint dlp-fixture' > "$logdir/endpoint.txt" 2>/dev/null && grep -q 'dlp-fixture' "$logdir/endpoint.txt" && ! grep -q 'Unable to find' "$logdir/endpoint.txt"; then break; fi
   sleep 1
 done
-sudo -n -u "$pbx_user" asterisk -C "$conf" -rx 'pjsip show endpoint dlp-fixture' | tee "$logdir/endpoint.txt" | grep -q 'fixture-tcp'
+pbx_exec asterisk -C "$conf" -rx 'pjsip show endpoint dlp-fixture' | tee "$logdir/endpoint.txt" | grep -q 'fixture-tcp'
 # Verify the actual signalling socket (not merely its configuration).
 ss -H -ltn '( sport = :15060 )' | tee "$logdir/signalling-listener.txt" | awk '$4 != "127.0.0.1:15060" {bad=1} {n++} END {exit (bad || !n)}'
 python3 scripts/sip-test/control.py "$conf" "$pbx_user" > "$logdir/controller.log" 2>&1 & control_pid=$!

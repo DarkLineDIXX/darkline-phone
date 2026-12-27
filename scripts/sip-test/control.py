@@ -3,9 +3,12 @@
 import socketserver
 import subprocess
 import sys
+from pathlib import Path
 
 CONF = sys.argv[1]
-PBX = ["sudo", "-n", "-u", sys.argv[2], "asterisk", "-C", CONF, "-rx"]
+PBX = ["sudo", "-n", "-u", sys.argv[2], "sh", "-c",
+       'cd "$1" && shift && exec "$@"', "sh",
+       str(Path(CONF).parent.parent / "run"), "asterisk", "-C", CONF, "-rx"]
 
 
 def cli(command, timeout=5):
