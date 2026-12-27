@@ -577,6 +577,23 @@ jobs:
           python3 -B release-approval/scripts/verify-installed-ndk-notices.py \
             --ndk "$ANDROID_NDK_HOME" --supplement release-approval/docs/source-supplement \
             --lock release-approval/docs/RELEASE-SOURCE-SUPPLEMENT-LOCK.json --commit "$SOURCE_SHA" --output engineering-reports/installed-ndk-notices-proof.json
+          # The preceding shared engineering capture deletes private Gradle paths.
+          # Resolve the exact already-cached artifacts again offline; never upload paths or binaries.
+          aliasraw=$(mktemp -d "$RUNNER_TEMP/darkline-alias-inventory.XXXXXX")
+          trap 'rm -rf -- "$aliasraw"' EXIT
+          sha=$(python3 -B -c 'import json; p=json.load(open("engineering-reports/sdk-build-provenance.json")); assert p["complete_abi_set"] and not p["public_release_approved"]; print(p["aar_sha256"])')
+          ./gradlew --offline --no-daemon --no-configuration-cache \
+            -I scripts/sdk-source/runtime-inventory.init.gradle \
+            -PdarklineSdkRepo="$PWD/sdk-matrix/local-maven" -PdarklineSdkAarSha256="$sha" \
+            -PdarklineRequireSourceSdk=true -PdarklineRuntimeInventoryFile="$aliasraw/selected.json" \
+            :app:darklineResolvedRuntimeInventory
+          python3 -B scripts/sdk-source/verify-runtime-aliases.py \
+            --private-gradle-inventory "$aliasraw/selected.json" --reports engineering-reports \
+            --lock release-approval/docs/RELEASE-SOURCE-SUPPLEMENT-LOCK.json \
+            --supplement release-approval/docs/source-supplement \
+            --output engineering-reports/alias-class-source-correlation.json --commit "$SOURCE_SHA"
+          rm -rf -- "$aliasraw"
+          trap - EXIT
           python3 -B release-approval/scripts/release-source-gate-v2.py --mode prepare \
             --approval release-approval/docs --commit "$SOURCE_SHA" --source-run "$SOURCE_RUN_ID" \
             --approval-commit "$APPROVAL_SHA" --app "$PWD" --cache reviewed-source-cache \
