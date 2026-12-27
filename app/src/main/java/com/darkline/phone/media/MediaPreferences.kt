@@ -117,26 +117,33 @@ class MediaPreferences(context: Context) {
         return "video_number_$hash"
     }
 
-    fun shouldAutoRecordSip(number: String?, isKnownContact: Boolean, isHidden: Boolean): Boolean =
-        runCatching {
-            !backupRestorePending() && autoRecordSip && RecordingScope(recordAll, readSetStrict("record_numbers"), recordUnknown, recordHidden)
-                .matches(number, isKnownContact, isHidden)
-        }.getOrDefault(false)
+    private inline fun stableAutomaticPolicy(predicate: () -> Boolean): Boolean =
+        evaluateStableAutomaticPolicy(
+            epoch = { com.darkline.phone.data.PortableBackupRecovery.epoch() },
+            pending = ::backupRestorePending,
+            predicate = predicate
+        )
 
-    fun shouldAnswerSip(number: String?): Boolean {
-        if (backupRestorePending() || !answeringEnabled || !hasGreeting) return false
-        val exceptions = runCatching { readSetStrict("answering_exceptions") }.getOrElse { return false }
+    fun shouldAutoRecordSip(number: String?, isKnownContact: Boolean, isHidden: Boolean): Boolean =
+        stableAutomaticPolicy {
+            autoRecordSip && RecordingScope(recordAll, readSetStrict("record_numbers"), recordUnknown, recordHidden)
+                .matches(number, isKnownContact, isHidden)
+        }
+
+    private fun answerPolicy(number: String?): Boolean {
+        if (!answeringEnabled || !hasGreeting) return false
+        val exceptions = readSetStrict("answering_exceptions")
         if (normalizeMediaMatch(number)?.let(exceptions::contains) == true) return false
         val now = java.time.ZonedDateTime.now()
         return withinAnsweringHours(
-            now.dayOfWeek.value,
-            now.hour,
-            answeringDays.mapNotNull { it.toIntOrNull() }.toSet(),
+            now.dayOfWeek.value, now.hour, answeringDays.mapNotNull { it.toIntOrNull() }.toSet(),
             answeringStartHour, answeringEndHour
         )
     }
-    fun routesToAnsweringImmediately(number: String?): Boolean =
-        shouldAnswerSip(number) && normalizeMediaMatch(number)?.let(answeringImmediate::contains) == true
+    fun shouldAnswerSip(number: String?): Boolean = stableAutomaticPolicy { answerPolicy(number) }
+    fun routesToAnsweringImmediately(number: String?): Boolean = stableAutomaticPolicy {
+        answerPolicy(number) && normalizeMediaMatch(number)?.let(readSetStrict("answering_immediate")::contains) == true
+    }
 
     /** A caller-owned, size-limited local file for a SIP media engine that takes file paths. */
     fun prepareGreetingFileOrNull(): File? {

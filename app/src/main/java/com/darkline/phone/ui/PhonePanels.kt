@@ -151,8 +151,7 @@ internal fun ContactsPane(
     onAppSettings: () -> Unit,
     onRetry: () -> Unit,
 ) {
-    val filtered = remember(rows, search) { rows.filter { contactMatches(it, search) } }
-    val grouped = remember(filtered) { filtered.distinctBy { it.contactId } }
+    val grouped = remember(rows) { rows.distinctBy { it.contactId } }
     val favorites = remember(grouped, search) { if (search.isBlank()) grouped.filter { it.starred } else emptyList() }
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -188,7 +187,7 @@ internal fun ContactsPane(
                         }
                     }
                     items(grouped, key = { it.contactId }) { row ->
-                        ContactRow(row, onOpen = { onContact(row) }, onDial = { onDial(row.normalized ?: row.number) })
+                        ContactRow(row, onOpen = { onContact(row) }, onDial = { onDial(row.suggestedDialString() ?: row.number) })
                     }
                 }
             }
@@ -234,6 +233,7 @@ private fun ContactAvatar(name: String, diameter: Int) {
 internal fun DialPad(
     number: String,
     suggestions: List<ContactNumber>,
+    region: String?,
     accounts: List<DialAccount>,
     lineLabel: (DialAccount) -> String,
     onKey: (String) -> Unit,
@@ -292,10 +292,21 @@ internal fun DialPad(
         if (suggestions.isNotEmpty()) item {
             LazyRow(Modifier.widthIn(max = 500.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 items(suggestions, key = { it.id }) { c ->
-                    SuggestionChip(
-                        onClick = { onSuggested(c) },
-                        label = { Text(c.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    )
+                    val target = c.suggestedDialString() ?: return@items
+                    val insertLabel = stringResource(R.string.ui_suggestion_insert)
+                    Surface(
+                        modifier = Modifier.widthIn(min = 140.dp, max = 210.dp).heightIn(min = 56.dp)
+                            .clip(RoundedCornerShape(18.dp)).combinedClickable(
+                                role = Role.Button, onClickLabel = insertLabel, onClick = { onSuggested(c) },
+                            ),
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                    ) {
+                        Column(Modifier.padding(horizontal = 13.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(c.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(displayNumber(target, region), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
                 }
             }
         }
@@ -306,12 +317,18 @@ internal fun DialPad(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (digit in trio) {
                             val sub = if (digit == "0") "+" else digit.toIntOrNull()?.takeIf { it in 1..9 }?.let { letters[it - 1] }.orEmpty()
+                            val holdLabel = when {
+                                digit == "0" && number.isEmpty() -> stringResource(R.string.ui_insert_plus)
+                                digit in "23456789" -> stringResource(R.string.ui_speed_slot, digit)
+                                else -> null
+                            }
                             Surface(
                                 Modifier.weight(1f).heightIn(min = 65.dp).clip(RoundedCornerShape(22.dp))
                                     .combinedClickable(
                                         role = Role.Button,
                                         onClick = { onKey(digit) },
-                                        onLongClick = if (digit == "0" || digit in "23456789") { { onDigitHold(digit) } } else null,
+                                        onLongClick = if (holdLabel != null) { { onDigitHold(digit) } } else null,
+                                        onLongClickLabel = holdLabel,
                                     ),
                                 shape = RoundedCornerShape(22.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainer,
@@ -449,7 +466,7 @@ internal fun ContactDetail(
             Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
                 Column(Modifier.fillMaxWidth().padding(12.dp)) {
                     Text(row.number, style = MaterialTheme.typography.titleMedium)
-                    NumberActions(row.normalized ?: row.number, onDial, onCopy, onChat)
+                    NumberActions(row.suggestedDialString() ?: row.number, onDial, onCopy, onChat)
                 }
             }
         }

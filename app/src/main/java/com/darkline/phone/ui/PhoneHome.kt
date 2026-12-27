@@ -105,10 +105,25 @@ internal fun PhoneHome(activity: MainActivity) {
     val eventRows = if (canReadHistory) snapshot?.events.orEmpty() else emptyList()
     val contactRows = if (canReadContacts) snapshot?.contacts.orEmpty() else emptyList()
     val region = remember(changes) { activity.regionForDialing() }
+    // Build the number/T9 index off the UI thread; never expose a previous contact list
+    // after permission revocation or a provider refresh.
+    val contactIndex by produceState<Triple<List<ContactNumber>, String?, ContactSearchIndex>?>(null, contactRows, region) {
+        value = withContext(Dispatchers.IO) {
+            Triple(contactRows, region, ContactSearchIndex(contactRows, region))
+        }
+    }
+    val currentIndex = contactIndex?.takeIf { it.first == contactRows && it.second == region }?.third
+    val keypadSuggestions = remember(currentIndex, number, panel) {
+        if (panel == Panel.Keypad) currentIndex?.search(number, limit = 3, suggestionsOnly = true).orEmpty()
+        else emptyList()
+    }
+    val visibleContacts = remember(contactRows, currentIndex, search, panel) {
+        if (panel != Panel.Contacts) emptyList() else if (search.isBlank()) contactRows else currentIndex?.search(search).orEmpty()
+    }
     val contactMap = remember(contactRows, region) {
         buildMap {
             for (contact in contactRows) {
-                canonicalNumber(contact.normalized ?: contact.number, region)?.let { key -> putIfAbsent(key, contact) }
+                canonicalNumber(contact.suggestedDialString(), region)?.let { key -> putIfAbsent(key, contact) }
             }
         }
     }
@@ -383,9 +398,8 @@ internal fun PhoneHome(activity: MainActivity) {
                 panel == Panel.Speed -> SpeedList(speedValues) { speedSlot = it }
                 panel == Panel.Keypad -> DialPad(
                     number = number,
-                    suggestions = remember(contactRows, number) {
-                        if (number.isBlank()) emptyList() else contactRows.asSequence().filter { contactMatches(it, number) }.take(3).toList()
-                    },
+                    suggestions = keypadSuggestions,
+                    region = region,
                     accounts = accounts,
                     lineLabel = ::lineLabel,
                     onKey = { part -> if (number.length < 64 && (part != "+" || number.isEmpty())) number += part },
@@ -396,17 +410,17 @@ internal fun PhoneHome(activity: MainActivity) {
                         val pasted = activity.numberFromClipboard()
                         if (pasted != null) number = pasted else notify(R.string.ui_paste_invalid)
                     },
-                    onSuggested = { number = dialString(it.normalized ?: it.number).orEmpty() },
+                    onSuggested = { it.suggestedDialString()?.let { target -> number = target } },
                     onDial = { account, video -> dial(number, account, video) },
                     onChat = { wa -> notify(activity.openChat(number, wa)) },
                     onContact = { dialString(number)?.let { onCreateContact(it) } },
                     onSip = { sipFromKeypad = true; navigate(Panel.Sip) },
                 )
                 panel == Panel.Contacts -> ContactsPane(
-                    rows = contactRows,
+                    rows = visibleContacts,
                     search = search,
                     allowed = canReadContacts,
-                    loading = snapshot == null,
+                    loading = snapshot == null || (search.isNotBlank() && currentIndex == null),
                     failed = snapshot?.contactsError == true,
                     onContact = { openContact = it; keyboard?.hide() },
                     onDial = { dial(it) },

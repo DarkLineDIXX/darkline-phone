@@ -31,6 +31,11 @@ class SipUnitTest {
         }finally{f.delete()}
     }
     @Test fun acceptsAudiblePcm(){wave(3200){assertTrue(SipPcm.hasSignal(it))}}
-    @Test fun silentRecordingIsNotSuccess(){wave(0){assertFalse(SipPcm.hasSignal(it))}}
-    @Test fun truncatedWaveIsNotSuccess(){wave(2000){f->f.writeBytes(f.readBytes().copyOf(46));assertFalse(SipPcm.hasSignal(f))}}
+    @Test fun silentRecordingIsNotSuccess(){wave(0){assertEquals(SipPcm.Result.SILENT,SipPcm.inspect(it));assertFalse(SipPcm.hasSignal(it))}}
+    @Test fun truncatedWaveIsNotSuccess(){wave(2000){f->f.writeBytes(f.readBytes().copyOf(46));assertEquals(SipPcm.Result.TRUNCATED,SipPcm.inspect(f));assertFalse(SipPcm.hasSignal(f))}}
+    @Test fun emptyMissingAndMalformedRecordingsStayDistinct(){wave(2000){f->
+        val bytes=f.readBytes();f.writeBytes(bytes.copyOf(44));assertEquals(SipPcm.Result.EMPTY,SipPcm.inspect(f))
+        bytes[0]=0;f.writeBytes(bytes);assertEquals(SipPcm.Result.UNSUPPORTED,SipPcm.inspect(f))
+        f.delete();assertEquals(SipPcm.Result.MISSING,SipPcm.inspect(f))
+    }}
 }

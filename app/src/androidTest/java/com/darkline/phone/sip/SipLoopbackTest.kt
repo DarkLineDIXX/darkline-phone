@@ -94,6 +94,9 @@ class SipLoopbackTest {
                 waitFor("native SDK recording begins") { state.recording }
                 // The remote PBX sends generated 997 Hz audio; no file is injected into the app.
                 SystemClock.sleep(3500)
+                // Exercise the real Stop recording action before the actual hangup; no fixture audio is injected into the app.
+                command(SipActions.RECORD, token = outgoingToken)
+                waitFor("native SDK recording finalized") { !state.recording && state.recordedSegment }
                 command(SipActions.END, token = outgoingToken)
                 waitFor("outgoing released") { state.callToken == null }
                 waitFor("PBX outgoing channel released") { control("idle") }

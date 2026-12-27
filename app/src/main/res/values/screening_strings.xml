@@ -107,4 +107,13 @@
     <string name="screening_twilio_cache_clear_note">This clears received Twilio labels only. Your contacts and personal labels are unchanged.</string>
     <string name="screening_twilio_cache_cleared">Saved Twilio results cleared.</string>
     <string name="screening_twilio_cache_error">Could not update the encrypted Twilio cache.</string>
+    <string name="screening_preview_rules">Simulate all rules</string>
+    <string name="screening_preview_rules_note">Try the saved rules using the current time, a simulated contact status and recent calls. No actual calls are made, and nothing is added to history. SIM and provider category are unavailable in this simulation.</string>
+    <string name="screening_preview_contact">Simulated contact status</string>
+    <string name="screening_preview_contact_unavailable">Contact status unavailable</string>
+    <string name="screening_preview_prior">Previous calls in the last minute (0–99)</string>
+    <string name="screening_preview_run">Evaluate rules</string>
+    <string name="screening_preview_busy">Evaluating…</string>
+    <string name="screening_preview_canonical">Compared number: %1$s</string>
+    <string name="screening_national_pattern_warning">This pattern has no international + prefix. It will not match callers normalized to international format. Include the country code.</string>
 </resources>

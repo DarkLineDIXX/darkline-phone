@@ -1,0 +1,28 @@
+name: SIP SDK source provenance
+on:
+  workflow_dispatch:
+    inputs:
+      verify_upstream:
+        description: 'Verify pinned public text and metadata only (no SDK AAR, ZIP, media, or publication)'
+        type: boolean
+        required: true
+        default: false
+permissions:
+  contents: read
+jobs:
+  source-provenance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run offline provenance validation tests
+        run: |
+          python3 -B -m unittest discover -s scripts/sdk-source -p 'test_*.py'
+          python3 -B scripts/sdk-source/verify_sdk_source.py
+      - name: Verify allowlisted upstream metadata
+        if: ${{ inputs.verify_upstream }}
+        run: python3 -B scripts/sdk-source/verify_sdk_source.py --online
+      - name: No release or complete-source claim
+        run: echo 'This validates provenance metadata only; no SDK build or release approval.'

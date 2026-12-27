@@ -38,6 +38,11 @@ jobs:
             count=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?head_sha=$GITHUB_SHA&status=success" --jq '.total_count')
             if [[ "$count" -lt 1 ]]; then echo "Acceptance missing: $workflow" >&2; exit 1; fi
           done
+          # The source-build integration must explicitly provide the complete, audited
+          # artifact set before the signing or publishing steps. A provenance-only
+          # report or the vendor Java sources JAR is not corresponding native source.
+          test -f docs/RELEASE-SOURCE-APPROVAL.json
+          python3 scripts/release-source-gate.py --approval docs/RELEASE-SOURCE-APPROVAL.json --check-only
           if gh release view v1.0.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo 'Release already exists; refusing replacement.' >&2; exit 1
           fi
@@ -106,5 +111,10 @@ jobs:
               raise SystemExit(f'Missing required native ABI: {abis}')
           PYFILE
           (cd "$scratch" && sha256sum DarkLine-Phone.apk > DarkLine-Phone.apk.sha256)
+          # Exact completed source-build materials must be furnished alongside the APK.
+          # Until the verified SDK build is wired here, the gate intentionally fails.
+          python3 scripts/release-source-gate.py --approval docs/RELEASE-SOURCE-APPROVAL.json --source-dir release-source --app-commit "$GITHUB_SHA"
+          cp release-source/DarkLine-Phone-1.0.0-corresponding-source.tar.gz release-source/THIRD_PARTY_NOTICES.txt release-source/sdk-build-provenance.json "$scratch/"
+          (cd "$scratch" && sha256sum DarkLine-Phone.apk DarkLine-Phone-1.0.0-corresponding-source.tar.gz THIRD_PARTY_NOTICES.txt sdk-build-provenance.json > SHA256SUMS)
           # No stage APK is uploaded. Final release only after the checks above.
-          gh release create v1.0.0 "$scratch/DarkLine-Phone.apk" "$scratch/DarkLine-Phone.apk.sha256" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'DarkLine Phone 1.0.0' --notes-file docs/RELEASE-NOTES-1.0.md
+          gh release create v1.0.0 "$scratch/DarkLine-Phone.apk" "$scratch/DarkLine-Phone.apk.sha256" "$scratch/DarkLine-Phone-1.0.0-corresponding-source.tar.gz" "$scratch/THIRD_PARTY_NOTICES.txt" "$scratch/sdk-build-provenance.json" "$scratch/SHA256SUMS" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'DarkLine Phone 1.0.0' --notes-file docs/RELEASE-NOTES-1.0.md

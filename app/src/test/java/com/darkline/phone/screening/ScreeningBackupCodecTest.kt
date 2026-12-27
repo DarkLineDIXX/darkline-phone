@@ -18,4 +18,22 @@ class ScreeningBackupCodecTest {
         assertFalse(ScreeningStore.validateRules("""[{"id":"example","label":"Example rule","action":"REJECT","target":"ANY"}]"""))
         assertFalse(ScreeningStore.validateRules("""{"version":2,"rules":[],"labels":{}}"""))
     }
+
+    @Test fun malformedOptionalRestrictionsCannotWidenImportedRules() {
+        for (field in listOf(
+            """"schedule":null""",
+            """"schedule":false""",
+            """"schedule":{"start":"22:00","end":"07:00","days":["1"]}""",
+            """"frequency":null""",
+            "\"frequency\":\"3 calls\"",
+            """"frequency":{"count":2.5,"minutes":15}""",
+            """"account":null""",
+            "\"account\":\"\"",
+            "\"enabled\":\"false\"",
+            """"enabled":null""",
+        )) assertFalse(field, ScreeningStore.validateRules("[${filteredNumber.dropLast(1)},$field}]"))
+        assertTrue(ScreeningStore.validateRules(
+            "[${filteredNumber.dropLast(1)},\"enabled\":false,\"frequency\":{\"count\":3,\"minutes\":5}}]"
+        ))
+    }
 }

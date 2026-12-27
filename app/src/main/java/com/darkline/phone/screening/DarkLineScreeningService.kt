@@ -95,10 +95,8 @@ class DarkLineScreeningService : CallScreeningService() {
                         val capturedEpoch = recovery.capture()
                             ?: return@runCatching ScreeningEvent(receivedAt, null, ScreeningDecision(reason = ScreeningReason.ERROR))
                         snapshotEpoch = capturedEpoch
-                        val database = ScreeningStore.snapshot(applicationContext, includeLabels = false)
-                        if (!recovery.isCurrent(capturedEpoch)) {
-                            return@runCatching ScreeningEvent(receivedAt, null, ScreeningDecision(reason = ScreeningReason.ERROR))
-                        }
+                        val database = readScreeningSnapshot(applicationContext, recovery, capturedEpoch)
+                            ?: return@runCatching ScreeningEvent(receivedAt, null, ScreeningDecision(reason = ScreeningReason.ERROR))
                         val useContacts = database.rules.any { it.enabled && it.target in CONTACT_TARGETS }
                         val contact = if (useContacts && rawNumber != null && normalized != null) {
                             ScreeningPlatform.contactStatus(applicationContext, rawNumber, cancellation)
@@ -127,19 +125,6 @@ class DarkLineScreeningService : CallScreeningService() {
         }
     }
 
-    private fun ScreeningDecision.toPlatformResponse(): CallResponse = CallResponse.Builder().apply {
-        when (action) {
-            ScreeningAction.ALLOW -> Unit
-            ScreeningAction.SILENCE -> setSilenceCall(true)
-            ScreeningAction.REJECT -> {
-                setDisallowCall(true)
-                setRejectCall(true)
-                setSkipCallLog(false)
-                setSkipNotification(false)
-            }
-        }
-    }.build()
-
     companion object {
         private const val RESPONSE_BUDGET_MS = 2_000L
         private val CONTACT_TARGETS = setOf(ScreeningTarget.CONTACT, ScreeningTarget.NOT_CONTACT)
@@ -153,6 +138,32 @@ class DarkLineScreeningService : CallScreeningService() {
         ).apply { allowCoreThreadTimeOut(true) }
     }
 }
+
+/** Only a complete authenticated snapshot within the same recovery epoch is usable. */
+internal fun readScreeningSnapshot(
+    context: Context,
+    recovery: ScreeningRecoveryGuard,
+    epoch: Long,
+): ScreeningStore.Snapshot? = runCatching {
+    if (!recovery.isCurrent(epoch)) return null
+    val snapshot = ScreeningStore.snapshot(context, includeLabels = false)
+    if (recovery.isCurrent(epoch)) snapshot else null
+}.getOrNull()
+
+/** Exact Telecom response used by the service, also exercised on Android API 29+. */
+internal fun ScreeningDecision.toPlatformResponse(): CallScreeningService.CallResponse =
+    CallScreeningService.CallResponse.Builder().apply {
+        when (action) {
+            ScreeningAction.ALLOW -> Unit
+            ScreeningAction.SILENCE -> setSilenceCall(true)
+            ScreeningAction.REJECT -> {
+                setDisallowCall(true)
+                setRejectCall(true)
+                setSkipCallLog(false)
+                setSkipNotification(false)
+            }
+        }
+    }.build()
 
 internal object ScreeningPlatform {
     fun normalize(context: Context, input: String?): String? {

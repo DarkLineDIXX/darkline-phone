@@ -116,12 +116,12 @@ class SipService : Service() {
             when(act){
                 SipActions.DIAL -> dial(intent?.getStringExtra("dial").orEmpty())
                 SipActions.ACCEPT -> current?.takeIf {it.state==Call.State.IncomingReceived || it.state==Call.State.IncomingEarlyMedia}?.let {job?.cancel();machine=false;accept(it)}
-                SipActions.END -> current?.let { if(it.state==Call.State.IncomingReceived || it.state==Call.State.IncomingEarlyMedia) it.decline(Reason.Declined) else it.terminate() }
+                SipActions.END -> current?.let { if(it.state==Call.State.IncomingReceived || it.state==Call.State.IncomingEarlyMedia) it.decline(Reason.Declined) else { runCatching { closeRecording(it) }; it.terminate() } }
                 SipActions.MUTE -> current?.let{if(!machine){muted=!it.microphoneMuted;it.microphoneMuted=muted;view {s->s.copy(muted=muted)}};Unit}
                 SipActions.HOLD -> current?.let{if(it.state==Call.State.Paused && !cellularBusy())it.resume() else if(it.state==Call.State.StreamsRunning) it.pause();Unit}
                 SipActions.RECORD -> current?.let {call->
                     if(!machine && call.state==Call.State.StreamsRunning){
-                        if(call.isRecording){call.stopRecording();recordingEndedAt=System.currentTimeMillis();view{it.copy(recording=false,recordedSegment=true)}}
+                        if(call.isRecording){closeRecording(call);view{it.copy(recording=false,recordedSegment=true)}}
                         else if(!captured) beginRecord(call)
                     }; Unit
                 }
@@ -300,15 +300,40 @@ class SipService : Service() {
     }
     private fun clearPlayer(){val p=greetingPlayer;playerListener?.let{p?.removeListener(it)};p?.close();playerListener=null;greetingPlayer=null}
     private fun discardFile(){nextFile?.delete();nextFile=null}
+    private fun closeRecording(call:Call){
+        // Close the mixed recorder while the stream is still alive, so the SDK finalizes its WAV header.
+        if(call.isRecording){call.stopRecording();recordingEndedAt=System.currentTimeMillis()}
+    }
+    private fun debugRecording(status:String,bytes:Long){
+        if(applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0)
+            android.util.Log.d("DarkLineSipArchive","status=$status bytes=$bytes")
+    }
     private fun end(call:Call){
         job?.cancel();clearPlayer();greeting?.delete();greeting=null;indication?.delete();indication=null
-        if(call.isRecording) call.stopRecording()
+        runCatching { closeRecording(call) }
+        // Storage continues independently for this completed call. A late result must never
+        // overwrite the interface of a replacement call or a newly launched service.
+        val completedSequence=sequence+1L
+        fun reportFailure(en:String,ru:String){handler.post{if(sequence==completedSequence && current==null && SipActions.state.value.running)error(en,ru)}}
         val f=nextFile; val had=captured;val start=startedAt;val source=if(machine)"answering" else "sip"
         val peer=call.remoteAddress.username.orEmpty().take(80);val elapsed=((if(recordingEndedAt>0)recordingEndedAt else System.currentTimeMillis())-start).coerceAtLeast(0)
         if(f!=null && had) archiveWriter.execute{
-            try {require(SipPcm.hasSignal(f)) { "No decodable PCM signal" };RecordingArchive(this).commitTemporary(f,peer.ifBlank{"SIP"},start,elapsed,source,"audio/wav")}
-            catch(_:Exception){handler.post{error("No audible recording or storage unavailable","В записи не найден звук либо хранилище недоступно")}}
-            finally {f.delete()}
+            try {
+                // A remote BYE may finish the stream/recorder after the SDK's state callback.
+                // Retry bounded transient header states on the archive worker, never on the UI thread.
+                var inspection=SipPcm.inspect(f)
+                repeat(10){if(inspection in setOf(SipPcm.Result.MISSING,SipPcm.Result.EMPTY,SipPcm.Result.TRUNCATED,SipPcm.Result.IO_ERROR)) {Thread.sleep(100);inspection=SipPcm.inspect(f)}}
+                debugRecording(inspection.name,f.length())
+                if(inspection!=SipPcm.Result.AUDIBLE){
+                    reportFailure("No valid audible SIP recording (${inspection.name})","Доступная запись SIP не содержит звука или повреждена (${inspection.name})")
+                }else{
+                    RecordingArchive(this).commitTemporary(f,peer.ifBlank{"SIP"},start,elapsed,source,"audio/wav")
+                    debugRecording("COMMITTED",0)
+                }
+            }catch(ex:Exception){
+                debugRecording("ARCHIVE_"+ex.javaClass.simpleName,f.length())
+                reportFailure("Could not save SIP recording to protected archive","Не удалось сохранить запись SIP в защищённый архив")
+            }finally {f.delete()}
         } else f?.delete()
         nextFile=null;captured=false;recordingEndedAt=0;machine=false;machineStarted=false;muted=false;startedAt=0;current=null;callToken=null;sequence++
         nc.cancel(806);notifyIfAllowed(804,notification(false));view{it.copy(peer="",phase="",muted=false,recording=false,encrypted=false,recordedSegment=false,voicemail=false,routes= emptyList(),selectedRoute=null,callToken=null)}

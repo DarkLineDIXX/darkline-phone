@@ -137,4 +137,6 @@
     <string name="ui_recovery_title">Settings recovery</string>
     <string name="ui_recovery_busy">Finishing an interrupted or active backup. Calls and contacts remain available.</string>
     <string name="ui_recovery_pending">Settings cannot be edited until the unfinished backup restore has been safely recovered. You can return to calls or retry recovery.</string>
+    <string name="ui_suggestion_insert">Insert number on keypad</string>
+    <string name="ui_insert_plus">Insert international prefix</string>
 </resources>

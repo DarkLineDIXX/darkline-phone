@@ -107,4 +107,13 @@
     <string name="screening_twilio_cache_clear_note">Удалятся только полученные метки Twilio. Контакты и ваши личные метки останутся.</string>
     <string name="screening_twilio_cache_cleared">Сохранённые результаты Twilio удалены.</string>
     <string name="screening_twilio_cache_error">Не удалось обновить зашифрованный кэш Twilio.</string>
+    <string name="screening_preview_rules">Симуляция всех правил</string>
+    <string name="screening_preview_rules_note">Проверьте сохранённые правила на текущем времени, условном статусе контакта и недавних звонках. Реальных звонков и записей в истории не будет. SIM-карта и категория АОН недоступны в симуляции.</string>
+    <string name="screening_preview_contact">Условный статус контакта</string>
+    <string name="screening_preview_contact_unavailable">Статус контакта неизвестен</string>
+    <string name="screening_preview_prior">Звонков за последнюю минуту (0–99)</string>
+    <string name="screening_preview_run">Проверить правила</string>
+    <string name="screening_preview_busy">Проверка…</string>
+    <string name="screening_preview_canonical">Сравниваемый номер: %1$s</string>
+    <string name="screening_national_pattern_warning">В шаблоне нет международного префикса +. Он не совпадёт с номерами, приведёнными к международному формату. Укажите код страны.</string>
 </resources>

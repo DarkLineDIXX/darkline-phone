@@ -100,16 +100,87 @@ internal fun t9Digits(name: String): String = buildString {
     }
 }
 
-internal fun contactMatches(row: ContactNumber, query: String): Boolean {
-    val search = foldSearch(query)
-    if (search.isEmpty()) return true
-    if (foldSearch(row.name).contains(search)) return true
-    val digits = compactDigits(search)
-    if (digits.isEmpty() || search.any(Char::isLetter)) return false
-    return compactDigits(row.number).contains(digits) ||
-        t9Digits(row.name).startsWith(digits) ||
-        row.name.split(Regex("\\s+")).any { t9Digits(it).startsWith(digits) }
+/** Search actual dial destinations, preserving +, * and # instead of discarding them.
+ * An international prefix matches international numbers, never an unrelated local suffix. */
+private fun phoneMatchRank(forms: List<String>, digits: String?): Int? {
+    if (digits == null) return null
+    val explicit = digits.startsWith('+') || '*' in digits || '#' in digits
+    val eligible = if (explicit) forms.filter { f ->
+        if (digits.startsWith('+')) f.startsWith('+') else '*' in f || '#' in f
+    } else forms.filter { '*' !in it && '#' !in it }
+    return when {
+        digits in eligible -> 0
+        eligible.any { it.startsWith(digits) } -> 1
+        !explicit && eligible.any { it.contains(digits) } -> 3
+        else -> null
+    }
 }
+
+/** A malformed provider-normalized value must not turn a valid phone row into an empty target. */
+internal fun ContactNumber.suggestedDialString(): String? {
+    val raw = dialString(number)
+    // Do not let a ContactsProvider normalization strip service-code signs or silently
+    // add them to a normal phone number. The visible service string is authoritative.
+    if (raw != null && ('*' in raw || '#' in raw)) return raw
+    val normalizedDial = normalized?.let(::dialString)?.takeUnless { '*' in it || '#' in it }
+    return normalizedDial ?: raw
+}
+
+/** Build once per contact-provider refresh; keypad keystrokes only scan precomputed fields.
+ * Rank exact/prefix phone hits before T9 and substrings. Deduplicate equivalent rows of the
+ * same contact without hiding valid alternatives belonging to that contact. */
+internal class ContactSearchIndex(rows: List<ContactNumber>, region: String?) {
+    private data class Entry(
+        val row: ContactNumber,
+        val destination: String?,
+        val canonical: String?,
+        val numberForms: List<String>,
+        val foldedName: String,
+        val t9Name: String,
+        val t9Words: List<String>,
+    ) {
+        fun rank(query: String, digits: String?): Int? {
+            if (query.isEmpty()) return 0
+            val explicit = query.any { it == '+' || it == '*' || it == '#' }
+            val byNumber = phoneMatchRank(numberForms, digits)
+            if (explicit) return byNumber
+            if (foldedName == query) return minOf(byNumber ?: 2, 2)
+            if (foldedName.startsWith(query)) return minOf(byNumber ?: 2, 2)
+            if (foldedName.contains(query)) return minOf(byNumber ?: 3, 3)
+            val t9 = digits?.takeIf { it.all(Char::isDigit) }?.let { input ->
+                if (t9Name.startsWith(input) || t9Words.any { it.startsWith(input) }) 2 else null
+            }
+            return listOfNotNull(byNumber, t9).minOrNull()
+        }
+    }
+    private val entries = rows.map { row ->
+        val target = row.suggestedDialString()
+        val canonical = canonicalNumber(target, region)
+        // A provider can return both a national-format raw number and its E.164 form.
+        val forms = listOfNotNull(dialString(row.number), target, canonical).distinct()
+        Entry(row, target, canonical, forms, foldSearch(row.name), t9Digits(row.name),
+            row.name.split(Regex("\\s+")).map(::t9Digits))
+    }
+
+    fun search(query: String, limit: Int = Int.MAX_VALUE, suggestionsOnly: Boolean = false): List<ContactNumber> {
+        if (limit <= 0 || (suggestionsOnly && query.isBlank())) return emptyList()
+        val folded = foldSearch(query)
+        val normalizedQuery = dialString(folded)
+        val eligible = entries.asSequence().filter { !suggestionsOnly || it.destination != null }
+        val ranked = if (folded.isEmpty()) eligible else eligible
+            .mapNotNull { e -> e.rank(folded, normalizedQuery)?.let { rank -> e to rank } }
+            .sortedWith(compareBy<Pair<Entry, Int>> { it.second }.thenByDescending { it.first.row.starred })
+            .map { it.first }
+        return ranked
+            .distinctBy { it.row.contactId to (it.canonical ?: it.destination ?: "row:${it.row.id}") }
+            .take(limit)
+            .map { it.row }
+            .toList()
+    }
+}
+
+internal fun contactMatches(row: ContactNumber, query: String): Boolean =
+    ContactSearchIndex(listOf(row), null).search(query).isNotEmpty()
 
 internal fun groupHistory(
     events: List<HistoryEvent>,
@@ -120,16 +191,16 @@ internal fun groupHistory(
     localLabels: Map<String, String> = emptyMap(),
 ): List<HistoryGroup> {
     val searchFolded = foldSearch(search)
-    val searchDigits = compactDigits(search)
-    val allowDigits = searchDigits.isNotEmpty() && search.none(Char::isLetter)
+    val searchNumber = dialString(searchFolded)
+    val explicitNumber = searchFolded.any { it == '+' || it == '*' || it == '#' }
     val groups = linkedMapOf<String, MutableList<HistoryEvent>>()
     for (event in events) {
         if (filter != null && event.kind != filter) continue
         val normalized = canonicalNumber(event.number, event.regionIso?.uppercase(Locale.ROOT) ?: region)
         val name = normalized?.let(contactByNumber::get)?.name ?: normalized?.let(localLabels::get) ?: event.cachedName.orEmpty()
         if (searchFolded.isNotEmpty() &&
-            !foldSearch(name).contains(searchFolded) &&
-            !(allowDigits && compactDigits(event.number.orEmpty()).contains(searchDigits))
+            (explicitNumber || !foldSearch(name).contains(searchFolded)) &&
+            phoneMatchRank(listOfNotNull(event.number?.let(::dialString), normalized), searchNumber) == null
         ) continue
         // Hidden/unknown callers cannot be identified as one single caller.
         val key = normalized ?: "hidden:${event.id}"

@@ -15,7 +15,7 @@ root=$(mktemp -d /tmp/darkline-sip.XXXXXX)
 logdir="${SIP_TEST_LOG_DIR:-app/build/sip-test}"
 mkdir -p "$logdir"
 logdir=$(realpath "$logdir")
-mkdir -p "$root"/{etc,run,lib,db,spool,log,share/documentation,share/documentation/thirdparty}
+mkdir -p "$root"/{etc,run,lib,db,spool,log,share/documentation,share/documentation/thirdparty,share/sounds/en}
 # Asterisk 22's configuration framework requires its installed XML documentation
 # even at startup. An empty AST_DATA_DIR aborts Stasis initialization. Copy only
 # read-only, package-owned documentation assets, never the host PBX configuration.
@@ -29,6 +29,16 @@ if [[ ! -s "$root/share/documentation/core-en_US.xml" ]]; then
   echo 'Missing packaged Asterisk core-en_US.xml; refusing to launch with incomplete runtime assets.' >&2
   exit 1
 fi
+# Generate a deterministic single-purpose 997 Hz test signal (not music) as valid PCM16 WAV.
+# Asterisk decodes and sends the file over real RTP; the Android app never sees the file itself.
+python3 - "$root/share/sounds/en/dlp-fixture-tone.wav" <<'WAV'
+import math, struct, sys, wave
+rate=8000
+with wave.open(sys.argv[1], 'wb') as w:
+    w.setparams((1,2,rate,0,'NONE','not compressed'))
+    # 25 seconds, periodic 997 Hz sine with safe level and no external source.
+    w.writeframes(b''.join(struct.pack('<h', round(4500*math.sin(2*math.pi*997*i/rate))) for i in range(rate*25)))
+WAV
 conf="$root/etc/asterisk.conf"
 module=$(find /usr/lib -type f -name chan_pjsip.so -print -quit)
 [[ -n "$module" ]] || { echo 'Asterisk PJSIP module missing' >&2; exit 1; }
@@ -97,6 +107,8 @@ for n in $(seq 1 30); do
   sleep 1
 done
 pbx_exec asterisk -C "$conf" -rx 'pjsip show endpoint dlp-fixture' | tee "$logdir/endpoint.txt" | grep -q 'fixture-tcp'
+# Packet header statistics only (synthetic fixture); no SIP payload or audio dumps.
+pbx_exec asterisk -C "$conf" -rx 'rtp set debug on' > "$logdir/rtp-debug.txt"
 # Verify the actual signalling socket (not merely its configuration).
 ss -H -ltn '( sport = :15060 )' | tee "$logdir/signalling-listener.txt" | awk '$4 != "127.0.0.1:15060" {bad=1} {n++} END {exit (bad || !n)}'
 python3 scripts/sip-test/control.py "$conf" "$pbx_user" > "$logdir/controller.log" 2>&1 & control_pid=$!

@@ -136,7 +136,7 @@ object ScreeningStore {
         require(payload.length <= 2L * MAX_RULE_BYTES)
         if (payload.trimStart().startsWith("[")) return rulesFromJson(payload) to emptyMap()
         val o = JSONObject(payload)
-        require(o.getInt("version") == 1)
+        require(o.get("version") == 1)
         return rulesFromJson(o.getJSONArray("rules").toString()) to labelsFromJson(o.getJSONObject("labels"))
     }
 
@@ -169,7 +169,7 @@ object ScreeningStore {
         require(json.length() <= MAX_LABELS)
         return json.keys().asSequence().associateWith { key ->
             require(RuleEngine.compactNumber(key) == key && key.count(Char::isDigit) >= 7)
-            json.getString(key).also { require(it.isNotBlank() && it.length <= 80) }
+            (json.get(key) as? String ?: error("Invalid label")).also { require(it.isNotBlank() && it.length <= 80) }
         }
     }
 
@@ -251,28 +251,33 @@ object ScreeningStore {
         require(data.length() <= RuleEngine.MAX_RULES)
         return (0 until data.length()).map { i ->
             val o = data.getJSONObject(i)
-            val schedule = o.optJSONObject("schedule")?.let { s ->
+            // An explicitly supplied malformed restriction must be rejected, never
+            // silently dropped: otherwise an imported scoped reject becomes unrestricted.
+            val schedule = if (o.has("schedule")) o.getJSONObject("schedule").let { s ->
                 val days = s.getJSONArray("days")
                 require(days.length() in 1..7)
                 CallSchedule(
-                    (0 until days.length()).map { DayOfWeek.of(days.getInt(it)) }.toSet(),
-                    LocalTime.parse(s.getString("start")),
-                    LocalTime.parse(s.getString("end")),
+                    (0 until days.length()).map { DayOfWeek.of(days.get(it) as? Int ?: error("Invalid day")) }.toSet(),
+                    LocalTime.parse(s.get("start") as? String ?: error("Invalid start time")),
+                    LocalTime.parse(s.get("end") as? String ?: error("Invalid end time")),
                 )
-            }
-            val frequency = o.optJSONObject("frequency")?.let {
-                FrequencyLimit(it.getInt("count"), it.getInt("minutes"))
-            }
-            val target = ScreeningTarget.valueOf(o.getString("target"))
+            } else null
+            val frequency = if (o.has("frequency")) o.getJSONObject("frequency").let {
+                FrequencyLimit(it.get("count") as? Int ?: error("Invalid count"),
+                    it.get("minutes") as? Int ?: error("Invalid window"))
+            } else null
+            fun requiredString(key: String): String = o.get(key) as? String ?: error("Invalid rule field")
+            val target = ScreeningTarget.valueOf(requiredString("target"))
             ScreeningRule(
-                id = o.getString("id"),
-                label = o.getString("label"),
-                action = ScreeningAction.valueOf(o.getString("action")),
+                id = requiredString("id"),
+                label = requiredString("label"),
+                action = ScreeningAction.valueOf(requiredString("action")),
                 target = target,
-                pattern = requireNotNull(RuleEngine.normalizePattern(target, o.optString("pattern"))),
-                enabled = o.optBoolean("enabled", true),
+                pattern = requireNotNull(RuleEngine.normalizePattern(target,
+                    if (o.has("pattern")) requiredString("pattern") else "")),
+                enabled = if (o.has("enabled")) o.get("enabled") as? Boolean ?: error("Invalid enabled state") else true,
                 schedule = schedule,
-                accountKey = o.optString("account").ifEmpty { null },
+                accountKey = if (o.has("account")) requiredString("account") else null,
                 frequency = frequency,
             ).also { require(usable(it)) }
         }.also { require(it.distinctBy(ScreeningRule::id).size == it.size) }

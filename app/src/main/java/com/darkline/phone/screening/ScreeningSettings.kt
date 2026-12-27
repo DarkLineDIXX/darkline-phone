@@ -61,6 +61,8 @@ import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.time.DayOfWeek
 import java.time.LocalTime
+import java.time.Instant
+import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Date
 import java.util.Locale
@@ -84,6 +86,7 @@ fun ScreeningSettings(onBack: () -> Unit) {
     var clearHistory by remember { mutableStateOf(false) }
     var auditVisible by remember { mutableStateOf(false) }
     var onlineLookup by remember { mutableStateOf(false) }
+    var previewVisible by remember { mutableStateOf(false) }
     var labelsVisible by remember { mutableStateOf(false) }
     var labelEditor by remember { mutableStateOf<Pair<String, String>?>(null) }
     var pendingLabelDelete by remember { mutableStateOf<String?>(null) }
@@ -117,10 +120,16 @@ fun ScreeningSettings(onBack: () -> Unit) {
         }
     }
 
-    BackHandler(enabled = onlineLookup || editing != null) {
-        if (onlineLookup) onlineLookup = false else editing = null
+    BackHandler(enabled = onlineLookup || previewVisible || editing != null) {
+        if (onlineLookup) onlineLookup = false
+        else if (previewVisible) previewVisible = false
+        else editing = null
     }
     if (onlineLookup) { TwilioLookupScreen { onlineLookup = false }; return }
+    if (previewVisible) {
+        RulesPreviewScreen(snapshot?.rules.orEmpty()) { previewVisible = false }
+        return
+    }
 
     val editor = editing
     if (editor != null) {
@@ -184,6 +193,9 @@ fun ScreeningSettings(onBack: () -> Unit) {
                         }) { Text(stringResource(R.string.screening_add)) }
                 }
                 Text(stringResource(R.string.screening_priority), style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(enabled = !busy && snapshot != null, onClick = { previewVisible = true }) {
+                    Text(stringResource(R.string.screening_preview_rules))
+                }
             }
             val rules = snapshot?.rules.orEmpty()
             if (rules.isEmpty() && snapshot != null) item { Text(stringResource(R.string.screening_no_rules)) }
@@ -422,6 +434,11 @@ private fun RuleEditor(initial: ScreeningRule, confirm: (ScreeningRule) -> Unit,
                         ScreeningTarget.PREFIX -> R.string.screening_prefix_hint
                         else -> R.string.screening_exact_hint
                     })) })
+                if ((target == ScreeningTarget.PREFIX || target == ScreeningTarget.MASK) &&
+                    normalized != null && !normalized.startsWith("+")) {
+                    Text(stringResource(R.string.screening_national_pattern_warning),
+                        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
                 OutlinedTextField(sample, { sample = it.take(64) }, label = { Text(stringResource(R.string.screening_preview)) },
                     modifier = Modifier.fillMaxWidth(), singleLine = true)
                 if (sample.isNotBlank() && normalized != null) {
@@ -484,6 +501,80 @@ private fun RuleEditor(initial: ScreeningRule, confirm: (ScreeningRule) -> Unit,
                     pattern = requireNotNull(normalized), schedule = schedule, frequency = frequency, accountKey = account)) },
                 modifier = Modifier.align(Alignment.End),
             ) { Text(stringResource(R.string.screening_save)) }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RulesPreviewScreen(rules: List<ScreeningRule>, onBack: () -> Unit) {
+    val context = LocalContext.current.applicationContext
+    val scope = rememberCoroutineScope()
+    var input by remember { mutableStateOf("") }
+    var hidden by remember { mutableStateOf(false) }
+    var contact by remember { mutableStateOf(ContactStatus.ABSENT) }
+    var count by remember { mutableStateOf("0") }
+    var result by remember { mutableStateOf<Pair<String?, ScreeningDecision>?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val prior = count.toIntOrNull()
+    val valid = hidden || RuleEngine.compactNumber(input) != null
+    Scaffold(topBar = {
+        TopAppBar(title = { Text(stringResource(R.string.screening_preview_rules)) },
+            navigationIcon = { TextButton(onClick = onBack) { Text(stringResource(R.string.screening_back)) } })
+    }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.screening_preview_rules_note))
+            SwitchLine(stringResource(R.string.screening_hidden), hidden) { hidden = it; result = null }
+            if (!hidden) {
+                OutlinedTextField(input, { input = it.take(64); result = null },
+                    label = { Text(stringResource(R.string.screening_pattern)) },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
+                Picker(stringResource(R.string.screening_preview_contact), contact, ContactStatus.entries,
+                    { contact = it; result = null }) {
+                    stringResource(when (it) {
+                        ContactStatus.KNOWN -> R.string.screening_known
+                        ContactStatus.ABSENT -> R.string.screening_unknown
+                        ContactStatus.UNAVAILABLE -> R.string.screening_preview_contact_unavailable
+                    })
+                }
+                OutlinedTextField(count, { count = it.filter(Char::isDigit).take(2); result = null },
+                    label = { Text(stringResource(R.string.screening_preview_prior)) },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+            }
+            Button(enabled = !busy && valid && (hidden || prior != null && prior in 0..99), onClick = {
+                val sample = input
+                val simulatedHidden = hidden
+                val simulatedContact = contact
+                val simulatedPrior = if (hidden) 0 else requireNotNull(prior)
+                busy = true
+                result = null
+                scope.launch {
+                    val evaluated = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val normalized = if (simulatedHidden) null else ScreeningPlatform.normalize(context, sample)
+                            normalized to RulePreview.evaluate(normalized, simulatedHidden, simulatedContact,
+                                simulatedPrior, Instant.now(), ZoneId.systemDefault(), rules,
+                                protected = !simulatedHidden && ScreeningPlatform.protectNumber(context, RuleEngine.compactNumber(sample)))
+                        }.getOrElse { null to ScreeningDecision(reason = ScreeningReason.ERROR) }
+                    }
+                    if (input == sample && hidden == simulatedHidden && contact == simulatedContact &&
+                        (simulatedHidden || count.toIntOrNull() == simulatedPrior)) result = evaluated
+                    busy = false
+                }
+            }) { Text(stringResource(R.string.screening_preview_run)) }
+            if (busy) Text(stringResource(R.string.screening_preview_busy))
+            result?.let { (number, decision) ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stringResource(actionText(decision.action)), style = MaterialTheme.typography.headlineSmall)
+                        number?.let { Text(stringResource(R.string.screening_preview_canonical, it)) }
+                        decision.ruleLabel?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+                        Text(stringResource(reasonText(decision.reason)), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
         }
     }
 }

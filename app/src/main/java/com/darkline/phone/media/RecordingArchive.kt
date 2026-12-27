@@ -6,7 +6,6 @@ import android.app.KeyguardManager
 import android.os.PowerManager
 import android.os.Looper
 import android.media.MediaDataSource
-import java.io.RandomAccessFile
 import java.security.MessageDigest
 import java.security.DigestInputStream
 import android.media.MediaMetadataRetriever
@@ -23,7 +22,6 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
-import java.nio.ByteBuffer
 import java.security.KeyStore
 import java.util.UUID
 import javax.crypto.Cipher
@@ -129,15 +127,32 @@ class RecordingArchive(context: Context) {
         entries.sortedByDescending { it.recordedAt }
     }
 
-    fun openForPlayback(entry: RecordingEntry): File {
-        val out = newTemporaryFile("audio")
-        return try {
-            out.outputStream().buffered().use { export(entry.id, it) }
-            out
-        } catch (e: Exception) {
-            out.delete()
-            throw e
+    /**
+     * Return an authenticated random-access decoder source for this entry. Audio plaintext is
+     * bounded to the reader's in-memory chunk and the framework decoder; no temp audio file.
+     */
+    internal fun openPlaybackSource(entry: RecordingEntry, guard: () -> Unit): MediaDataSource = synchronized(lock) {
+        guard()
+        require(validId(entry.id))
+        val key = archiveKey(false)
+        val stored = readEntry(entry.id, key)
+        require(stored.sizeBytes == entry.sizeBytes) { "Recording changed" }
+        encryptedDataSource(dataFile(stored.id), stored.sizeBytes, key, "audio:${stored.id}", guard)
+    }
+
+    /** Verify every authenticated chunk before opening the user-selected plaintext export destination. */
+    internal fun exportVerified(entry: RecordingEntry, guard: () -> Unit, openOutput: () -> OutputStream) = synchronized(lock) {
+        guard()
+        require(validId(entry.id))
+        val stored = readEntry(entry.id, archiveKey(false))
+        require(stored.sizeBytes == entry.sizeBytes)
+        val discard = object : OutputStream() {
+            override fun write(b: Int) = Unit
+            override fun write(b: ByteArray, off: Int, len: Int) = Unit
         }
+        exportPortableEntry(stored, discard, guard)
+        guard()
+        openOutput().use { exportPortableEntry(stored, it, guard) }
     }
 
     fun export(id: String, output: OutputStream) = synchronized(lock) {
@@ -245,50 +260,20 @@ class RecordingArchive(context: Context) {
             }
         }
 
+    private fun encryptedDataSource(file: File, length: Long, key: SecretKey,
+                                    context: String, guard: () -> Unit): MediaDataSource {
+        val reader = EncryptedRecordingReader(file,length,key,context,guard)
+        return object : MediaDataSource() {
+            override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int =
+                reader.readAt(position,buffer,offset,size)
+            override fun getSize(): Long = reader.length
+            override fun close() = reader.close()
+        }
+    }
+
     private fun encryptedDuration(file: File, length: Long, key: SecretKey, context: String, guard: () -> Unit): Long {
         val retriever = MediaMetadataRetriever()
-        val source = object : MediaDataSource() {
-            val reader = RandomAccessFile(file, "r")
-            private var cachedIndex = -1
-            private var cached = ByteArray(0)
-            init {
-                require(reader.readInt() == MAGIC && reader.readLong() == length)
-            }
-            private fun block(index: Int): ByteArray {
-                guard()
-                if (cachedIndex == index) return cached
-                val position = index.toLong() * CHUNK
-                require(position in 0 until length)
-                val count = minOf(CHUNK.toLong(), length - position).toInt()
-                reader.seek(12L + index.toLong() * (CHUNK + IV_LENGTH + TAG_BYTES))
-                val iv = ByteArray(IV_LENGTH).also(reader::readFully)
-                val encrypted = ByteArray(count + TAG_BYTES).also(reader::readFully)
-                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-                cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
-                cipher.updateAAD(aad(context, length, index))
-                cached.fill(0)
-                cached = cipher.doFinal(encrypted)
-                cachedIndex = index
-                return cached
-            }
-            @Synchronized override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
-                guard()
-                if (position < 0 || position >= length) return -1
-                val count = minOf(size.toLong(), length - position).toInt()
-                var copied = 0
-                while (copied < count) {
-                    val absolute = position + copied
-                    val data = block((absolute / CHUNK).toInt())
-                    val from = (absolute % CHUNK).toInt()
-                    val take = minOf(data.size - from, count - copied)
-                    data.copyInto(buffer, offset + copied, from, from + take)
-                    copied += take
-                }
-                return copied
-            }
-            override fun getSize(): Long = length
-            @Synchronized override fun close() { cached.fill(0); runCatching { reader.close() } }
-        }
+        val source = encryptedDataSource(file,length,key,context,guard)
         return try {
             retriever.setDataSource(source)
             val hasAudio = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes"
@@ -422,10 +407,10 @@ class RecordingArchive(context: Context) {
             "%02x".format(java.util.Locale.ROOT, it.toInt() and 255)
         }
         private const val KEY_ALIAS = "darkline.voice.archive.v1"
-        private const val MAGIC = 0x444C5631
-        private const val CHUNK = 64 * 1024
-        private const val IV_LENGTH = 12
-        private const val TAG_BYTES = 16
+        private const val MAGIC = RecordingChunkFormat.MAGIC
+        private const val CHUNK = RecordingChunkFormat.CHUNK
+        private const val IV_LENGTH = RecordingChunkFormat.IV_LENGTH
+        private const val TAG_BYTES = RecordingChunkFormat.TAG_BYTES
         private const val MAX_META_BYTES = 16 * 1024
         const val MAX_AUDIO_BYTES = 128L * 1024 * 1024
         private val SOURCES = setOf("sip", "sim", "import", "answering", "greeting")
@@ -438,8 +423,7 @@ class RecordingArchive(context: Context) {
         // Bounded AEAD chunks avoid the provider buffering an entire long recording on decrypt.
         // Authenticate stream identity, total plaintext size and chunk index as associated data.
         private fun aad(context: String, size: Long, index: Int): ByteArray =
-            ByteBuffer.allocate(12 + context.toByteArray(Charsets.UTF_8).size)
-                .putLong(size).putInt(index).put(context.toByteArray(Charsets.UTF_8)).array()
+            RecordingChunkFormat.aad(context,size,index)
 
         private fun writeEncrypted(input: InputStream, output: OutputStream, length: Long,
                                    key: SecretKey, context: String, verifyEnd: Boolean = true,

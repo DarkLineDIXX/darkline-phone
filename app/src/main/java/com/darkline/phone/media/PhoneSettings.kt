@@ -6,6 +6,9 @@ import android.app.KeyguardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.MediaPlayer
+import android.media.MediaDataSource
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
@@ -73,6 +76,7 @@ private fun t(ru: Boolean, en: String, russian: String) = if (ru) russian else e
 @Composable
 fun PhoneSettings(onBack: () -> Unit) {
     val russian = ru()
+    val context = LocalContext.current
     var page by remember { mutableStateOf("main") }
     val back = { page = "main" }
     when (page) {
@@ -80,7 +84,9 @@ fun PhoneSettings(onBack: () -> Unit) {
         "answer" -> AutoAnswerScreen(back)
         "video" -> VideoSettings(back)
         "alerts" -> AlertSettings(back)
-        "backup" -> BackupSettings(back)
+        "backup" -> BackupSettings {
+            if (com.darkline.phone.data.PortableBackupRecovery.hasPending(context)) onBack() else back()
+        }
         "updates" -> UpdateSettings(back)
         "about" -> AboutPhone(back)
         else -> SettingsLayout(t(russian, "Settings", "Настройки"), onBack) {
@@ -517,7 +523,8 @@ internal fun ArchiveScreen(messagesOnly: Boolean, onBack: () -> Unit) {
     var entries by remember { mutableStateOf<List<RecordingEntry>?>(null) }
     var query by remember { mutableStateOf("") }
     var page by remember { mutableIntStateOf(0) }
-    var playback by remember { mutableStateOf<Pair<RecordingEntry, File>?>(null) }
+    var playback by remember { mutableStateOf<Pair<RecordingEntry, MediaDataSource>?>(null) }
+    val playbackAccess = remember { AtomicBoolean(false) }
     var deleteCandidate by remember { mutableStateOf<RecordingEntry?>(null) }
     var exportCandidate by remember { mutableStateOf<RecordingEntry?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -527,11 +534,15 @@ internal fun ArchiveScreen(messagesOnly: Boolean, onBack: () -> Unit) {
     val lifecycle = (activity as? androidx.lifecycle.LifecycleOwner)?.lifecycle
     fun screenUsable(): Boolean = context.isArchiveScreenUsable()
     var foreground by remember { mutableStateOf(lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true) }
+    fun requirePlaybackAccess() {
+        check(playbackAccess.get() && screenUsable()) { "Archive playback authorization expired" }
+    }
     fun invalidate() {
+        playbackAccess.set(false)
         authenticated = false
         entries = null
         query = ""
-        playback?.second?.delete()
+        runCatching { playback?.second?.close() }
         playback = null
         deleteCandidate = null
     }
@@ -553,11 +564,13 @@ internal fun ArchiveScreen(messagesOnly: Boolean, onBack: () -> Unit) {
         lifecycle?.addObserver(observer)
         onDispose {
             lifecycle?.removeObserver(observer)
-            playback?.second?.delete()
+            playbackAccess.set(false)
+            runCatching { playback?.second?.close() }
             if (!wasSecure) window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         }
     }
     LaunchedEffect(authenticated, foreground) {
+        playbackAccess.set(archiveCanReveal(authenticated, foreground, screenUsable()))
         while (authenticated && foreground) {
             if (!screenUsable()) { invalidate(); break }
             delay(100)
@@ -594,12 +607,9 @@ internal fun ArchiveScreen(messagesOnly: Boolean, onBack: () -> Unit) {
             busy = true
             try {
                 withContext(Dispatchers.IO) {
-                    val verified = archive.openForPlayback(item)
-                    try {
-                        context.contentResolver.openOutputStream(uri, "w")?.use { output ->
-                            verified.inputStream().use { input -> input.copyTo(output) }
-                        } ?: throw IOException("Export destination unavailable")
-                    } finally { verified.delete() }
+                    archive.exportVerified(item, ::requirePlaybackAccess) {
+                        context.contentResolver.openOutputStream(uri, "w") ?: throw IOException("Export destination unavailable")
+                    }
                 }
                 status = t(russian, "Recording exported.", "Запись экспортирована.")
             } catch (e: CancellationException) { throw e }
@@ -638,9 +648,9 @@ internal fun ArchiveScreen(messagesOnly: Boolean, onBack: () -> Unit) {
             }
             OutlinedTextField(query, { if (it.length <= 160) { query = it; page = 0 } }, singleLine = true,
                 label = { Text(t(russian, "Search", "Поиск")) }, modifier = Modifier.fillMaxWidth())
-            playback?.let { (entry, file) ->
+            playback?.let { (entry, source) ->
                 Text(entry.displayName, style = MaterialTheme.typography.titleMedium)
-                AudioPlayer(file, onFailure = { status = t(russian, "Audio playback failed.", "Не удалось воспроизвести аудио.") })
+                ArchiveAudioPlayer(source, onFailure = { status = t(russian, "Audio playback failed.", "Не удалось воспроизвести аудио.") })
                 TextButton(onClick = { playback = null }) { Text(t(russian, "Close player", "Закрыть плеер")) }
                 HorizontalDivider()
             }
@@ -664,14 +674,22 @@ internal fun ArchiveScreen(messagesOnly: Boolean, onBack: () -> Unit) {
                     TextButton(enabled = !busy, onClick = {
                         scope.launch {
                             busy = true
+                            val unopened = AtomicReference<MediaDataSource?>(null)
                             try {
-                                val file = withContext(Dispatchers.IO) { archive.openForPlayback(entry) }
+                                val source = withContext(Dispatchers.IO) {
+                                    archive.openPlaybackSource(entry, ::requirePlaybackAccess).also(unopened::set)
+                                }
                                 if (archiveCanReveal(authenticated, foreground, screenUsable())) {
-                                    playback = entry to file; status = null
-                                } else file.delete()
+                                    playback = entry to source
+                                    unopened.set(null)
+                                    status = null
+                                }
                             } catch (e: CancellationException) { throw e }
                             catch (_: Exception) { status = t(russian, "Audio unavailable.", "Аудио недоступно.") }
-                            finally { busy = false }
+                            finally {
+                                runCatching { unopened.getAndSet(null)?.close() }
+                                busy = false
+                            }
                         }
                     }) { Text(t(russian, "Player", "Плеер")) }
                     TextButton(enabled = !busy, onClick = {
@@ -735,13 +753,22 @@ internal fun ArchiveScreen(messagesOnly: Boolean, onBack: () -> Unit) {
 }
 
 @Composable
-private fun AudioPlayer(file: File, onFailure: () -> Unit) {
+private fun AudioPlayer(file: File, onFailure: () -> Unit) =
+    AudioPlayerCore(file, setup = { it.setDataSource(file.absolutePath) }, releaseSource = { file.delete(); Unit }, onFailure = onFailure)
+
+@Composable
+private fun ArchiveAudioPlayer(source: MediaDataSource, onFailure: () -> Unit) =
+    AudioPlayerCore(source, setup = { it.setDataSource(source) }, releaseSource = { source.close() }, onFailure = onFailure)
+
+@Composable
+private fun AudioPlayerCore(sourceKey: Any, setup: (MediaPlayer) -> Unit,
+                            releaseSource: () -> Unit, onFailure: () -> Unit) {
     val russian = ru()
-    val player = remember(file) { MediaPlayer() }
-    var ready by remember(file) { mutableStateOf(false) }
-    var playing by remember(file) { mutableStateOf(false) }
-    var at by remember(file) { mutableIntStateOf(0) }
-    var duration by remember(file) { mutableIntStateOf(0) }
+    val player = remember(sourceKey) { MediaPlayer() }
+    var ready by remember(sourceKey) { mutableStateOf(false) }
+    var playing by remember(sourceKey) { mutableStateOf(false) }
+    var at by remember(sourceKey) { mutableIntStateOf(0) }
+    var duration by remember(sourceKey) { mutableIntStateOf(0) }
     val context = LocalContext.current
     val lifecycle = (context.mediaActivity() as? androidx.lifecycle.LifecycleOwner)?.lifecycle
     DisposableEffect(player, lifecycle) {
@@ -753,14 +780,14 @@ private fun AudioPlayer(file: File, onFailure: () -> Unit) {
             playing = false
             runCatching { player.setVolume(0f, 0f) }
             runCatching { player.release() }
-            file.delete()
+            runCatching { releaseSource() }
         }
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE || event == androidx.lifecycle.Lifecycle.Event.ON_STOP) release()
         }
         lifecycle?.addObserver(observer)
         try {
-            player.setDataSource(file.absolutePath)
+            setup(player)
             player.setAudioAttributes(android.media.AudioAttributes.Builder()
                 .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
                 .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
@@ -770,9 +797,9 @@ private fun AudioPlayer(file: File, onFailure: () -> Unit) {
                 } else release()
             }
             player.setOnCompletionListener { if (!released) { playing = false; at = 0; runCatching { player.seekTo(0) } } }
-            player.setOnErrorListener { _, _, _ -> if (!released) { ready = false; playing = false; onFailure() }; true }
+            player.setOnErrorListener { _, _, _ -> if (!released) { release(); onFailure() }; true }
             player.prepareAsync()
-        } catch (_: Exception) { onFailure() }
+        } catch (_: Exception) { release(); onFailure() }
         onDispose { lifecycle?.removeObserver(observer); release() }
     }
     LaunchedEffect(player, playing) {
