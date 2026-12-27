@@ -16,9 +16,13 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.CallLog
 import android.provider.ContactsContract
 import android.telecom.TelecomManager
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.PixelCopy
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
@@ -116,6 +120,34 @@ class DialerSurfaceAcceptanceTest {
                 awaitNavState(R.string.ui_recent, selected = true)
                 awaitNavState(R.string.ui_keypad, selected = false)
                 evidence += "recents_selected_keypad_actionable=true"
+
+                // Exercise actual native pointer and keyboard input, not merely
+                // the accessibility click path. Targets are exact named tabs.
+                tapNativeNav(R.string.ui_contacts)
+                awaitNavState(R.string.ui_contacts, selected = true)
+                awaitNavState(R.string.ui_recent, selected = false)
+                awaitNode("native touch opens contact directory") {
+                    it.isClickable && nodeContains(it, syntheticName)
+                }
+                evidence += "native_tab_pointer_route=true"
+                instrumentation.setInTouchMode(false)
+                try {
+                    val target = awaitNavState(R.string.ui_recent, selected = false)
+                    assertTrue("Native tab supports keyboard focus", target.isFocusable)
+                    assertTrue("Input focus moves to inactive tab",
+                        target.performAction(AccessibilityNodeInfo.ACTION_FOCUS))
+                    awaitNode("native tab input focus") { node ->
+                        node.contentDescription?.toString() == context.getString(R.string.ui_recent) &&
+                            node.refresh() && node.isFocused
+                    }
+                    instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
+                    awaitText(R.string.ui_history_empty)
+                    awaitNavState(R.string.ui_recent, selected = true)
+                    awaitNavState(R.string.ui_contacts, selected = false)
+                    evidence += "native_tab_keyboard_route=true"
+                } finally {
+                    instrumentation.setInTouchMode(true)
+                }
             }
 
             val dial = Intent(Intent.ACTION_DIAL, Uri.parse("tel:2025550100"), context, MainActivity::class.java)
@@ -327,14 +359,41 @@ class DialerSurfaceAcceptanceTest {
 
     private fun awaitNavState(id: Int, selected: Boolean): AccessibilityNodeInfo {
         val label = context.getString(id)
-        return awaitNode("navigation $label selected=$selected") { node ->
+        val target = awaitNode("native navigation $label selected=$selected") { node ->
             node.contentDescription?.toString() == label &&
                 node.refresh() && node.isVisibleToUser && node.isEnabled &&
+                node.className?.toString() == "android.widget.Button" &&
                 node.contentDescription?.toString() == label && node.isSelected == selected &&
                 if (selected) !node.isClickable &&
                     node.actionList.none { it.id == AccessibilityNodeInfo.ACTION_CLICK }
                 else node.isClickable &&
                     node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK }
+        }
+        val count = visibleNodes().count { node ->
+            node.contentDescription?.toString() == label &&
+                node.refresh() && node.isVisibleToUser && node.contentDescription?.toString() == label
+        }
+        assertEquals("Exactly one accessibility node for native tab $label", 1, count)
+        return target
+    }
+
+    private fun tapNativeNav(id: Int) {
+        val target = awaitNavState(id, selected = false)
+        val bounds = Rect().apply { target.getBoundsInScreen(this) }
+        assertFalse("Native tab must have a nonempty touch target", bounds.isEmpty)
+        val time = SystemClock.uptimeMillis()
+        val down = MotionEvent.obtain(time, time, MotionEvent.ACTION_DOWN,
+            bounds.exactCenterX(), bounds.exactCenterY(), 0)
+        val up = MotionEvent.obtain(time, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP,
+            bounds.exactCenterX(), bounds.exactCenterY(), 0)
+        try {
+            down.source = InputDevice.SOURCE_TOUCHSCREEN
+            up.source = InputDevice.SOURCE_TOUCHSCREEN
+            assertTrue("Touch native tab down", automation.injectInputEvent(down, true))
+            assertTrue("Touch native tab up", automation.injectInputEvent(up, true))
+        } finally {
+            down.recycle()
+            up.recycle()
         }
     }
 

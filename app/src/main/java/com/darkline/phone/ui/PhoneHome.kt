@@ -2,14 +2,20 @@
 package com.darkline.phone.ui
 
 import android.Manifest
+import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.content.Intent
 import android.net.Uri
+import android.view.View
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -27,12 +33,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -290,6 +293,10 @@ internal fun PhoneHome(activity: MainActivity) {
     }
 
     val detail = openHistory != null || openContact != null
+    // Capture the actual screen in this parent composition. Scaffold's footer
+    // slot receives a new immutable value on every route change, rather than
+    // consulting a previously captured delegated state in its subcomposition.
+    val footerPanel = panel.takeIf { !detail && it in listOf(Panel.Recent, Panel.Contacts, Panel.Keypad) }
     val title = when {
         openHistory != null -> R.string.ui_call_details
         openContact != null -> R.string.ui_contact_details
@@ -359,12 +366,12 @@ internal fun PhoneHome(activity: MainActivity) {
             )
         },
         bottomBar = {
-            if (!detail && panel in listOf(Panel.Recent, Panel.Contacts, Panel.Keypad)) {
+            footerPanel?.let { active ->
                 NavigationBar {
-                    DialerNavTab(PhoneGlyph.History, R.string.ui_recent, panel == Panel.Recent) { navigate(Panel.Recent) }
-                    DialerNavTab(PhoneGlyph.Person, R.string.ui_contacts, panel == Panel.Contacts) { navigate(Panel.Contacts) }
+                    DialerNavTab(PhoneGlyph.History, R.string.ui_recent, active == Panel.Recent) { navigate(Panel.Recent) }
+                    DialerNavTab(PhoneGlyph.Person, R.string.ui_contacts, active == Panel.Contacts) { navigate(Panel.Contacts) }
                     DialerNavTab(PhoneGlyph.AnswerMachine, R.string.ui_autoanswer, false, R.string.ui_nav_answer_machine) { navigate(Panel.AutoAnswer) }
-                    DialerNavTab(PhoneGlyph.Keypad, R.string.ui_keypad, panel == Panel.Keypad) { navigate(Panel.Keypad) }
+                    DialerNavTab(PhoneGlyph.Keypad, R.string.ui_keypad, active == Panel.Keypad) { navigate(Panel.Keypad) }
                 }
             }
         },
@@ -584,30 +591,15 @@ private fun RowScope.DialerNavTab(
     val colors = MaterialTheme.colorScheme
     val iconTint = if (isSelected) colors.onSecondaryContainer else colors.onSurfaceVariant
     val labelTint = if (isSelected) colors.onSurface else colors.onSurfaceVariant
-    // A selected Tab has no Android click action by design. On route change, the
-    // old selected virtual node must not survive in Android's accessibility cache.
-    // Re-key the two changing items only, rather than replacing the entire footer.
-    key(title, isSelected) {
+    Box(
+        modifier = Modifier.weight(1f).heightIn(min = 72.dp)
+            .clip(RoundedCornerShape(12.dp)),
+    ) {
+        // Preserve the Compose artwork and Material theme. This sibling is
+        // purely decorative: it must not compete with the real native control.
         Column(
-            modifier = Modifier.weight(1f).heightIn(min = 72.dp)
-                .clip(RoundedCornerShape(12.dp))
-                // The outer clearing node is the sole accessibility authority:
-                // name, role, selection and real action are on the same target.
-                // Clearing also removes the inner pointer modifier and child
-                // visual semantics from the Android accessibility projection.
-                .clearAndSetSemantics {
-                    contentDescription = accessibleName
-                    role = Role.Tab
-                    selected = isSelected
-                    if (!isSelected) onClick(label = accessibleName) {
-                        onNavigate()
-                        true
-                    }
-                }
-                // Keep the ordinary touch/keyboard interaction on this same
-                // surface. Tapping the selected tab is a harmless no-op;
-                // its accessibility node stays enabled and selected.
-                .clickable { if (!isSelected) onNavigate() }
+            modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp)
+                .clearAndSetSemantics { }
                 .padding(horizontal = 2.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -629,5 +621,50 @@ private fun RowScope.DialerNavTab(
                 textAlign = TextAlign.Center,
             )
         }
+        // A real Android View covers the entire touch target. Native click,
+        // focus/keyboard, ripple and accessibility share a single control.
+        // We never create a second virtual Compose click action.
+        val ripple = colors.onSurface.copy(alpha = 0.16f).toArgb()
+        AndroidView(
+            factory = { context -> DialerTabControl(context) },
+            modifier = Modifier.matchParentSize(),
+            update = { view -> view.bind(accessibleName, isSelected, ripple, onNavigate) },
+        )
+    }
+}
+
+
+// Native Android accessibility state avoids stale virtual Compose tab nodes
+// observed on API 29 and current Android. The framework announces selection
+// and exposes ACTION_CLICK only while this tab can actually change screens.
+private class DialerTabControl(context: Context) : View(context) {
+    init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+        isFocusable = true
+        val mask = GradientDrawable().apply {
+            setColor(android.graphics.Color.WHITE)
+            cornerRadius = 12f * resources.displayMetrics.density
+        }
+        background = RippleDrawable(ColorStateList.valueOf(android.graphics.Color.TRANSPARENT), null, mask)
+    }
+
+    fun bind(label: String, active: Boolean, rippleColor: Int, onNavigate: () -> Unit) {
+        val changed = contentDescription?.toString() != label || isSelected != active || isClickable == active
+        contentDescription = label
+        isSelected = active
+        if (active) setOnClickListener(null) else setOnClickListener { onNavigate() }
+        isClickable = !active
+        isFocusable = true
+        (background as RippleDrawable).setColor(ColorStateList.valueOf(rippleColor))
+        if (changed && isAttachedToWindow) sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+    }
+
+    override fun getAccessibilityClassName(): CharSequence = "android.widget.Button"
+
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        info.isSelected = isSelected
+        info.isClickable = isClickable
+        if (!isClickable) info.removeAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
     }
 }
