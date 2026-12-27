@@ -74,10 +74,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for patch in sdk-source-only-configure.patch libxml2-2.15.4-sdk-target.patch liblinphone-asset-free-ringback.patch liblinphone-local-aar-packaging.patch mediastreamer-ortp-no-video.patch mediastreamer-android-stdbool.patch; do
+          for patch in sdk-source-only-configure.patch liblinphone-asset-free-ringback.patch liblinphone-local-aar-packaging.patch mediastreamer-ortp-no-video.patch mediastreamer-android-stdbool.patch; do
             patch --batch --forward --fuzz=0 --dry-run -p1 -d sdk-pilot-source -i "$PWD/scripts/sdk-source/$patch"
             patch --batch --forward --fuzz=0 -p1 -d sdk-pilot-source -i "$PWD/scripts/sdk-source/$patch"
           done
+          python3 -B scripts/sdk-source/apply-libxml2-sdk-target.py sdk-pilot-source
           patch --batch --forward --fuzz=0 --dry-run -p1 -d sdk-pilot-source/external/srtp -i "$PWD/scripts/sdk-source/srtp-mbedtls-in-tree.patch"
           patch --batch --forward --fuzz=0 -p1 -d sdk-pilot-source/external/srtp -i "$PWD/scripts/sdk-source/srtp-mbedtls-in-tree.patch"
           patch --batch --forward --fuzz=0 --dry-run -p1 -d sdk-pilot-source/external/decaf -i "$PWD/scripts/sdk-source/decaf-clang21-zero-length-sentinel.patch"
