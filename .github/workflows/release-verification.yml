@@ -281,6 +281,13 @@ jobs:
               extra=f"script: bash scripts/sdk-source/source-sdk-emulator-acceptance.sh {api} && bash release-approval/scripts/sip-test/run-release-privacy-probe.sh {api}\n"
               assert stable.count(extra)==1
               stable=stable.replace(extra,old)
+          # Only this official versioned Doxygen transport changes; existing
+          # independent pinned SHA256 check immediately afterwards is identical.
+          previous_transport="          curl --fail --location --retry 2 --max-time 180 https://www.doxygen.nl/files/doxygen-1.18.0.linux.bin.tar.gz -o doxygen.tar.gz\n"
+          verified_transport="          python3 -B \"$GITHUB_WORKSPACE/release-approval/scripts/download-pinned-doxygen.py\" doxygen.tar.gz\n"
+          assert engineering.count(previous_transport)==1 and stable.count(verified_transport)==1
+          assert 'echo "14fa81bdc34171edb5f1f02b1d60e74802f0439b77fa44e592565d517d72df90  doxygen.tar.gz" | sha256sum -c -' in stable
+          stable=stable.replace(verified_transport,previous_transport)
           assert engineering==stable,"Engineering/release build step drift outside exact test-only overlay"
           PY
       - uses: actions/download-artifact@v4
@@ -331,7 +338,7 @@ jobs:
           rm ndk.zip
           grep -F 'Pkg.Revision = 30.0.16248370' android-ndk-r30/source.properties
           echo "ANDROID_NDK_HOME=$PWD/android-ndk-r30" >> "$GITHUB_ENV"
-          curl --fail --location --retry 2 --max-time 180 https://www.doxygen.nl/files/doxygen-1.18.0.linux.bin.tar.gz -o doxygen.tar.gz
+          python3 -B "$GITHUB_WORKSPACE/release-approval/scripts/download-pinned-doxygen.py" doxygen.tar.gz
           echo "14fa81bdc34171edb5f1f02b1d60e74802f0439b77fa44e592565d517d72df90  doxygen.tar.gz" | sha256sum -c -
           tar -xzf doxygen.tar.gz
           rm doxygen.tar.gz
