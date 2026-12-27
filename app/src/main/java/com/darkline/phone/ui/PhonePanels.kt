@@ -4,6 +4,7 @@ package com.darkline.phone.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -18,6 +19,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -395,27 +400,10 @@ internal fun DialPad(
                         if (basic.size == 2) {
                             basic.forEach { account ->
                                 val label = lineLabel(account)
-                                Button(
-                                    modifier = Modifier.weight(1f).heightIn(min = 52.dp)
-                                        .semantics { contentDescription = "$callLabel • $label" },
-                                    onClick = { onDial(account, false) }, enabled = valid,
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                                ) {
-                                    Glyph(PhoneGlyph.Call, Modifier.size(18.dp))
-                                    Spacer(Modifier.width(5.dp))
-                                    Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
+                                PinnedCallAction(label, "$callLabel • $label", valid) { onDial(account, false) }
                             }
                         } else {
-                            Button(
-                                modifier = Modifier.weight(1f).heightIn(min = 52.dp)
-                                    .semantics { contentDescription = callLabel },
-                                onClick = { onDial(basic.singleOrNull(), false) }, enabled = valid,
-                            ) {
-                                Glyph(PhoneGlyph.Call, Modifier.size(20.dp))
-                                Spacer(Modifier.width(9.dp))
-                                Text(callLabel)
-                            }
+                            PinnedCallAction(callLabel, callLabel, valid) { onDial(basic.singleOrNull(), false) }
                         }
                         if (accounts.size > 2) {
                             GlyphButton(PhoneGlyph.More, stringResource(R.string.ui_choose_sim),
@@ -425,6 +413,39 @@ internal fun DialPad(
                 }
             }
         }
+    }
+}
+
+/** Both a pointer tap and accessibility ACTION_CLICK reach the same checked
+ * dial callback, and neither path is available for invalid or empty numbers. */
+@Composable
+private fun RowScope.PinnedCallAction(
+    label: String,
+    accessibleLabel: String,
+    enabled: Boolean,
+    onCall: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val background = if (enabled) colors.primary else colors.onSurface.copy(alpha = 0.12f)
+    val foreground = if (enabled) colors.onPrimary else colors.onSurface.copy(alpha = 0.38f)
+    Row(
+        modifier = Modifier.weight(1f).heightIn(min = 52.dp).clip(CircleShape)
+            .background(background)
+            .clearAndSetSemantics {
+                contentDescription = accessibleLabel
+                role = Role.Button
+                if (enabled) onClick(label = accessibleLabel) { onCall(); true }
+                else disabled()
+            }
+            .clickable(enabled = enabled, role = Role.Button, onClick = onCall)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Glyph(PhoneGlyph.Call, Modifier.size(20.dp), tint = foreground)
+        Spacer(Modifier.width(5.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge, color = foreground,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

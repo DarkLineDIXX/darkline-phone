@@ -86,11 +86,19 @@ class DialerSurfaceAcceptanceTest {
                 }
                 awaitText(R.string.ui_recent)
                 awaitText(R.string.ui_history_empty)
-                val answeringTab = awaitNode("answering-machine navigation accessibility") {
-                    it.isClickable && it.isEnabled &&
-                        it.contentDescription?.toString() == context.getString(R.string.ui_autoanswer) &&
-                        it.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_CLICK }
-                }
+                val tabs = listOf(R.string.ui_recent, R.string.ui_contacts, R.string.ui_autoanswer, R.string.ui_keypad)
+                    .associateWith { title ->
+                        awaitNode("fully labelled navigation item: ${context.getString(title)}") {
+                            it.isClickable && it.isEnabled &&
+                                it.contentDescription?.toString() == context.getString(title) &&
+                                it.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_CLICK }
+                        }
+                    }
+                val tabBounds = tabs.values.map { node -> Rect().apply { node.getBoundsInScreen(this) } }
+                assertEquals("Four distinct nonempty navigation touch targets", 4, tabBounds.distinct().size)
+                assertTrue(tabBounds.all { !it.isEmpty && it.width() > 0 && it.height() > 0 })
+                val answeringTab = tabs.getValue(R.string.ui_autoanswer)
+                evidence += "all_navigation_tabs_labeled=true"
                 evidence += "answering_navigation_labeled=true"
                 evidence += capture(scenario, output, "recents")
                 assertTrue("Answering tab action must open its own screen",
@@ -289,11 +297,13 @@ class DialerSurfaceAcceptanceTest {
         // This test is emulator-only and refuses any pre-existing contacts/call
         // history. The visible app-only node summary therefore describes the
         // synthetic fixture and can identify real platform semantics mismatches.
-        val summary = visibleNodes().filter { it.isClickable || it.isEditable }
-            .take(24).joinToString("\n") {
-                "class=${it.className}; enabled=${it.isEnabled}; click=${it.isClickable}; " +
-                    "text=${it.text?.toString()?.take(100)}; description=${it.contentDescription?.toString()?.take(100)}"
-            }
+        val summary = visibleNodes().take(80).joinToString("\n") { node ->
+            val bounds = Rect().apply { node.getBoundsInScreen(this) }
+            "class=${node.className}; enabled=${node.isEnabled}; click=${node.isClickable}; " +
+                "selected=${node.isSelected}; id=${node.viewIdResourceName}; bounds=$bounds; " +
+                "actions=${node.actionList.map { "${it.id}:${it.label}" }}; " +
+                "text=${node.text?.toString()?.take(100)}; description=${node.contentDescription?.toString()?.take(100)}"
+        }
         throw AssertionError("Missing production accessibility node: $description\nVisible synthetic controls:\n$summary")
     }
 

@@ -7,7 +7,10 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -23,10 +26,15 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.darkline.phone.R
@@ -353,22 +361,10 @@ internal fun PhoneHome(activity: MainActivity) {
         bottomBar = {
             if (!detail && panel in listOf(Panel.Recent, Panel.Contacts, Panel.Keypad)) {
                 NavigationBar {
-                    NavigationBarItem(panel == Panel.Recent, { navigate(Panel.Recent) }, { Glyph(PhoneGlyph.History) }, label = { Text(stringResource(R.string.ui_recent)) })
-                    NavigationBarItem(panel == Panel.Contacts, { navigate(Panel.Contacts) }, { Glyph(PhoneGlyph.Person) }, label = { Text(stringResource(R.string.ui_contacts)) })
-                    val answeringLabel = stringResource(R.string.ui_autoanswer)
-                    NavigationBarItem(
-                        selected = false,
-                        onClick = { navigate(Panel.AutoAnswer) },
-                        icon = { Glyph(PhoneGlyph.AnswerMachine) },
-                        // Publish one full accessible name on the actual tab. Keep its short
-                        // visual label without repeating or truncating the TalkBack name.
-                        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = answeringLabel },
-                        label = {
-                            Text(stringResource(R.string.ui_nav_answer_machine), Modifier.clearAndSetSemantics {},
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        },
-                    )
-                    NavigationBarItem(panel == Panel.Keypad, { navigate(Panel.Keypad) }, { Glyph(PhoneGlyph.Keypad) }, label = { Text(stringResource(R.string.ui_keypad)) })
+                    DialerNavTab(PhoneGlyph.History, R.string.ui_recent, panel == Panel.Recent) { navigate(Panel.Recent) }
+                    DialerNavTab(PhoneGlyph.Person, R.string.ui_contacts, panel == Panel.Contacts) { navigate(Panel.Contacts) }
+                    DialerNavTab(PhoneGlyph.AnswerMachine, R.string.ui_autoanswer, false, R.string.ui_nav_answer_machine) { navigate(Panel.AutoAnswer) }
+                    DialerNavTab(PhoneGlyph.Keypad, R.string.ui_keypad, panel == Panel.Keypad) { navigate(Panel.Keypad) }
                 }
             }
         },
@@ -573,4 +569,53 @@ private fun SettingsRecoveryNotice(gate: SettingsRecoveryGate, onRetry: () -> Un
         R.string.ui_retry,
         onRetry,
     )
+}
+
+
+@Composable
+private fun RowScope.DialerNavTab(
+    glyph: PhoneGlyph,
+    title: Int,
+    isSelected: Boolean,
+    visibleTitle: Int = title,
+    onNavigate: () -> Unit,
+) {
+    val accessibleName = stringResource(title)
+    val colors = MaterialTheme.colorScheme
+    val iconTint = if (isSelected) colors.onSecondaryContainer else colors.onSurfaceVariant
+    val labelTint = if (isSelected) colors.onSurface else colors.onSurfaceVariant
+    Column(
+        modifier = Modifier.weight(1f).heightIn(min = 72.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clearAndSetSemantics {
+                // One Android accessibility node owns its complete name, selection and
+                // real action. The subsequent selectable modifier retains pointer/ripple
+                // interaction; the explicit semantic action uses the same callback.
+                contentDescription = accessibleName
+                role = Role.Tab
+                selected = isSelected
+                onClick(label = accessibleName) { onNavigate(); true }
+            }
+            .selectable(selected = isSelected, role = Role.Tab, onClick = onNavigate)
+            .padding(horizontal = 2.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier.widthIn(max = 64.dp).fillMaxWidth().height(32.dp)
+                .background(if (isSelected) colors.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Glyph(glyph, Modifier.size(24.dp), tint = iconTint)
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            stringResource(visibleTitle),
+            style = MaterialTheme.typography.labelSmall,
+            color = labelTint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+    }
 }
