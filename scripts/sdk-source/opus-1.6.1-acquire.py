@@ -16,7 +16,7 @@ COMMIT="22244de5a79bd1d6d623c32e72bf1954b56235be"
 TAG="a5d6c1b6f4e582df97390f9ac5c6e7c51cbffffe"
 REMOTE="https://github.com/xiph/opus.git"
 ALLOWED_EXT={".c",".h",".s",".in",".txt",".cmake",".mk",".am"}
-ALLOWED_ROOT={"COPYING","AUTHORS","README","LICENSE_PLEASE_READ.txt","CMakeLists.txt"}
+ALLOWED_ROOT={"COPYING","AUTHORS","README","LICENSE_PLEASE_READ.txt","CMakeLists.txt","configure.ac"}
 def fail(condition,message):
     if not condition: raise ValueError(message)
 def plan():
@@ -31,7 +31,7 @@ def plan():
         fail(not str(p).startswith("dnn/") or (len(p.parts)==2 and p.suffix==".h"),"no DNN implementation or weights")
         fail(x["mode"] in {"100644","100755"} and 0<x["size"]<=5_000_000 and re.fullmatch("[0-9a-f]{40}",x["git_blob_sha"]),"invalid object metadata")
         seen.add(p)
-    fail(len(seen)==m["path_count"]==353 and m["bytes"]==3753967,"reviewed inventory changed")
+    fail(len(seen)==m["path_count"]==354 and m["bytes"]==3795338,"reviewed inventory changed")
     return m
 def valid(x,data):
     n=x["size"];sha=x["git_blob_sha"]

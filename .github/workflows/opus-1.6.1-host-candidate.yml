@@ -35,8 +35,10 @@ jobs:
           assert a["commit"]==b["commit"]=="22244de5a79bd1d6d623c32e72bf1954b56235be"
           assert a["tree"]==b["tree"]=="a5e21b6751d8f187b83ad9d5f3a57aab801cf722"
           assert identity(a)==identity(b)
-          assert len(identity(b))==353 and sum(x[1] for x in identity(b).values())==3753967
-          print("353 reviewed source path identities independently matched")
+          assert len(identity(b))==354 and sum(x[1] for x in identity(b).values())==3795338
+          required_controls={"configure.ac","CMakeLists.txt","Makefile.am","opus.pc.in","opus_sources.mk","opus_headers.mk","celt_sources.mk","celt_headers.mk","silk_sources.mk","silk_headers.mk","lpcnet_sources.mk","lpcnet_headers.mk","cmake/CFeatureCheck.cmake","cmake/OpusBuildtype.cmake","cmake/OpusConfig.cmake","cmake/OpusConfig.cmake.in","cmake/OpusFunctions.cmake","cmake/OpusPackageVersion.cmake","cmake/OpusSources.cmake","cmake/config.h.cmake.in","cmake/cpu_info_by_asm.c","cmake/cpu_info_by_c.c","cmake/vla.c"}
+          assert required_controls <= identity(b).keys()
+          print("354 reviewed source path identities independently matched")
           PY
       - name: Acquire and verify only exact reviewed regular text sources
         shell: bash
@@ -111,7 +113,7 @@ jobs:
           python3 -B - "$RUNNER_TEMP" <<'PY'
           import json,pathlib,sys
           p=pathlib.Path(sys.argv[1])
-          d={"commit":"22244de5a79bd1d6d623c32e72bf1954b56235be","source_paths":353,"generic_float_host_verified":True,"generic_fixed_host_verified":True,"android_build_verified":False,"release_approved":False,"results":{m:(p/f"opus-host-smoke-{m}.txt").read_text().strip() for m in ("OFF","ON")}}
+          d={"commit":"22244de5a79bd1d6d623c32e72bf1954b56235be","source_paths":354,"generic_float_host_verified":True,"generic_fixed_host_verified":True,"android_build_verified":False,"release_approved":False,"results":{m:(p/f"opus-host-smoke-{m}.txt").read_text().strip() for m in ("OFF","ON")}}
           (p/"opus-host-candidate-result.json").write_text(json.dumps(d,indent=2)+"\n")
           print(json.dumps(d))
           PY

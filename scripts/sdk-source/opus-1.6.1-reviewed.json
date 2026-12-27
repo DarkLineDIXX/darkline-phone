@@ -765,6 +765,14 @@
       "sha256": "83bdbc0b62c5d31d570c987dfc7cf253c28a8f40d583a648372de92653fedf3e"
     },
     {
+      "path": "configure.ac",
+      "mode": "100644",
+      "size": 41371,
+      "git_blob_sha": "3d7e816b8d68d023ece34393a064c6339dbf9e7d",
+      "reason": "exact official build control; CMake reads libtool version triplet without executing Autoconf",
+      "sha256": "3ea2e11ef34ca70ef4e861594398da52ef846a07f688f17a99ed1e6b596b9415"
+    },
+    {
       "path": "dnn/burg.h",
       "mode": "100644",
       "size": 2464,
@@ -2507,9 +2515,9 @@
       "reason": "production header closure"
     }
   ],
-  "path_count": 353,
-  "unique_blobs": 353,
-  "bytes": 3753967,
+  "path_count": 354,
+  "unique_blobs": 354,
+  "bytes": 3795338,
   "scope": "production base codec floating/fixed, ARM and x86 production code and header closure; DNN implementation/models disabled; tests, fixtures, music/audio, tar archives and training omitted",
   "source_package_complete": false,
   "android_build_verified": false,

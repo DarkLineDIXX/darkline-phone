@@ -28,7 +28,7 @@ def construct():
     require(tr["sha"]==LOCK["tree"] and not tr["truncated"] and len(tr["tree"])==LOCK["tree_entries"],"incomplete tree")
     t={x["path"]:x for x in tr["tree"] if x["type"]=="blob"}
     mk=("opus_sources.mk","opus_headers.mk","celt_sources.mk","celt_headers.mk","silk_sources.mk","silk_headers.mk")
-    roots={"CMakeLists.txt","Makefile.am","opus.pc.in","opus-uninstalled.pc.in",*mk,"lpcnet_sources.mk","lpcnet_headers.mk","COPYING","AUTHORS","LICENSE_PLEASE_READ.txt","README"}
+    roots={"configure.ac","CMakeLists.txt","Makefile.am","opus.pc.in","opus-uninstalled.pc.in",*mk,"lpcnet_sources.mk","lpcnet_headers.mk","COPYING","AUTHORS","LICENSE_PLEASE_READ.txt","README"}
     roots.update(x for x in t if x.startswith("cmake/") and x.endswith((".cmake",".in",".c")) and x!="cmake/RunTest.cmake")
     lp=set()
     for fn in mk:
@@ -50,11 +50,11 @@ def construct():
         require(not path.is_absolute() and ".." not in path.parts and str(path)==p,"unsafe path")
         require(not re.search(r"(^|/)(tests?|demos?|examples?|training|torch|dump_modes)(/|$)",p),"unreviewed path")
         require(not p.startswith("dnn/") or len(path.parts)==2 and path.suffix==".h","no DNN implementation or weights")
-        require(path.suffix in {".c",".h",".s",".in",".txt",".cmake",".mk",".am"} or p in {"COPYING","AUTHORS","README","CMakeLists.txt"},"unreviewed non-text extension")
+        require(path.suffix in {".c",".h",".s",".in",".txt",".cmake",".mk",".am"} or p in {"COPYING","AUTHORS","README","CMakeLists.txt","configure.ac"},"unreviewed non-text extension")
         rows.append({"path":p,"mode":x["mode"],"size":x["size"],"git_blob_sha":x["sha"]})
     require(len(rows)==LOCK["expected_path_count"] and len({x["git_blob_sha"] for x in rows})==LOCK["expected_unique_blobs"] and sum(x["size"] for x in rows)==LOCK["expected_bytes"],"not the original reviewed source scope")
     return rows
 if __name__=="__main__":
     import argparse
     p=argparse.ArgumentParser();p.add_argument("output",type=pathlib.Path);a=p.parse_args()
-    rows=construct();a.output.write_text(json.dumps({**LOCK,"files":rows},indent=2)+"\n");print("Reconstructed 353 exact pinned production paths (metadata only)")
+    rows=construct();a.output.write_text(json.dumps({**LOCK,"files":rows},indent=2)+"\n");print("Reconstructed 354 exact pinned production paths (metadata only)")

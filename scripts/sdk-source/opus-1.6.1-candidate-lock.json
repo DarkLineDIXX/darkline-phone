@@ -9,9 +9,9 @@
   "commit": "22244de5a79bd1d6d623c32e72bf1954b56235be",
   "tree": "a5e21b6751d8f187b83ad9d5f3a57aab801cf722",
   "tree_entries": 832,
-  "expected_path_count": 353,
-  "expected_unique_blobs": 353,
-  "expected_bytes": 3753967,
+  "expected_path_count": 354,
+  "expected_unique_blobs": 354,
+  "expected_bytes": 3795338,
   "notice_sha256": {
     "AUTHORS": "f9fd849e652219ce98e008303370b352d37663d0ffb27b8dc514ad93c9c7438b",
     "COPYING": "01e1167d54a096d123cf6dfbbeb19587278845c6481d2d66d545669846079551",
@@ -21,5 +21,5 @@
   "host_build_verified": false,
   "android_build_verified": false,
   "release_approved": false,
-  "reconstruction_reason": "Cloud loss after exact 353-row plan and both patch dry checks; deterministic reconstruction from pinned tree and source lists, no fabricated byte proofs."
+  "reconstruction_reason": "Exact pinned candidate source lists and production build controls; CI 52094940386 verified original 353 then configure proved configure.ac necessary. One exact regular text build control added; expanded source and host result remain unverified."
 }
