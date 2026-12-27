@@ -7,7 +7,7 @@ abort. Git commits/trees returned as negotiation metadata are never extracted.
 """
 import argparse, collections, hashlib, json, os, pathlib, re, subprocess, tempfile
 from urllib.parse import urlparse
-SAFE_REMOTE=re.compile(r"https://(?:gitlab\.linphone\.org/BC/public/(?:external/)?[A-Za-z0-9_.-]+\.git|github\.com/BelledonneCommunications/linphone-sdk\.git|github\.com/Mbed-TLS/mbedtls-framework\.git)\Z")
+SAFE_REMOTE=re.compile(r"https://(?:gitlab\.linphone\.org/BC/public/(?:external/)?[A-Za-z0-9_.-]+\.git|github\.com/BelledonneCommunications/linphone-sdk\.git|github\.com/Mbed-TLS/mbedtls-framework\.git|github\.com/GNOME/libxml2\.git)\Z")
 FORBIDDEN={".wav",".mp3",".ogg",".flac",".m4a",".aac",".mp4",".mkv",".webm",".avi",".zip",".gz",".xz",".7z",".jar",".aar",".apk",".so",".a",".o",".belr",".blr",".png",".jpg",".jpeg",".gif",".webp"}
 def path_ok(name):
  p=pathlib.PurePosixPath(name)
