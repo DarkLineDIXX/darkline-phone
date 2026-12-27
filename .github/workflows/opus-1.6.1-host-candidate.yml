@@ -1,0 +1,123 @@
+name: Opus 1.6.1 reviewed host candidate
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/sdk-source/opus-1.6.1*'
+      - scripts/sdk-source/opus-host-smoke.c
+      - .github/workflows/opus-1.6.1-host-candidate.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-only-host-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Independently reconstruct official metadata and compare exact reviewed scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B scripts/sdk-source/opus-1.6.1-reconstruct-plan.py "$RUNNER_TEMP/opus-reconstructed.json"
+          python3 -B scripts/sdk-source/opus-1.6.1-acquire.py
+          python3 -B - "$RUNNER_TEMP/opus-reconstructed.json" <<'PY'
+          import json,sys
+          a=json.load(open(sys.argv[1]))
+          b=json.load(open("scripts/sdk-source/opus-1.6.1-reviewed.json"))
+          def identity(d):
+              return {x["path"]:(x["mode"],x["size"],x["git_blob_sha"]) for x in d["files"]}
+          assert a["commit"]==b["commit"]=="22244de5a79bd1d6d623c32e72bf1954b56235be"
+          assert a["tree"]==b["tree"]=="a5e21b6751d8f187b83ad9d5f3a57aab801cf722"
+          assert identity(a)==identity(b)
+          assert len(identity(b))==353 and sum(x[1] for x in identity(b).values())==3753967
+          print("353 reviewed source path identities independently matched")
+          PY
+      - name: Acquire and verify only exact reviewed regular text sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B scripts/sdk-source/opus-1.6.1-acquire.py --retrieve "$RUNNER_TEMP/opus161-reviewed" --transport raw
+          python3 -B scripts/sdk-source/opus-1.6.1-acquire.py --verify-cache "$RUNNER_TEMP/opus161-reviewed"
+      - name: Validate and apply build-copy-only patches
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/opus161-stage"
+          mkdir -p "$stage/external/opus" "$stage/cmake"
+          cp -a "$RUNNER_TEMP/opus161-reviewed/source/." "$stage/external/opus/"
+          python3 -B - "$stage" <<'PY'
+          import hashlib,pathlib,sys,urllib.request
+          p="cmake/ExternalDependencies.cmake"
+          u="https://raw.githubusercontent.com/BelledonneCommunications/linphone-sdk/40a0da77344ad3a25e2d71dd72154239ba4cb4fe/"+p
+          with urllib.request.urlopen(u,timeout=45) as h: b=h.read(58974)
+          assert len(b)==58973
+          assert hashlib.sha1(b"blob 58973\0"+b).hexdigest()=="56ec7b1a7cb20857d332e4f3f303e9cbb3aa408b"
+          assert b"\0" not in b
+          b.decode("utf8")
+          (pathlib.Path(sys.argv[1])/p).write_bytes(b)
+          PY
+          echo "0f80d6f3b38a109d75a72261ecc5d6643a2a169683adc967eccf5268ab27484b  scripts/sdk-source/opus-1.6.1-no-dnn-arm.patch" | sha256sum -c -
+          echo "16f5fb80906d1b574b955b97856f938e85cd9b3323cc8c851cb9c2a2f62c1bc4  scripts/sdk-source/opus-1.6.1-sdk-integration.patch" | sha256sum -c -
+          for p in scripts/sdk-source/opus-1.6.1-{no-dnn-arm,sdk-integration}.patch; do
+            git -C "$stage" apply --check "$GITHUB_WORKSPACE/$p"
+          done
+          git -C "$stage" apply "$GITHUB_WORKSPACE/scripts/sdk-source/opus-1.6.1-no-dnn-arm.patch"
+          git -C "$stage" apply "$GITHUB_WORKSPACE/scripts/sdk-source/opus-1.6.1-sdk-integration.patch"
+      - name: Install hash-pinned CMake 4.5.1
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s\n' 'cmake==4.5.1 --hash=sha256:05f9049726eea26e73392069898c454035e0e27b81a0b17bbaab92250e38fe08' > "$RUNNER_TEMP/opus-cmake-requirements.txt"
+          python3 -m pip install --only-binary=:all: --no-deps --require-hashes --target "$RUNNER_TEMP/opus-cmake" -r "$RUNNER_TEMP/opus-cmake-requirements.txt"
+          "$RUNNER_TEMP/opus-cmake/cmake/data/bin/cmake" --version
+      - name: Build and run original in-memory synthetic voice smoke for float and fixed
+        shell: bash
+        run: |
+          set -euo pipefail
+          src="$RUNNER_TEMP/opus161-stage/external/opus"
+          cmake="$RUNNER_TEMP/opus-cmake/cmake/data/bin/cmake"
+          for mode in OFF ON; do
+            b="$RUNNER_TEMP/opus161-build-$mode"
+            "$cmake" -S "$src" -B "$b" -DCMAKE_BUILD_TYPE=Release \
+              -DOPUS_PACKAGE_VERSION=1.6.1 -DBUILD_SHARED_LIBS=OFF \
+              -DOPUS_BUILD_TESTING=OFF -DBUILD_TESTING=OFF -DOPUS_BUILD_PROGRAMS=OFF \
+              -DOPUS_CUSTOM_MODES=OFF -DOPUS_DRED=OFF -DOPUS_OSCE=OFF \
+              -DOPUS_DEEP_PLC=OFF -DOPUS_HARDENING=ON \
+              -DOPUS_DISABLE_INTRINSICS=ON -DOPUS_FIXED_POINT="$mode" \
+              -DOPUS_ENABLE_FLOAT_API=ON
+            "$cmake" --build "$b" --parallel 2
+            test -s "$b/libopus.a"
+            cc -std=c99 -O2 -Wall -Wextra -I"$src/include" \
+              scripts/sdk-source/opus-host-smoke.c "$b/libopus.a" -lm -o "$b/opus-smoke"
+            "$b/opus-smoke" | tee "$RUNNER_TEMP/opus-host-smoke-$mode.txt"
+            grep -F 'Opus host smoke PASS (libopus 1.6.1)' "$RUNNER_TEMP/opus-host-smoke-$mode.txt"
+            nm -g --defined-only "$b/libopus.a" > "$b/exported-symbols.txt"
+            for symbol in opus_encoder_create opus_encode opus_decoder_create opus_decode opus_packet_get_nb_samples; do
+              grep -E "[[:space:]]$symbol$" "$b/exported-symbols.txt" >/dev/null
+            done
+          done
+      - name: Record host-only status (never release acceptance)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B - "$RUNNER_TEMP" <<'PY'
+          import json,pathlib,sys
+          p=pathlib.Path(sys.argv[1])
+          d={"commit":"22244de5a79bd1d6d623c32e72bf1954b56235be","source_paths":353,"generic_float_host_verified":True,"generic_fixed_host_verified":True,"android_build_verified":False,"release_approved":False,"results":{m:(p/f"opus-host-smoke-{m}.txt").read_text().strip() for m in ("OFF","ON")}}
+          (p/"opus-host-candidate-result.json").write_text(json.dumps(d,indent=2)+"\n")
+          print(json.dumps(d))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: opus-1.6.1-reviewed-source-only-host-evidence
+          path: |
+            ${{ runner.temp }}/opus161-reviewed/source/
+            ${{ runner.temp }}/opus161-reviewed/provenance.json
+            ${{ runner.temp }}/opus-host-candidate-result.json
+            ${{ runner.temp }}/opus-host-smoke-OFF.txt
+            ${{ runner.temp }}/opus-host-smoke-ON.txt
+          if-no-files-found: error
+          retention-days: 7
