@@ -87,18 +87,7 @@ class DialerSurfaceAcceptanceTest {
                 awaitText(R.string.ui_recent)
                 awaitText(R.string.ui_history_empty)
                 val tabs = listOf(R.string.ui_recent, R.string.ui_contacts, R.string.ui_autoanswer, R.string.ui_keypad)
-                    .associateWith { title ->
-                        awaitNode("fully labelled navigation item: ${context.getString(title)}") {
-                            // Compose accessibility intentionally does not expose click on
-                            // the already-selected tab. Require the selected state and
-                            // exact accessible name; other tabs must be actionable.
-                            it.isEnabled &&
-                                it.contentDescription?.toString() == context.getString(title) &&
-                                if (title == R.string.ui_recent) it.isSelected
-                                else !it.isSelected && it.isClickable &&
-                                    it.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_CLICK }
-                        }
-                    }
+                    .associateWith { title -> awaitNavState(title, selected = title == R.string.ui_recent) }
                 val tabBounds = tabs.values.map { node -> Rect().apply { node.getBoundsInScreen(this) } }
                 assertEquals("Four distinct nonempty navigation touch targets", 4, tabBounds.distinct().size)
                 assertTrue(tabBounds.all { !it.isEmpty && it.width() > 0 && it.height() > 0 })
@@ -119,13 +108,14 @@ class DialerSurfaceAcceptanceTest {
                 clickText(R.string.ui_keypad)
                 awaitText(R.string.ui_number_hint)
                 evidence += "recents_to_keypad=true"
-                val recentsTab = awaitNode("Recents becomes actionable after switching away") {
-                    it.isEnabled && !it.isSelected && it.isClickable &&
-                        it.contentDescription?.toString() == context.getString(R.string.ui_recent) &&
-                        it.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_CLICK }
-                }
+                awaitNavState(R.string.ui_keypad, selected = true)
+                val recentsTab = awaitNavState(R.string.ui_recent, selected = false)
+                evidence += "keypad_selected_recents_actionable=true"
                 assertTrue("Return to Recents via labelled navigation", recentsTab.performAction(AccessibilityNodeInfo.ACTION_CLICK))
                 awaitText(R.string.ui_history_empty)
+                awaitNavState(R.string.ui_recent, selected = true)
+                awaitNavState(R.string.ui_keypad, selected = false)
+                evidence += "recents_selected_keypad_actionable=true"
             }
 
             val dial = Intent(Intent.ACTION_DIAL, Uri.parse("tel:2025550100"), context, MainActivity::class.java)
@@ -146,11 +136,9 @@ class DialerSurfaceAcceptanceTest {
                 val lastKey = awaitNode("fully visible last keypad row") {
                     it.isVisibleToUser && it.isClickable && nodeText(it).trim() == "#"
                 }
-                val navTitle = context.getString(R.string.ui_keypad)
-                val nav = awaitNode("visible keypad navigation") {
-                    it.isClickable && (it.text?.toString() == navTitle ||
-                        it.contentDescription?.toString() == navTitle || nodeText(it).trim() == navTitle)
-                }
+                // The current keypad tab is selected, hence Android intentionally
+                // does not expose a click action. Locate its actual selected bounds.
+                val nav = awaitNavState(R.string.ui_keypad, selected = true)
                 val callBounds = Rect().apply { callAction.getBoundsInScreen(this) }
                 val lastBounds = Rect().apply { lastKey.getBoundsInScreen(this) }
                 val navBounds = Rect().apply { nav.getBoundsInScreen(this) }
@@ -193,6 +181,9 @@ class DialerSurfaceAcceptanceTest {
                 evidence += "keypad_digit=true"
 
                 clickText(R.string.ui_contacts)
+                awaitNavState(R.string.ui_contacts, selected = true)
+                awaitNavState(R.string.ui_keypad, selected = false)
+                evidence += "contacts_selected_keypad_actionable=true"
                 val firstContact = awaitNode("visible synthetic contact") { nodeContains(it, syntheticName) && it.isClickable }
                 assertTrue(firstContact.isVisibleToUser)
                 evidence += capture(scenario, output, "contacts")
@@ -334,13 +325,22 @@ class DialerSurfaceAcceptanceTest {
 
     private fun awaitText(id: Int) = awaitExact(context.getString(id))
 
-    private fun clickText(id: Int) {
+    private fun awaitNavState(id: Int, selected: Boolean): AccessibilityNodeInfo {
         val label = context.getString(id)
-        // Capture only footer/navigation nodes, never a call control by coordinate.
-        val target = awaitNode("accessible navigation item: $label") {
-            it.isClickable && (it.text?.toString() == label || it.contentDescription?.toString() == label ||
-                nodeText(it).trim() == label)
+        return awaitNode("navigation $label selected=$selected") { node ->
+            node.contentDescription?.toString() == label &&
+                node.refresh() && node.isVisibleToUser && node.isEnabled &&
+                node.contentDescription?.toString() == label && node.isSelected == selected &&
+                if (selected) !node.isClickable &&
+                    node.actionList.none { it.id == AccessibilityNodeInfo.ACTION_CLICK }
+                else node.isClickable &&
+                    node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK }
         }
+    }
+
+    private fun clickText(id: Int) {
+        // This helper is exclusively for unselected footer navigation, never a call.
+        val target = awaitNavState(id, selected = false)
         assertTrue(target.performAction(AccessibilityNodeInfo.ACTION_CLICK))
     }
 

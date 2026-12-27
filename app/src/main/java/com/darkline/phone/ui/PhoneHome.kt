@@ -30,9 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -584,38 +582,39 @@ private fun RowScope.DialerNavTab(
     val colors = MaterialTheme.colorScheme
     val iconTint = if (isSelected) colors.onSecondaryContainer else colors.onSurfaceVariant
     val labelTint = if (isSelected) colors.onSurface else colors.onSurfaceVariant
-    Column(
-        modifier = Modifier.weight(1f).heightIn(min = 72.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clearAndSetSemantics {
-                // One Android accessibility node owns its complete name, selection and
-                // real action. The subsequent selectable modifier retains pointer/ripple
-                // interaction; the explicit semantic action uses the same callback.
-                contentDescription = accessibleName
-                role = Role.Tab
-                selected = isSelected
-                onClick(label = accessibleName) { onNavigate(); true }
-            }
-            .selectable(selected = isSelected, role = Role.Tab, onClick = onNavigate)
-            .padding(horizontal = 2.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            modifier = Modifier.widthIn(max = 64.dp).fillMaxWidth().height(32.dp)
-                .background(if (isSelected) colors.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent, CircleShape),
-            contentAlignment = Alignment.Center,
+    // A selected Tab has no Android click action by design. On route change, the
+    // old selected virtual node must not survive in Android's accessibility cache.
+    // Re-key the two changing items only, rather than replacing the entire footer.
+    key(title, isSelected) {
+        Column(
+            modifier = Modifier.weight(1f).heightIn(min = 72.dp)
+                .clip(RoundedCornerShape(12.dp))
+                // Native selectable owns selection, role and pointer/semantic action.
+                // Do not duplicate them with clearAndSetSemantics on this control.
+                .selectable(selected = isSelected, role = Role.Tab, onClick = onNavigate)
+                .semantics(mergeDescendants = true) { contentDescription = accessibleName }
+                .padding(horizontal = 2.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Glyph(glyph, Modifier.size(24.dp), tint = iconTint)
+            Box(
+                modifier = Modifier.widthIn(max = 64.dp).fillMaxWidth().height(32.dp)
+                    .background(if (isSelected) colors.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent, CircleShape)
+                    .clearAndSetSemantics { },
+                contentAlignment = Alignment.Center,
+            ) {
+                Glyph(glyph, Modifier.size(24.dp), tint = iconTint)
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                stringResource(visibleTitle),
+                modifier = Modifier.clearAndSetSemantics { },
+                style = MaterialTheme.typography.labelSmall,
+                color = labelTint,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
         }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            stringResource(visibleTitle),
-            style = MaterialTheme.typography.labelSmall,
-            color = labelTint,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-        )
     }
 }
