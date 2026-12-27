@@ -101,4 +101,33 @@ class GateTests(unittest.TestCase):
         g.same_apk(a,b)
         with zipfile.ZipFile(b,"w") as z:z.writestr("classes.dex",b"modified")
         with self.assertRaises(ValueError):g.same_apk(a,b)
+    def test_runtime_alias_gate_requires_exact_seven_bound_aliases(self):
+        reports=self.p/"reports";reports.mkdir();rows=[];arts={}
+        report={"sdk_aar_sha256":"2"*64,"unsigned_apk_sha256":"3"*64};lock="4"*64
+        fields=("outer_classes","nested_classes","dex_entries","native_entries","resource_entries","asset_entries","unclassified_entries")
+        for alias,via in g.ALIAS_CHAINS.items():
+            row={"alias":alias,"dependency_chain":[alias]+via,"counterpart_has_classes":True,"alias_empty_with_reviewed_counterpart":True}
+            for kind,coord,count in (("alias",alias,0),("counterpart",via[-1],1)):
+                aid=coord+"/synthetic.jar/"+("5"*64);arts[aid]={"coordinate":coord,"size":20}
+                row.update({kind+"_artifact_id":aid,kind+"_artifact_size":20,kind+"_source":{"coordinate":coord,"source_code_member_count":count},kind+"_inventory":{**dict.fromkeys(fields,0),"outer_classes":count,"own_runtime_payload_empty":count==0}})
+            rows.append(row)
+        path=reports/"resolved-runtime-inventory.json";path.write_text(json.dumps({"artifacts":arts}))
+        alias_path=reports/"alias-class-source-correlation.json"
+        a={"schema":"darkline-runtime-alias-class-source-correlation-v1","source_commit":self.commit,"configuration":"releaseRuntimeClasspath","resolved_runtime_inventory_sha256":g.digest(path),"source_supplement_lock_sha256":lock,"source_sdk_aar_sha256":report["sdk_aar_sha256"],"unsigned_apk_sha256":report["unsigned_apk_sha256"],"alias_count":7,"all_aliases_have_no_own_runtime_payload":True,"full_class_to_source_mapping_verified":False,"public_release_approved":False,"aliases":rows}
+        alias_path.write_text(json.dumps(a));self.assertEqual(g.check_runtime_aliases(reports,self.commit,report,lock),g.digest(alias_path))
+        rows[0]["alias_inventory"]["nested_classes"]=1
+        alias_path.write_text(json.dumps(a))
+        with self.assertRaises(ValueError):g.check_runtime_aliases(reports,self.commit,report,lock)
+    def test_debug_privacy_gate_requires_actual_results_and_unchanged_bytes(self):
+        reports=self.p/"reports";reports.mkdir();report={"sdk_aar_sha256":"2"*64,"unsigned_apk_sha256":"3"*64}
+        for api in ("29","37.2"):
+            base=reports/"runtime"/api;base.mkdir(parents=True);p=reports/"release-sip-probe"/api;p.mkdir(parents=True)
+            b={"source_commit":self.commit,"aar_sha256":report["sdk_aar_sha256"],"debug_apk_sha256":"4"*64,"test_apk_sha256":"5"*64}
+            (base/"runtime-acceptance.json").write_text(json.dumps(b))
+            a={"source_commit":self.commit,"api":api,"aar_sha256":b["aar_sha256"],"debug_apk_sha256_before":b["debug_apk_sha256"],"unsigned_release_apk_sha256_before":report["unsigned_apk_sha256"],"original_test_apk_sha256":b["test_apk_sha256"],"overlay_test_apk_sha256":"6"*64,"exit_status":0,**dict.fromkeys(("actual_stale_dtmf_record_and_active_keyguard_test_passed","production_and_debug_apk_bytes_unchanged","test_overlay_restored"),True),**dict.fromkeys(("physical_device_runtime_verified","signed_release_runtime_verified","source_package_complete","public_release_approved"),False)}
+            (p/"release-sip-privacy-proof.json").write_text(json.dumps(a))
+            (p/"privacy-probe-result.xml").write_text('<testsuite><testcase classname="com.darkline.phone.sip.SipLoopbackTest" name="digestRegistrationOutgoingAndIncomingCallsWithRemoteToneAndPrivacyGuards"/></testsuite>')
+        self.assertEqual(set(g.check_release_privacy(reports,self.commit,report)),{"29","37.2"})
+        a["production_and_debug_apk_bytes_unchanged"]=False;(p/"release-sip-privacy-proof.json").write_text(json.dumps(a))
+        with self.assertRaises(ValueError):g.check_release_privacy(reports,self.commit,report)
 if __name__=="__main__":unittest.main()

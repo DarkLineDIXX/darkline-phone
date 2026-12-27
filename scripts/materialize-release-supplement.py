@@ -47,6 +47,9 @@ def approved_url(url,kind):
     require(isinstance(url,str) and len(url)<=2048,"invalid URL")
     p=urllib.parse.urlsplit(url);h=p.hostname or ""
     require(p.scheme=="https" and p.netloc==h and not p.fragment and "%" not in p.path and "\\" not in p.path and ".." not in Pure(p.path).parts and not any(ord(c)<32 for c in url),"unapproved source URL")
+    # This exact classifier was range-inspected and contains 541 opaque generated entries;
+    # never acquire the whole archive. The approved production source uses pinned direct texts instead.
+    require(not p.path.endswith("/com/googlecode/libphonenumber/libphonenumber/9.0.46/libphonenumber-9.0.46-sources.jar"),"rejected opaque libphonenumber source archive")
     if h in {"repo.maven.apache.org","repo1.maven.org"}:
         require(kind=="zip" and p.path.startswith("/maven2/") and p.path.endswith("-sources.jar") and not p.query,"unapproved Maven source URL")
     elif h=="dl.google.com":
@@ -123,6 +126,13 @@ def lock_rows(lock,signature,commit):
         e=expected[aid];require(b["coordinate"]==e["coordinate"] and b["binary_sha256"]==e["sha256"] and b["binary_size"]==e["size"],"supplement binding to resolved artifact bytes differs")
         ids=b["source_ids"];require(isinstance(ids,list) and len(ids)==len(set(ids)) and ids and all(x in inputs for x in ids),"missing reviewed binding source")
         require(any(inputs[x]["kind"] in {"zip","text","gitiles-text"} for x in ids),"artifact source binding is merely inline claim")
+        group,name,version=e["coordinate"].split(":")
+        primary=[inputs[x] for x in ids if inputs[x]["kind"]=="zip"]
+        if e["coordinate"]=="com.googlecode.libphonenumber:libphonenumber:9.0.46":
+            require(not primary and len(ids)==64 and all(inputs[x]["kind"]=="text" and inputs[x]["url"].startswith("https://raw.githubusercontent.com/google/libphonenumber/15ae408750dccae67aad8a4ecae13a014da7d3d2/") for x in ids),"libphonenumber requires the exact reviewed direct production code/XML/generator text set")
+        else:
+            path=f"/maven2/{group.replace(chr(46),chr(47))}/{name}/{version}/{name}-{version}-sources.jar"
+            require(primary and all(urllib.parse.urlsplit(z["url"]).path.endswith(path) for z in primary),"primary source classifier URL differs from exact resolved GAV")
     return inputs,targets
 
 def materialize(inputs,targets,output,fetch=download):

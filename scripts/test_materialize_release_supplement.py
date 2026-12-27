@@ -38,7 +38,10 @@ class MaterializerTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.go(row,"badwire")
         row["transport_sha256"]=m.sha(self.wire);row["members"][0]["sha256"]="b"*64
         with self.assertRaises(ValueError):self.go(row,"badmember")
-        row["members"][0]["sha256"]=m.sha(b"// source");lock=self.lock(row);lock["artifact_bindings"][self.aid]["binary_sha256"]="c"*64
+        row["members"][0]["sha256"]=m.sha(b"// source")
+        original=row["url"];row["url"]="https://repo.maven.apache.org/maven2/other/artifact/1/artifact-1-sources.jar"
+        with self.assertRaises(ValueError):m.lock_rows(self.lock(row),self.sig,self.commit)
+        row["url"]=original;lock=self.lock(row);lock["artifact_bindings"][self.aid]["binary_sha256"]="c"*64
         with self.assertRaises(ValueError):m.lock_rows(lock,self.sig,self.commit)
     def test_only_reviewed_graphics_map_path(self):
         symbol="graphics-path-release-inputs/graphics/graphics-path/src/main/cpp/libandroidx.graphics.path.map"
@@ -48,10 +51,13 @@ class MaterializerTests(unittest.TestCase):
     def test_urls_fail_closed(self):
         for url in ("http://repo.maven.apache.org/maven2/a-sources.jar","https://example.com/a-sources.jar","https://repo.maven.apache.org/maven2/a/../b-sources.jar","https://repo.maven.apache.org/maven2/a.jar","https://raw.githubusercontent.com/o/r/main/LICENSE","https://user@repo.maven.apache.org/maven2/a-sources.jar"):
             with self.assertRaises(ValueError):m.approved_url(url,"zip" if "maven" in url or "example" in url else "text")
+        with self.assertRaises(ValueError):m.approved_url("https://repo.maven.apache.org/maven2/com/googlecode/libphonenumber/libphonenumber/9.0.46/libphonenumber-9.0.46-sources.jar","zip")
         self.assertTrue(m.approved_url("https://android.googlesource.com/platform/repo/+/"+"1"*40+"/LICENSE?format=TEXT","gitiles-text"))
     def test_exact_decoded_gitiles_text(self):
         import base64,hashlib
         source=b"public source notice\n";self.wire=base64.b64encode(source)+b"\n"
         row={"id":"source","kind":"gitiles-text","url":"https://android.googlesource.com/platform/repo/+/"+"1"*40+"/LICENSE?format=TEXT","target":"LICENSE","size":len(source),"sha256":m.sha(source),"git_blob_sha1":hashlib.sha1(f"blob {len(source)}\0".encode()+source).hexdigest()}
-        out=self.go(row,"gitiles");self.assertEqual((out/"LICENSE").read_bytes(),source)
+        out=self.root/"gitiles"
+        m.materialize({"source":row},{"LICENSE":{"size":len(source),"sha256":m.sha(source),"mode":420}},out,lambda r,p:p.write_bytes(self.wire))
+        self.assertEqual((out/"LICENSE").read_bytes(),source)
 if __name__=="__main__":unittest.main()

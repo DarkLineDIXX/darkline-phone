@@ -233,7 +233,16 @@ jobs:
           start="      - uses: actions/setup-java@v4\n"
           s=pathlib.Path(".github/workflows/sdk-four-abi-engineering.yml").read_text()
           r=pathlib.Path("release-approval/.github/workflows/release.yml").read_text()
-          assert s[s.index(start):s.index("      - name: Retain only verified engineering source candidate")] == r[r.index(start):r.index("      - name: Bind full audited corresponding-source package BEFORE signing",r.index(start))], "Engineering/release build step drift: synchronize reviewed workflow before release"
+          engineering=s[s.index(start):s.index("      - name: Retain only verified engineering source candidate")]
+          stable=r[r.index(start):r.index("      - name: Bind full audited corresponding-source package BEFORE signing",r.index(start))]
+          # Exactly two additive, test-only overlays run after the actual baseline on its live disposable AVD.
+          # The overlay verifies all production and original debug/test bytes are restored before return.
+          for api in ("29","37.2"):
+              old=f"script: bash scripts/sdk-source/source-sdk-emulator-acceptance.sh {api}\n"
+              extra=f"script: bash scripts/sdk-source/source-sdk-emulator-acceptance.sh {api} && bash release-approval/scripts/sip-test/run-release-privacy-probe.sh {api}\n"
+              assert stable.count(extra)==1
+              stable=stable.replace(extra,old)
+          assert engineering==stable,"Engineering/release build step drift outside exact test-only overlay"
           PY
       - uses: actions/download-artifact@v4
         with:
@@ -504,7 +513,7 @@ jobs:
           emulator-boot-timeout: 900
           ram-size: 3072M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
-          script: bash scripts/sdk-source/source-sdk-emulator-acceptance.sh 29
+          script: bash scripts/sdk-source/source-sdk-emulator-acceptance.sh 29 && bash release-approval/scripts/sip-test/run-release-privacy-probe.sh 29
       - name: Actual source-built SDK emulator API37.2 acceptance
         id: runtime37
         continue-on-error: true
@@ -520,7 +529,7 @@ jobs:
           emulator-boot-timeout: 900
           ram-size: 3072M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
-          script: bash scripts/sdk-source/source-sdk-emulator-acceptance.sh 37.2
+          script: bash scripts/sdk-source/source-sdk-emulator-acceptance.sh 37.2 && bash release-approval/scripts/sip-test/run-release-privacy-probe.sh 37.2
       - name: Require both exact source SDK emulator results
         shell: bash
         env:
@@ -587,7 +596,7 @@ jobs:
             -PdarklineSdkRepo="$PWD/sdk-matrix/local-maven" -PdarklineSdkAarSha256="$sha" \
             -PdarklineRequireSourceSdk=true -PdarklineRuntimeInventoryFile="$aliasraw/selected.json" \
             :app:darklineResolvedRuntimeInventory
-          python3 -B scripts/sdk-source/verify-runtime-aliases.py \
+          python3 -B release-approval/scripts/sdk-source/verify-runtime-aliases.py \
             --private-gradle-inventory "$aliasraw/selected.json" --reports engineering-reports \
             --lock release-approval/docs/RELEASE-SOURCE-SUPPLEMENT-LOCK.json \
             --supplement release-approval/docs/source-supplement \
@@ -690,6 +699,15 @@ jobs:
           p=json.loads(out.read_text());scratch=pathlib.Path(os.environ["RUNNER_TEMP"])/"dlp-final-release"
           h=hashlib.sha256((scratch/"DarkLine-Phone.apk").read_bytes()).hexdigest()
           assert p["signed_apk_sha256"]==h and p["signed_apk_payload_verified"] is True
+          # Mandatory actual pre-sign privacy tests, not an approval assertion.
+          for api in ("29","37.2"):
+              n="release-sip-probe/"+api+"/release-sip-privacy-proof.json"
+              proof=p["evidence"][n]
+              assert proof["actual_stale_dtmf_record_and_active_keyguard_test_passed"] and proof["production_and_debug_apk_bytes_unchanged"] and proof["test_overlay_restored"]
+              path=pathlib.Path("engineering-reports")/n
+              assert p["debug_sip_privacy_probe_proofs"][api]["report_sha256"]==hashlib.sha256(path.read_bytes()).hexdigest()
+              assert p["debug_sip_privacy_probe_proofs"][api]["test_xml_sha256"]==hashlib.sha256(path.with_name("privacy-probe-result.xml").read_bytes()).hexdigest()
+          assert p["alias_class_source_correlation_proof_sha256"]==hashlib.sha256(pathlib.Path("engineering-reports/alias-class-source-correlation.json").read_bytes()).hexdigest()
           results={}
           for api in ("29","37.2"):
               f=scratch/("signed-smoke-"+api+".json");r=json.loads(f.read_text())
@@ -701,7 +719,7 @@ jobs:
               marker=e["vibration_setting_marker"];assert marker["before"] in ("true","false") and marker["changed"] in ("true","false") and marker["before"]!=marker["changed"] and marker["changed"]==marker["after_same_version_reinstall"]==marker["after_wrong_signature_attempt"] and marker["restored"]==marker["before"]
               results[api]=r
           p["signed_release_runtime_verified"]=True
-          p["signed_release_runtime_scope"]="fresh signed install and visible UI, actual role revoke/reacquire, same-version signed reinstall real setting marker retention, wrong-signature same-version rejection and installed APK byte check on disposable x86_64 API29 and API37.2; full suite uses same-source debug APK. Ordinary synthetic keyguard diagnostic only; no in-call redaction or higher-version update claim"
+          p["signed_release_runtime_scope"]="fresh signed install and visible UI, actual role revoke/reacquire, same-version signed reinstall real setting marker retention, wrong-signature same-version rejection and installed APK byte check on disposable x86_64 API29 and API37.2; full suite and isolated stale DTMF/RECORD/active keyguard privacy overlay use same-source debug APK. Signed ordinary synthetic keyguard diagnostic only; no signed in-call redaction or higher-version update claim"
           p["signed_smoke_results"]=results
           out.write_text(json.dumps(p,indent=2)+"\n")
           PY

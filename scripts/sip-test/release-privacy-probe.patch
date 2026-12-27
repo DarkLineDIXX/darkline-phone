@@ -1,0 +1,207 @@
+--- a/app/src/androidTest/java/com/darkline/phone/sip/SipLoopbackTest.kt
++++ b/app/src/androidTest/java/com/darkline/phone/sip/SipLoopbackTest.kt
+@@ -3,6 +3,13 @@
+ 
+ import android.Manifest
+ import android.content.Context
++import android.content.Intent
++import android.app.KeyguardManager
++import android.app.Notification
++import android.app.NotificationManager
++import android.os.ParcelFileDescriptor
++import android.view.WindowManager
++import android.view.accessibility.AccessibilityNodeInfo
+ import android.content.pm.PackageManager
+ import android.os.Build
+ import android.os.SystemClock
+@@ -59,7 +66,7 @@
+         assertEquals(PackageManager.PERMISSION_GRANTED, context.checkSelfPermission(permission))
+     }
+ 
+-    @Test fun digestRegistrationOutgoingAndIncomingCallsWithRemoteTone() {
++    @Test fun digestRegistrationOutgoingAndIncomingCallsWithRemoteToneAndPrivacyGuards() {
+         assumeTrue("Run through local fixture script", InstrumentationRegistry.getArguments().getString("sipLoopback") == "true")
+         assertTrue("Synthetic emulator only; explicit acceptance must never be reported as skipped", Build.FINGERPRINT.contains("generic", true) || Build.FINGERPRINT.contains("sdk_gphone", true) || Build.MODEL.contains("sdk", true) || Build.HARDWARE in setOf("ranchu", "goldfish"))
+         if (Build.VERSION.SDK_INT >= 37) grant(SipAddress.LOCAL_NETWORK_PERMISSION)
+@@ -106,7 +113,7 @@
+                 try { assertTrue("Recording must contain the actual PBX's 997 Hz remote signal", containsFixtureTone(data)) }
+                 finally { data.fill(0) }
+ 
+-                assertTrue("Request incoming call from local PBX", control("originate"))
++                assertTrue("Request incoming call from local PBX digit probe", control("originate-probe"))
+                 waitFor("incoming call", 40_000) { state.phase in setOf("IncomingReceived", "IncomingEarlyMedia") }
+                 val incomingToken = requireNotNull(state.callToken)
+                 assertNotEquals("New call must use a new token", outgoingToken, incomingToken)
+@@ -118,6 +125,26 @@
+                 assertTrue(state.phase in setOf("IncomingReceived", "IncomingEarlyMedia"))
+                 command(SipActions.ACCEPT, token = incomingToken)
+                 waitFor("incoming streams") { state.phase == "StreamsRunning" }
++                // A real PBX Read() waits for one digit. Positive current-token
++                // controls establish that neither absence assertion is vacuous.
++                waitFor("PBX DTMF receiver ready") { control("probe-ready") }
++                assertTrue("PBX has not observed any digit", control("probe-empty"))
++                assertFalse(state.recording)
++                command(SipActions.DTMF, "5", outgoingToken)
++                command(SipActions.RECORD, token = outgoingToken)
++                SystemClock.sleep(1200)
++                assertEquals(incomingToken, state.callToken)
++                assertFalse("Stale RECORD must not start the second call's recording", state.recording)
++                assertFalse("Stale RECORD must not finalize a segment", state.recordedSegment)
++                assertTrue("Stale DTMF reached the PBX", control("probe-empty"))
++                command(SipActions.DTMF, "6", incomingToken)
++                waitFor("PBX actually received current-token digit", 8000) { control("probe-current") }
++                command(SipActions.RECORD, token = incomingToken)
++                waitFor("Current-token RECORD starts recording") { state.recording }
++                SystemClock.sleep(800)
++                command(SipActions.RECORD, token = incomingToken)
++                waitFor("Current-token RECORD stops recording") { !state.recording && state.recordedSegment }
++                probeActiveSipKeyguard(incomingToken)
+                 command(SipActions.MUTE, token = incomingToken)
+                 waitFor("incoming mute control") { state.muted }
+                 command(SipActions.MUTE, token = incomingToken)
+@@ -140,6 +167,99 @@
+                 prefs.answeringEnabled = savedAnswer
+                 vault.forget()
+                 archive.listEntries().filter { it.id !in originalIds }.forEach { archive.delete(it.id) }
++            }
++        }
++    }
++
++    private fun shell(command: String): String =
++        ParcelFileDescriptor.AutoCloseInputStream(instrument.uiAutomation.executeShellCommand(command))
++            .bufferedReader().use { it.readText() }
++
++    private fun probeActiveSipKeyguard(token: String) {
++        val keyguard = requireNotNull(context.getSystemService(KeyguardManager::class.java))
++        val power = requireNotNull(context.getSystemService(android.os.PowerManager::class.java))
++        assertFalse("Refuse to replace existing device credentials", keyguard.isDeviceSecure)
++        val syntheticPeer = state.peer
++        assertTrue("Live SIP peer required for meaningful redaction check", syntheticPeer.isNotBlank())
++        val alias = syntheticPeer.removePrefix("sip:").substringBefore('@')
++        val forbidden = listOf(syntheticPeer, alias, endpoint, "dlp-fixture", "darkline-synthetic-fixture-only",
++            "DTMF", "Your SIP account", "Ваш SIP-аккаунт", "Registrar", "Регистратор")
++            .filter { it.length >= 4 }.distinct()
++        fun assertSurface(label: String) {
++            var observed: List<String>? = null
++            var editable = false
++            waitFor(label, 12_000) {
++                val root = instrument.uiAutomation.rootInActiveWindow ?: return@waitFor false
++                if (root.packageName?.toString() != context.packageName) return@waitFor false
++                val values = mutableListOf<String>()
++                var foundEditable = false
++                fun walk(node: AccessibilityNodeInfo, depth: Int) {
++                    check(depth <= 64 && values.size <= 1024)
++                    node.text?.let { values.add(it.toString()) }
++                    node.contentDescription?.let { values.add(it.toString()) }
++                    if (node.isEditable) foundEditable = true
++                    for (i in 0 until node.childCount) node.getChild(i)?.let { walk(it, depth + 1) }
++                }
++                walk(root, 0)
++                if (values.none { it == "DarkLine • SIP" } ||
++                    values.none { it == "End call" || it == "Завершить" }) return@waitFor false
++                observed = values
++                editable = foundEditable
++                true
++            }
++            val values = requireNotNull(observed)
++            assertFalse("$label: editable dialing/account field visible", editable)
++            assertFalse("$label: synthetic identifying data visible",
++                values.any { value -> forbidden.any { value.contains(it, ignoreCase = true) } })
++            assertEquals("Dedicated surface lost active SIP call", token, state.callToken)
++            assertEquals("Real call no longer active", "StreamsRunning", state.phase)
++            val active = requireNotNull(context.getSystemService(NotificationManager::class.java))
++                .activeNotifications.filter { it.id == 804 }
++            assertEquals("Ongoing SIP notification required", 1, active.size)
++            val notification = active.single().notification
++            assertEquals(Notification.VISIBILITY_PRIVATE, notification.visibility)
++            val title = notification.extras.getCharSequence(Notification.EXTRA_TITLE).orEmpty().toString()
++            val content = notification.extras.getCharSequence(Notification.EXTRA_TEXT).orEmpty().toString()
++            assertTrue("Positive SIP notification content", title.contains("SIP") && content.isNotBlank())
++            assertFalse("Synthetic peer/account leaked in notification",
++                forbidden.any { title.contains(it, true) || content.contains(it, true) })
++        }
++
++        // Only the explicitly opted-in disposable emulator may be given this
++        // temporary fixture credential. Never alter a real or secured device.
++        val pin = "7531"
++        var pinAttempted = false
++        try {
++            pinAttempted = true
++            shell("locksettings set-pin $pin")
++            waitFor("synthetic PIN enabled", 10_000) { keyguard.isDeviceSecure }
++            ActivityScenario.launch<SipCallActivity>(
++                Intent(context, SipCallActivity::class.java).putExtra("call_token", token)
++            ).use { callScreen ->
++                callScreen.onActivity {
++                    assertTrue("Secure call window required",
++                        it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
++                }
++                waitFor("unlocked live SIP window", 5000) { !keyguard.isDeviceLocked }
++                assertSurface("Unlocked live SIP redaction")
++                shell("input keyevent KEYCODE_SLEEP")
++                waitFor("display actually sleeps", 5000) { !power.isInteractive }
++                shell("input keyevent KEYCODE_WAKEUP")
++                waitFor("actual secure keyguard active", 10_000) {
++                    power.isInteractive && keyguard.isDeviceSecure && keyguard.isDeviceLocked
++                }
++                assertSurface("Locked live SIP redaction")
++                assertTrue("Still secure and locked during verification", keyguard.isDeviceLocked)
++            }
++        } finally {
++            if (pinAttempted) {
++                shell("locksettings clear --old $pin")
++                shell("input keyevent KEYCODE_WAKEUP")
++                shell("wm dismiss-keyguard")
++                shell("input keyevent 82")
++                waitFor("temporary PIN removed and disposable device unlocked", 10_000) {
++                    !keyguard.isDeviceSecure && !keyguard.isDeviceLocked
++                }
+             }
+         }
+     }
+--- a/scripts/sip-test/control.py
++++ b/scripts/sip-test/control.py
+@@ -28,6 +28,16 @@
+                 subprocess.Popen(PBX + ['channel originate PJSIP/dlp-fixture extension inbound@fixture-generator'],
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                 result = 'OK'
++            elif line == b'originate-probe':
++                subprocess.Popen(PBX + ['channel originate PJSIP/dlp-fixture extension inbound-probe@fixture-generator'],
++                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
++                result = 'OK'
++            elif line == b'probe-ready':
++                result = 'OK' if any(x.strip() == 'Value: 1' for x in cli('database get dlp-probe ready').splitlines()) else 'NO'
++            elif line == b'probe-empty':
++                result = 'OK' if any(x.strip() == 'Value: none' for x in cli('database get dlp-probe digit').splitlines()) else 'NO'
++            elif line == b'probe-current':
++                result = 'OK' if any(x.strip() == 'Value: 6' for x in cli('database get dlp-probe digit').splitlines()) else 'NO'
+             elif line == b'idle':
+                 result = 'OK' if '0 active channels' in cli('core show channels').lower() else 'NO'
+             else:
+--- a/scripts/sip-test/extensions.conf
++++ b/scripts/sip-test/extensions.conf
+@@ -8,3 +8,13 @@
+ exten => inbound,1,NoOp(Synthetic incoming SIP call)
+  same => n,Playback(dlp-fixture-tone)
+  same => n,Hangup()
++
++; Fixed release acceptance probe. A positive current digit must reach this
++; receiver; stale 5 must not reach it before valid 6. No external routes.
++exten => inbound-probe,1,NoOp(Synthetic incoming SIP digit acceptance)
++ same => n,Set(DB(dlp-probe/digit)=none)
++ same => n,Set(DB(dlp-probe/ready)=1)
++ same => n,Read(DLP_DIGIT,dlp-fixture-tone,1,,1,15)
++ same => n,Set(DB(dlp-probe/digit)=${DLP_DIGIT})
++ same => n,Playback(dlp-fixture-tone&dlp-fixture-tone&dlp-fixture-tone)
++ same => n,Hangup()
+--- a/scripts/sip-test/run.sh
++++ b/scripts/sip-test/run.sh
+@@ -139,7 +139,7 @@
+ from pathlib import Path
+ from xml.etree import ElementTree as ET
+ case_class = 'com.darkline.phone.sip.SipLoopbackTest'
+-case_method = 'digestRegistrationOutgoingAndIncomingCallsWithRemoteTone'
++case_method = 'digestRegistrationOutgoingAndIncomingCallsWithRemoteToneAndPrivacyGuards'
+ matched = []
+ for file in Path('app/build/outputs/androidTest-results').rglob('*.xml'):
+     if file.stat().st_mtime < int(os.environ['SIP_TEST_STARTED_AT']):

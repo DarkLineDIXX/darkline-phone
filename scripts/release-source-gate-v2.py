@@ -194,6 +194,49 @@ def check_reviewed_runtime(approval,reports,commit,aar,apk):
     return {"runtime_signature_sha256":digest(approval/"RELEASE-RUNTIME-SIGNATURE.json"),
             **{n.replace(".json","_sha256").replace("-","_"):digest(reports/n) for n in ("resolved-runtime-inventory.json","runtime-notices-index.json","apk-library-inventory.json")}}
 
+# Exact reviewed zero-code classifiers and resolved counterpart dependency chains.
+ALIAS_CHAINS={"androidx.activity:activity-ktx:1.13.1":["androidx.activity:activity:1.13.1"],"androidx.collection:collection-ktx:1.6.0":["androidx.collection:collection:1.6.0","androidx.collection:collection-jvm:1.6.0"],"androidx.core:core-ktx:1.20.0":["androidx.core:core:1.20.0"],"androidx.lifecycle:lifecycle-common-java8:2.11.1":["androidx.lifecycle:lifecycle-common:2.11.1","androidx.lifecycle:lifecycle-common-jvm:2.11.1"],"androidx.lifecycle:lifecycle-runtime-ktx-android:2.11.1":["androidx.lifecycle:lifecycle-runtime:2.11.1","androidx.lifecycle:lifecycle-runtime-android:2.11.1"],"androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.1":["androidx.lifecycle:lifecycle-viewmodel:2.11.1","androidx.lifecycle:lifecycle-viewmodel-android:2.11.1"],"androidx.savedstate:savedstate-ktx:1.5.0":["androidx.savedstate:savedstate:1.5.0","androidx.savedstate:savedstate-android:1.5.0"]}
+def check_runtime_aliases(reports,commit,report,lock_sha):
+    path=reports/"alias-class-source-correlation.json"
+    a=jsonfile(path);runtime=jsonfile(reports/"resolved-runtime-inventory.json")
+    require(a["schema"]=="darkline-runtime-alias-class-source-correlation-v1" and a["source_commit"]==commit and a["configuration"]=="releaseRuntimeClasspath","invalid alias proof scope")
+    require(a["resolved_runtime_inventory_sha256"]==digest(reports/"resolved-runtime-inventory.json") and a["source_supplement_lock_sha256"]==lock_sha and a["source_sdk_aar_sha256"]==report["sdk_aar_sha256"] and a["unsigned_apk_sha256"]==report["unsigned_apk_sha256"],"alias proof input identity differs")
+    require(a["alias_count"]==7 and a["all_aliases_have_no_own_runtime_payload"] is True and a["full_class_to_source_mapping_verified"] is False and a["public_release_approved"] is False,"alias proof incomplete or overclaims")
+    rows=a["aliases"];require(len(rows)==7 and {r["alias"] for r in rows}==set(ALIAS_CHAINS),"exact seven reviewed aliases required")
+    keys=("outer_classes","nested_classes","dex_entries","native_entries","resource_entries","asset_entries","unclassified_entries")
+    for row in rows:
+        alias=row["alias"];chain=[alias]+ALIAS_CHAINS[alias]
+        require(row["dependency_chain"]==chain,"alias counterpart chain differs")
+        for kind,coordinate in (("alias",alias),("counterpart",chain[-1])):
+            aid=row[kind+"_artifact_id"];art=runtime["artifacts"][aid]
+            require(art["coordinate"]==coordinate and art["size"]==row[kind+"_artifact_size"] and row[kind+"_source"]["coordinate"]==coordinate,"alias artifact/source identity differs")
+            inv=row[kind+"_inventory"]
+            require(all(type(inv[k]) is int and inv[k]>=0 for k in keys),"invalid alias inventory count")
+        require(all(row["alias_inventory"][k]==0 for k in keys) and row["alias_inventory"]["own_runtime_payload_empty"] is True and row["alias_source"]["source_code_member_count"]==0,"alias runtime/source nonempty")
+        require(row["counterpart_inventory"]["outer_classes"]+row["counterpart_inventory"]["nested_classes"]>0 and row["counterpart_source"]["source_code_member_count"]>0 and row["counterpart_has_classes"] is True and row["alias_empty_with_reviewed_counterpart"] is True,"alias counterpart missing")
+    return digest(path)
+def check_release_privacy(reports,commit,report):
+    results={}
+    for api in ("29","37.2"):
+        base=reports/"runtime"/api
+        proof=jsonfile(base/"runtime-acceptance.json")
+        path=reports/"release-sip-probe"/api/"release-sip-privacy-proof.json"
+        a=jsonfile(path)
+        require(a["source_commit"]==commit==proof["source_commit"] and a["api"]==api and a["aar_sha256"]==report["sdk_aar_sha256"]==proof["aar_sha256"],"SIP privacy proof source/SDK differs")
+        require(a["debug_apk_sha256_before"]==proof["debug_apk_sha256"] and a["unsigned_release_apk_sha256_before"]==report["unsigned_apk_sha256"] and a["original_test_apk_sha256"]==proof["test_apk_sha256"],"SIP privacy proof APK identity differs")
+        require(SHA.fullmatch(a["overlay_test_apk_sha256"]) and a["overlay_test_apk_sha256"]!=a["original_test_apk_sha256"] and a["exit_status"]==0,"actual test-only overlay evidence absent")
+        for field in ("actual_stale_dtmf_record_and_active_keyguard_test_passed","production_and_debug_apk_bytes_unchanged","test_overlay_restored"):
+            require(a[field] is True,"SIP privacy probe failed: "+field)
+        for field in ("physical_device_runtime_verified","signed_release_runtime_verified","source_package_complete","public_release_approved"):
+            require(a[field] is False,"debug-only SIP proof overclaims")
+        xml=path.with_name("privacy-probe-result.xml");regular(xml)
+        require(xml.stat().st_size<=2*1024*1024,"SIP privacy XML unusually large")
+        import xml.etree.ElementTree as ET
+        matches=[c for c in ET.parse(xml).iter("testcase") if c.get("classname")=="com.darkline.phone.sip.SipLoopbackTest" and c.get("name")=="digestRegistrationOutgoingAndIncomingCallsWithRemoteToneAndPrivacyGuards"]
+        require(len(matches)==1 and all(matches[0].find(k) is None for k in ("skipped","failure","error")),"actual passing SIP overlay testcase absent")
+        results[api]={"report_sha256":digest(path),"test_xml_sha256":digest(xml)}
+    return results
+
 def entries(app,cache,manifest,commit,run,supplement=None,engineering=None):
     require(manifest.get("schema")=="darkline-corresponding-source-inventory-v1" and manifest.get("app_commit")==commit and manifest.get("source_cache_run_id")==run,"inventory revision mismatch")
     roots={"app":app,"cache":cache};rows={}
@@ -339,6 +382,8 @@ def main():
         if e["status"]=="installed_bytes_exact_match":require(e["reviewed_sha256"]==e["installed_sha256"] and e["reviewed_size"]==e["installed_size"],"installed NDK notice identity differs "+n)
         else:require(n not in required_ndk and e["status"]=="optional_metadata_not_present_in_distribution","unverified required NDK notice "+n)
     report["installed_ndk_notice_proof_sha256"]=digest(ndk_path)
+    report["alias_class_source_correlation_proof_sha256"]=check_runtime_aliases(a.reports,a.commit,report,app["source_supplement_lock_sha256"])
+    report["debug_sip_privacy_probe_proofs"]=check_release_privacy(a.reports,a.commit,report)
     inventory=a.approval/"RELEASE-SOURCE-INVENTORY.json";notices=a.approval/"THIRD_PARTY_NOTICES.txt"
     manifest=jsonfile(inventory)
     if a.mode=="prepare":
@@ -348,7 +393,7 @@ def main():
         make_bundle(a.out/BUNDLE,rows,inventory,notices,a.approval/"RELEASE-RUNTIME-SIGNATURE.json",a.approval/"RELEASE-SOURCE-SUPPLEMENT-LOCK.json")
         require(digest(a.out/BUNDLE)==app["source_bundle_sha256"],"generated source bundle differs from reviewed approval")
         (a.out/"THIRD_PARTY_NOTICES.txt").write_bytes(notices.read_bytes())
-        result={"schema":"darkline-sdk-build-provenance-v2","app_commit":a.commit,"approval_commit":a.approval_commit,"source_cache_run_id":a.source_run,**report,"source_bundle_sha256":app["source_bundle_sha256"],"notices_sha256":app["notices_sha256"],"inventory_sha256":app["inventory_sha256"],"source_supplement_lock_sha256":app["source_supplement_lock_sha256"],"source_package_complete":True,"public_release_approved":True,"android_emulator_runtime_verified":True,"physical_device_runtime_verified":False,"signed_release_runtime_verified":False,"evidence":{n:jsonfile(a.reports/n) for n in ("sdk-build-provenance.json","sdk-derived-chain.json","source-sdk-emulator-acceptance.json","app-source-sdk-proof.json","prerequisite-runs.json","resolved-runtime-inventory.json","runtime-notices-index.json","apk-library-inventory.json","installed-ndk-notices-proof.json")},"release_runtime_graph":(a.reports/"app-release-runtime-dependencies.txt").read_text()}
+        result={"schema":"darkline-sdk-build-provenance-v2","app_commit":a.commit,"approval_commit":a.approval_commit,"source_cache_run_id":a.source_run,**report,"source_bundle_sha256":app["source_bundle_sha256"],"notices_sha256":app["notices_sha256"],"inventory_sha256":app["inventory_sha256"],"source_supplement_lock_sha256":app["source_supplement_lock_sha256"],"source_package_complete":True,"public_release_approved":True,"android_emulator_runtime_verified":True,"physical_device_runtime_verified":False,"signed_release_runtime_verified":False,"evidence":{n:jsonfile(a.reports/n) for n in ("sdk-build-provenance.json","sdk-derived-chain.json","source-sdk-emulator-acceptance.json","app-source-sdk-proof.json","prerequisite-runs.json","resolved-runtime-inventory.json","runtime-notices-index.json","apk-library-inventory.json","installed-ndk-notices-proof.json","alias-class-source-correlation.json","release-sip-probe/29/release-sip-privacy-proof.json","release-sip-probe/37.2/release-sip-privacy-proof.json")},"release_runtime_graph":(a.reports/"app-release-runtime-dependencies.txt").read_text()}
         (a.out/"sdk-build-provenance.json").write_text(json.dumps(result,indent=2)+"\n")
     else:
         require(a.signed and a.certificate==app["signing_certificate_sha256"],"APK signing certificate not approved")
