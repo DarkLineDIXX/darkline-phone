@@ -5,6 +5,8 @@ on:
     paths:
       - 'scripts/sdk-source/opus-1.6.1*'
       - scripts/sdk-source/opus-host-smoke.c
+      - scripts/sdk-source/opus_161_http.py
+      - scripts/sdk-source/test_opus_161_http.py
       - .github/workflows/opus-1.6.1-host-candidate.yml
   workflow_dispatch:
 permissions:
@@ -12,7 +14,7 @@ permissions:
 jobs:
   source-only-host-smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,6 +23,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          python3 -B -m unittest discover -s scripts/sdk-source -p 'test_opus_161_http.py'
           python3 -B scripts/sdk-source/opus-1.6.1-reconstruct-plan.py "$RUNNER_TEMP/opus-reconstructed.json"
           python3 -B scripts/sdk-source/opus-1.6.1-acquire.py
           python3 -B - "$RUNNER_TEMP/opus-reconstructed.json" <<'PY'
@@ -39,7 +42,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 -B scripts/sdk-source/opus-1.6.1-acquire.py --retrieve "$RUNNER_TEMP/opus161-reviewed" --transport raw
+          python3 -B scripts/sdk-source/opus-1.6.1-acquire.py --retrieve "$RUNNER_TEMP/opus161-reviewed" --transport auto
           python3 -B scripts/sdk-source/opus-1.6.1-acquire.py --verify-cache "$RUNNER_TEMP/opus161-reviewed"
       - name: Validate and apply build-copy-only patches
         shell: bash
@@ -49,10 +52,12 @@ jobs:
           mkdir -p "$stage/external/opus" "$stage/cmake"
           cp -a "$RUNNER_TEMP/opus161-reviewed/source/." "$stage/external/opus/"
           python3 -B - "$stage" <<'PY'
-          import hashlib,pathlib,sys,urllib.request
+          import hashlib,pathlib,sys
+          sys.path.insert(0,'scripts/sdk-source')
+          from opus_161_http import request_bytes
           p="cmake/ExternalDependencies.cmake"
           u="https://raw.githubusercontent.com/BelledonneCommunications/linphone-sdk/40a0da77344ad3a25e2d71dd72154239ba4cb4fe/"+p
-          with urllib.request.urlopen(u,timeout=45) as h: b=h.read(58974)
+          b=request_bytes(u,58974)
           assert len(b)==58973
           assert hashlib.sha1(b"blob 58973\0"+b).hexdigest()=="56ec7b1a7cb20857d332e4f3f303e9cbb3aa408b"
           assert b"\0" not in b

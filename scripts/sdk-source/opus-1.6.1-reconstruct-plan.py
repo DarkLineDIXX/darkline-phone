@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Reconstruct candidate inventory from exactly pinned tree and verified production source lists."""
-import hashlib, json, pathlib, re, urllib.request
+import hashlib, json, pathlib, re
+from opus_161_http import request_bytes
 HERE=pathlib.Path(__file__).resolve().parent
 LOCK=json.loads((HERE/"opus-1.6.1-candidate-lock.json").read_text())
 BASE="https://api.github.com/repos/xiph/opus/"
@@ -8,7 +9,7 @@ RAW="https://raw.githubusercontent.com/xiph/opus/"+LOCK["commit"]+"/"
 def require(ok,msg):
     if not ok: raise ValueError(msg)
 def api(p):
-    with urllib.request.urlopen(BASE+p,timeout=60) as h: return json.load(h)
+    return json.loads(request_bytes(BASE+p,4_000_000))
 def verify_bytes(row,b):
     size=row["size"]; oid=row["git_blob_sha"]
     require(len(b)==size and hashlib.sha1(f"blob {size}\0".encode()+b).hexdigest()==oid,"Git blob identity mismatch: "+row["path"])
@@ -32,7 +33,7 @@ def construct():
     lp=set()
     for fn in mk:
         x=t[fn]; row={"path":fn,"size":x["size"],"git_blob_sha":x["sha"]}
-        with urllib.request.urlopen(RAW+fn,timeout=45) as h:b=h.read(x["size"]+1)
+        b=request_bytes(RAW+fn,x["size"]+1)
         verify_bytes(row,b)
         lp.update(re.findall(r"(?:src|celt|silk|include)/[A-Za-z0-9_./-]+\.(?:c|h|s)\b",b.decode()))
     require(lp-set(t)=={"celt/arm/armopts.s"},"unexpected generated or missing input")
