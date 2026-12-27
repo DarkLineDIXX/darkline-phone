@@ -1,0 +1,81 @@
+--- a/external/rnnoise/CMakeLists.txt
++++ b/external/rnnoise/CMakeLists.txt
+@@ -90,63 +90,23 @@
+     )
+ endif()
+ 
+-# Get RNNoise model
+-# The model is downloaded, checked and extracted during configure step, then the file rnnoise_data.c is added to the sources.
+-# If the model already exist, we simply check the version by comparing the hash found in model_version with the hash of the archive.
+-# If this archive is not found or if the hash is wrong, the model is removed and the right one is downloaded.
++# DarkLine reproducible source-only build: verified data comes from the exact
++# source-model acquisition step. Never download or unpack mixed weight archives.
+ file(READ "${CMAKE_CURRENT_SOURCE_DIR}/model_version" MODEL_HASH)
+ string(STRIP "${MODEL_HASH}" MODEL_HASH)
+-set(MODEL_FILE "rnnoise_data-${MODEL_HASH}.tar.gz")
+-set(MODEL_TAR_PATH "${CMAKE_CURRENT_BINARY_DIR}/${MODEL_FILE}")
+-set(MODEL_URL "https://download.linphone.org/files/${MODEL_FILE}")
+-set(RNNOISE_DATA_C "${CMAKE_CURRENT_BINARY_DIR}/src/rnnoise_data.c")
+-
+-file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/src")
+-
+-# archive of the model
+-if(NOT EXISTS "${CMAKE_CURRENT_BINARY_DIR}/rnnoise_data-${MODEL_HASH}.tar.gz")
+-    message(STATUS "Downloading RNNoise model from ${MODEL_URL}")
+-    file(DOWNLOAD "${MODEL_URL}" "${MODEL_TAR_PATH}"
+-        EXPECTED_HASH SHA256=${MODEL_HASH}
+-        STATUS DOWNLOAD_STATUS
+-    )
+-    list(GET DOWNLOAD_STATUS 0 DOWNLOAD_EXIT_CODE)
+-    if(NOT ${DOWNLOAD_EXIT_CODE} EQUAL 0)
+-        message(FATAL_ERROR "Problem when downloading file ${MODEL_URL}")
+-    endif()
+-    if(EXISTS "${RNNOISE_DATA_C}")
+-        file(REMOVE "${RNNOISE_DATA_C}")
+-        message(STATUS "Remove found RNNOISE model as a new archive has been downloaded")        
+-    endif()
+-else()
+-    message(STATUS "Archive found for RNNoise")
+-    file(SHA256 "${CMAKE_CURRENT_BINARY_DIR}/rnnoise_data-${MODEL_HASH}.tar.gz" ACTUAL_CHECKSUM)
+-	# Compare checksum with hash
+-	if(NOT "${ACTUAL_CHECKSUM}" STREQUAL "${MODEL_HASH}")
+-		message(STATUS "Checksums do not match for ${MODEL_TAR_PATH}. Deleting the file...")
+-		file(REMOVE "${MODEL_TAR_PATH}")
+-		message(FATAL_ERROR "
+-                  Checksums do not match for ${MODEL_TAR_PATH}.
+-                  expected: ${MODEL_HASH}
+-                  computed: ${ACTUAL_CHECKSUM}
+-                  Delete file and re-run build.
+-		")
+-	endif()
+-endif()
+-
+-# Extract model if not found
+-if(NOT EXISTS "${RNNOISE_DATA_C}")
+-    execute_process(
+-        COMMAND ${CMAKE_COMMAND} -E tar xzf "${MODEL_TAR_PATH}"
+-        WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+-        RESULT_VARIABLE extract_result
+-    )
+-    message(STATUS "Extract RNNoise model")
+-    if(NOT ${extract_result} EQUAL 0)
+-        message(FATAL_ERROR "Problem with model extraction")
+-    endif()
+-else()
+-   message(STATUS "Keep RNNoise model found")
++if(NOT MODEL_HASH STREQUAL "0a8755f8e2d834eff6a54714ecc7d75f9932e845df35f8b59bc52a7cfe6e8b37")
++    message(FATAL_ERROR "Unexpected RNNoise model pin")
++endif()
++set(RNNOISE_DATA_C "${CMAKE_CURRENT_SOURCE_DIR}/src/rnnoise_data.c")
++set(RNNOISE_DATA_H "${CMAKE_CURRENT_SOURCE_DIR}/src/rnnoise_data.h")
++if(NOT EXISTS "${RNNOISE_DATA_C}" OR NOT EXISTS "${RNNOISE_DATA_H}")
++    message(FATAL_ERROR "Verified RNNoise generated C/H sources required; run source-only model acquisition first")
++endif()
++file(SHA256 "${RNNOISE_DATA_C}" RNNOISE_DATA_C_SHA)
++file(SHA256 "${RNNOISE_DATA_H}" RNNOISE_DATA_H_SHA)
++if(NOT RNNOISE_DATA_C_SHA STREQUAL "d6021b7697677c4d2274c912975e143765552b0e6f25500aa660fdb4a9849be5" OR
++   NOT RNNOISE_DATA_H_SHA STREQUAL "09ff880bddd0fc74a2ae0e5ec6c8d65714031b08d0c3f672493acd9e189c5855")
++    message(FATAL_ERROR "RNNoise generated source checksum mismatch")
+ endif()
+ list(APPEND RNNOISE_SOURCES "${RNNOISE_DATA_C}")
+ 

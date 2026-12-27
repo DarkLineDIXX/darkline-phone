@@ -1,0 +1,110 @@
+name: Reviewed SDK ARM64 engineering pilot
+on:
+  workflow_run:
+    workflows: ["Reviewed SDK source cache"]
+    types: [completed]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  arm64:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: reviewed-sdk-source-cache-${{ github.event.workflow_run.head_sha }}
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+          path: reviewed-source-cache
+      - name: Determine whether all initial native inputs are present
+        id: ready
+        shell: bash
+        run: |
+          set -euo pipefail
+          if python3 -B scripts/sdk-source/assemble-locked-native.py --cache reviewed-source-cache --stage sdk-pilot-source --check; then
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'ready=false' >> "$GITHUB_OUTPUT"
+            echo 'A partial reviewed source cache is not a complete build input.'
+          fi
+      - uses: actions/setup-java@v4
+        if: steps.ready.outputs.ready == 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install verified native toolchain
+        if: steps.ready.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check cmake==4.5.1 ninja==1.13.2 pystache==0.6.8 six==1.17.0
+          pkg-config --exists openssl
+          mkdir -p "$RUNNER_TEMP/darkline-tools"
+          cd "$RUNNER_TEMP/darkline-tools"
+          curl --fail --location --retry 2 --max-time 600 https://dl.google.com/android/repository/android-ndk-r30-linux.zip -o ndk.zip
+          echo "5107f898313790e449e87eee2183d9a20602dee9  ndk.zip" | sha1sum -c -
+          unzip -q ndk.zip
+          rm ndk.zip
+          grep -F 'Pkg.Revision = 30.0.16248370' android-ndk-r30/source.properties
+          echo "ANDROID_NDK_HOME=$PWD/android-ndk-r30" >> "$GITHUB_ENV"
+          curl --fail --location --retry 2 --max-time 180 https://www.doxygen.nl/files/doxygen-1.18.0.linux.bin.tar.gz -o doxygen.tar.gz
+          echo "14fa81bdc34171edb5f1f02b1d60e74802f0439b77fa44e592565d517d72df90  doxygen.tar.gz" | sha256sum -c -
+          tar -xzf doxygen.tar.gz
+          rm doxygen.tar.gz
+          echo "$PWD/doxygen-1.18.0/bin" >> "$GITHUB_PATH"
+      - name: Validate sources and generate grammar data locally
+        if: steps.ready.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          python3 -B scripts/sdk-source/assemble-locked-native.py --cache reviewed-source-cache --stage sdk-pilot-source
+          bash scripts/sdk-source/build-host-grammars.sh sdk-pilot-source "$RUNNER_TEMP/darkline-host-grammar"
+      - name: Apply reviewed native build-only patches
+        if: steps.ready.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for patch in sdk-source-only-configure.patch liblinphone-asset-free-ringback.patch liblinphone-local-aar-packaging.patch mediastreamer-ortp-no-video.patch; do
+            git -C sdk-pilot-source apply --check "$PWD/scripts/sdk-source/$patch"
+            git -C sdk-pilot-source apply "$PWD/scripts/sdk-source/$patch"
+          done
+          git -C sdk-pilot-source/external/srtp apply --check "$PWD/scripts/sdk-source/srtp-mbedtls-in-tree.patch"
+          git -C sdk-pilot-source/external/srtp apply "$PWD/scripts/sdk-source/srtp-mbedtls-in-tree.patch"
+          git -C sdk-pilot-source/external/decaf apply --check "$PWD/scripts/sdk-source/decaf-clang21-zero-length-sentinel.patch"
+          git -C sdk-pilot-source/external/decaf apply "$PWD/scripts/sdk-source/decaf-clang21-zero-length-sentinel.patch"
+      - name: Configure and compile native ARM64 pilot (offline)
+        if: steps.ready.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          export HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 ALL_PROXY=http://127.0.0.1:9
+          export http_proxy="$HTTP_PROXY" https_proxy="$HTTPS_PROXY" all_proxy="$ALL_PROXY" NO_PROXY= no_proxy=
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=protocol.allow GIT_CONFIG_VALUE_0=never
+          mkdir -p sdk-pilot-build
+          bash scripts/sdk-source/configure-arm64-pilot.sh sdk-pilot-source sdk-pilot-build sdk-pilot-install
+          cmake --build sdk-pilot-build --parallel 4 --target install 2>&1 | tee sdk-pilot-build/native-build.log
+      - name: Retain reports only, never SDK binaries or APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reviewed-arm64-native-pilot-report
+          path: |
+            sdk-pilot-source/darkline-assembly-provenance.json
+            sdk-pilot-source/darkline-grammar-provenance.json
+            sdk-pilot-build/configure.log
+            sdk-pilot-build/native-build.log
+            sdk-pilot-build/CMakeCache.txt
+            sdk-pilot-build/CMakeFiles/CMakeConfigureLog.yaml
+          if-no-files-found: warn
+          retention-days: 14

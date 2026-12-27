@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "component": "msaaudio",
+  "remote": "https://gitlab.linphone.org/BC/public/linphone-sdk.git",
+  "commit": "40a0da77344ad3a25e2d71dd72154239ba4cb4fe",
+  "tree_entries": 6633,
+  "files": [
+    {
+      "path": "CMakeLists.txt",
+      "git_blob_sha": "4751235eb791a98524b1811889aa3e739cec06bd",
+      "size": 3510,
+      "mode": "100644",
+      "scope": "reviewed AAudio production/control/notice",
+      "sha256": "76ee221367ff122d8ff53d3ecfd45c271e8219a2bfdc600f067353be2da6876c"
+    },
+    {
+      "path": "LICENSE.txt",
+      "git_blob_sha": "810fce6e9bf2aa10265b85614db5ac65941ecf81",
+      "size": 32473,
+      "mode": "100644",
+      "scope": "reviewed AAudio production/control/notice",
+      "sha256": "1b3782ccad7b8614100cda30d3faf42fc39f2e97932908c543005053b654ca68"
+    },
+    {
+      "path": "include/msaaudio/msaaudio.h",
+      "git_blob_sha": "536e9219c3c89bfadcd01a35351b224c1e24c6b9",
+      "size": 1370,
+      "mode": "100644",
+      "scope": "reviewed AAudio production/control/notice",
+      "sha256": "3dda5d2d369784f47d5d3280ceee8f26660c21262a387d2a5e5092c28b47542f"
+    },
+    {
+      "path": "msaaudio.cpp",
+      "git_blob_sha": "e21513f51b7810fb40ebb9545dd4991258057bbb",
+      "size": 9868,
+      "mode": "100644",
+      "scope": "reviewed AAudio production/control/notice",
+      "sha256": "5e07332340bc03e9122a3214de0919411d86c2c336d26e10ce32958f917e4d4c"
+    },
+    {
+      "path": "msaaudio_player.cpp",
+      "git_blob_sha": "5b5171e56290dba19a2d108cd1e8e2d38427732f",
+      "size": 27245,
+      "mode": "100644",
+      "scope": "reviewed AAudio production/control/notice",
+      "sha256": "5c51131f4eeca69b11c2fcc6bdb562ca7a7ec589ca3b07f7e0fd63de8e6474c3"
+    },
+    {
+      "path": "msaaudio_recorder.cpp",
+      "git_blob_sha": "ea0905fcfcac5a518027442dc6beca38d7863b54",
+      "size": 28532,
+      "mode": "100644",
+      "scope": "reviewed AAudio production/control/notice",
+      "sha256": "14f7c70c4a2fb02a06b95f79097278756178323cd9115b442fd0b8bd61f854f7"
+    }
+  ],
+  "materialized_bytes": 102998,
+  "source_package_complete": false,
+  "android_build_verified": false
+}

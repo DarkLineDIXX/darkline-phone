@@ -1,0 +1,4620 @@
+{
+  "schema": 1,
+  "component": "msaaudio+mswebrtc",
+  "remote": "https://gitlab.linphone.org/BC/public/linphone-sdk.git",
+  "commit": "40a0da77344ad3a25e2d71dd72154239ba4cb4fe",
+  "tree_entries": 6633,
+  "files": [
+    {
+      "path": "msaaudio/CMakeLists.txt",
+      "git_blob_sha": "4751235eb791a98524b1811889aa3e739cec06bd",
+      "size": 3510,
+      "mode": "100644",
+      "scope": "reviewed AAudio production/control/notice",
+      "sha256": "76ee221367ff122d8ff53d3ecfd45c271e8219a2bfdc600f067353be2da6876c"
+    },
+    {
+      "path": "msaaudio/LICENSE.txt",
+      "git_blob_sha": "810fce6e9bf2aa10265b85614db5ac65941ecf81",
+      "size": 32473,
+      "mode": "100644",
+      "scope": "reviewed AAudio production/control/notice",
+      "sha256": "1b3782ccad7b8614100cda30d3faf42fc39f2e97932908c543005053b654ca68"
+    },
+    {
+      "path": "msaaudio/include/msaaudio/msaaudio.h",
+      "git_blob_sha": "536e9219c3c89bfadcd01a35351b224c1e24c6b9",
+      "size": 1370,
+      "mode": "100644",
+      "scope": "reviewed AAudio production/control/notice",
+      "sha256": "3dda5d2d369784f47d5d3280ceee8f26660c21262a387d2a5e5092c28b47542f"
+    },
+    {
+      "path": "msaaudio/msaaudio.cpp",
+      "git_blob_sha": "e21513f51b7810fb40ebb9545dd4991258057bbb",
+      "size": 9868,
+      "mode": "100644",
+      "scope": "reviewed AAudio production/control/notice",
+      "sha256": "5e07332340bc03e9122a3214de0919411d86c2c336d26e10ce32958f917e4d4c"
+    },
+    {
+      "path": "msaaudio/msaaudio_player.cpp",
+      "git_blob_sha": "5b5171e56290dba19a2d108cd1e8e2d38427732f",
+      "size": 27245,
+      "mode": "100644",
+      "scope": "reviewed AAudio production/control/notice",
+      "sha256": "5c51131f4eeca69b11c2fcc6bdb562ca7a7ec589ca3b07f7e0fd63de8e6474c3"
+    },
+    {
+      "path": "msaaudio/msaaudio_recorder.cpp",
+      "git_blob_sha": "ea0905fcfcac5a518027442dc6beca38d7863b54",
+      "size": 28532,
+      "mode": "100644",
+      "scope": "reviewed AAudio production/control/notice",
+      "sha256": "14f7c70c4a2fb02a06b95f79097278756178323cd9115b442fd0b8bd61f854f7"
+    },
+    {
+      "path": "mswebrtc/AUTHORS",
+      "git_blob_sha": "2659b2eed8089748fdb330ce2d1cd1c09933ecb0",
+      "size": 43,
+      "mode": "100644",
+      "scope": "license/provenance",
+      "sha256": "54e3f959621f84a63c8df11d3004cb7c95c868bde7f8911283f5072fb3a9e8ed"
+    },
+    {
+      "path": "mswebrtc/CHANGELOG.md",
+      "git_blob_sha": "253f267af574b5af619dcd0f7426bd38d78faa56",
+      "size": 1310,
+      "mode": "100644",
+      "scope": "license/provenance",
+      "sha256": "999b4aa240a59e64e4f7a3b3704359cb0688ca30ba0ba4c87979af18fe4f3d0e"
+    },
+    {
+      "path": "mswebrtc/CMakeLists.txt",
+      "git_blob_sha": "bf1187fdc6576b2f0fc2f10ae4cda5660043abef",
+      "size": 13838,
+      "mode": "100644",
+      "scope": "production control/patch",
+      "sha256": "af05c38a62ee0cb55862bf0383af8457d62bdd02e6468e1b1332bcf13b722a93"
+    },
+    {
+      "path": "mswebrtc/COPYING",
+      "git_blob_sha": "623b6258a134210f0b0ada106fdaab7f0370d9c5",
+      "size": 18002,
+      "mode": "100644",
+      "scope": "license/provenance",
+      "sha256": "231f7edcc7352d7734a96eef0b8030f77982678c516876fcb81e25b32d68564c"
+    },
+    {
+      "path": "mswebrtc/README.md",
+      "git_blob_sha": "547debc247a08018e6e58c6b848b619546c0464e",
+      "size": 552,
+      "mode": "100644",
+      "scope": "license/provenance",
+      "sha256": "d325f9eaaba8fd5740d7fe602c93bb80c4bfd7ad571ba1472f9194c8135743f3"
+    },
+    {
+      "path": "mswebrtc/aec3.cc",
+      "git_blob_sha": "6d9baa1f601d7055a1c838f040caeb4fb39e7d11",
+      "size": 5618,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "e6ea42d39458ac8c9e024b84768fe159d5dff9996304e52fcb0d4a4a681171df"
+    },
+    {
+      "path": "mswebrtc/api/array_view.h",
+      "git_blob_sha": "f1eb6c1e556ab27b0f99c20b03bb62a9faf8674a",
+      "size": 12931,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "518227e5bfabcadb70f1f611247b6b708c5b613a9164d98070107504622348cd"
+    },
+    {
+      "path": "mswebrtc/api/audio/audio_device.h",
+      "git_blob_sha": "5a2c2d268ec32a0719ed3f7800e4c0a64f45b163",
+      "size": 7569,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "b55a927cb2cd864ac98922d0eee74b33cada454d64e83cb8dd89466646bd9067"
+    },
+    {
+      "path": "mswebrtc/api/audio/audio_device_defines.h",
+      "git_blob_sha": "d27f732a61a46bae34ba9fb28a640ebebf236750",
+      "size": 7315,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "30966a758a03175cbee77c44d9cfbaf95a7264069e0a4ea8cba4e20926801a99"
+    },
+    {
+      "path": "mswebrtc/api/audio/audio_frame.h",
+      "git_blob_sha": "9afd51651cff1a8c69737a2f6a8976baa00a4f5f",
+      "size": 9466,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "b14c3f9b144d9d96c63e058769c7bb15a086f48b1490eb1be10ba7cd97505822"
+    },
+    {
+      "path": "mswebrtc/api/audio/audio_frame_processor.h",
+      "git_blob_sha": "cb65c4817e54eeccc310899dae2ab6e11c391bbd",
+      "size": 1616,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "21921d6894dc176fd2107ea4939c4ffd2f63e9d954a777c90309aa80a67282c6"
+    },
+    {
+      "path": "mswebrtc/api/audio/audio_mixer.h",
+      "git_blob_sha": "02995e46362f4528ce70b205d6ca5cb130ca914a",
+      "size": 3110,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "0b1cad8039ef427da59918ffaae4dc5264ab9c6e2030a5ec6624669a8a09517d"
+    },
+    {
+      "path": "mswebrtc/api/audio/audio_processing.h",
+      "git_blob_sha": "a9a82d91a44fccbb663510af469e632b2770c2bf",
+      "size": 38518,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "ec4c2b86af2e1e54cd5932508d2d7cc6bfc016825bafb0b16ee85363c91da1d9"
+    },
+    {
+      "path": "mswebrtc/api/audio/audio_processing_statistics.h",
+      "git_blob_sha": "d6f8b6e61c9387a4ffcfbb90dfcd0d9ed9f24130",
+      "size": 2729,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "8b24043d089489ea7865ee75b772d30e044a4c9a380d4a612c8e684aacc7e2c8"
+    },
+    {
+      "path": "mswebrtc/api/audio/audio_view.h",
+      "git_blob_sha": "e75769b7a0230ba5b88f1f66d1240f4f01796ca4",
+      "size": 9314,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "649e284018c66ce177669bf721ba0a5dd1c34a9c03e17befdea895f651e3a8e1"
+    },
+    {
+      "path": "mswebrtc/api/audio/channel_layout.h",
+      "git_blob_sha": "175aee71e53a1fdb7d75416b26e0d6f65b54fd6a",
+      "size": 5123,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "706eedac7f1f17f5a05c3b448d2d4c3f89b6203d828c07f5352dfc905653694a"
+    },
+    {
+      "path": "mswebrtc/api/audio/echo_canceller3_config.cc",
+      "git_blob_sha": "0224c712b4f4ac7b33f0749cc1e60593ce8e6e49",
+      "size": 12179,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "b63312317d44b399c27c2fa5f2e953ff87ced155622344b88e45cea5cd807006"
+    },
+    {
+      "path": "mswebrtc/api/audio/echo_canceller3_config.h",
+      "git_blob_sha": "4b1c7fbc47a54fae79964ee4bcc5efff2750a5ed",
+      "size": 8103,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "6b94c6061644f3d55365dd79e6c26534296efd66b11b25f6d291338364429e75"
+    },
+    {
+      "path": "mswebrtc/api/audio/echo_canceller3_factory.h",
+      "git_blob_sha": "8b5380057b031e0497642362f2a555ccbe52b6f2",
+      "size": 1411,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "e15e9e4754379db8fc1e1c049b3d9338b8f0aa3217951993b1a599127dfb6adb"
+    },
+    {
+      "path": "mswebrtc/api/audio/echo_control.h",
+      "git_blob_sha": "74fbc27b124e3770f1e42f9da0709251e1bae7b6",
+      "size": 2475,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "66f7e317bf90c22d3771aba16964d08f87fc5f086f18c6d69a07042eefc84962"
+    },
+    {
+      "path": "mswebrtc/api/audio/echo_detector_creator.h",
+      "git_blob_sha": "27dd58cbf2f27f302559fa52e330350a3122a560",
+      "size": 906,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "0d90a5d9f827113b9643f034446659dda395582012e7ec9a517d52f05d639d15"
+    },
+    {
+      "path": "mswebrtc/api/environment/environment.h",
+      "git_blob_sha": "d86b7ae780a96afeb0b318ae59ee1e8c6d1a92f6",
+      "size": 5441,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "d0e2c73c13db8a8a146635d39afd356fcf22720b0e48d7724fcd3d0ee0e5e83e"
+    },
+    {
+      "path": "mswebrtc/api/location.h",
+      "git_blob_sha": "81e9a15dccbe8ba9b61f9a7b80bd40be4ec725c8",
+      "size": 1038,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "f7c05203a927872010019dff7186955675d0be094029c97b2ef0fa2c93c767f4"
+    },
+    {
+      "path": "mswebrtc/api/ref_count.h",
+      "git_blob_sha": "5209277038def670b4a4bb1dffd998079334f190",
+      "size": 2962,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "2eca7df5f2d2f3e6b5ef502bfee3b8951603eb405dbc3aa2637cf0565d84bf19"
+    },
+    {
+      "path": "mswebrtc/api/ref_counted_base.h",
+      "git_blob_sha": "a47a8bb111c26d3c6fd60e6cf60f7705bca0cb05",
+      "size": 3454,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "6dd2a8f4539a278ba9834288e46c28dc8e5dbc81fa988c838c7bc176563ef488"
+    },
+    {
+      "path": "mswebrtc/api/scoped_refptr.h",
+      "git_blob_sha": "c6fb5605ca2ef97509109c113e3a7f8af2d7ca7b",
+      "size": 6167,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "b42ea7dc9273785502f5441fbbed8f6cdd943519fb2253de3977a96301e99d68"
+    },
+    {
+      "path": "mswebrtc/api/task_queue/task_queue_base.h",
+      "git_blob_sha": "8b7bb1b903c21bd27e140ed0edfc7bb318a170ed",
+      "size": 8471,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "2e525e86d3ae5c2423e6b997add33412e3561e1853a0c2a7f05936d3076e0ab7"
+    },
+    {
+      "path": "mswebrtc/api/units/time_delta.h",
+      "git_blob_sha": "c00b443014c6c2af6f2719e1b21535e6988e54c5",
+      "size": 3262,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "d24239f2a6fc8d3f1915128a21f10f8ec4e9e8c5697456274cd2e5a1adb15503"
+    },
+    {
+      "path": "mswebrtc/api/units/timestamp.h",
+      "git_blob_sha": "177bea11af488aea08e56eac63570a3bb7e6d32c",
+      "size": 4372,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "74aef641fe685ea04613db6b74be828038811407a6d4ff10b6d9bdcc6442b6e1"
+    },
+    {
+      "path": "mswebrtc/common_audio/audio_util.cc",
+      "git_blob_sha": "b1e4d9ac3c8911bfb3cf502160bf78c9aa788b21",
+      "size": 1753,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "312b9c57052e5fc6e80e515afbccd2ceec7de5726300d3e250506349aa0b058d"
+    },
+    {
+      "path": "mswebrtc/common_audio/channel_buffer.h",
+      "git_blob_sha": "583f7d7171e1031be0ccb3bf2faa41c43be87a17",
+      "size": 9169,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "4700f133e8b597414776f5c72a4fe3a9af074fa9a199d6aaede12a8c95560baf"
+    },
+    {
+      "path": "mswebrtc/common_audio/include/audio_util.h",
+      "git_blob_sha": "672ebd1aa006b0e8d46a33bb473da15c155b77cc",
+      "size": 7212,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "f14caa7ad44711e80c2623624f25b1a4ddc8225a7ab3b687e96dddc3977f510b"
+    },
+    {
+      "path": "mswebrtc/common_audio/resampler/push_sinc_resampler.cc",
+      "git_blob_sha": "d4b7eed026d25ae38795214a35ed2f566e58bcdc",
+      "size": 3959,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "326154b6be0f098d1255a944d130d25e071f8f26bdccf8151c56e55d6a7da9ae"
+    },
+    {
+      "path": "mswebrtc/common_audio/resampler/push_sinc_resampler.h",
+      "git_blob_sha": "b2c71555a9e51b3a2b37275bd6589257bdb5a538",
+      "size": 3361,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "d09d023ba1bde8d2e62e61d1a471cd24b307ad8e9fcebf6a5e7e41b6b86411f8"
+    },
+    {
+      "path": "mswebrtc/common_audio/resampler/sinc_resampler.cc",
+      "git_blob_sha": "66a99b6190beda9611eeb0e6a8e57aa093a4a84b",
+      "size": 13976,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "f46fa66676ddcdacec13f6cccf185d314c07e0d7f73a03c6fde8cc9174df53f5"
+    },
+    {
+      "path": "mswebrtc/common_audio/resampler/sinc_resampler.h",
+      "git_blob_sha": "c6a43abd015d4d1a6d5b0ecd366c139820190e6e",
+      "size": 7167,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "f731519a68e05c90fb9ca8d41e224e5e9e8ecf79b45f22a6b30a2e48fcb2f1bd"
+    },
+    {
+      "path": "mswebrtc/common_audio/resampler/sinc_resampler_avx2.cc",
+      "git_blob_sha": "d945a10be2f56749f3ca0ec353c2222cae1d67fc",
+      "size": 2562,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "37b3e31e6e13dcb5284a5b342b0d3e6647ad354655261877c9ee7892b28a6658"
+    },
+    {
+      "path": "mswebrtc/common_audio/resampler/sinc_resampler_neon.cc",
+      "git_blob_sha": "9ee918bca3720c10885b02e3d642e3cd58b062d7",
+      "size": 1604,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "73a1e58274927caaccb69dd398ae279eb9964db4d9a9ea60741a9c780c9a56df"
+    },
+    {
+      "path": "mswebrtc/common_audio/resampler/sinc_resampler_sse.cc",
+      "git_blob_sha": "30a8d1b2d936d7993c35cbde2c5ada53fd329d4f",
+      "size": 2242,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "c2d48c8372b8e25e40cf280737fa8cba0f5259cc6217c9ad36da28a22083641a"
+    },
+    {
+      "path": "mswebrtc/common_audio/signal_processing/division_operations.c",
+      "git_blob_sha": "4764ddfccdba9f644194c49f5015ea33dc61f0aa",
+      "size": 3388,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "31477f430afc82f82947e6ef18ec478a678e321aed92dce9dbcd8e7a3c6a85a8"
+    },
+    {
+      "path": "mswebrtc/common_audio/signal_processing/dot_product_with_scale.h",
+      "git_blob_sha": "9f0d922aaf63c5eb75633176209c4474019ca0d3",
+      "size": 1451,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "54c40e7b68b36bc5f291f49f1cb6085927df283da5d444718a6ee6728532ae52"
+    },
+    {
+      "path": "mswebrtc/common_audio/signal_processing/energy.c",
+      "git_blob_sha": "5cce6b8777e344d086319b0c01c07bf659a6ab47",
+      "size": 1127,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "b789b1ee0d37d12b3731bb30d5293111aef9f1e4e548e4f5aba3f3587ea80eff"
+    },
+    {
+      "path": "mswebrtc/common_audio/signal_processing/get_scaling_square.c",
+      "git_blob_sha": "4eb126941ebab74394d9208939c9e8cb9ec07cb5",
+      "size": 1347,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "78615dbbf78d5f5c55fe7a0b6a602991bd62fe412df5f6e60b8136337efa1fa5"
+    },
+    {
+      "path": "mswebrtc/common_audio/signal_processing/include/signal_processing_library.h",
+      "git_blob_sha": "ac0d2777857a60abe93c13311ded6e93088eadf9",
+      "size": 60185,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "ed86951096373d7103bfd7f8917b05f693c95ff4fe8816143825dd10909bf1ce"
+    },
+    {
+      "path": "mswebrtc/common_audio/signal_processing/include/spl_inl.h",
+      "git_blob_sha": "2b0995886a8527fbee95594b68d5359e5aa9e730",
+      "size": 5343,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "efe22cc6622fca9636a8fb9089b48e18d8503cab0151bb7dd096583bff2e75dd"
+    },
+    {
+      "path": "mswebrtc/common_audio/signal_processing/include/spl_inl_armv7.h",
+      "git_blob_sha": "6fc3e7c1b8f0b4b39661a1d363da00bfe7edfa90",
+      "size": 3507,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "decea5b51df2a1d5fbb2d8f6adacf7d44545cde938254c6d631d1ca0a78a908b"
+    },
+    {
+      "path": "mswebrtc/common_audio/signal_processing/include/spl_inl_mips.h",
+      "git_blob_sha": "1db95e8254d559c17b533e2e20ed21169db85976",
+      "size": 6994,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "470db428e4cd39d291323b553180b12bffa90ab9d7937c4ac753e1235931fa84"
+    },
+    {
+      "path": "mswebrtc/common_audio/signal_processing/resample_48khz.c",
+      "git_blob_sha": "8518e7b1ce4b1cc3c2fd9f83639663911aedbe8d",
+      "size": 5827,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "4f25521d703f4776ddeb792776ef37b3ff4e4cecf52374c24d55fe43a1533246"
+    },
+    {
+      "path": "mswebrtc/common_audio/signal_processing/resample_by_2_internal.c",
+      "git_blob_sha": "99592b20b59ace480228e1f63c156728b3e94e8b",
+      "size": 20609,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "a3f03062500dcfb17cf8fbbd65526b6d1a9cca3b540dc7c9119e094dafa72075"
+    },
+    {
+      "path": "mswebrtc/common_audio/signal_processing/resample_by_2_internal.h",
+      "git_blob_sha": "145395a4cbd4f386422f6f415a2d7a45dc4e8ecf",
+      "size": 2244,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "f4f84d87cbf1a544a2f16f9b72f3896ba8a6ba7e925daa83f4f3ff4ceb539358"
+    },
+    {
+      "path": "mswebrtc/common_audio/signal_processing/resample_fractional.c",
+      "git_blob_sha": "9ffe0aca605d9ee8818d7e536f1c1df37bed2a8a",
+      "size": 7834,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "66ed93e681b8b210b899d6b390af7cdbc7ab7147b3ca2faa4b6612d7a678a6ec"
+    },
+    {
+      "path": "mswebrtc/common_audio/signal_processing/spl_inl.c",
+      "git_blob_sha": "d09e308ed3e2c078474f0aa3fe12c11d923c3798",
+      "size": 1070,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "467ef15ae51be538e806510adba7ddac96e3f566dc699b30582d35169883a25b"
+    },
+    {
+      "path": "mswebrtc/common_audio/signal_processing/splitting_filter.c",
+      "git_blob_sha": "27a0a2a8c977726be135cd166672326d72865147",
+      "size": 8603,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "80e836d9cd13d1a01316d6faac1873d5926e80c4322e19dcdcc176e9b4049dd1"
+    },
+    {
+      "path": "mswebrtc/common_audio/third_party/ooura/LICENSE",
+      "git_blob_sha": "3bf870aa3cc19a30d1689a34e4d147cfcd14a384",
+      "size": 272,
+      "mode": "100644",
+      "scope": "license/provenance",
+      "sha256": "25b7731b70c77ecd5f3bb19303fbaa99be18860f81d44f71da670fdcd04829db"
+    },
+    {
+      "path": "mswebrtc/common_audio/third_party/ooura/fft_size_128/ooura_fft.cc",
+      "git_blob_sha": "693312012b9aa272452a50f439148b1679022e5c",
+      "size": 13860,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "f3e6052b846cf8abe397975f6045af6361c88665b32f074219bd9626637e74a4"
+    },
+    {
+      "path": "mswebrtc/common_audio/third_party/ooura/fft_size_128/ooura_fft.h",
+      "git_blob_sha": "8273dfe58ee609227aade8b83817265e8e8be51c",
+      "size": 1725,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "34d8b9440cd81e441eb83d8df47d3436a16e7702718370c40500d1522b026328"
+    },
+    {
+      "path": "mswebrtc/common_audio/third_party/ooura/fft_size_128/ooura_fft_neon.cc",
+      "git_blob_sha": "acab9722dcbf783399735156665a395e9f487798",
+      "size": 15307,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "b8873958d827bd1a0401994359423ac1018cff9bae500f3bcd16c05c826f90a2"
+    },
+    {
+      "path": "mswebrtc/common_audio/third_party/ooura/fft_size_128/ooura_fft_sse2.cc",
+      "git_blob_sha": "7f0802ddfa8c0d18881b480f34ec75d35f5bff3e",
+      "size": 19302,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "8044bff22040fc787a87b961fd11b455277b820f6eaeba41e7a9bc6da7049e21"
+    },
+    {
+      "path": "mswebrtc/common_audio/third_party/ooura/fft_size_128/ooura_fft_tables_common.h",
+      "git_blob_sha": "6db1dd9ae433ddc1343aee1e666051936314ac77",
+      "size": 2672,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "135ec377fb4702626da3368b219ac028ee861de586bc1093d465471504c6dbeb"
+    },
+    {
+      "path": "mswebrtc/common_audio/third_party/ooura/fft_size_128/ooura_fft_tables_neon_sse2.h",
+      "git_blob_sha": "a63d1870184c1e2d7a6428c33630c93d3ae3ef34",
+      "size": 4879,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "bf29f207f1b7b9dd2549444b88e87e453c9838d02e279856d7a485783c3771cf"
+    },
+    {
+      "path": "mswebrtc/common_audio/third_party/ooura/fft_size_256/fft4g.h",
+      "git_blob_sha": "5a465a354525c2c6bd4228a7fabae3c2bd4d33ef",
+      "size": 785,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "20656e66fb36b34c0c7da3f0c582981fb9763e1d6ff73def6831777ed328aa3d"
+    },
+    {
+      "path": "mswebrtc/common_audio/third_party/spl_sqrt_floor/spl_sqrt_floor.h",
+      "git_blob_sha": "718a18ff7d33a47542d81d3a1fd00983d2cb99cd",
+      "size": 903,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "ba9fb284433f5dfa622e88d7a2f845cef1ccc820e1379816db006ec4dfbffd5c"
+    },
+    {
+      "path": "mswebrtc/common_audio/vad/include/vad.h",
+      "git_blob_sha": "b15275b1668d26aa702b9a76e259116edf52394c",
+      "size": 1467,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "0427f501c6a17e31e28e3f086cf41d913652ef1ee346b2b6a47c6c7f3b63cd0a"
+    },
+    {
+      "path": "mswebrtc/common_audio/vad/include/webrtc_vad.h",
+      "git_blob_sha": "31e628f05810f829136c97074966d26dc5e4ea2f",
+      "size": 3099,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "6ae83e71dd1bfce6214a71817dd9e6f60e59f44a31c9b88650fad4b0808dc91e"
+    },
+    {
+      "path": "mswebrtc/common_audio/vad/vad.cc",
+      "git_blob_sha": "164724659082b81db8fd5768b9ea3112cc29cdcb",
+      "size": 1748,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "981a03cbb75ded38f2d91b1d9d4ab8ffbcc24d7777184b89df1aff8787b398e6"
+    },
+    {
+      "path": "mswebrtc/common_audio/vad/vad_core.c",
+      "git_blob_sha": "0872449a7c98363b4c78bec623316f1b8ad4ab8c",
+      "size": 26185,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "15aa54badf1958d00a3f05d7afec3c982c6ffe29f31153b69e8fd1a6d386d2dd"
+    },
+    {
+      "path": "mswebrtc/common_audio/vad/vad_core.h",
+      "git_blob_sha": "fbaf9700651bbb6a57653de680b32e04c4bd7938",
+      "size": 4067,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "6df050c55aacb5263f8d589ea8fb1efe635caa6db21a1fe2b5c4b773aa8123e0"
+    },
+    {
+      "path": "mswebrtc/common_audio/vad/vad_filterbank.c",
+      "git_blob_sha": "aff63f79cd81822b35f43d1a1b5b9ed67ea293fd",
+      "size": 14039,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "32cf55bcfa5ce4d141310610fae2e7d60e4e8f32037807b4e8bd7a5574ab7935"
+    },
+    {
+      "path": "mswebrtc/common_audio/vad/vad_filterbank.h",
+      "git_blob_sha": "205eac832c17af6357849fbfe66699629c023072",
+      "size": 1880,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "9fa7c023330deeb0d80a7d97cffe3b6bd3d1c8eb1bb824ca45a51d3336773ff2"
+    },
+    {
+      "path": "mswebrtc/common_audio/vad/vad_gmm.c",
+      "git_blob_sha": "4a7fe67d09bf1f7051a006c4483c831416a3c942",
+      "size": 3031,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "a91e444e2fce9a587055e78cfb49b6595ff6e61c99d7d9d9d2ad28d6d6f295b6"
+    },
+    {
+      "path": "mswebrtc/common_audio/vad/vad_gmm.h",
+      "git_blob_sha": "ada51897566403eb8d016e8d1c61812ce0e203d1",
+      "size": 1412,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "85a8a58e5b9af6cbbb30de276f17a01fc6a7e9334f8e2abe48152da3ed8301fb"
+    },
+    {
+      "path": "mswebrtc/common_audio/vad/vad_sp.c",
+      "git_blob_sha": "3d24cf64b3abc8b78bbce364d4582c4b23a21348",
+      "size": 5837,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "41bbcabbbeff23dc24339707014ecd31330b5136748ae5c4967dae4033ea0d76"
+    },
+    {
+      "path": "mswebrtc/common_audio/vad/vad_sp.h",
+      "git_blob_sha": "89138c57cf33b4b3fa2cb26f6d6bbd015f6dbcbb",
+      "size": 2047,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "dfba6e3faecb0f4bb9c57e03329fa2c6284d08a9e9015e031508833755e574c7"
+    },
+    {
+      "path": "mswebrtc/common_audio/vad/webrtc_vad.c",
+      "git_blob_sha": "6dd14d8b55ca996f4d239ce3c4d0d786deadc8d6",
+      "size": 3045,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "1b494b4fd4bd3fd9eff03d4aadac2157a54859020a5c6a2a4dec15a871f539dd"
+    },
+    {
+      "path": "mswebrtc/config.h.cmake",
+      "git_blob_sha": "d08634d300a71870edad1106c3635c5bd6d6c9a5",
+      "size": 1467,
+      "mode": "100644",
+      "scope": "production control/patch",
+      "sha256": "30793741b603df94b7ae5f9b904b8d8e65314d8d58711fd18b2fcbed1f655804"
+    },
+    {
+      "path": "mswebrtc/experiments/registered_field_trials.h",
+      "git_blob_sha": "01b1ad96aabfe75d867d941fd4e2dc43ca04c49d",
+      "size": 12313,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "649797767ff033b0fd91957b7fc14b06c7215e83c7a2e908471e71c41af5f84e"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/adaptive_fir_filter.cc",
+      "git_blob_sha": "917aa951ee442795f11eeab5426ca88f663ab87d",
+      "size": 27265,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "cf557a26862e5774ceac40d8f6bf7d4c3aae02d190eb89ab59757f60bdd77799"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/adaptive_fir_filter.h",
+      "git_blob_sha": "34c06f436754ba24d3d98978d99fb543303c89fe",
+      "size": 7041,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "a1569b82546c1fe3d69597fd50cd29c4268e7b902e7b722a8e26c977f5efef09"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/adaptive_fir_filter_avx2.cc",
+      "git_blob_sha": "b6eda9f11721872ad647d3860ed942549f75e6fd",
+      "size": 7176,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "595a6b404d013f2d96d78e4658faf1d68f8da7ef444c99f75abec597da969e62"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/adaptive_fir_filter_erl.cc",
+      "git_blob_sha": "45b8813979840ecc6d6be3ad20773a630fcd6919",
+      "size": 3168,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "24e3efccd57e60447a47030ae3108cc60a77be5955800ec8e9b566bceb8fd55a"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/adaptive_fir_filter_erl.h",
+      "git_blob_sha": "4ac13b1bc366238c84f6ad2b82129866941f7b8f",
+      "size": 1806,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "07d4a73843ab4444304363972505082794f3879c89bde5799a862e8a501dab50"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/adaptive_fir_filter_erl_avx2.cc",
+      "git_blob_sha": "1e63cf8fe702c6986826669e8af4662a9d0aa4bc",
+      "size": 1202,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "9a7938f7b84ddfadbba9cd8b1193a595118b6c4b15511f416b6ef685ca3b26db"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/aec3_common.cc",
+      "git_blob_sha": "3ba10d5bafdf2b50f5f33ef38ab371bc6e0af67a",
+      "size": 1643,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "3d51d4e8d0a525a95865320c3a0b6463a5673e78b936698a91428d6ccf55ed11"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/aec3_common.h",
+      "git_blob_sha": "32b564f14b6bd71dba62fc8bc05dcc4c88f003b1",
+      "size": 4194,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "4c6a72d550fd1eb3d43fefd5bd3c85fca3d1b0e2c2cc9646eec2ebcfd56d976e"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/aec3_fft.cc",
+      "git_blob_sha": "9cc8016f0b46695a5fb996c9eebfa690f4a31749",
+      "size": 6368,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "d9e8a66686a707c665057aa1db08ac96377d8397e8ff36cec5e41ec003c332ed"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/aec3_fft.h",
+      "git_blob_sha": "c68de53963a50c6ddba5d5468b4901c02b7f2bb9",
+      "size": 2414,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "a8b4cbcd58cee9956e992327230c77aadb409debc48d889ab063e1ad9e16c6f0"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/aec_state.cc",
+      "git_blob_sha": "e3e9795c6b8f7d33993a999c2cba234eb8d7f112",
+      "size": 19388,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "f3557baeec064d721630d1b99e454a2a776f0efddedf2fad2013dfec363dd9bd"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/aec_state.h",
+      "git_blob_sha": "e80b377de39b947169e9e439c0e186b855dc9547",
+      "size": 11147,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "3d7d8fb7e22f31501baa74ffe725246a61fdfeb8c6ade2924866958494a09978"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/alignment_mixer.cc",
+      "git_blob_sha": "7f076dea8e25806cc379024085bfd9a7fc7daa82",
+      "size": 5586,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "4de1e5f636e2170f137903a2d99539be63aa6e797e8c42a5e85657853cfdf2eb"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/alignment_mixer.h",
+      "git_blob_sha": "b3ed04755c0a60ca5252df35ed1f1372f83f98e8",
+      "size": 1999,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "24d7ba347709a384389d9602e2939dbe5c301ef1a06db96ffda9f3bd82b92a38"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/api_call_jitter_metrics.cc",
+      "git_blob_sha": "45f56a5dce6fab1371f244e89e2c025f7a440c98",
+      "size": 4117,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "24beed6db6dfaf4d01c223320bf1bb0c36f1fd3d4125d968d5d3bf05d036fadc"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/api_call_jitter_metrics.h",
+      "git_blob_sha": "dd1fa82e9324707292e87ee2f375cf85e717f3db",
+      "size": 1633,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "ff523bf4003f5475ff129fca7d5517642f9fe06d67d1c5ec8f026e8f6ac8eff0"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/block.h",
+      "git_blob_sha": "c1fc70722d4c6664ff6a118aedcaf22340fbd2ca",
+      "size": 2835,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "a0b001f437806912fb67b76af1bae707da1add96001b3b6af1b508f3267969a2"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/block_buffer.cc",
+      "git_blob_sha": "289c3f0d1016205d5be6b7ff6f280e1a6a58d217",
+      "size": 744,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "2e9bd201c72587c30cc0b50a3fe784a54d5c63f7df8fec205033f73fcce4b7a3"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/block_buffer.h",
+      "git_blob_sha": "3489d51646023059f5e4eb424a85b45f5d05fc6e",
+      "size": 1887,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "f346c3b718b67c78aa5bf60e65b4abe84d9107472825119f919b1d8edc903c00"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/block_delay_buffer.cc",
+      "git_blob_sha": "059bbafcdb4c6dd2358bbd31b94d0396588f62d9",
+      "size": 2311,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "390dd578e097b65dbaf14080bc8c903661c9bb530429f85f56591ae04e891c14"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/block_delay_buffer.h",
+      "git_blob_sha": "711a790bfec48eed9773a402c0b0493b62950e54",
+      "size": 1309,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "c828069d372545aa6300582bb1acdda73dcc7be17a4266b77b19cfd1ae156966"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/block_framer.cc",
+      "git_blob_sha": "4243ddeba017c188f9339a69c33e9f3a1e198bfe",
+      "size": 3205,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "466b9a68f9fed7a0a4943f6adb70dbf25f0c040d028dec49263c95f28acc7121"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/block_framer.h",
+      "git_blob_sha": "e2cdd5a17cc03f069a2ba0e8bbaaa784f364f03c",
+      "size": 1857,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "37641858dbf9467af81a4262400fe09d25b88dfc5bc92bf62338f87ba48ec8bc"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/block_processor.cc",
+      "git_blob_sha": "ad3702e16535962fb54c4fb45eb443ff2fc4626f",
+      "size": 11472,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "b20182757d8ff570292d1745822646aeb4520a3244bd17a8d193526de89433bf"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/block_processor.h",
+      "git_blob_sha": "01a83ae5f77a6910d326ea02c8d6a8333141e054",
+      "size": 3101,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "79bb841cc6a85ad6f8e8ea373c7a2294193b79274c8993c790efc6f4e9278241"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/block_processor_metrics.cc",
+      "git_blob_sha": "deac1fcd221a05e420e51eade373b77b90e02046",
+      "size": 3031,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "05a986b5202774cffa25de56e86ea5bdad27e01c0ffd2a3739a3223b0c21eb02"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/block_processor_metrics.h",
+      "git_blob_sha": "a70d0dac5baceb3e0924a563bd454b9f8f7a9148",
+      "size": 1467,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "8137f4b634e5a2d472cfddedeef0dd1365433e0b07b78bf3a413915f8aaeb2cc"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/clockdrift_detector.cc",
+      "git_blob_sha": "2c49b795c43da5363fe286715f61b4837123c4d7",
+      "size": 2023,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "75428a47ff7f8df65e886b4babd462ea8b1ec61aa9cf2db51252efc05f6d0d40"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/clockdrift_detector.h",
+      "git_blob_sha": "2ba90bb88905c7200a6aa2965612bef3a702d810",
+      "size": 1158,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "8b9d810376cb5983b7ed3e1aa0562e2c50b6aec9daaa8143d6f76aa8711ccfa7"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/coarse_filter_update_gain.cc",
+      "git_blob_sha": "f4fb74d20d8a11b24ad7db68ba8bf857c7acce08",
+      "size": 3236,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "be65e47bb9d2c5a6c4bfd620d34031f96a3e83ee798389bdbc477e81cc445fae"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/coarse_filter_update_gain.h",
+      "git_blob_sha": "a1a1399b2c7a9a678a1f638853c16e86b3d6ba7c",
+      "size": 2590,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "74f69f6ab4e1c5996243a97618aa09fad3c35b814f9ef74799d396ddbf78b6d3"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/comfort_noise_generator.cc",
+      "git_blob_sha": "de5227c0898ca692c061596d8d63de31bc9e9605",
+      "size": 6722,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "3be1f80b734666a3fa7814db61c7d330d620eff03435fe49119ceb9171b686ab"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/comfort_noise_generator.h",
+      "git_blob_sha": "2785b765c54f8766b8c92d530fbd3491bf6899aa",
+      "size": 2677,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "3886d5010ad179a2b19ca822647f851a2f6cf129e0d49db1cf6a46392f3a1454"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/config_selector.cc",
+      "git_blob_sha": "e6bd8297ba3d6b3e6d63cbe46b027e37f780d179",
+      "size": 2287,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "c7b16ca6733fb59fd56c418cfd12e5e56cfa99797ae4334b35498418a69cd61e"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/config_selector.h",
+      "git_blob_sha": "f56f7bacf8c65250741bd1e48492a198cc4175e5",
+      "size": 1332,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "ca75d0909bcbe44a5554069f7b79fc79c369076efcbffaadfd26e0308104a74f"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/decimator.cc",
+      "git_blob_sha": "bd03237ca080fb5341452a1faa39e160edeeee07",
+      "size": 3815,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "276b3d9c93326ea0b632e8225b117fbb840e6d2d35ced90aed4ddb01c0a2d809"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/decimator.h",
+      "git_blob_sha": "dbff3d9fff0d180b0f9c230bbf042d38976b373d",
+      "size": 1277,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "6d5dbdfc4dd2b7b654150eefa28646292eaa06500e2ce3a50dd41951a114a89f"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/delay_estimate.h",
+      "git_blob_sha": "7838a0c2554029b3d7f57efc240395eb5298a1f5",
+      "size": 953,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "0aa80fa1b22683bbf13dcc21082fd749c342c422eb9e28a71456886037738119"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/dominant_nearend_detector.cc",
+      "git_blob_sha": "40073cf6154849e306821142b392e4af0c482110",
+      "size": 3057,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "ef170b20dac78f5349bf3fd0f3bd447c9e3df6c36125cabc2e763db105558b42"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/dominant_nearend_detector.h",
+      "git_blob_sha": "046d1488d6dbcc64d8e3aaa7a0164853a91fad73",
+      "size": 2041,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "698bda11b9565fec27791819db67f4905721d19de0b3b6d1ca2dbe1f293b3ca6"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/downsampled_render_buffer.cc",
+      "git_blob_sha": "c105911aa8834df2049d281c84577fdfa558ec23",
+      "size": 845,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "8cb01df718a786e130f08a18a911930156017951fa54652808ef9226e660595a"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/downsampled_render_buffer.h",
+      "git_blob_sha": "fbdc9b4e93f58f6889e8e1542e35a456858ad8a3",
+      "size": 1852,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "5ffb7d080387f5e197ca8c61e3c3c4b95ca194c675d712a5e318a05d7f9e51a4"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/echo_audibility.cc",
+      "git_blob_sha": "d52b5ffa9a517e533869ec6db4302a1d554003fc",
+      "size": 4434,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "b7973975199c1ed08028cf0c0d258eeb243fe062641121efd7f9bdfcec059e7f"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/echo_audibility.h",
+      "git_blob_sha": "0bf20cd51e35d27449457f8fe5c3576fd5133709",
+      "size": 3108,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "c6b3a19b039d49938aa44a36263de6d79b3ab3d6a2c732aa225685a4f4ff2872"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/echo_canceller3.cc",
+      "git_blob_sha": "00010ceaea3c8ea15ef18c438f85422822a10703",
+      "size": 42444,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "233174aa7938030c84746ca4644f4b4d47007e7d51f27da79413513ed4824502"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/echo_canceller3.h",
+      "git_blob_sha": "b05b3d96a0a38eccb649e6c2b88bb01c6007f1dd",
+      "size": 9038,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "c078f74512d1723ade8436289a1205e44a019c43fae083567cbf3e619089244b"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/echo_path_delay_estimator.cc",
+      "git_blob_sha": "1326779e97f3188cb3de8b889d0fc614f4638ba4",
+      "size": 5172,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "077a9db86152c24af15c210e9642b30a10288568bf951d0805117336d48506bb"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/echo_path_delay_estimator.h",
+      "git_blob_sha": "bd5c3b0697e41394e96e474f1e9c07b3c4c9d090",
+      "size": 2933,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "b2f135f200b528cfc40f66f4ce90cdbd4dbe081776b8b6af47d026fbc1e1eb17"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/echo_path_variability.cc",
+      "git_blob_sha": "0ae9cff98e72adc551ce8212dd4dad6f7294e934",
+      "size": 813,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "d6a41f93e7c2e30c55ef0aa8b371784a8fb0423f9cc0eaf6d000dc1b0ab3a6dd"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/echo_path_variability.h",
+      "git_blob_sha": "45b33c217cf6546cce2df7fe4b05b199b6bdba57",
+      "size": 1068,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "0d399286ecafd76ec375673a52103672e4c13349acbfac3580fbb54da0d5a75d"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/echo_remover.cc",
+      "git_blob_sha": "e5c1b4cb2b89c3bbb70f7acb47d9349640cf073c",
+      "size": 22716,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "c17b624242ab5f2bfce16a0324fae81d22e175f2e7761b150b5ed665974bb4da"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/echo_remover.h",
+      "git_blob_sha": "db3992c4a1df6955095dd877370120c82575be86",
+      "size": 2335,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "8f65c161d64c3cf8d0dddcabe1a136c6807732ea972003d0666165a60f07c1a7"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/echo_remover_metrics.cc",
+      "git_blob_sha": "c3fc80773a933f381e576f3e54e30131b7fddd16",
+      "size": 6110,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "ad53948f116168e0b6726a8a1e55c05f9f6ac8413615c2fa091edca3c1c7e0f0"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/echo_remover_metrics.h",
+      "git_blob_sha": "aec8084d7857f3fe1e555ae9940be1f1cc657f96",
+      "size": 2493,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "d708dace09e4717fd23acfd46c762242124324109c7d65e6f8612b068051927b"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/erl_estimator.cc",
+      "git_blob_sha": "01cc33cb80d86b5f97c72e6bb1dbdc04620df5ec",
+      "size": 4991,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "dc0e48d2c8cfd6ed8f200e23d19afea1b43d2f127f8b48f510ae1906f5de0ee4"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/erl_estimator.h",
+      "git_blob_sha": "639a52c5611193a991140fe0c9fff9629ef1b5e8",
+      "size": 1837,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "37e72ab5c0e5ae2eb3b738a013fceec9172ba38a0aada07e9ea43960b68485c3"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/erle_estimator.cc",
+      "git_blob_sha": "0e3d715c5955c54e5d63360702a244c3661c8203",
+      "size": 3252,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "6c6ec628d0b62e98fd12feef9b4b841abac5c3ba7a761d2b710868448e4bbdeb"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/erle_estimator.h",
+      "git_blob_sha": "ac9c738a5d57f73ab381b041a896c5c184e1f825",
+      "size": 4326,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "75fed4f33fac80340950f636b99599b279399c25a52700c65e540a45be52b64a"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/fft_buffer.cc",
+      "git_blob_sha": "1ce2d31d8f72aa2a8ed7c8dff4744b0fe87a1668",
+      "size": 815,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "ccecce5f65f58394a954784cd48b173c23bd349d5c64c6ef69a0d8fcd5d149a0"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/fft_buffer.h",
+      "git_blob_sha": "4187315863fca19f4216f1e8b61ab24c241ab7de",
+      "size": 1869,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "0623441c166889bf4ec6dc71cc82e0e3a84e147c4abe0cf4db08817bc956a616"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/fft_data.h",
+      "git_blob_sha": "9c25e784aa01c30d990062935905a57e3dd75f72",
+      "size": 3335,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "bd36299a368dad27f497472fdb5ce6966dc0b58606d3617b0e7f3a09bf1f6b2f"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/fft_data_avx2.cc",
+      "git_blob_sha": "a4b305607154fe75351005cdd06c8f43e22f0920",
+      "size": 1142,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "43a54b5928ce5c7ed54517866bfb539cfaf81758d05104e5610a36d4b4ed0026"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/filter_analyzer.cc",
+      "git_blob_sha": "d8fd3aa275739f75a0c82fffd55550e16acb19c6",
+      "size": 10475,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "584775ddc98d6c70252e8e12fe9a2ee754b54e2b225f7ff9ac196c9a28b88acb"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/filter_analyzer.h",
+      "git_blob_sha": "9aec8b14d76168fe65c8f6abf9f00d20211c81bc",
+      "size": 4494,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "9f0f51e2adf8e32b36b2635f3cb3505f9d1c275531944645e0dd62319ca90328"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/frame_blocker.cc",
+      "git_blob_sha": "3039dcf7f1f1bcbf168d7cad381f775952e40bcf",
+      "size": 2983,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "df5d580e8647244f1fd0161525e0a8999d26347bc9a6f60ec83595e4fa3d2f3f"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/frame_blocker.h",
+      "git_blob_sha": "623c812157b96bfdb5a1ea2b5be3f474c7307c17",
+      "size": 1694,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "414656cd86fc258e308bf98a7583a0bc4a813b122388a751e71ac21202463156"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/fullband_erle_estimator.cc",
+      "git_blob_sha": "5545b939d2253ee89fa480c8ea0eb8ae6f2f99cc",
+      "size": 6673,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "95d8147bd32d18090dd732c10c8c1a236d08c35d5877f65893cd4051545470ed"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/fullband_erle_estimator.h",
+      "git_blob_sha": "cc828b2dcc984b70d03b6fdef28e60b619bd2078",
+      "size": 4119,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "7bf9ad2617f10c8a9aba902766c694017d75f75d6a85966e8537d14bbcc837eb"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/matched_filter.cc",
+      "git_blob_sha": "59a3b4687274b4ec139ebdea9ef20fde56408a6b",
+      "size": 31655,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "3caf5f416a7c4007747307372074734bcf032f9c034760373b4cfdd785ef7da8"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/matched_filter.h",
+      "git_blob_sha": "bb111c5b7d19d49838312c2e4025633d9eb6aa61",
+      "size": 6338,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "f57e2c5b736fccc00fbd808bbf338d70119e91fdf8d41e7c91c7bede948d2a11"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/matched_filter_avx2.cc",
+      "git_blob_sha": "a12963ff934a813d64e0f3ae556d992a788fb1f9",
+      "size": 10752,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "425375f22a76233438500d77395b7ab07a8ca25602a8e2573aafca8632e594de"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/matched_filter_lag_aggregator.cc",
+      "git_blob_sha": "a7c886a47028086807e02422dafec820ab6f4b96",
+      "size": 7467,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "b687c0f87f9b3d45b646b93a495e726fb161addb1f4e0768f28f52e47beabd06"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/matched_filter_lag_aggregator.h",
+      "git_blob_sha": "9022424d2f14f3a5aae2771e03b819fd67eff58f",
+      "size": 3297,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "f464afd5c1ff63cd7154237e2067c38088fd781f7164e58853a51e0345e2a126"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/moving_average.cc",
+      "git_blob_sha": "7a81ee89ea67e0dc8e39626cb6259193a4738f0f",
+      "size": 1712,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "02ad8929bb5f2948989bb7da7ca95e19481c5808c6504160efa6e910fa5b806e"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/moving_average.h",
+      "git_blob_sha": "913d78519c0e70c119843109d7180b50846fadb9",
+      "size": 1284,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "b1198c9c11ac24e675a5e70e84ecf608773771d63ac2f29c52f7d83fe7b8541a"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/multi_channel_content_detector.cc",
+      "git_blob_sha": "2b07585c1b5d987ebd471fcc64e0c755b7b3c5a6",
+      "size": 5441,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "02e48e2a0b25c80239dfa57768e5eaf2083f0f69f466053d46610cde652eca3a"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/multi_channel_content_detector.h",
+      "git_blob_sha": "1e0f085de7fa60cacd5ecc7eef2f40a282e3e770",
+      "size": 3483,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "768c4fd93a0b68b21a5c51694c1bb340c28849c79048834c6a5a08dbb803d60e"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/nearend_detector.h",
+      "git_blob_sha": "0d8a06b2cd43d1e9ea7f140d6d2f033f58430d1f",
+      "size": 1455,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "8be9079010205b6a1a551db6152de484cb0653b9f8cea9d2e2ca396eabeeac14"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/refined_filter_update_gain.cc",
+      "git_blob_sha": "8e391d6fa6abee825992cdc78b3fbec26a4ca07c",
+      "size": 6161,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "4c8f172ec54b26446e6aaa96365c445d06583d89a1f8cfb5ad40459c45d3ca2d"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/refined_filter_update_gain.h",
+      "git_blob_sha": "1a68ebc296184be19211db9dbc370f56bb374eaa",
+      "size": 3126,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "a21c4a97fc9194fe10e4e2d13e2edd2617dd63c8ad49ca7595f0174d6de2f038"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/render_buffer.cc",
+      "git_blob_sha": "aa511e2b6b588c9586012981f5690df1069ef787",
+      "size": 2795,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "9e48a35a0fc90581f32e9ff1364e028bb3b5ba3395303d92f01a74844bbe7ded"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/render_buffer.h",
+      "git_blob_sha": "8adc996087e8daf8ee3426767cc869e314cdb66d",
+      "size": 4003,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "51d92faeb45e03ed3b178baf4d5e81741292d11732303aad1881c0d578e4371c"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/render_delay_buffer.cc",
+      "git_blob_sha": "f4721d47254a9a915dda73949e349f6e1881ef30",
+      "size": 19217,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "0bee2995c627dea3b6ada966ba4789182b499e7998533cbb7d07e158836a0a4c"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/render_delay_buffer.h",
+      "git_blob_sha": "6dc1aefb8503e23ab79b56160def9bd3de0e2a91",
+      "size": 2932,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "f666933b7da1c39a1fa6a9916bad3b4af03496051e89e4826d09c3089d1db73a"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/render_delay_controller.cc",
+      "git_blob_sha": "df594ea57ac65d6dbf42c9496faceeabd8cb5783",
+      "size": 6625,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "edc5930be8bed5715db017fb10b1cd99e7f6d7441dbb32baed09f018221ec7b1"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/render_delay_controller.h",
+      "git_blob_sha": "b74c1619b41fe147609c9c60a6d34563a04b8ae1",
+      "size": 1998,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "fe0ddf61d8809e7809874b67093cf5f6c3f3cf24fac443473400aaac216d59e8"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/render_delay_controller_metrics.cc",
+      "git_blob_sha": "8d3f41533aa0527b876367af801aca1f2a70ca86",
+      "size": 4311,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "562bb28687f8dc6e1b51923e01fa03ff153fcd62292ab79947e27051976683e5"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/render_delay_controller_metrics.h",
+      "git_blob_sha": "0a6f30e83e23082161de6bee5432bad1ad9f451d",
+      "size": 1568,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "4651e5dbd4827928d7ce066f680694b82702e087d70d30b5f3e6b20d45dd5057"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/render_signal_analyzer.cc",
+      "git_blob_sha": "a3e78e424e12d7eb65a9f061c69e58c981bb1fd6",
+      "size": 5539,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "303f909a8199a02915577e478e6f26cfc0a4a2d2ec6d0f4c11b30a4855a67215"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/render_signal_analyzer.h",
+      "git_blob_sha": "058b2922e4add7a4b073a3d36dcb0f65aa00d4ee",
+      "size": 2209,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "88f42bfad7901c7f82796f0ce11bf103b074ea45a5f401c0435f40d710fd6b89"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/residual_echo_estimator.cc",
+      "git_blob_sha": "640a3e3cb9da578ba5b0907ae0b39cfc8e1dfaac",
+      "size": 14253,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "ffa853d2d6042cb4f52c82a3cb5add02786747c97c20370457f01a1f482d8cb6"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/residual_echo_estimator.h",
+      "git_blob_sha": "3bed6982e293c5f62b5ed3754fee5e4880ab4909",
+      "size": 3111,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "053bb29dc4885be06f310fbe9e2d125c2ea67c58304fb9944c0366e57ecb89d5"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/reverb_decay_estimator.cc",
+      "git_blob_sha": "ddff1c9d46f1911a06e92cbdcfc9d783451634de",
+      "size": 16236,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "12aa6575e6a787937ecc370ffcfa12b7d31b3a47e82153c1cde690797cc45c52"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/reverb_decay_estimator.h",
+      "git_blob_sha": "6d9d8495b81e29b05f128636645dae70cb068cf0",
+      "size": 3851,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "baad91d8dfa8e180617e0631c9e6e3dccd59bed477cce69d418dd251b1a998e8"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/reverb_frequency_response.cc",
+      "git_blob_sha": "e96930abcf671b945b64bec88d3048a42be69692",
+      "size": 3436,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "971ead0630cbc1a4da06ae5ee42281f10db4503676ef2384d2e81ad52dbe1613"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/reverb_frequency_response.h",
+      "git_blob_sha": "8bb9313469eb3946ed123fa525387fbcaff9d4fe",
+      "size": 1841,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "318e3d61b5d58184e160614ef6b4b2aedc795f44466225d9a9d95ddae3244f06"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/reverb_model.cc",
+      "git_blob_sha": "e4f3507d31703f2ac11fb04dee13d182560958dd",
+      "size": 1583,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "a96cce0b30e73669579e2c10e128cc9b380a90bc90919b087ad4ce31d8a390df"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/reverb_model.h",
+      "git_blob_sha": "47ed2f78f3a94bc86031113d25bd4fc9d207b316",
+      "size": 1980,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "a2a8ca7946fa56810dd712ca2ec958b7b053a3f4b4664a44e272af39a546d46a"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/reverb_model_estimator.cc",
+      "git_blob_sha": "8a815e6a9f2d1c42ce6916e199c5c2d33550a537",
+      "size": 2325,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "6c9f5d60eeb1b5891eade4828f068c5393ff4f3c92210f443918e170a87716d1"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/reverb_model_estimator.h",
+      "git_blob_sha": "550239c614a1c4fdb8727b2bd1995472f6950846",
+      "size": 2617,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "679dbd449d99252591021fc363c2d967de9f7ef037ccfa467580f3521c642033"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/signal_dependent_erle_estimator.cc",
+      "git_blob_sha": "a5e77092a6d27c5930a7ee8b9348a6039b906027",
+      "size": 18419,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "11317f9bd6cafeaab9913fea94525977fe1956d0925b1ea555ea091625b6c236"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/signal_dependent_erle_estimator.h",
+      "git_blob_sha": "6847c1ab1373b08a148966ae8dbacee933ea19e0",
+      "size": 4352,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "d2b83ffd5e5092335a392b77d4b2cdf8b69387930da615a4f4c344c9865cbf32"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/spectrum_buffer.cc",
+      "git_blob_sha": "fe32ece09cd530b8f612024914afd3c0cc64cd46",
+      "size": 904,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "a5c45788986755655675b145276a8260873c3f9aba9d7df33681cb40082bd9fc"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/spectrum_buffer.h",
+      "git_blob_sha": "51e1317f55850eaf08ba465bd7afa449142f9604",
+      "size": 2000,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "ce959fbc4994c8d05f566bb95560eacbdae9aa058e9d0fa4aedcc3b8048d8bc1"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/stationarity_estimator.cc",
+      "git_blob_sha": "4d364041b367636a6e62c34aba14763c8f34913a",
+      "size": 8469,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "d09b4337ab0624271b1a95743f7145857b81eff8ecada9bad2ab5b2405fbe2dd"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/stationarity_estimator.h",
+      "git_blob_sha": "8bcd3b789e82ab10385b9657bfa24ed46a3fb7eb",
+      "size": 4131,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "9efa1b984c811b785a36659881ae24aeb7ec9b57ec6e1c09551267cf25b2187e"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/subband_erle_estimator.cc",
+      "git_blob_sha": "dc7f92fd996abcbd126e33176377b33cb350c0b4",
+      "size": 8979,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "a4418cac0e274ed9abbeb925d49df44c4e7e39e03592ef17996e72ce72a62f0b"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/subband_erle_estimator.h",
+      "git_blob_sha": "8bf9c4d645baa7835ca43e6eb9d3a8cb67631b6d",
+      "size": 3944,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "b6de65e0e17d3cedc68be3ee492256ffc2a2e92f0ed52c19871268ad3fbbfbc7"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/subband_nearend_detector.cc",
+      "git_blob_sha": "2aa400c3af7ef0dcad95edcd934e21a0c762091d",
+      "size": 2847,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "4b7fbea37973bb249e9e475069c7c1c13090aa91f83117a4d5bfcf11b35812f5"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/subband_nearend_detector.h",
+      "git_blob_sha": "8357edb65fe43cc2fff1db3fa962867875515c1f",
+      "size": 2036,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "af556cde79844396d1b2998d7eec42c8897f39c49b3e4ce7a03ffe1f26348454"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/subtractor.cc",
+      "git_blob_sha": "aa36bb272a18eaba3474ebdd75b291a1d7fbbec3",
+      "size": 14190,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "70eb6675213772bf952d960b425ebe60ad122b8327e109393084953d9b1366ca"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/subtractor.h",
+      "git_blob_sha": "86159a3442a3fca413b6da0769a4092dcb2e0f86",
+      "size": 5673,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "56db2d46336f78cf375be5545696a11413f5b5efc33b76d2481bfae160aafc28"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/subtractor_output.cc",
+      "git_blob_sha": "ed80101f0619c89740b3e5195a4edf49f9f858cd",
+      "size": 1934,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "a1918c21eda42c3869211a4fd04f3003d8606d3fabaa5c7b4467667d4cb1c6a7"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/subtractor_output.h",
+      "git_blob_sha": "d2d12082c6c0b93f7485d09a1eed606c1b7118cf",
+      "size": 1585,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "a9853875fcdd2c7ff7d757d932364bfc092f35a4418ce2405a04843e315a41da"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/subtractor_output_analyzer.cc",
+      "git_blob_sha": "2b8c4c6d1416df7c92c20f43b9db9bd4fc26a2dd",
+      "size": 2511,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "1e867860f804e413158010d928c930807f7b0e772f77b2dfd75eaf669d9b3150"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/subtractor_output_analyzer.h",
+      "git_blob_sha": "32707dbb1995d84adf6b24a094d3a0b7908ea555",
+      "size": 1404,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "a9183e06f7018fdb87e80202d4a95eeff59dbc82d2a10a723f049c7a3a3b5fa1"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/suppression_filter.cc",
+      "git_blob_sha": "83ded425d58bcd353af68acad13427d9bcbb76ee",
+      "size": 7580,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "e1a4d52f473f16e631229bffe05103efa135c2246f8ec51bb749ffde3b32ac00"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/suppression_filter.h",
+      "git_blob_sha": "c18b2334bf7d8bf83a81412e4be3f05a1f4c44b6",
+      "size": 1778,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "18af87236b8c188546a911222e66be8e6951edd07d14b329b2aacf1243e67d32"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/suppression_gain.cc",
+      "git_blob_sha": "26797fc0b1bebd03f35b8aebfda1aebf0dd9ee22",
+      "size": 18767,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "bba99e9b032da1d63f2691d56ce3666656bc37baabef30a08406f25ea99b627c"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/suppression_gain.h",
+      "git_blob_sha": "806334ccbb24da245facbacdae32390148695700",
+      "size": 5531,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "e77cf1697b1cc4df426136d85b4a5ef8e0203ea44b18d1c8db60900767a10936"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/transparent_mode.cc",
+      "git_blob_sha": "4d6937ff96328bea2dde4c8e57b69bce7b6190aa",
+      "size": 9023,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "f4c071caa55101bb81888aca0aacf2c116f26ea9bff43dbcb7a424f47a434b82"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/transparent_mode.h",
+      "git_blob_sha": "bc5dd0391bd9aa892661f020327d6c114ea9ef10",
+      "size": 1598,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "892c977c0a892055dfca995d394252bd837a70703eb379952e4da7059a03f3b9"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/vector_math.h",
+      "git_blob_sha": "e4d1381ae1769031451b3c334a12b68629518cb1",
+      "size": 6908,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "65fda6b099fc050223d21888355dd3eb1b26a8c80890a6418fc029124ab93b52"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/aec3/vector_math_avx2.cc",
+      "git_blob_sha": "a9805daf88c3a032bdf25827698e74cd39ce4e01",
+      "size": 2283,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "2059da87563a5e08dca48dc02d89ee1c5dcd153b7b41c7e55060a8401e6ef478"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/audio_buffer.cc",
+      "git_blob_sha": "c48d444664fc407896a0c693b13003a6ddb3e3cb",
+      "size": 14521,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "c5ed17e95448a3d18e26340840d3f70557510b3c8ecdbfe898803b48c7e47053"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/audio_buffer.h",
+      "git_blob_sha": "9369572af8f2f23404fe485d3cb1e4795deda78b",
+      "size": 6473,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "4325e00c922a9efc151fbd599a0df4f7a8fba4c414f5f0c3366bbf006cb4b2e9"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/high_pass_filter.cc",
+      "git_blob_sha": "3b4740f6a594f04e11588c763e93fb7849a04f9e",
+      "size": 3753,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "f55bee4fbb8c1876743086ea13ec5fc9bfffc78d7ef3667c042bd1bb3de23de2"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/high_pass_filter.h",
+      "git_blob_sha": "7e7c370cd11622d8f511984be5636f0354426dd6",
+      "size": 1391,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "c6d0d0d31687ecb8a43b2d52481184c56b7efb223407ac3b5d82de0df47b5bd0"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/logging/apm_data_dumper.cc",
+      "git_blob_sha": "283f7392bf7756d0e6c7a27b99a9353f1afbb5fe",
+      "size": 2872,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "9642c4c104ab0ac2f78688414bd1dc42c06b71e69f5f2323d04d27f1e1139e2d"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/logging/apm_data_dumper.h",
+      "git_blob_sha": "5186854dd5ebbc396f9b2356ed3c06da99601e09",
+      "size": 11253,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "b82cf3702977926928ad9a581bdf9cc592a62f06796088860609e4a9e3e30c16"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/splitting_filter.cc",
+      "git_blob_sha": "d47090bc0385bbe54186c2651e6c473295c56ffb",
+      "size": 6457,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "194fe3d8ceb855b7623bad679a88430440e34b3ef0dba2e66479f6814a303a77"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/splitting_filter.h",
+      "git_blob_sha": "e578dd07c18e6b2515069b92fa1aec0d5b4dedf7",
+      "size": 2641,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "249e0f89243a773c3acb13d9c29c3877f60e722fe644b234b5107a47d21f8f2d"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/three_band_filter_bank.cc",
+      "git_blob_sha": "bd1c50477a0a8a2a77241c1f4005da92f74234f2",
+      "size": 11369,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "34017ed9f27bb5f5bcaa18301385b584fb2805e1d5c55de06f6de205cb449a0b"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/three_band_filter_bank.h",
+      "git_blob_sha": "db66caba4ab64dc645f261cd9de6ce7e7a3d04d8",
+      "size": 2883,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "7e9cfa0415ec17a12b486d98566fdcc3d41b4bc85e8c911b8ad26f95576e687a"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/utility/cascaded_biquad_filter.cc",
+      "git_blob_sha": "0d236ce0be2a36171765a9345c406eab8c3da27c",
+      "size": 3996,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "6cd1ce75319bb6f2eaf9402fc8a3db48b03ede0a58fdeaf81010d959afde659d"
+    },
+    {
+      "path": "mswebrtc/modules/audio_processing/utility/cascaded_biquad_filter.h",
+      "git_blob_sha": "120b52aa573e425fe43ca3c222183592aeab89f4",
+      "size": 2511,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "45a8e542f68e3d3da41fb672c807b9162d49c7a25e797dedcac76d6563266652"
+    },
+    {
+      "path": "mswebrtc/modules/utility/include/helpers_android.h",
+      "git_blob_sha": "5e8deb9536cdec9ef0817147e410f8dc7927e309",
+      "size": 2593,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "c7b797b29fde49b9483fc4c4a178d7b351d19cf72c0ab7bf19b5fe4d60b3d683"
+    },
+    {
+      "path": "mswebrtc/modules/utility/source/helpers_android.cc",
+      "git_blob_sha": "9cfee8a2af1e5cbcdf5202d7d678e8bb923813b5",
+      "size": 3965,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "67d250200e12065b3253a4664de01615f75e68bd7a06110963e6846bbdd70968"
+    },
+    {
+      "path": "mswebrtc/mswebrtc.c",
+      "git_blob_sha": "0a71cf37438a6797d24eca763ce3f73c982b56cf",
+      "size": 1455,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "74a0baf4d14ab1409dab96932141ff68295626ab802d3005096ab6aa90d2dac5"
+    },
+    {
+      "path": "mswebrtc/mswebrtc_aec3.cc",
+      "git_blob_sha": "0dba6f0fb7d33d1af42836bccec879b75e062165",
+      "size": 8422,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "989459349819667d0e3dedec7ffeadd96e4b7bccd0937a4b4cff6c237817eec1"
+    },
+    {
+      "path": "mswebrtc/mswebrtc_aec3.h",
+      "git_blob_sha": "609a784258700a1e79bfd5b5146bae8ae504235c",
+      "size": 2464,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "26d65587fdd7e83a467181f4ea1e4711a94975fe2e395456cb3798cdafe3207f"
+    },
+    {
+      "path": "mswebrtc/rtc_base/arraysize.h",
+      "git_blob_sha": "bf8e6d8810b0c496d6174e283631e92cef6ec24b",
+      "size": 1181,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "ed9768de1e026ab8ef003500e0690d921ddd8087d12a0513b842c1b9aee72fe0"
+    },
+    {
+      "path": "mswebrtc/rtc_base/checks.cc",
+      "git_blob_sha": "14cfe6904909b79e2c03db292183211ac2a26fa9",
+      "size": 6856,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "11daa4ca4cb971a5426fdc5b2cc0a30d3f26219db48967b52cf9e1dfbce267b5"
+    },
+    {
+      "path": "mswebrtc/rtc_base/checks.h",
+      "git_blob_sha": "5842d58858c6aa1c84529e14f6c0de2d72cbd627",
+      "size": 20348,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "a6332093da40b45a05e45989173426a4a0be51b14b9f4ca5c517015c72c46c40"
+    },
+    {
+      "path": "mswebrtc/rtc_base/compile_assert_c.h",
+      "git_blob_sha": "db2e4a8116977dd6972cb5c5a29f4171453aedb6",
+      "size": 932,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "2356cc41c37f22f9b0fb94e4030bea7734dc670d7c98ee92c28b95f4ac3c13e5"
+    },
+    {
+      "path": "mswebrtc/rtc_base/containers/flat_set.h",
+      "git_blob_sha": "355690b09dc317cc99c10d9543740b79c2e520aa",
+      "size": 6549,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "8f99c2b5e213a45b75cc0e76bf1bde6bd3ccc47530c1c2b1710d36812ef788d5"
+    },
+    {
+      "path": "mswebrtc/rtc_base/containers/flat_tree.h",
+      "git_blob_sha": "480784ced410c73a59412e209d12a75504c440e7",
+      "size": 40301,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "a1a672597f269a8d0e6e15a9aca5067971ce4f3a59a9478f4b54df974badf92d"
+    },
+    {
+      "path": "mswebrtc/rtc_base/containers/identity.h",
+      "git_blob_sha": "29592931bd778bdedb7fe00723e3a96a93d2e750",
+      "size": 982,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "dba62138d13d148fc0290e5422a49952bd54ed17a3006768c00d4880ec8d87b9"
+    },
+    {
+      "path": "mswebrtc/rtc_base/experiments/field_trial_parser.cc",
+      "git_blob_sha": "d27fbba42a09e4fbad7f593b702b14ed7657be92",
+      "size": 8036,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "5337f8d732f7ebb6c9917a5d9acf73360ff7db5103092cc91a0b352f88a3fd52"
+    },
+    {
+      "path": "mswebrtc/rtc_base/experiments/field_trial_parser.h",
+      "git_blob_sha": "890da8052fb67acf69e1418e322234e33b32c889",
+      "size": 10002,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "d2662a3b7417fda7d8310f7dadef5b5cd2d9250978b99fe68682781f3a38162b"
+    },
+    {
+      "path": "mswebrtc/rtc_base/gtest_prod_util.h",
+      "git_blob_sha": "0661cd7bd93a26839b5c4a59d13798386198c222",
+      "size": 1504,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "bf6d5483de303ade24cf7d7827e6f1b603484ee8f60b9e378bfffab05d24c2f7"
+    },
+    {
+      "path": "mswebrtc/rtc_base/logging.h",
+      "git_blob_sha": "6d5a4bebcf8565197cc1a81c678fc47f9e960b41",
+      "size": 26331,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "0ac8b35b43d756a79524daabd748d037b3c53252dcd5342b21f287afdceec79d"
+    },
+    {
+      "path": "mswebrtc/rtc_base/memory/aligned_malloc.cc",
+      "git_blob_sha": "7add079398f3717c2e06fd9cda2f24593d7c1865",
+      "size": 3286,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "336ca286eca728f4beadd0b1f146501291f57b3e6ffb84bf61f3ab2ff5629885"
+    },
+    {
+      "path": "mswebrtc/rtc_base/memory/aligned_malloc.h",
+      "git_blob_sha": "1c7d30388520280f6f91c81653c1feec100202b6",
+      "size": 2072,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "f6ec10730081f6fead47c3844886c5056bb04662b63586ef6cb7597aad876d60"
+    },
+    {
+      "path": "mswebrtc/rtc_base/numerics/divide_round.h",
+      "git_blob_sha": "90c67fca3c9f79f9f744ba64d66845833286b878",
+      "size": 1815,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "3aa3b96883ab42679f6ef166060b4f35fdd71d62c6d4c5c26b3880b325995004"
+    },
+    {
+      "path": "mswebrtc/rtc_base/numerics/safe_compare.h",
+      "git_blob_sha": "d3d918d65334dbf14b59f4843bc661d7b9f2fc84",
+      "size": 6613,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "19dcc99b2fde8d7dc496bc6397d81486b24f1c44e2a4e9252a0962c6c76a5192"
+    },
+    {
+      "path": "mswebrtc/rtc_base/numerics/safe_conversions.h",
+      "git_blob_sha": "e00219cbd7424d60628cd63e5a046f13fc54e813",
+      "size": 2552,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "bcc7e8c60b8aae3f056bed283360ae9679faff42b2e0759080c0bf33a6fd5527"
+    },
+    {
+      "path": "mswebrtc/rtc_base/numerics/safe_conversions_impl.h",
+      "git_blob_sha": "fe0f0d731f6dfebc702c2f54451c6b6bc68f2ab7",
+      "size": 7143,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "901871aa8ffb424bf2a4f7e196ef6ea51e6bc2c1fe49548bb9e5fe8b7bc6da77"
+    },
+    {
+      "path": "mswebrtc/rtc_base/numerics/safe_minmax.h",
+      "git_blob_sha": "cdb6da29091846a1e5bd23459d758842e0896da4",
+      "size": 13730,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "a6791c34d77a4c9aa1860f21c44db12515bc477cbe3894719fc870c335326cfa"
+    },
+    {
+      "path": "mswebrtc/rtc_base/platform_thread.cc",
+      "git_blob_sha": "6af1f3f61654b596bd602f61dc407ad9aba1dad6",
+      "size": 6676,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "2f6e07b85f3b0d720909f1475e0e5ec32a9237b4d4490a605c359a59c1c89047"
+    },
+    {
+      "path": "mswebrtc/rtc_base/platform_thread.h",
+      "git_blob_sha": "cfc9d17af4fff5c3bbf31d4a5ec14d234ce4e8e6",
+      "size": 3990,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "f012d9e3734e11d54aa519a9ce0eb0fd0f25db0b0b484c860d986d854de34777"
+    },
+    {
+      "path": "mswebrtc/rtc_base/platform_thread_types.cc",
+      "git_blob_sha": "d64ea689bb2d5b91ee30ab9183b7296d228c5ae3",
+      "size": 4053,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "bf828b00828792405a90bf9ca5bd06a377c4d40e63669b01adf7a3a89b580c2b"
+    },
+    {
+      "path": "mswebrtc/rtc_base/platform_thread_types.h",
+      "git_blob_sha": "6b9101eec0d98772c3fdc842b8bfc7ca79a79853",
+      "size": 1921,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "a9f59b1c98f9d2690437646cac393139db1b339f65a02f4b5286ec76e7e54c5c"
+    },
+    {
+      "path": "mswebrtc/rtc_base/race_checker.cc",
+      "git_blob_sha": "f0d4e868c2c408699f7ba9a6f9c193f487b1b185",
+      "size": 2212,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "ba4180171599e388a06d195406a904bbcbc4086b8e1e8aad21c62b06745f073c"
+    },
+    {
+      "path": "mswebrtc/rtc_base/race_checker.h",
+      "git_blob_sha": "00bab52f33f23bc13a7d4c478758c2d2c5ddf47c",
+      "size": 2525,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "81b9bc05023b3886179fb698ee12a9a9a8db974dce6543b6a3219724e4644bf3"
+    },
+    {
+      "path": "mswebrtc/rtc_base/ref_count.h",
+      "git_blob_sha": "45940e2801901cdf04b658afb994115158775782",
+      "size": 968,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "eabd34dacde4427abd85375bf5f9377fc7ca2cd837b4d56bfb8d2cbf7ee20c80"
+    },
+    {
+      "path": "mswebrtc/rtc_base/ref_counter.h",
+      "git_blob_sha": "93ae3d21f2a0767dda046f929f78ee8025052206",
+      "size": 3233,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "33e5c3aad78385b21218de60103f9b5feddb13854cbabfdf90159e4b1a7ba0c1"
+    },
+    {
+      "path": "mswebrtc/rtc_base/sanitizer.h",
+      "git_blob_sha": "7b8a6fc668ddcb0ebcc05a4cf1f2c8c88eae70b7",
+      "size": 4901,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "bca1aa1abb93a860872fff95b86695a4784caa97bf010ee6dcbbd91f6e32a687"
+    },
+    {
+      "path": "mswebrtc/rtc_base/string_encode.cc",
+      "git_blob_sha": "e5fd061cb91d9614cae50a2b2691365371f3e2c3",
+      "size": 5809,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "5d9dc2aec5317fe1434fc012afe02999a7da4e645866e8b0dbdbc9bf0ebced8f"
+    },
+    {
+      "path": "mswebrtc/rtc_base/string_encode.h",
+      "git_blob_sha": "836f236462a75a81fad84770ed4980f004744079",
+      "size": 3887,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "e8b0643bd52e91b82ccf65f71cf54ad689d0289a913daff1f0cc229c9ed2f5b3"
+    },
+    {
+      "path": "mswebrtc/rtc_base/string_to_number.h",
+      "git_blob_sha": "d6e3b38aa980e884fa9bab927f9fd2e0ac96aa99",
+      "size": 4273,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "9117ef3225a52d9d0b12800a9d63a3493ead00c2fff194c3bf5835aee0971cd1"
+    },
+    {
+      "path": "mswebrtc/rtc_base/string_utils.cc",
+      "git_blob_sha": "b93e615705b02b330f3acae4ab194a1ba953d738",
+      "size": 932,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "667e725b660dde9eb5a849593425a43f178e54999f388e4503968f9117187a67"
+    },
+    {
+      "path": "mswebrtc/rtc_base/string_utils.h",
+      "git_blob_sha": "9534d59e041d3b58b5d261b72b9429ef3853519e",
+      "size": 4167,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "d28a50ee814fcdd790317454fb537fa0c68cf052910a71cbc9ff8789b02444f3"
+    },
+    {
+      "path": "mswebrtc/rtc_base/strings/string_builder.h",
+      "git_blob_sha": "00986371d3697ff47e242c18bfce236dcf496c48",
+      "size": 5169,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "731a2b350f8651b7632c50322f02ee2874d86565c9677703c5b85fef33452b90"
+    },
+    {
+      "path": "mswebrtc/rtc_base/swap_queue.h",
+      "git_blob_sha": "3c8149c16399203cf5784991cf71bc641bcc861a",
+      "size": 9339,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "f54d2b043ebac04c81d1dcb52f206f0185b21b49db40d72bd4b729c33c9809b7"
+    },
+    {
+      "path": "mswebrtc/rtc_base/synchronization/mutex.h",
+      "git_blob_sha": "104f4fd3e1f53a5f8b7e950721bd013e9fca0e51",
+      "size": 2235,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "87bff083d5be91fdc5415f9a281664fb371ff319450b2e3a549042101258a096"
+    },
+    {
+      "path": "mswebrtc/rtc_base/synchronization/mutex_abseil.h",
+      "git_blob_sha": "d42f974f10c57fbc3ab6b0bde2f91100c3e5b120",
+      "size": 1266,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "fb553204e2753a3900fbca8b57de3eebfa92c76b9ec8c686d86ba51e6a75f892"
+    },
+    {
+      "path": "mswebrtc/rtc_base/synchronization/mutex_critical_section.h",
+      "git_blob_sha": "b6a3c4a78a2b09ab7bf07e6dac40ade30763a1d0",
+      "size": 1835,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "d9026efac87584f5dc3d4c86ad5c63df27b20d60cb3c9d8ff9a5d4d4fb2f20c8"
+    },
+    {
+      "path": "mswebrtc/rtc_base/synchronization/mutex_pthread.h",
+      "git_blob_sha": "a532bd229aa035b05ffc365cca2465fb89924330",
+      "size": 3228,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "4534793997fec461e62d7d051e2ff3dddfec032e52be38c240dbeb6e2e95cc49"
+    },
+    {
+      "path": "mswebrtc/rtc_base/system/arch.h",
+      "git_blob_sha": "9d945ef7fc1d6a7aa12ffbc0837c1aec5f1bb08a",
+      "size": 3164,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "f2d0b0dc7b01b6b91b8159495850d84afbcfb3134859dbcac60cd96823699cf0"
+    },
+    {
+      "path": "mswebrtc/rtc_base/system/inline.h",
+      "git_blob_sha": "f585d34ded3dc4a5b0ae2296ba03027fe6e7bd3a",
+      "size": 827,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "6c7d5c7d16d876686b5539bec9f21c25be2fed0a40042814006514d23d771476"
+    },
+    {
+      "path": "mswebrtc/rtc_base/system/no_unique_address.h",
+      "git_blob_sha": "a40db3453b19b688cbffb9e45bf8a069bfe08388",
+      "size": 1605,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "c01e5edeac2694ea30184c88ad9feb1eee253ca4112bba72f90136f4ebbc3547"
+    },
+    {
+      "path": "mswebrtc/rtc_base/system/rtc_export.h",
+      "git_blob_sha": "d1eb60ad783a5f1c8a7a80742ebfded31ab735ca",
+      "size": 1175,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "4309b03b0142db8c1e4165758056d37d5761f2c83233ace7908cf94a50f57b68"
+    },
+    {
+      "path": "mswebrtc/rtc_base/thread_annotations.h",
+      "git_blob_sha": "689f6681cc792387c2df5d16dd546942bc77891e",
+      "size": 4480,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "7b3da1aea823377565463e19d59c188e98a604f0d736e3e9690c4e9f8b1495e4"
+    },
+    {
+      "path": "mswebrtc/rtc_base/type_traits.h",
+      "git_blob_sha": "8f90a8840ef78e8e46080529ec85ebb5c10773b7",
+      "size": 4176,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "aa40f8a80a5d55c0ff35f23ced93a4ccf050e6bb09f1d0f666971918960389fd"
+    },
+    {
+      "path": "mswebrtc/rtc_base/units/unit_base.h",
+      "git_blob_sha": "fff69594c94cbd174dfa329a9950da27038813c8",
+      "size": 11035,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "b5b486880eaecd21530083631ada6e803627d77818de7280d9e01fe04effe2aa"
+    },
+    {
+      "path": "mswebrtc/system_wrappers/include/clock.h",
+      "git_blob_sha": "60296070cc1aca0252889633e60c7ef01e4bc68f",
+      "size": 2965,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "5392b325400b2c3023a50e71aad11a6706e4c1b26be7fe84d1c88d2aee929f48"
+    },
+    {
+      "path": "mswebrtc/system_wrappers/include/cpu_features_wrapper.h",
+      "git_blob_sha": "254e2d8dda55c377996398563c16a0d8555452b7",
+      "size": 1285,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "d34af2401c269e4ef604fa020f3c6f60069d3e31e3747dbfb8ecd958cd1cd5d5"
+    },
+    {
+      "path": "mswebrtc/system_wrappers/include/cpu_info.h",
+      "git_blob_sha": "ab546c721413b4b37b0228f09329edba0a608f5a",
+      "size": 711,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "d703aefe420ec262d7072dafa35d2cf1fcda7bcb849d07f494d0d229404d64fc"
+    },
+    {
+      "path": "mswebrtc/system_wrappers/include/denormal_disabler.h",
+      "git_blob_sha": "bd3d4013272294057d4c3fb172742052b631ad9b",
+      "size": 1988,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "799311865ac95e9e9471da526869f2e49d2d1b32052d49dbb1b6334c435bd5f1"
+    },
+    {
+      "path": "mswebrtc/system_wrappers/include/field_trial.h",
+      "git_blob_sha": "8d0ad258c111e7f54f986f098e2bcafad58b842d",
+      "size": 4562,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "4a54d07a3f8cede905f99cec990c7c71d1d14fe8f37ad2978d43cae127dc2f32"
+    },
+    {
+      "path": "mswebrtc/system_wrappers/include/metrics.h",
+      "git_blob_sha": "6e2da1b9aca90c6e563123408762597407119a67",
+      "size": 18805,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "8cca70ed901a29c67480d84ad7aaa214abb14bdb6292468b6bce2b35a0992fbc"
+    },
+    {
+      "path": "mswebrtc/system_wrappers/include/ntp_time.h",
+      "git_blob_sha": "b912bc8a0cc4a597f145248a7f921fcd6b3d9b0b",
+      "size": 4471,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "0218caf076ebb559ce1b85c99c7450ad12c080936e233d5f58a48b937f451403"
+    },
+    {
+      "path": "mswebrtc/system_wrappers/include/rtp_to_ntp_estimator.h",
+      "git_blob_sha": "2f3698176ff60de5bf66fb6c034b8c2e67b7d696",
+      "size": 2409,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "2cb986241c4860563b3836f0a9ef8104cccbc458f85c9c83f8b6910284b4b273"
+    },
+    {
+      "path": "mswebrtc/system_wrappers/include/sleep.h",
+      "git_blob_sha": "3bf8df219f501c9b3b64acb6ecea4855ac39dc75",
+      "size": 826,
+      "mode": "100644",
+      "scope": "WebRTC production header",
+      "sha256": "d91928732c532c1ab491c25eb04c86b06a98c0c684fe360d3cda44f110108177"
+    },
+    {
+      "path": "mswebrtc/system_wrappers/source/cpu_features.cc",
+      "git_blob_sha": "4a6170c520b191dcdf92c55b026947204c581da7",
+      "size": 3453,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "82db51c3c331a0c9652e2e7be65358f6a93405962d9635ce0beea50a111e714c"
+    },
+    {
+      "path": "mswebrtc/system_wrappers/source/field_trial.cc",
+      "git_blob_sha": "a1d21fa3ef01e720565e00f97582b1e9e4ae66df",
+      "size": 6254,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "2e88d245fe184be0531a4c7b111d67707e51a66ea9f12945cf64e48b9cc5d992"
+    },
+    {
+      "path": "mswebrtc/system_wrappers/source/metrics.cc",
+      "git_blob_sha": "39ca5900704a154fec58418907066f8386e3907e",
+      "size": 10142,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "b731c9fd3a7c4034ce1a2f5af9cd0d5626d34e3b4543e04195b9e5eb8c53b09c"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/AUTHORS",
+      "git_blob_sha": "976d31defc263902a9fe3b54d9ba3cf0d1185447",
+      "size": 295,
+      "mode": "100644",
+      "scope": "license/provenance",
+      "sha256": "1fd39030c119b4c97014f59e0ad0ed65f23475bbdf55a52740f31eb82b34b4ee"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/LICENSE",
+      "git_blob_sha": "ccd61dcfe3dbcdf77a72794d7794b1e112a39e0b",
+      "size": 11361,
+      "mode": "100644",
+      "scope": "license/provenance",
+      "sha256": "c79a7fea0e3cac04cd43f20e7b648e5a0ff8fa5344e644b0ee09ca1162b62747"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/README.md",
+      "git_blob_sha": "f834fcdec062f59df820c6f8a509a1e12df3b7b2",
+      "size": 6748,
+      "mode": "100644",
+      "scope": "license/provenance",
+      "sha256": "8408423041f321de51196b61c6b8b891eef550e409e558c5d8efc7172618bf56"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/algorithm/algorithm.h",
+      "git_blob_sha": "48f59504d2d5630a56aa703dfb888f7f7a97d93d",
+      "size": 2212,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "28dbb3c76247037cd74f54a952b060cdb6b36dc19dd2ebb24d18c8a81133a370"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/algorithm/container.h",
+      "git_blob_sha": "8f559358be134531df310a6c1a172777c5866408",
+      "size": 81235,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "6339a61dc6d3305368953de8d5605855d65d13a72a964a88aa16facb794dd6fb"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/attributes.h",
+      "git_blob_sha": "ff44c8e34e775eee694a4588ac3bdfb6a8db05dd",
+      "size": 40224,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "bfc9a0e74cdb09411b8a29a4b32143d3eb19722fee0a526e42682ab7255b79c8"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/call_once.h",
+      "git_blob_sha": "7b0e69ccd52962f2015888a73360e1df4e755fc1",
+      "size": 8366,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "94f267496c9856d6c893aad18faa97ecfbc06d2c7f95f3668de674c8febffd56"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/casts.h",
+      "git_blob_sha": "e0b11bbe49723ec3ece63fee7f47e542680bee9b",
+      "size": 7089,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "417efb2fa58a9700031884ac205f55ff2077326db4343a0af0ab13af5456e745"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/config.h",
+      "git_blob_sha": "ab1e9860a918b677578ea17ef3693998aecd5178",
+      "size": 37322,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "5f76bb47488ec122180c1d43cfeddadb9b867aa99832e73a19c7f3fb873cc566"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/const_init.h",
+      "git_blob_sha": "16520b61d95b6ee0cb60e66ae7c7be4aeb40aa3d",
+      "size": 3431,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "570a004baf8b9657bb4d6eaa3ca3b7122d0c03e086a7a52a58e739319694679a"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/dynamic_annotations.h",
+      "git_blob_sha": "25161ae5019cb3d4c3efb58c8ae4dab5da3ab4ca",
+      "size": 19012,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "0fd6fd600108905e200531ef396aeef7657e1c771a82143fb5bbeb80cbc83cc0"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/atomic_hook.h",
+      "git_blob_sha": "ae21cd7fe50af011c94d73a0e848badd77d43ed5",
+      "size": 7511,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "49fdbb61be568af48ba4cb460dc38b508e751197674495f58f58ea2693caf293"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/cycleclock.h",
+      "git_blob_sha": "cbfdf579987431866d9302cd3d0e495f92b852cd",
+      "size": 4983,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "2c06c5c4807d7e0da2b52a554a431b62700b53c2603d8e925958a0d032a3699a"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/cycleclock_config.h",
+      "git_blob_sha": "191112b58efddef348e825ffa7d85ccc1d3fbf17",
+      "size": 2020,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "77a71bd0d8b04494c1f0422557620de2a4c024d54d6a168ce6f88db10d817891"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/direct_mmap.h",
+      "git_blob_sha": "1beb2ee4e52e4a5f15b689630295bc180b18c593",
+      "size": 5868,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "33249311c9aac7271dc7195ef302379c8432f8cd0c5e6fdbe5aafbeac8ddadfc"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/endian.h",
+      "git_blob_sha": "943f3d97e791bb76b79a1cfd3c8dd36342847d24",
+      "size": 9487,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "3e2a1d5be9b8659279359d059f9ac1547f571c737e37864d7611e6225fa075d0"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/errno_saver.h",
+      "git_blob_sha": "251de510fc939d42fd10a9d2d148554f7998a17e",
+      "size": 1321,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "01d6842cdb906e98426c03b7fbe24f0deff53c97c449c9aef53ace66079c20fb"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/fast_type_id.h",
+      "git_blob_sha": "a547b3a8bc234efc3e0dd1402d612e6dc5977f43",
+      "size": 1458,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "8518eda342c88f92379f42337d01d5f476975640eb9cedee9acf89263da27aab"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/hide_ptr.h",
+      "git_blob_sha": "1dba80909a9b512b07543f80fe73433069b31e99",
+      "size": 1677,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "c883dbe3f0c4aa2688a60293f08366d08a3b8d19b43547652cd00a694289ad28"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/identity.h",
+      "git_blob_sha": "365207b7e7533b4f4509f856948069b3ca68ce67",
+      "size": 1141,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "a7fa9a60c6699555a1535026bcc0684a0408faeaa4e524076c2c2558339d08ed"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/inline_variable.h",
+      "git_blob_sha": "09daf0f5b73b032c7eec0687c1822fda644b2515",
+      "size": 4764,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "1da709e1c37e9aa6596204c4d6d1323283029cae67ab7d020d012bdb6522cf3f"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/invoke.h",
+      "git_blob_sha": "643c2a42f084662114ba3408029b1c426a94170b",
+      "size": 9405,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "7691666a275acbb4c86126b3528881cec69b8057f489ca7939a32e275029ceff"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/low_level_alloc.h",
+      "git_blob_sha": "c2f1f25d8e3dea9437d3b493640989e211395dea",
+      "size": 4718,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "01852293051647a19798fa0ef3da90e82e4ec8f899297a8d96072dc4bb7df2ab"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/low_level_scheduling.h",
+      "git_blob_sha": "9baccc0659beb4da0e9bd10ceb5282a522ce1aac",
+      "size": 4827,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "81c291becefdfdfa55adc782a4b53bb1e133e5deee1dcf22c2759e0a89e303c6"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/nullability_impl.h",
+      "git_blob_sha": "03fa2434ce5e313f78d897ecd5d95571a27e0185",
+      "size": 3581,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "c316b5d89a5bd8701ed5ad909d815e9955c9bd01c405a78b556fb349e010a09d"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/per_thread_tls.h",
+      "git_blob_sha": "cf5e97a0470eb57c15862e0c24195ebbf783ac12",
+      "size": 1758,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "e22d04465943f60511e1957fb47e570dd5ff53eb1e3385f084047d3881dcf3a3"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/poison.h",
+      "git_blob_sha": "28113bdd71a3e9dc8c3b141ee91523b46dbd805b",
+      "size": 2105,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "edc45c52eca28b2c8d6188624783f166d6f4bd04650b14892c5c172ba4decf28"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/pretty_function.h",
+      "git_blob_sha": "35d51676dc2e7e2996af900224b04b99ee75475a",
+      "size": 1334,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "f4b5125254ffc796bcb5159ac522ec77dbf43fcb8ea3b50355db8179a8db1bab"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/raw_logging.h",
+      "git_blob_sha": "d7cfbc576b81e7857757bd47c6ac4b6849e182cf",
+      "size": 10256,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "90e01dac7375efc520f5df65c9a03e5c5dc723e5d96fafea4df07c8d8255c510"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/scheduling_mode.h",
+      "git_blob_sha": "8be5ab6dd3c00bd61ce847892e8434e467478fe8",
+      "size": 2410,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "dd30f104eb676a1c75dde910d991792b8516a4dc83a6f008e8f2ff13a646077b"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/scoped_set_env.h",
+      "git_blob_sha": "19ec7b5d8a04a05ff62d31d8730a34f662829757",
+      "size": 1187,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "bca21e86b720ab41b8be1bdca19c3f6b34222f1598230b4ca5c1069bbaab65b6"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/spinlock.h",
+      "git_blob_sha": "1bb260f46bf93a16b7f05299fd0b0e8e8f336e16",
+      "size": 10503,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "26b14e625672a14412aee281fefa30321445fb71ffcdeec6a5e02b357800c525"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/spinlock_akaros.inc",
+      "git_blob_sha": "7b0cada4f131b30c6d952b92c999b972df80654b",
+      "size": 1359,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "8bfcb6d91e4f7d4ca593835cbc70a3eb7fdfd23e4c6ae71cc3c7fb8c5380f792"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/spinlock_linux.inc",
+      "git_blob_sha": "fe8ba674f50ca65978c4b1d327662da5888563db",
+      "size": 2387,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "7c31063a719f144529749577537ad50fc30e76dc1d401c58855848bb5e56d649"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/spinlock_posix.inc",
+      "git_blob_sha": "4f6f887d993c56d8e1e830b4e9b461c09ba8c496",
+      "size": 1484,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "b2a5b2a9ae76d39b41e77141a4bc6229803a2d972d01897e1d4a4e51b76fb19f"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/spinlock_wait.h",
+      "git_blob_sha": "9a1adcda5eaaa8bdebea1f0997880c87e0f92161",
+      "size": 3850,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "0e3013e9da116026a283f881583f767dae9cc8547e8cbe7cb57acc9f2a659048"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/spinlock_win32.inc",
+      "git_blob_sha": "934c2016fb6c3d2a064916d55b5fd7c9e8697882",
+      "size": 1369,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "b1e006d871e29f5299f4404640549b42c9f3d5004c0a024c39cd7595431189e8"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/strerror.h",
+      "git_blob_sha": "350097366eedd935cb322c430ec39fbe3b8608a9",
+      "size": 1386,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "4d7457a0a90cfae43769a703c98ee3666692d534d47af8e447dd0e2ae9d1b716"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/sysinfo.h",
+      "git_blob_sha": "119cf1f0e85b7482df3fe3e01da0f6c023e52831",
+      "size": 2702,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "1c4d93e36f84df56d4b24871e0e1232886456866817496efb52782b75050cfff"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/thread_identity.h",
+      "git_blob_sha": "acfc15a8f6976191e473cab8a654a0dae081de21",
+      "size": 11501,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "4ab0597e24501f9ef77d55afdeb2b227ad787cee41773ab2a1e9a34240e3fc20"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/throw_delegate.h",
+      "git_blob_sha": "075f5272543ab64d8c2e9a5ef7047c60f807f504",
+      "size": 3331,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "262387ec0241ee1ccabaf7c77e2dd3c420435e40e2c3b5573bc09ea82dac5bab"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/tracing.h",
+      "git_blob_sha": "e7ab7758fe08e1aa8eef643ccbd1b4eae1962fee",
+      "size": 3309,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "adce22380d61adf9d7601ce7465dbf98887376349a6d435df303e72c7e5d6a94"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/tsan_mutex_interface.h",
+      "git_blob_sha": "39207d8a5c42890f4167bef6e98c4e164622f893",
+      "size": 2521,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "99a9eef2a559df697297db9682fd873fa8c18d6c27c309f49d081af1a550eaa9"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/unaligned_access.h",
+      "git_blob_sha": "4fea457491c2fe9dd1505fa3dab4743a0be95588",
+      "size": 2561,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "9631aadb7a75dc19da90762cc040f026a0324a0f3ee18db7a6afd78eb2f329df"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/unscaledcycleclock.h",
+      "git_blob_sha": "cc1276ba0891863ef1b1dc1feaadb8750e89f087",
+      "size": 3131,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "aaa96c521cc157757c3ea9ee26f80f40b2494e2f7cc8d010c9f506a416623f19"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/internal/unscaledcycleclock_config.h",
+      "git_blob_sha": "43a3dabeeabc477a0c791e2b28fa3a480ec7753b",
+      "size": 2535,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "f47a7d7b77f8aa18bc5d94f1936208d926cc59f02f0344364096d20c733af8c5"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/log_severity.h",
+      "git_blob_sha": "de9702ab684cdfa96a51b26538d28f210345504d",
+      "size": 7074,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "4de7b421b2b2780416a6e37e7472f68d9e70fff3a96c2318921ae98c2870b6c4"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/macros.h",
+      "git_blob_sha": "ff89944ae4c2b3b1e446fc5b4fbad9db29d7e59d",
+      "size": 8587,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "c5dc1f42f1ab3fb27e241b6e1369acb0e2c60fbc82f502b5cd315d7162bf2f21"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/no_destructor.h",
+      "git_blob_sha": "43b3540aeba9326c27f6b1be1c54b8f8ae01ef10",
+      "size": 7930,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "ab96e743111a8b373ed9409bb2dbf5bd6d1cb0f30e0d866c518c39eda4ca7b91"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/nullability.h",
+      "git_blob_sha": "6322c1dd768eb4e3924de2a6b85a1e0b882b5a9b",
+      "size": 12582,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "acd2f4397611fe18d6d56a1e3fa86d9ed38a5d553214bcafa59b4e1fb1e21cdb"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/optimization.h",
+      "git_blob_sha": "3aa66e1c7dba096aa2c57a8cfa59b064dac084cf",
+      "size": 12252,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "752ed4c09bc00d9acb071c944694767c522e26408e2f6fdb81433f34662e380e"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/options.h",
+      "git_blob_sha": "8978860ce4da582315c5010595329df54853b16a",
+      "size": 12827,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "f985e06152340e534cebcfe2c5bb33a1fd1e81b271712aa8a52d7791cc0f85fe"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/policy_checks.h",
+      "git_blob_sha": "372e848d8c191895870280bc0a8b05216fcb0a7a",
+      "size": 4284,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "e5c9f859998cf881d951f9f1c0f3f2f019c65f209fdb712a609afc92edbf312a"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/port.h",
+      "git_blob_sha": "5bc4d6cd95d4954a4a3e09947499a9abdcda386c",
+      "size": 896,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "6d2a30c81a0b65ece88ce16086d9402913c5ed1cb8e42e28f508fcd1ba954d93"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/prefetch.h",
+      "git_blob_sha": "482cde3a0166ce4db7f09a029d71ffc7a0635b73",
+      "size": 7210,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "6b7e3ad48183f659ff7a11a226d6c9a3a9081a2632e41ce4b1ef11d025dcbfe4"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/base/thread_annotations.h",
+      "git_blob_sha": "4a3f3e33e9e67c051b5483c3ae49f6fb526f1014",
+      "size": 11918,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "9d67d4e81e058bdf59c775c5a507e20937b573223493932574036161341b2344"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/cleanup/cleanup.h",
+      "git_blob_sha": "960ccd080e0db4213c512ab1cf206d1ce448563e",
+      "size": 4642,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "92f3cdf4abeea1767a21f7704e44ede188b668271a0702244892094dfc463ea3"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/cleanup/internal/cleanup.h",
+      "git_blob_sha": "2783fcb7c16f2ef2445204e2bbd4698b5b7ca4b3",
+      "size": 2763,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "f1d3c381119eab16e8a919563c60dea746f420ba42d902ac824a9792714d12b3"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/container/btree_map.h",
+      "git_blob_sha": "470de2a1992f32b16531dbe5f9727ab2b879bec2",
+      "size": 33060,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "ab59289cf64e0e7cecfc0b94ea35aeaf1001492919e828c03d3b44b93df89a93"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/container/btree_set.h",
+      "git_blob_sha": "e57d6d9b68f0d6621048e1f383f73c183fc19156",
+      "size": 29396,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "ebb1e5f250cffc97d71ee1f41f921cecc663e3d84a8e4029fe88769398f49ee3"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/container/fixed_array.h",
+      "git_blob_sha": "9f1c813dcac92a38ed772bff07d01ae28cd10091",
+      "size": 20514,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "07b26b3c851075fbbb4d542a3102fccfdac2c282aa5d345d41cff99ff1644a3b"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/container/flat_hash_map.h",
+      "git_blob_sha": "735ee3424dfd7d509f5bc9cfebf2d363e3e19e1a",
+      "size": 27007,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "12bb64e6f2edfb96f44805082be01f75dc35f95a752ab7674e4fee0d6d6956c9"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/container/flat_hash_set.h",
+      "git_blob_sha": "b5d0f7f9559e4a311617517c0b0edf870fee773d",
+      "size": 21826,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "3660b28987d097395d0495028c358b7a53506f0f3b2cc457e6d96972ba1ac2db"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/container/hash_container_defaults.h",
+      "git_blob_sha": "eb944a7c817e3aa2d455137874f6c917dd6889b2",
+      "size": 1801,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "e50b8895bf8b311951a9eb3664b48e966952257760873101f3dcf370c3db4df5"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/container/inlined_vector.h",
+      "git_blob_sha": "974b6521a0f8e64f6306e08d0b800df94112a445",
+      "size": 39933,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "ba4f1142d12aeefae6985cb9ea2717d197076bbdfdaa040d16ee4dfd5e63882e"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/container/internal/btree.h",
+      "git_blob_sha": "689e71a5ce332d7733a218fabbc9feb0ef91115a",
+      "size": 116454,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "efce16949815f9007e8476d67babdd6fa9e9653cc60a0effc389302bbcb44e85"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/container/internal/btree_container.h",
+      "git_blob_sha": "a68ce445542226420d76e7b9eac92e2b37902bb8",
+      "size": 29849,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "eebf2ca81843532e017d78232873478988116a71fb7d27b70ab44f4c619b0ce0"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/container/internal/common.h",
+      "git_blob_sha": "9239bb4d0938ce2e7c6c1b16f3e536addf38dac8",
+      "size": 5639,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "226e6835d99f0954b9aef90aa7f44db2cc6063bafebffddb51128314478f84e8"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/container/internal/common_policy_traits.h",
+      "git_blob_sha": "c521f6122eea6c3f77f8e54ca555be95959cb604",
+      "size": 5303,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "94712984b0b29d33a5c337d046aa4967e2241faaa82c0fc8fe6dc75e904f3cb4"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/container/internal/compressed_tuple.h",
+      "git_blob_sha": "6db0468d99a492c85397ccaacd32273f16190623",
+      "size": 10182,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "3a48fbc7e99699ab017c18e8304aba8f8be38c3679154f241c61ac2cd0de20a0"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/container/internal/container_memory.h",
+      "git_blob_sha": "e70317970181f4cb4cfcd41e25c641c67d1aecb9",
+      "size": 18536,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "a8ac0b8dc6fcd5278ab9501ab832162a4bd8c60ac0bc8d3c4539c571134675c4"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/container/internal/hash_function_defaults.h",
+      "git_blob_sha": "0f07bcfe29449522c524a0121d613a2026229f3b",
+      "size": 9328,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "f8ae0c3fb90717c39517ae04640aee2ea625965c2cfe6a78c620214703a758f1"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/container/internal/hash_policy_traits.h",
+      "git_blob_sha": "ad835d6fcded6e5d473b67be494ca9bf62c66738",
+      "size": 8051,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "80ce314f17d2a26c273055a0f6b4d19343ef9f482d6ab93a149efb94b13a8504"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/container/internal/hashtable_debug.h",
+      "git_blob_sha": "c79c1a989124746c3396243d1458b6b68db066cc",
+      "size": 3784,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "46f2ca4c7a80602e155717bf23411a35d06658c73be8c83d232ba8f41fd0f1e5"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/container/internal/hashtable_debug_hooks.h",
+      "git_blob_sha": "3e9ea5954e0a19ba625d5af7398b6ac8117a7c23",
+      "size": 2976,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "5057778a79e6675919aa11652a2de71ff76674f0fe0bd26ee43be87046b9772a"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/container/internal/hashtablez_sampler.h",
+      "git_blob_sha": "d74acf8c6e2b774e7161c360c6f7d772e74f7f3d",
+      "size": 10409,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "2574b814f238faf79feefcd90d516914c8edc2f3a04d71654f98781d49d841fb"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/container/internal/inlined_vector.h",
+      "git_blob_sha": "2f24e4616f433b155594d7c0306c8d6460394e16",
+      "size": 39686,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "092fd75fd052d1bd4696abb9a97d769b19859edab354ac0816f21c8f9e7fa420"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/container/internal/layout.h",
+      "git_blob_sha": "384929af499e4685ffa8a16487c8577ff8194ba8",
+      "size": 32559,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "02d3346db7d5fd74cba740a53007292ba97947b06c13e6cf90e5564a32cc7f1f"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/container/internal/node_slot_policy.h",
+      "git_blob_sha": "3f1874d4ec48f61ce3e488079404a57449d38626",
+      "size": 2981,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "5b9cba53ea9cf4530760b7b46f84120611d3687e5ce99e54edbbcd39c08f8464"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/container/internal/raw_hash_map.h",
+      "git_blob_sha": "464bf23bd316f0e6b085ff5b0cde948cb927c44c",
+      "size": 8856,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "fd43faa7907693fc8d263cf2cd6729e8ad6fa90d629a0f1033aacced0f9dc31a"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/container/internal/raw_hash_set.h",
+      "git_blob_sha": "381384b07730e52e61d029a9f7aae1525f640e2c",
+      "size": 169124,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "6861e556cb1e6232a806a2b34f7a96ebd6232867e360bb079014d22e123c234c"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/container/internal/tracked.h",
+      "git_blob_sha": "29f5829f71999a66dce926f255c01ad4c52ba2e1",
+      "size": 2362,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "a9be85c553744735f1c80100464325fdf33805c91ce50804dc640f05f6d2aad9"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/container/node_hash_map.h",
+      "git_blob_sha": "c9c573cfc94098fc934bd7e685fee22de9cea4d3",
+      "size": 26721,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "8cc36e7831bc2735d5b1c6a908558335033fe57086a9b74f7645c44927883d10"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/container/node_hash_set.h",
+      "git_blob_sha": "4a80f1bc6eef5ac4b262eeacdadd164f77cf6f6f",
+      "size": 21748,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "72bbf94d6172a8b324e0da16af22e46410fb57f142937899a0a61f8881a800f1"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/crc/crc32c.h",
+      "git_blob_sha": "362861e4a6dab925080d125dd9c42861bd7c3ca4",
+      "size": 7258,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "1c47d7691194309ce306697a7cb0457ff9800e557942ac19802577c2ba3c8666"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/crc/internal/cpu_detect.h",
+      "git_blob_sha": "01e19590cae93680907ba26764da1d309df3ca08",
+      "size": 1858,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "69150b62f57003a0e59b17e541532b5a4b4a25accdd1a517b4c1d4eff6ef59e8"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/crc/internal/crc.h",
+      "git_blob_sha": "4efdd0325abcf1ad53e22831bde2ad62bcf3fdf6",
+      "size": 3094,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "aca60694dd66172d997356f504c399dcea55d3142534137bbdcfba17ea959ba4"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/crc/internal/crc32_x86_arm_combined_simd.h",
+      "git_blob_sha": "0f6e3479e67cacd78bed2351adefee5e0a83dc4a",
+      "size": 9078,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "e83c1574247997770c87ab052ea47d1046526d8b45d25815447f23408d1b7fb2"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/crc/internal/crc32c.h",
+      "git_blob_sha": "34027c55e42bfbdf7b619fae8ed6bde44ff7c7c1",
+      "size": 1263,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "10b0d66c450ba04e7b4a6296aeca1bd616b58dcf1906c220e2796688dd6336ab"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/crc/internal/crc32c_inline.h",
+      "git_blob_sha": "6236c10b3b5e46439398ee389ad9c37e0cf33c6a",
+      "size": 2108,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "5c6b58971ccd25ea76025fd19acb2458f96f259c97121371911c61a91a64db84"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/crc/internal/crc_cord_state.h",
+      "git_blob_sha": "fbbb8c004c859cce70a026eaf06c2ff6cadef5fc",
+      "size": 5873,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "3d6abd21c8c1192af6a524362de757ee09a8f2c6b6d9229f755dc3848349d255"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/crc/internal/crc_internal.h",
+      "git_blob_sha": "4d3582d98fe37b3437337b4fe1d3ac2185895a91",
+      "size": 7067,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "bdd70448b4722a863e3931f889d7c8e49902a45d83c87ba17cea109794bd7882"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/crc/internal/crc_memcpy.h",
+      "git_blob_sha": "a0fed65afa2c2c29c57b0c6a76d34355d2aa8b86",
+      "size": 4486,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "66f4cdf770eae4fff62ed097f505ee9912df78fcce9681143365d09b000fe13c"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/crc/internal/non_temporal_arm_intrinsics.h",
+      "git_blob_sha": "9e5ccfc49d8a3e4130192602731b970f3f917d96",
+      "size": 3255,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "7226115d8a593e1d20dd246191d9418631cf316ccdfc0c2aee75b9119838dec8"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/crc/internal/non_temporal_memcpy.h",
+      "git_blob_sha": "5d3e4e3ff15686f0fec6ac6b5f8d82506f426166",
+      "size": 7086,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "48b1e0f9462c528bd6cfc25a33fd5769e56db31e9c127546400a9108b8f55b91"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/debugging/failure_signal_handler.h",
+      "git_blob_sha": "4117facb56e4e4fda14d75a3abb35028f67af23a",
+      "size": 5487,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "e6c9fae3270a6160b519287f84602615e6e7f9ddb177ab9d45818ea12046addb"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/debugging/internal/address_is_readable.h",
+      "git_blob_sha": "4bbaf4d69bd8e91242c8cd0584a3c91477be7791",
+      "size": 1083,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "4ea9bd3d43e12c9fbfa9e0e171efc399aeab6c113202b9557f5b05cc1514db68"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/debugging/internal/bounded_utf8_length_sequence.h",
+      "git_blob_sha": "188e06c4afbae9c9587295361b0e88d04e9d5415",
+      "size": 5678,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "370de5013d12bdef648fa55a2849836b13c04b2a1b79beb731b82b850a0cc00e"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/debugging/internal/decode_rust_punycode.h",
+      "git_blob_sha": "0ae53ff31ec18e437713106929cb347d81810377",
+      "size": 2049,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "84632942484650ebd7e4802d1da0d1775e04a0f871f1759bc0ca055fa7b5d241"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/debugging/internal/demangle.h",
+      "git_blob_sha": "cb0aba13e55896b5703f800597bb1d09c5f1498d",
+      "size": 3001,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "9fb0c694d02f262efb81f4f310a2f318a516cc7939e2da275e9070a50929135c"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/debugging/internal/demangle_rust.h",
+      "git_blob_sha": "94a9aecb5eb97ea23b81f20dc0c4568abe9906c1",
+      "size": 1622,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "4df0299d4a4072cee4c7a6695ed9806197b7e686e30bf138bdc2610767a77935"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/debugging/internal/elf_mem_image.h",
+      "git_blob_sha": "19c4952e2f7e92889808f043629dc157ea904f6d",
+      "size": 4914,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "66173c89d3fa348e3fdfdfa337a872886e50181529d93e5eff415f2263c15e21"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/debugging/internal/examine_stack.h",
+      "git_blob_sha": "190af87f1c348a1e85810dfd1e25af099cd2da39",
+      "size": 2567,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "5c969f4acde3a2a3af49300be4300f6987b0704cd5c20d02b56ffe7bc99acd99"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/debugging/internal/stack_consumption.h",
+      "git_blob_sha": "f5ba5575d1b3168071f13bfbf0e88e4d60fff110",
+      "size": 2079,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "86f9d80a3421975ba48a939d7bd2dfadd35b65c092eaa7ebda290cd956748a96"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/debugging/internal/stacktrace_aarch64-inl.inc",
+      "git_blob_sha": "b123479b1ae51af9902c4a7e1a2eb2576ca70ab5",
+      "size": 10660,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "5d80b4fe1c23c4507ed822e710500f3a296ceb5450d67e1f438ebe2b1ec4706f"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/debugging/internal/stacktrace_arm-inl.inc",
+      "git_blob_sha": "102a2a1251aa980049b99ca553ad31f11e6a6f8d",
+      "size": 5162,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "5854303cf26587b076a56aebb9894ffca895cb0355aacad060fa6b5b0f0f9f7e"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/debugging/internal/stacktrace_config.h",
+      "git_blob_sha": "88949fe9740c328b7eccafc04565a508b4b67ec8",
+      "size": 3695,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "6490bb9b5829d5dce86569a3c200d1a2e8e399e2c208845cff71854798837697"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/debugging/internal/stacktrace_emscripten-inl.inc",
+      "git_blob_sha": "0f44451438624e6db2176aaecce42514aa09617d",
+      "size": 3852,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "a91e41571c650e83ff84b70c18f69909cf5c447e2c0cc989f9130c1d237927e2"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/debugging/internal/stacktrace_generic-inl.inc",
+      "git_blob_sha": "b500aa33cd65b31c0ecb0799ae896b441f89d115",
+      "size": 3411,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "fcaf634fcffc747d19dd1d9301a0d5ae1b192ecfc2c1815a29a6aa85f09d98e0"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/debugging/internal/stacktrace_powerpc-inl.inc",
+      "git_blob_sha": "a49ed2f7f25db0337594707fc7c18a996b9d3b47",
+      "size": 10362,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "eeac457e78968920d0ac69495a3787cf579947d605a0d7aec689631ff8b4a884"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/debugging/internal/stacktrace_riscv-inl.inc",
+      "git_blob_sha": "20183fa3213b01c9c9d8242d92fe74846c7c5ef6",
+      "size": 6871,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "14a735d63028f88eab62a9014108d5c1cb94156f53b8e06bb01b4422371882a9"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/debugging/internal/stacktrace_unimplemented-inl.inc",
+      "git_blob_sha": "5b8fb191b65a33000b1c1d2ce53907b4d6e2f2b1",
+      "size": 730,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "74fd66919fb4215513fd05c7f4ecdcc887cde96a72e576b11216d31cfb30c002"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/debugging/internal/stacktrace_win32-inl.inc",
+      "git_blob_sha": "ef2b973ec3e3dad0cce7b893e98867b5dabd023d",
+      "size": 3901,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "7e2968168935b940a5eba0650d40cbeefa8f86071bade6157b01db01b6878abc"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/debugging/internal/stacktrace_x86-inl.inc",
+      "git_blob_sha": "1975ba74434387d3bba3a8ce4a800271f4606822",
+      "size": 15530,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "026f0a671c40be2dca37c9ab2af67791919e31b562fd1e0f3a68f0dc53bdf2b2"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/debugging/internal/symbolize.h",
+      "git_blob_sha": "5593fde6b4ca1f93fe1644b81192590e5036ed3a",
+      "size": 5322,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "bd180c43bd015adbb506e8b2dfc63942621f5172c9e64e9bd62cfbf2fc7210c5"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/debugging/internal/utf8_for_code_point.h",
+      "git_blob_sha": "f23cde6d953ae361c403b08f71715c75584736df",
+      "size": 1620,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "316187a99ca430f61a1e4b0e6d30525b1e16fdc4452b3a7108853738230ddd7d"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/debugging/internal/vdso_support.h",
+      "git_blob_sha": "6562c6c2350aaa2d40c5341737c9a6a63589ba47",
+      "size": 5823,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "1db213a6ae00d3bc902c98bd9e6e0b7a59054ebf6b96bb7711dd0111475a8132"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/debugging/leak_check.h",
+      "git_blob_sha": "6bd794062369a6279573f84511ac9d7e31192f9d",
+      "size": 5517,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "d9d40910de75b55c831ed10bd708987817d7c093a8d6f743b863fe4af0e11a3a"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/debugging/stacktrace.h",
+      "git_blob_sha": "0ec0ffdabd422e07be93660860202c61c4c60406",
+      "size": 10329,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "d4a70998fbadfccd5ce54e3165b298caeec4714af3085f14d3cbf9dd36635006"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/debugging/symbolize.h",
+      "git_blob_sha": "43d93a86822eb5129a9c995bbda54370a973528e",
+      "size": 3633,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "064a7c7326359286aeba00e09d2870fc6df70d38b5bfc9555aa29dd992e78aff"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/debugging/symbolize_darwin.inc",
+      "git_blob_sha": "cf63d1919b8fe3fa1111c68c5d35b6b89e18eb1b",
+      "size": 3293,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "e66bf9f8202dea8872d7263a6365ba60aac538761d88fc2a7d65b24fa4ee154c"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/debugging/symbolize_elf.inc",
+      "git_blob_sha": "ae75cd4153d25b3363c484e3d5ba32a9970de5a8",
+      "size": 59830,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "92be60a5ed7ea08b23cc0c5935963373e5163b64b67436e8716376e06c890ae2"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/debugging/symbolize_emscripten.inc",
+      "git_blob_sha": "a0f344dd9b509ed3224889a4c7dd23a718e1427e",
+      "size": 2181,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "fe6bbc2995875a0604eb359b658abad12922dab33ea43f849fd66141cf000bfa"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/debugging/symbolize_unimplemented.inc",
+      "git_blob_sha": "db24456b0afaf974ce063638f1cfb5fce42a93e2",
+      "size": 1288,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "af092eda27e5ff34cb8fddc9f6a0e85bb40843526d3dc63cf97e4f40843d2785"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/debugging/symbolize_win32.inc",
+      "git_blob_sha": "53a099a1814933cfc25e29be36a94acd3818b77f",
+      "size": 2769,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "dee6194d8628e9b8639b0208b5b8f4ed94ae0707229ba83e73b282e6a800667e"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/functional/any_invocable.h",
+      "git_blob_sha": "3acb9fd08962d4924f422b25fda1176be8aaff57",
+      "size": 12911,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "796003fcc4b3e8040a38c2b2bb34d662f4043157992813dfcbb595ebdcc5e4bd"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/functional/bind_front.h",
+      "git_blob_sha": "885f24b8f337993f1da82e4e476e2043f1bee36b",
+      "size": 7435,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "8c5777957d57ba7d47560f1141bc16124eb9063c9e197c062be536559dfb560e"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/functional/function_ref.h",
+      "git_blob_sha": "96cece551b53693ba93820d5179351cd25ac3cb3",
+      "size": 6099,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "d1b07f6ac73f2083fb577df8fc4deb874cd36607f18e36bb2cdf5cdd3b798102"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/functional/internal/any_invocable.h",
+      "git_blob_sha": "c2d8cd4727a7a70e3a8813e5e4804d666d238790",
+      "size": 40189,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "1d5836cd809353def0fd213d05bbd4c49f23491994b3375eebbd921f6dc3f5bc"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/functional/internal/front_binder.h",
+      "git_blob_sha": "44a5492897a847a7257eb74da1df5b7c0f114675",
+      "size": 3676,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "08ff6dd5dfd1796e738f47dbab78ab3fd0dcb5bc5118e9c86aa34d9a56af6c15"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/functional/internal/function_ref.h",
+      "git_blob_sha": "1cd34a3c766e99aa461c210b08dce96ec73463ae",
+      "size": 4075,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "f4ba4d95a0b4850d2b6029e5bb19b25cbb1fce42a0bc4d068eb7ed0d86d51294"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/functional/overload.h",
+      "git_blob_sha": "7e19e7050308647e9b811646f4e848d07df9f9ab",
+      "size": 2910,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "668cba00ec2faf2d2c8de5f00fef091179424cb7623a240173a748a4e2359791"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/hash/hash.h",
+      "git_blob_sha": "470cca4837a25bfda5d69b6954430cf6c4ba8362",
+      "size": 16831,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "e58408669a6b7ae5e25a27f8ad478037b424820bff01f7445911b7b2631312af"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/hash/internal/city.h",
+      "git_blob_sha": "393da0b95d9f8c13fa5649234f686845fbd7b1ab",
+      "size": 3060,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "e2cb4e6364f594daa0264510989a1d7827e0af247b9a5be64dc6a7f9180d8be2"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/hash/internal/hash.h",
+      "git_blob_sha": "03bf18390574f5ba81c8195ffef0c3d86773ae63",
+      "size": 53986,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "259df252987d1feae31dfeab26df2e4d58a22aede08fcebad1112fc74381c9bf"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/hash/internal/low_level_hash.h",
+      "git_blob_sha": "d460e351980f5daa7a1b96e1bf68d6cbf4444e35",
+      "size": 1983,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "128cc1b0dfb76e77ff6475a92871b8349362a68c9281db9c5b8765362d236bf0"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/hash/internal/spy_hash_state.h",
+      "git_blob_sha": "357c301c4aedc5c8d44cd11ebfa5e29d892bf15b",
+      "size": 9224,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "7286aeee00a7fda8ca90e5fbf19215e21ab46f0fcc1f629220afdb26592d40cd"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/absl_check.h",
+      "git_blob_sha": "1bb43bd3442c1396d07b6338bac243c60589d33f",
+      "size": 5458,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "ff8ff6bf90de07dd7d3d223b3fafa888c88c9efb9698e475e29f1aec5cd2c702"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/absl_log.h",
+      "git_blob_sha": "0fd9ae3fc300ae134ebe1c7ee2ea23ea18fae9eb",
+      "size": 5316,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "7836b9ba7a9e470bd825ecfdb21b3fe7e3052877107a39762e438d291cd7966a"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/absl_vlog_is_on.h",
+      "git_blob_sha": "e4ec86db525c431c88d611b59e63560f56ee5dfe",
+      "size": 4283,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "88253408608b2c42bbb348f2c6739a336b82f7a595a3ec53ef733e0190022fe7"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/check.h",
+      "git_blob_sha": "50f633ddf66be400afd3d0380fdbc7dc3d33f3eb",
+      "size": 8494,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "95c2c822a8b2b80f3e51e7e09d21e9e176550d524378f3530a744415d07ee5c5"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/die_if_null.h",
+      "git_blob_sha": "f773aa854e912783e5aa3f781c3ddc0bb8069e62",
+      "size": 2878,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "61ea464120801e4e24d8d7cf3adcc8def8dcc3fc50eb1e1628b68644f9d8d08e"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/flags.h",
+      "git_blob_sha": "146cfdd6ca0a6784e35194d37285292d24d85222",
+      "size": 1618,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "4b0a78ae70ff415692e3ffb9e01ce01bcb19fbe420cfe93f138652bd143928ed"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/globals.h",
+      "git_blob_sha": "4feec4078fa96404fd8b26403b95b651033f050c",
+      "size": 8391,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "fcdf4d85ab8c8615196710a964c5166897a7b54e92a22c3458095cc815ac400f"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/initialize.h",
+      "git_blob_sha": "f600eb606c7aed17361a6003c005369c61f22539",
+      "size": 1473,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "ad7a048095985cb4bf30d2f35ebe97188942d28c9c191a606a4823495320c0d5"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/internal/append_truncated.h",
+      "git_blob_sha": "f0e7912c2ac51109ca7f8ea849b136f97ae9c1d5",
+      "size": 1623,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "caa53f9c270e7ac1dcaf3140860c64248e17b5faf842a66cfaa691f49fd455ab"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/internal/check_impl.h",
+      "git_blob_sha": "00f25f80ba252ef0629099119b671a4b90eca8c8",
+      "size": 8247,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "2878bed4d9ffc01f56f8780c1bb04b2ceb7769b34c7ec44c1782716d2b1b22a6"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/internal/check_op.h",
+      "git_blob_sha": "98b6c5a046dbca63324870b0a7e52445e19de02b",
+      "size": 22893,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "25442177b5ed53a5f4e57ff3488e9c733a50d2c124e7cccd422cd408ed80639e"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/internal/conditions.h",
+      "git_blob_sha": "9dc15db4283dfec495238b0558a9d4f062c72974",
+      "size": 11495,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "3bdb2ce9f40897b8be4ed1d4d3645d03c46250140a147b338714e2bb76013335"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/internal/config.h",
+      "git_blob_sha": "379e9ab974c392fcb33f440b8ff5a9d682cd7f21",
+      "size": 1214,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "e5e06a681876c7d42d134f3d3e525313d32309bcce1f831a4705652b4ad98a52"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/internal/flags.h",
+      "git_blob_sha": "c4539785ad35d98e9f48e82cc574da37928fca1a",
+      "size": 2395,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "989adc1f367d04489b8a2ce712196d8db38959a81eb9a07ee6a9f60c1b530793"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/internal/fnmatch.h",
+      "git_blob_sha": "4ea147cc6f7a24ab54e8a660186f9b84458159ce",
+      "size": 1202,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "6365c55fa42d512ca2ee767a4504761a4a360fc3b4dd6de4c9ef326b3a7a574c"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/internal/globals.h",
+      "git_blob_sha": "27bc0d09847dc77ffbf5ae1ca509ffd67bb0baf0",
+      "size": 4030,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "6f276269f88874211605fcdcc5967184318e3dd008f4d7f1e126969b08bfdfe7"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/internal/log_format.h",
+      "git_blob_sha": "95a45edf6102fce8da4fe5cf838cbf349b22dbc9",
+      "size": 3033,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "fe4a3a6d4b350e95a1675b46199d0217bf277819c402275214676f3815752ac1"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/internal/log_impl.h",
+      "git_blob_sha": "a67f2f31b4c784731e254f04bfcfb55b82b485f0",
+      "size": 14392,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "ac190093cb5c0ddda83ab4be4c3032415601c7094cec5d36bc66511afd920fcc"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/internal/log_message.h",
+      "git_blob_sha": "0c067da9ada7ec09436b93627d2835cc2cd01ded",
+      "size": 16521,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "6336138118320d684120318a3ed09a95c67165277549ca75bc17559bdc06d79d"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/internal/log_sink_set.h",
+      "git_blob_sha": "88ab073bbd0969947021c070579fcc94ab54dee6",
+      "size": 1977,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "8c016d1d619f0e2390122b2b3a796c037ebb657905f7898a895893a48d884d71"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/internal/nullguard.h",
+      "git_blob_sha": "623943c512bcf06ed530223d2ccabf59f61a3fe5",
+      "size": 2846,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "577210940b709666de6ea95f86d285cef80c1ae93b6ab956f798b11175ae117e"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/internal/nullstream.h",
+      "git_blob_sha": "973e91ab68625fa0c9a87d23cf57b4998a8c503a",
+      "size": 4004,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "490c73af3d42c8a234425a55ef85d00b47c251fcf64b2de99dee0864be293f29"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/internal/proto.h",
+      "git_blob_sha": "c8d14acc4715124cc3629ed15b3360e9e1e5dcfa",
+      "size": 13147,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "018845c27368a80fb538868364cb25c214b7801acc3c37a9b516f30a3174813a"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/internal/strip.h",
+      "git_blob_sha": "3e5501040ca16937423204d99e8203768730e1ee",
+      "size": 5383,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "13821558d803d5001dd75c5e1c340cea84ef132e64b511cdbbdaecd1dce35235"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/internal/structured.h",
+      "git_blob_sha": "5223dbc310539272a12df01ae1cf630701aa0cb7",
+      "size": 1914,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "d019ffd0b342138613067cede2dc1878c1ec6873561251358fe30c80b46f7f26"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/internal/vlog_config.h",
+      "git_blob_sha": "b6e322c4688e30a8aefb7ca9c15d53eaaadab46d",
+      "size": 6135,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "3e682c56fe8ac76641c9c247a29e052f4d785f38b371433bed2e84d22a5cc3b9"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/internal/voidify.h",
+      "git_blob_sha": "8f62da20a0483708f374fff00e49d6b9e9e212d1",
+      "size": 1451,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "8aa8fa03512263834f067e92b0457b10f1cd49030fbf79e5cbe6d7118789ec06"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/log.h",
+      "git_blob_sha": "a4e1d1fe818e7a531f9d615021679fa601900a8a",
+      "size": 16730,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "b03f0bba852dd89b33a011059ff73678da0bd0a5a6e81b13d651c6dc3477b8f7"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/log_entry.h",
+      "git_blob_sha": "7a55dfe29e3c6404830eb9d6f3edf2708f54d8a9",
+      "size": 8247,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "96e55a999208734aebac408a7b18a0e5ed60c9061b52d7659dc677e6dc983b6c"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/log_sink.h",
+      "git_blob_sha": "2910070d51d5af39fa6f564dd460e09562d48cce",
+      "size": 2345,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "ec965ecac10708f5ac7f79d724d89ec2abdf50e74b3d9f7197587a5f000886a9"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/log_sink_registry.h",
+      "git_blob_sha": "bf76cceeae7976b73f79c9160bdffd07fbf58af9",
+      "size": 2134,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "eb0bbf4611b93c89e4ac947f4435dea4c96da599d860cfe1bd759433567b8288"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/log_streamer.h",
+      "git_blob_sha": "4ed2435d61d1dc1a66ed434d60840453e1612b96",
+      "size": 6304,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "e9c305b7357ca54b7d536120ca0e4380477ae1bd483fd6f47d8fe45a77288113"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/structured.h",
+      "git_blob_sha": "9ad69fbdcde0d187dc4642a5438ae09a5b9ef3a7",
+      "size": 2827,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "f3e455b2c973943c14607f45c064d7b9fe4415e8e6215ef6ae093c6a89be61cd"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/log/vlog_is_on.h",
+      "git_blob_sha": "c33fcc173d6d428d84cb88e8bbda6b6be6033c95",
+      "size": 3237,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "b0f58d38e3266f1636c22e127234f70fb6838d724261379c67f8b2b3f1b96e2b"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/memory/memory.h",
+      "git_blob_sha": "3508135c3338bbb2c2d8b4aed5904b8b4b931d1b",
+      "size": 11324,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "92e9ac99b4db0ed44b04b79ff509255c9fea321bda665f85e26fd2c13130ef0d"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/meta/type_traits.h",
+      "git_blob_sha": "ded55820a3fa21a979e2613bd57e088e1d810778",
+      "size": 23923,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "0f5f57e23869c9754f4324dcc9ba7f6fa832d2e4b895099dd5a6f3cae4760322"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/numeric/bits.h",
+      "git_blob_sha": "c76454c8fb1725053a0c9398f1e368a6d656ee33",
+      "size": 5923,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "cec61754299800f2bf0e8987320034cd796925a2f308ea1838860885c0326644"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/numeric/int128.h",
+      "git_blob_sha": "5a067d17b3f4c5b7023fc6d5eccdbf0baa02fa74",
+      "size": 39910,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "06444327735f5f2c5ae93dad44d9b1a9fcda52e4baf6df1181aff9092fecd9db"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/numeric/int128_have_intrinsic.inc",
+      "git_blob_sha": "51e4b9d4852a81c6bc354de1457ae14bd2246e52",
+      "size": 9630,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "bfb589f4998c1660081f16b5d5e24a93a3bb98091fc12f4aee229eb3c94db480"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/numeric/int128_no_intrinsic.inc",
+      "git_blob_sha": "195b7452eabf9f80f5faaada7dde75af4685c5ad",
+      "size": 11931,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "0ea92e2e2cbbd436719f58a58743a15c8ff3c9f9df45428410c65883296ca4d2"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/numeric/internal/bits.h",
+      "git_blob_sha": "0917464d6ad4e4a0f6f67ed65494f288bf1720ed",
+      "size": 12720,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "0b726a966c95a1319a81798ca9d156ec13f1cb9dca396e6caacd65bd8d3d5537"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/numeric/internal/representation.h",
+      "git_blob_sha": "82d332fdde31a97d887b791c1a1c8d7195e26261",
+      "size": 2076,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "326dcfd6412610098ce5c4f174c083d4f361b0329a6aabbd394ff9abee972dcd"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/profiling/internal/exponential_biased.h",
+      "git_blob_sha": "d31f7782e83dca4461073c443b9b04582a5921df",
+      "size": 4915,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "dd76aa45169b6cc3ed121f3fd7909eeb106e1e3acb6cca8e218678d3d88f5ce8"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/profiling/internal/periodic_sampler.h",
+      "git_blob_sha": "f5d847ab25461f3e13bfb2892ad6567e8da802d8",
+      "size": 7727,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "b0b210f49a352f05c63b47b011a10dc6a171d4825a6297b734f661514d65831d"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/profiling/internal/sample_recorder.h",
+      "git_blob_sha": "371f6c473ffc0fb9050a48a4dc40d2db44abdc68",
+      "size": 8276,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "c5abc33d802f8a729fbf259f721e9d0155db026299c31917c32e38dea1460c6a"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/status/internal/status_internal.h",
+      "git_blob_sha": "c9f438327241e5a63ff27291f84bc5f5b571d4ef",
+      "size": 4406,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "bc53937b275b4a8e8f2262cb34f49b7142babf385f00e8b8e979151b2223c675"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/status/internal/status_matchers.h",
+      "git_blob_sha": "0750622e3ffb4c6ba14147519800ca663e2c1c51",
+      "size": 8331,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "47213bcb71dfaa17a5d1bcd1387672a8a0826167ddd0d2be0c9237dd80c346b0"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/status/internal/statusor_internal.h",
+      "git_blob_sha": "67603156a49b664cc0a3e11c5a40574e5a4af93b",
+      "size": 17066,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "b75ee1da46f53d20320500530c0a6fe0bf844e162f864f7c965ff6c87305f2af"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/status/status.h",
+      "git_blob_sha": "7e228403feebf59fe6c82d2f44648b1548d53558",
+      "size": 36608,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "ca242a9321c67a6781003db1b4ca633990b67b81c83cbe5b60283087bbfb2d87"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/status/status_matchers.h",
+      "git_blob_sha": "837660eb06c1df6d0b21bca68526f0a0a5209eb0",
+      "size": 4061,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "f0bbe46da2bb7cee13c82d38567e37dae00da31c0f7b8f5b1b6179332ff39bfc"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/status/status_payload_printer.h",
+      "git_blob_sha": "f22255e1c6cd27dc64c903419afaab19b5a4c3f0",
+      "size": 2216,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "7c169a07f05130a5cdd1da1d314ac2ecf20660cd6b39cea0dc8b37c7f9a6fd54"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/status/statusor.h",
+      "git_blob_sha": "b1da45e6f0e9f223598fe2687ff3716d62d42d83",
+      "size": 29667,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "c04148b55edc6c02ebb344b76e2130744558c332004c9a87ef76659eae8c43c2"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/ascii.h",
+      "git_blob_sha": "44a6911e531f9d8420adf3a470874493c3e8921e",
+      "size": 9873,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "4140a548036df8cb62d09fe2e3349605777a65c1df34eebcd9fe48ee1e0d6eaf"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/charconv.h",
+      "git_blob_sha": "be250902ad6563fdea45623779ea516d4057ae35",
+      "size": 5145,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "dea0ffc1dfac2f6e883e01d9d83bc80648a37bf56dc0ca8f92abbddd21489ce8"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/charset.h",
+      "git_blob_sha": "ff4e81a41fd1eab8eef25229e2ae27d1ee992de0",
+      "size": 5689,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "c201b72fc570ec0affbe1d1f72ab9788da3e06e583c698c082bd5ba47d5bb185"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/cord.h",
+      "git_blob_sha": "1d8fcd3738c71da39337063d729753ef53e8ffe2",
+      "size": 65934,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "710e6eb9c925f6ecf4bf6dfcc005f52b3a28b564de814d55ad3d0ebf92b3e93d"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/cord_analysis.h",
+      "git_blob_sha": "f8ce3489846fd36cbbbf38a2cda8195902787f6f",
+      "size": 2506,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "0ac96c3cee8ececc4785789fc757d16cdd87ca5bf49c98ed0aa9c32753c78d08"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/cord_buffer.h",
+      "git_blob_sha": "bc0e4e45f4d9d332d98b54dc263c1d36dbce73b2",
+      "size": 22786,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "c322a7b6529f8c7f36e0da03eff34705deb17f66562d27832544b29061cf6916"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/escaping.h",
+      "git_blob_sha": "3f34fbfc1c59726638c7763afd52a6f1e2461d1e",
+      "size": 7443,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "e4910ddffe145755f4a6651cd2c9095a1cdf08d09074667b16419543047d352f"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/has_absl_stringify.h",
+      "git_blob_sha": "9af0191dc5d4ed18cc0bcd39078089dc9c5eaad1",
+      "size": 2059,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "9c385e0a0f92efa6ac0445528fdd35966ff5dcf0efccee3cfe8e7ee4299beb58"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/has_ostream_operator.h",
+      "git_blob_sha": "156ffc743dd9e47e0764ed5f370490891cc3db35",
+      "size": 1330,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "8ce0a95a2a542a59df1e67e90c8fdbf2d7f77bbcecb2526d6a9238d38bec098d"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/charconv_bigint.h",
+      "git_blob_sha": "cb297676631f87d5a557d4ecfbff980cfba2df34",
+      "size": 15131,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "bc0b8c620f33a5ab476258eb064be4175c5a12eeb514f41569e9945df68b123a"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/charconv_parse.h",
+      "git_blob_sha": "505998b5394a8aafb7d50986b208a63cfa6e4db8",
+      "size": 4326,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "86ef58d2f2bc02ef3fd1de7edf26ffa1ab3d33a1255ebeda06a6bb15053f5a6d"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/cord_data_edge.h",
+      "git_blob_sha": "e18b33e1b0fb6ff13f7087f42876e48f6a67e69d",
+      "size": 2274,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "a702428c024dea0917dfd744a744282716c72a17432418f1a7e5d6ed8910ec08"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/cord_internal.h",
+      "git_blob_sha": "d33b09e6ef98fc6d14a3da2a995f53c20b58e5e1",
+      "size": 32961,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "6dc2934846b78ce6f96272c37d243c3563854ea8161c3e15d5df783f8a772c9b"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/cord_rep_btree.h",
+      "git_blob_sha": "ab259afe64a48d9a3d6fbe0f633ba9eebc3f89a7",
+      "size": 41264,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "8fedd566a009ca2c0f37ad3de24066db8a8c7173e945387322b0a328662d1b07"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/cord_rep_btree_navigator.h",
+      "git_blob_sha": "3d581c877e23c1b892eb63ab7f1b0ca752e968da",
+      "size": 10173,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "dc1b79a7b4a8dc5c21c46b442473af4e35898016e2822a6a7e5a738601d0bfc1"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/cord_rep_btree_reader.h",
+      "git_blob_sha": "8db8f8dd171845faa4a4b7d4ecad969acb232777",
+      "size": 8620,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "913265d50edfe74bd6ff3202d73fac4d93dc813a8c3a1262d6064626cd8b98c4"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/cord_rep_consume.h",
+      "git_blob_sha": "bece1874ac400c5fdeb08a45d5ac5802a28f77f0",
+      "size": 2043,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "b330e540c33fbaa19fcd63802d75fc45dde5ab63bb6a4be82248e2937955f0c5"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/cord_rep_crc.h",
+      "git_blob_sha": "379d7a604e976708c490e7efba3fc44f4e03d53f",
+      "size": 3349,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "abf52010f2e23ca0ba2451a52587c9c7782f56c8cfcb6bc47cca78e7379632eb"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/cord_rep_flat.h",
+      "git_blob_sha": "27c4b21eb5f79250bcdb4c99c9524d927852e161",
+      "size": 7758,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "edb57250ddc315c9b7a9f2e213f32b3f6d82dc250630d87fc771c696654c2292"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/cordz_functions.h",
+      "git_blob_sha": "84c185e4072f4962a6332d8ad56705b1ead2d58f",
+      "size": 2839,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "c66c913ca89fcfa0bdfee706edfde6f435eb617b216835cd0e5f548aca075af7"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/cordz_handle.h",
+      "git_blob_sha": "08e3f0d3a63bc991899f270f67326864080b9cda",
+      "size": 4079,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "8cd9f156b2e44f9e95548bc015c6e1e30a0e1e9f02658a27f785ad4f5de49b9d"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/cordz_info.h",
+      "git_blob_sha": "2dc9d16def0d806d556076d3630edd3d6523347b",
+      "size": 12819,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "2db4e6ad3c0c0d15f7965f5edecf40a8b61e16dab2f166fe1ae763ba3943ddbe"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/cordz_sample_token.h",
+      "git_blob_sha": "2a86bc3b141d61662c386aaa1613880b850ee1fa",
+      "size": 3697,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "9290fe61b25bd56fb6ada33bc00251e37ef15dca2f10d22e387de38f06bde60c"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/cordz_statistics.h",
+      "git_blob_sha": "9f558df49415dd4ecc43f8931fef8dd93cb5963f",
+      "size": 3451,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "4108fc55b83dcce1d525e1135a946d4488a6be4d2399c01f38da05a80ecfcd21"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/cordz_update_scope.h",
+      "git_blob_sha": "57ba75de93c850feabf21aa357d9373fa03225f7",
+      "size": 2307,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "65439da7de0ca3c79e89eeb2e890e4b12db97037d6059738d05533cca68fabbe"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/cordz_update_tracker.h",
+      "git_blob_sha": "c5170662bf4eac2b8a0c0a87521ed6c8f14ae4fc",
+      "size": 3857,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "94562ed349ae1d48e0eb422d6462cda32a782bd355fcb1594453c4fd84d69af3"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/damerau_levenshtein_distance.h",
+      "git_blob_sha": "7a4bd64462682d42dda2914b6a765fbbe7da271a",
+      "size": 1271,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "7a94c7e21bb33a95d6f0fad11468b1586ea15d2fdbc42c3e0c933272d1d28c63"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/escaping.h",
+      "git_blob_sha": "2186f7787df3369fca7542cebd81519b59d1c326",
+      "size": 2334,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "c6b7619a28cb66147f26c993c7ee2a01a856b5c129581b288b9a23514105e475"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/memutil.h",
+      "git_blob_sha": "b5911a01cd8942891c30677276afefe6b8353900",
+      "size": 1377,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "631380b2819bf3ce162dcc27420eae256851b3609c29a3f3356d9481e75e4547"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/ostringstream.h",
+      "git_blob_sha": "c0e237dbe8fe4b19199b21842b878a3f2178fc5f",
+      "size": 3563,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "a1d4ca055394e9e57b69b7a709a6d6bf3db4ad3580747ac3dc9cf4daf6835694"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/pow10_helper.h",
+      "git_blob_sha": "c37c2c3ffee52765c2a667f4fa4e63fb941cefc8",
+      "size": 1399,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "f93859f1a2cc9d1cc354211e9bdbc8aa87a93188bfcfd6e416567b554ac4659a"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/resize_uninitialized.h",
+      "git_blob_sha": "49859dcc7d93750887db01e0ebb489dd20c6c787",
+      "size": 4426,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "8f49086ff3834bd14931c2aa4421ef70f5fa57e5e4c306d37f2d869e2d715836"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/stl_type_traits.h",
+      "git_blob_sha": "e50468b0dca8228f592232e204a75d3cb3aa7c74",
+      "size": 11212,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "b02693d3bacd3200dbd6d05e0ba1b32214cf3b45c719544b88cab22f3f0bd0f0"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/str_format/arg.h",
+      "git_blob_sha": "309161d5915ef14f17b43ce14398974a54f72e33",
+      "size": 27788,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "42aa8a13bee88938355ae18ebcada0b2b1b20fe2cc2d86ab19cc5984b63a13ea"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/str_format/bind.h",
+      "git_blob_sha": "120bc355c7244b8568e71ba37afbddf21e00280b",
+      "size": 8142,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "327b87fe2af9965f57812e8ef7aa1fcdff6dc3b11adf42c1c459f5836e29d391"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/str_format/checker.h",
+      "git_blob_sha": "eab6ab9d0096fa34cea14684e20b3dab706ad025",
+      "size": 3175,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "5212731c07bd7757d5f2ae1d3b9c590430ecad7555bd978ad4f4e79a0683a014"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/str_format/constexpr_parser.h",
+      "git_blob_sha": "8f593870474c4ac298b64d766bde0a9d5f99cc22",
+      "size": 13587,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "22be968eef75bffe59f3c6ee629b7910fa8039768c39fb47960b4090eda0b6e9"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/str_format/extension.h",
+      "git_blob_sha": "173284c6c7b11bb882b1e9e3a89133eec6142c66",
+      "size": 14341,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "e6d59a10dd31968bee26d48f52e1fd5a7bbe3ec0b39e8a9a3e9132fc62985704"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/str_format/float_conversion.h",
+      "git_blob_sha": "71100e714257defbb6e92579353acce70e909674",
+      "size": 1343,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "146fc41464e95acc7ace4f73c01502b175cdbe3ebdd3e19e6634af4664b52cb0"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/str_format/output.h",
+      "git_blob_sha": "15e751ab6f0c2603cd2b9b07d12656536ddcf51d",
+      "size": 2916,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "a8c72004a2280585d696dbd5a5f60954fd7b201b87b90723e930188936fb465c"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/str_format/parser.h",
+      "git_blob_sha": "b1d6d5fd0e8fefb67e9b6e335f045067942e3143",
+      "size": 9907,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "bd74a37712799606b0e6191311e2d83dd80e978d19a931a7db2d31d5f62286c0"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/str_join_internal.h",
+      "git_blob_sha": "3e730c7aabe4c686a49c2f5063518b8bb2455f9c",
+      "size": 11260,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "8b2edd1d717dd48f8a86808faf0388c64f124fe3e70fba6033ce87bf631c6d94"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/str_split_internal.h",
+      "git_blob_sha": "11ea96f2c12e198901e1f87372d129fe07fcb58d",
+      "size": 18359,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "f7d9c18ac95a57b132e3fec419652134fbbb2bb0e96972c9337315f99e8f3612"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/string_constant.h",
+      "git_blob_sha": "f68b17d75e84fd469c96cfe028bd4dbac9e05ea7",
+      "size": 2574,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "ca9cb453457be383f04b04e34cf0fe1462f8354331b1faa11dbf405bdcbfd626"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/stringify_sink.h",
+      "git_blob_sha": "fc3747bb724e028dfccc0ee9b30ede48d6883e58",
+      "size": 1526,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "585bf8dc88079babb7aeca873df8c61cbbd59ddd5bc5ec8354d8a1fef445696f"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/internal/utf8.h",
+      "git_blob_sha": "32fb1093bea3437cfc2b4ca3c3cdf5a5d917b970",
+      "size": 1707,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "321834a0f4c505c8dafebe75407ce297fb3c2d1e423637982c0835889680e434"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/match.h",
+      "git_blob_sha": "1eeafbbf679c533dfb3d7ba4e6df3d179578c4a7",
+      "size": 4304,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "fe46772b4e98a4a2514cb9ce9764adc387b792a3ebf48a7eceed8514c2379d46"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/numbers.h",
+      "git_blob_sha": "739dbb28f9382ffebd2f1cac3790126fe27e6e06",
+      "size": 13468,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "24f789466ab4db1ab7e1a6934af6c3f0c82f0b4f8b703240507ecf83cd4c6399"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/str_cat.h",
+      "git_blob_sha": "b98adc02486f5286feee7b66bdcbecaf8f26225b",
+      "size": 23861,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "ed14b436fec7392e8c8c57437c77aead46b0bda931552fc46ea33918dba4d75d"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/str_format.h",
+      "git_blob_sha": "76904d32285fabfdf0db47b8bcdf7050482776f2",
+      "size": 36043,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "0344acff57cff2d2ad4e844f14b89465f436ca0cb9bf0581b2253868df59652e"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/str_join.h",
+      "git_blob_sha": "8d7bc6ba79df95e27b140c00fd17e1de9c6a333f",
+      "size": 11853,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "c244404adad0cd972f81c8075b70beeffe87351bf76fbaa5be280241116af9ed"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/str_replace.h",
+      "git_blob_sha": "e77ced3e57654e9f49ae94bab903c81ef1ddf336",
+      "size": 8514,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "6d7bf7bdc3a4141a935d2a1d9c22dc2d4b1dab658209bc1ee0f2945f243d7de9"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/str_split.h",
+      "git_blob_sha": "ba176fca3cec0a95b2cefcbb0d8ae89190daada8",
+      "size": 20947,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "68a9a75fea258ee0b22cb6f2489ec08c0113b19aff818033d67681d9d3d3bc6e"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/string_view.h",
+      "git_blob_sha": "2803429806a2ccb20edd4651f0dabcf988047753",
+      "size": 29620,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "05516a4d18bed49df79ac67758cc2f3491bd98f1157b3f46c9e8566a0834b88b"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/strip.h",
+      "git_blob_sha": "e3cda5bac327cea3911a9bd7e66981d507d0594b",
+      "size": 3263,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "09a8340daf375b162d2e9d77ce2ac24b7c57e39c56a35ed5568a77cc4c64aeed"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/strings/substitute.h",
+      "git_blob_sha": "6c7cba4be54a2c6b407d80ca2a38d3668c040cd9",
+      "size": 35795,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "8283373dc7293766150ca05491c07983ebff7d52142a9f287086244ad0f2f08e"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/synchronization/barrier.h",
+      "git_blob_sha": "d8e754406f4bd3ab7f5eaae1c6c696d6396a5f67",
+      "size": 2866,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "b2eb565ddec1ea176e5f0cd235daabe4f1a961d30646c86df493a9332234b0f3"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/synchronization/blocking_counter.h",
+      "git_blob_sha": "d0504a19bf01e2d7466cca0643853c47d19dcc08",
+      "size": 4068,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "3f4f0b61c6ac7a89b8be157b42f0aa92edd158319ff0a55aaf5e9dbee7fee43b"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/synchronization/internal/create_thread_identity.h",
+      "git_blob_sha": "4cfde0913c943704d9b607fb9e97e3060ac7dde3",
+      "size": 2160,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "97d4b58dc2fc67ffb3388380499f421bbbea070d1d9f92c28a7d60fdb51827b3"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/synchronization/internal/futex.h",
+      "git_blob_sha": "573c01b74c2b70f1cece393c3099d7c82580c492",
+      "size": 5690,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "a3e524c2c0d05d8aadbab536cd35867982e168139613d191e8b1c364c3d4840e"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/synchronization/internal/futex_waiter.h",
+      "git_blob_sha": "11dfa93b081fad4b25d1d66f7a8fe82a044eceb0",
+      "size": 1972,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "f8d0390461ff3ef1a98866b75979f826ebe00733d4b42af598fa5e90e4e1edc5"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/synchronization/internal/graphcycles.h",
+      "git_blob_sha": "08f304bce1b67aaaa955e1ba758c9fc6a106366c",
+      "size": 5472,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "61f0f96e9507d3b3ec12a68eef6a9959ca5b991877e4e22733229fcfd072034f"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/synchronization/internal/kernel_timeout.h",
+      "git_blob_sha": "06404a7566bbca30fbff3ab12eb9291f02ace1ca",
+      "size": 8236,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "157e8288a2675431a39486876c2295ac66a12f958f0c785b7fc19485f2c1e426"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/synchronization/internal/per_thread_sem.h",
+      "git_blob_sha": "144ab3cdd8c073b21931a13ad4ee1223867fe03d",
+      "size": 4897,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "10725664afc1d045cb521263d46c1654dc64c91d2b15e4f1e2db18707d25be93"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/synchronization/internal/pthread_waiter.h",
+      "git_blob_sha": "23db76ad442e656b9c98af29ed9964e989ba38cf",
+      "size": 1665,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "b3ec00074fd91bcedfe3933f2e0de81f6e42f63b313bc5aee914b9cdf2f61a72"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/synchronization/internal/sem_waiter.h",
+      "git_blob_sha": "c22746f903f1e69646959710007ffde4bdb1b16d",
+      "size": 1761,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "30c74d0ddf14d2c777677be0d699505f5acdec83c2853b2412034065fec1fa73"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/synchronization/internal/stdcpp_waiter.h",
+      "git_blob_sha": "e592a27bd553ad8e8bd56a32b48ee427d8548c79",
+      "size": 1600,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "e34c5826c09d1f8270c8d9b1909949f49fcb7c97f710702ca90de6143a02d6d4"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/synchronization/internal/thread_pool.h",
+      "git_blob_sha": "5eb0bb605e4762c82afb857719cb03d8a5cf2626",
+      "size": 2625,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "3e6313acc2383957cef188afb4c6a03b09482580f1bead2de7f6eb58b2e3c982"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/synchronization/internal/waiter.h",
+      "git_blob_sha": "6ba204bea0a82208001f5658a9e0592fc67dc2b7",
+      "size": 2462,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "6ad9c13fdd0972908e01fb394c002cd17e1b6afbf6248c454938f82cf4945394"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/synchronization/internal/waiter_base.h",
+      "git_blob_sha": "cf17548193789bf36dfc8e492eed89b455855712",
+      "size": 3006,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "f05306cac36fdeec214d57b894817534f35a8fb2f7591fd7ac49c920219c5595"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/synchronization/internal/win32_waiter.h",
+      "git_blob_sha": "fdab264e8cb742f61fdcf4148e06322e54673baf",
+      "size": 2398,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "744d09a720e6d3360ce70d0419b0dea725befcbed9e86edc7cbf435fcd7ba204"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/synchronization/mutex.h",
+      "git_blob_sha": "be3f1f56bb816a5c90ef5f099c5b30c83b4fbffa",
+      "size": 49149,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "0a4450cda52e5b3a7d1ea62eea045794407bc89a6df3016df91ec74e939559f9"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/synchronization/notification.h",
+      "git_blob_sha": "78cdf2960849cd7a1cdf3cccd1118343b3372c29",
+      "size": 5430,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "848d1134b40725769df0786f5048b4182c33cfab478e03f3dded1ed65b611bb0"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/time/civil_time.h",
+      "git_blob_sha": "d198ebaec085e786487a27162a1ab08e7296b5eb",
+      "size": 22736,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "e76d12f5d9a14c8447d439e47e8239446a01d82fa7000f930b372e46d5ca2417"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/time/clock.h",
+      "git_blob_sha": "41d2cf27700824260e190ce303538cfbc48f2231",
+      "size": 2778,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "9cfc354efc18837f4f7b02a8f289465e7fd1f52e9f6230faeb3ade872d9b38fc"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/time/internal/cctz/include/cctz/civil_time.h",
+      "git_blob_sha": "d47ff86fe43e07f25cc665956468c994f4bd0f8d",
+      "size": 13616,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "68f9179c20d49aff1a1e7f78476b83151e927c2a6ca1191fdf0a48345a156fe2"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/time/internal/cctz/include/cctz/civil_time_detail.h",
+      "git_blob_sha": "2b0aed56c38b42cf1f25352004c47a7f2e4e859d",
+      "size": 21695,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "642ac7c07057f3e0e5c302d75173855399320c1506070db68532accf8f5f0c6b"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/time/internal/cctz/include/cctz/time_zone.h",
+      "git_blob_sha": "b2b0cf6f511da81738fddf070715a13a15c19833",
+      "size": 19731,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "8098a1ae78494b48f328e4f3c5ca30c34b5ff59cf3c40f1413a69a77156a2d0d"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/time/internal/cctz/include/cctz/zone_info_source.h",
+      "git_blob_sha": "012eb4ec30e0f399795ab44540cd80e2ccafc5d6",
+      "size": 3756,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "7cce7b7c836de8f66679eeb05b965377f75ed58c1b1d937aea197f2e53d84d3c"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/time/internal/cctz/src/time_zone_fixed.h",
+      "git_blob_sha": "e74a0bbd9dde09735be2e99f9fbf086a25eeecfb",
+      "size": 2091,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "486a7714d6034b8932c4feaffd6a03dc5c05b458ee32a92ee628b52fa6331866"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/time/internal/cctz/src/time_zone_if.h",
+      "git_blob_sha": "bec9beb5cb7e6635ed52e5f7d2f9e5a8d52b8194",
+      "size": 2932,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "c9c993a8e799f79f3b5564faf6bcd54549f68dfe57c2e6dba6d605de44edafcc"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/time/internal/cctz/src/time_zone_impl.h",
+      "git_blob_sha": "8308a3b49e014133c270ae246cd7db42818203d0",
+      "size": 3426,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "39396baaed7df17d3f7aefb382fd2ded0337b6b1dd8dcdf0a2d157dfc02bbf76"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/time/internal/cctz/src/time_zone_info.h",
+      "git_blob_sha": "689df6f9c0eeeb4b606900d16f84890103d42610",
+      "size": 5144,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "e9e7fd88048ffb4e975646ba9b59a1211c7f74c229d551aa73810aad5431ce24"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/time/internal/cctz/src/time_zone_libc.h",
+      "git_blob_sha": "ae2107376f05ab6847dff2ec1aea6ac4cf65be0e",
+      "size": 2061,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "bdb5960effb9afe3e2d529d596e10f115b2788126d9b16ea6e37d6d8d12fd194"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/time/internal/cctz/src/time_zone_posix.h",
+      "git_blob_sha": "7fd2b9ecfbb9683ec4f8b57d30e1cdea97eb7b2b",
+      "size": 4023,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "e2b3d809475fd9dcc1d5dd331ec054836e521f5c052f8f3a0692910593b52a6d"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/time/internal/cctz/src/tzfile.h",
+      "git_blob_sha": "541d6185ab3957699762a3612343d5de7a110301",
+      "size": 4239,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "99657b5d2f4342c1d9dc6ada6ba0542ce7990ac1e41438df297c8ae9e5038a62"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/time/internal/get_current_time_chrono.inc",
+      "git_blob_sha": "5eeb6406aaf33de50b7924f6d8df4ffb54a961cd",
+      "size": 1007,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "41235caf1f0c0c65d97c91a65eb636d42894afc6742daa98ee14db8065066706"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/time/internal/get_current_time_posix.inc",
+      "git_blob_sha": "42072000ae3c1c0c17ba0aebb05b05f537e1b47b",
+      "size": 589,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "b35ab7624018e9c41a69168bc3254ee9cbb16164a060ff4c08bc7f41aa0112c4"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/time/time.h",
+      "git_blob_sha": "3fd8d6011d021aaec5acc89a6d7203c1f3547b29",
+      "size": 73891,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "16f362ca9722a978c2143d579e5781116641285de7e607046e6cab6d54ccab4d"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/types/any.h",
+      "git_blob_sha": "61f071f19bcaa7c15ebf26664ddd4f792aa820d0",
+      "size": 19597,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "2075e986b8c705b5bdb7d0c3e0a0e671462380c786bbfc5607bf413570f984c0"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/types/bad_any_cast.h",
+      "git_blob_sha": "114cef80cdde47f7cb35b64d9381696989f534e6",
+      "size": 2085,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "75525f37f309d6b61206b2a800b3254f55ac58fa0843a40a42aa29df918beb6e"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/types/bad_optional_access.h",
+      "git_blob_sha": "049e72ad9a81b81712005deb8ee389e43af14656",
+      "size": 2237,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "986ca797c6c2e9ed686371cd732d09d395c9e0eb4123362ada0a03fe874187c7"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/types/bad_variant_access.h",
+      "git_blob_sha": "8ab215e97dab9401be8812df92c543cc52d40bbb",
+      "size": 2454,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "ba8ad6b8a13db12ad8bf553ebe0abefc883584b0cf3b573ecf867036d4cbfed4"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/types/compare.h",
+      "git_blob_sha": "3cf4a9176858d755d5023627acffc170b7605457",
+      "size": 19327,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "cd370e78dd2addbbd867400189d6a36d4f1866185314b690e6d2707984c9d8f6"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/types/internal/optional.h",
+      "git_blob_sha": "5731a5bcc903d50d92a9576a9a9d811ae8e18fee",
+      "size": 11880,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "cca6f2f7aafc011b4a472f3d6ce293710265d4e302eb6414b2e7c81ec2ca4954"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/types/internal/span.h",
+      "git_blob_sha": "ab89ba3ca77e735d005753a47472f6990c16d46e",
+      "size": 4570,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "3675f10313c0bf677b8e6c44322a247b08b402df0c42f900ca55e00f8726444d"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/types/internal/variant.h",
+      "git_blob_sha": "4cb15f2921dfa37e8f314219a095f280ebaf0d03",
+      "size": 55668,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "055b982bbfdeb12959154175c6abe0d349931bd8e3342562ae00020e8a1b709f"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/types/optional.h",
+      "git_blob_sha": "cf7249cbe390da38fbbd88a0f9da560f1b65ba29",
+      "size": 29173,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "4b1a561dd508dc08e7e85143240b186e5f0630fca002a38b70b73b4b3353dafc"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/types/span.h",
+      "git_blob_sha": "a00831d83e6087ad68c26c1dd1de6a7538440132",
+      "size": 27297,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "68e5899ebded1ca9bbc8bc17c296fd558dc069194f233833f2e58e9458b79124"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/types/variant.h",
+      "git_blob_sha": "56a7e05ee61d432ddd022efc2573be34a51ca3b8",
+      "size": 33743,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "4f860046c9ecb3b37dca794adfddf329d1491ce2f2ed020ec436096b907b6fe3"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/utility/internal/if_constexpr.h",
+      "git_blob_sha": "7a26311daa119b4356d77255c2dd9528e3b36818",
+      "size": 2254,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "07888a4d2f1475c56da18717414603eb5f4ef3c9c0b2094d61180f061e39b05e"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/absl/utility/utility.h",
+      "git_blob_sha": "ebbb49b7159a3bcf2f1edbf9d44bd67dceb0329f",
+      "size": 7646,
+      "mode": "100644",
+      "scope": "conservative Abseil production header",
+      "sha256": "501e3e43be649bfc4c7f8012d4c74379ae8a754e562f97a65271c800b361beb0"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/patches/0001-Turn-on-hardened-mode.patch",
+      "git_blob_sha": "d86e3e8dcedc2e0236bfbca824ef99e51c239f12",
+      "size": 1428,
+      "mode": "100644",
+      "scope": "production control/patch",
+      "sha256": "2cac25b3d0d62d147375421d09b470d012c86a83b7c9b80206f4a22c8ee1d2ef"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/patches/0002-delete-unprefixed-annotations.patch",
+      "git_blob_sha": "4eb0c0b5884528566bdd48834fda0cd7c7fd2155",
+      "size": 2112,
+      "mode": "100644",
+      "scope": "production control/patch",
+      "sha256": "e661b25e2d4ff3b5f06f01de764283620b9e5d8a4a485e60ad86a76d7c185437"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/patches/0003-delete-static-initializer-in-stacktrace.patch",
+      "git_blob_sha": "ad3f5ab8a77d8fdd685e79acbade984cd14488aa",
+      "size": 1684,
+      "mode": "100644",
+      "scope": "production control/patch",
+      "sha256": "005cf0864ae5106d6b1dc86d99fa96e4b4ff0744208bc03b85ab70aabeef2ba9"
+    },
+    {
+      "path": "mswebrtc/third_party/abseil-cpp/patches/0004-keep-transitive-include.patch",
+      "git_blob_sha": "b1240d7e7d32b2527c874584e8f0099e0ae57199",
+      "size": 612,
+      "mode": "100644",
+      "scope": "production control/patch",
+      "sha256": "9a7707e3feef50a814cb1a89fe3e8ce99199a4b2cb1ec7373abeea4eef784ffa"
+    },
+    {
+      "path": "mswebrtc/vad.cc",
+      "git_blob_sha": "4c1684738e1bccc5c2f11b5f730330e548f3bab9",
+      "size": 6128,
+      "mode": "100644",
+      "scope": "vendor CMake production source (Android ABI branches)",
+      "sha256": "0ec34ec1587e9a0ece3d0910f7e4fca8e4fb36aa6271ba6ec0196f9c88fd48e2"
+    }
+  ],
+  "materialized_bytes": 4811871,
+  "source_package_complete": false,
+  "android_build_verified": false
+}

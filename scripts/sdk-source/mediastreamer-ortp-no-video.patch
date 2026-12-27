@@ -1,0 +1,12 @@
+--- a/mediastreamer2/src/voip/msvoip.c
++++ b/mediastreamer2/src/voip/msvoip.c
+@@ -62,7 +62,9 @@
+ #endif
+ 
+ #ifdef __ANDROID__
++#ifdef VIDEO_ENABLED
+ #include "android_mediacodec.h"
++#endif
+ #include "mediastreamer2/android_utils.h"
+ #include <android/log.h>
+ #endif

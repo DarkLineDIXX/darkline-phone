@@ -1,0 +1,24 @@
+{
+  "commit": "ca932cbe20e11eca8f29b48ba4e4967a9c4d556a",
+  "files": [
+    {
+      "path": "LICENSE",
+      "git_blob_sha": "4c41b7b251e2f7606c70fad48eb92c8a2bc8e357",
+      "sha256": "ab00a482b6a3902e40211b43c5d0441962ea99b6cc7c25c0f243fa270b78d482",
+      "size": 1511
+    },
+    {
+      "path": "AUTHORS",
+      "git_blob_sha": "d46a592950d0d301dc7b50f279023080c336b1bf",
+      "sha256": "16d3587e50c67eb0849109a26892fdd08ce86dc9ea9c1d7162997c4667529e9f",
+      "size": 7169
+    },
+    {
+      "path": "PATENTS",
+      "git_blob_sha": "190607ac2619bcb28f5c3af61a2fda3953364f7c",
+      "sha256": "01462e2068d1a04c2274f3389773014c14ed9bc3446b28303543bd3e3c064145",
+      "size": 1388
+    }
+  ],
+  "source": "https://webrtc.googlesource.com/src"
+}

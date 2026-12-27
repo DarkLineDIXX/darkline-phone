@@ -5,6 +5,7 @@ on:
     paths:
       - scripts/sdk-source/sdk-build-input-lock.json
       - scripts/sdk-source/materialize-reviewed-lock.py
+      - scripts/sdk-source/build-source-lock.py
       - scripts/sdk-source/mbedtls-full-reviewed.json
       - scripts/sdk-source/opus-android-extension-reviewed.json
       - .github/workflows/sdk-source-cache.yml
@@ -20,9 +21,15 @@ jobs:
         with:
           persist-credentials: false
       - name: Check locked source identities
-        run: python3 -B scripts/sdk-source/materialize-reviewed-lock.py --lock scripts/sdk-source/sdk-build-input-lock.json
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B scripts/sdk-source/build-source-lock.py --include-ready --output "$RUNNER_TEMP/sdk-compiled-lock.json"
+          expected=$(python3 -c 'import json; print(json.load(open("scripts/sdk-source/sdk-build-input-lock.json"))["compiled_lock_sha256"])')
+          echo "$expected  $RUNNER_TEMP/sdk-compiled-lock.json" | sha256sum -c -
+          python3 -B scripts/sdk-source/materialize-reviewed-lock.py --lock "$RUNNER_TEMP/sdk-compiled-lock.json"
       - name: Materialize exact source-only development cache
-        run: python3 -B scripts/sdk-source/materialize-reviewed-lock.py --lock scripts/sdk-source/sdk-build-input-lock.json --execute --destination reviewed-source-cache
+        run: python3 -B scripts/sdk-source/materialize-reviewed-lock.py --lock "$RUNNER_TEMP/sdk-compiled-lock.json" --execute --destination reviewed-source-cache
       - name: Recover reviewed MbedTLS full and Android Opus production inputs
         shell: bash
         run: |
@@ -32,6 +39,16 @@ jobs:
           fi
           if [[ -f scripts/sdk-source/opus-android-extension-acquire.py ]]; then
             python3 -B scripts/sdk-source/opus-android-extension-acquire.py --retrieve reviewed-source-cache/opus-android-extension
+          fi
+      - name: Recover exact model C sources and upstream WebRTC legal notices
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f scripts/sdk-source/rnnoise-model-acquire.py && -d reviewed-source-cache/rnnoise ]]; then
+            python3 -B scripts/sdk-source/rnnoise-model-acquire.py --output reviewed-source-cache/rnnoise/model-source --download
+          fi
+          if [[ -f scripts/sdk-source/msaudio-upstream-notices.py && -d reviewed-source-cache/mswebrtc ]]; then
+            python3 -B scripts/sdk-source/msaudio-upstream-notices.py --retrieve reviewed-source-cache/mswebrtc/upstream-notices
           fi
       - name: Retain source and notices only (no APK or build binary)
         uses: actions/upload-artifact@v4

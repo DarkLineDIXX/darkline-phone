@@ -1,0 +1,65 @@
+# oRTP / Mediastreamer2 reconstructed voice-only source scope
+
+Pinned SDK 5.5.52 monorepo commit
+`40a0da77344ad3a25e2d71dd72154239ba4cb4fe`, complete official mirror
+recursive tree 6633 entries. Reconstructed after cloud reset; the former
+83 oRTP + 228 Mediastreamer2 path manifest was not retained. **This is a
+new conservative reviewed source scope**, not a claim it is identical
+to the lost batch or already sufficient to compile the SDK.
+
+- oRTP: 84 source/build/notice paths, 889678 bytes.
+- Mediastreamer2: 252 source/build/notice paths, 2709210 bytes.
+- Combined: 336 paths, 335 unique Git blobs, 3598888 bytes.
+
+Independently verified pinned root/src/include CMake control files were
+read before selection. oRTP CMake unconditionally builds common RTP/RTCP,
+bandwidth and FEC components (including generic video-named transport
+estimators, not video media). Selected production C/C++/headers for
+Android and Linux transport, CMake templates, applicable notices.
+No test programs, desktop Windows-specific sources or test fixtures.
+
+Mediastreamer2 follows the voice-only P0 profile, with VIDEO, MKV, JPEG,
+PCAP, unused legacy codecs and desktop audio backends OFF; preserve
+SRTP/ZRTP, Opus, Speex DSP/codec, Android audio and JNI, default Baudot,
+core filters and unconditionally compiled VoIP components. The upstream
+voice target contains shared SMFF and video-named conference/router
+source code even when VIDEO is disabled; these are regular production
+code, not media. Public ABI headers, selected private/transitive headers
+and Java wrapper text are included. Six GLSL shader text inputs are
+required by unconditionally generated Android header targets; those
+and the four explicit AWK header-generation scripts are the narrowly
+reviewed text exceptions. No media, music, images, binary grammar,
+archives, Java wrapper JAR, sample PCAP file, test data or test vectors
+were fetched. No disabled optional video implementations or linked
+video codecs are included. Explicit JPEG and PCAP OFF is a requirement
+of this conservative source scope.
+
+The vendor Git protocol v2 advertised blob filtering. Using an isolated
+Git object store, requested only the exact approved 335 unique blob SHA1s.
+Object inventory exactly matched the requested set, with no commits,
+trees, tags, additional blobs or checkout; each regular 100644 source
+verified against pinned Git tree size, Git-framed SHA1, SHA256, strict
+UTF-8 and plain-text checks. Selected control files cross-checked
+independent exact raw retrieval bytes. Both component LICENSE.txt files
+match AGPL v3 root blob `be3f7b28e564e7dd05eaf59d64adba1a4065ac0e`,
+SHA256 `0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0`.
+Preserve all exact per-file copyright and third-party algorithm notices.
+This is not legal approval of complete SDK distribution.
+
+Source plan and all file hashes: `ortp-ms2-source-plan.json`,
+`ortp-ms2-source-provenance.json`. Offline verifier tested exact 84+252
+source files; source-only cache `.source-cache/{ortp,mediastreamer2}/source`.
+
+```sh
+python3 -B scripts/sdk-source/ortp-ms2-verify.py
+python3 -B scripts/sdk-source/ortp-ms2-verify.py --verify-cache .source-cache
+# Explicit online fresh source-only retrieval, never a clone/checkout:
+python3 -B scripts/sdk-source/ortp-ms2-verify.py --retrieve /tmp/verified-ortp-ms2
+```
+
+This reconstructed scope has not been compiled. Native host/Android
+configure, all include and CMake target closure, intended MbedTLS/Decaf
+backend and complete AAR/Corresponding Source proof remain separate
+gates. Use offline CMake configure/File API and review any missing exact
+source paths rather than widening this allowlist automatically. Earlier
+agent host evidence is not independently recoverable from this batch.

@@ -1,0 +1,34 @@
+{
+  "url": "https://download.linphone.org/files/rnnoise_data-0a8755f8e2d834eff6a54714ecc7d75f9932e845df35f8b59bc52a7cfe6e8b37.tar.gz",
+  "archive_sha256": "0a8755f8e2d834eff6a54714ecc7d75f9932e845df35f8b59bc52a7cfe6e8b37",
+  "archive_size": 58603099,
+  "members": {
+    "src/rnnoise_data.c": 78003012,
+    "src/rnnoise_data.h": 926,
+    "src/rnnoise_data_little.c": 30121147,
+    "src/rnnoise_data_little.h": 926,
+    "models/rnnoise10Ga_12.pth": 11544286,
+    "models/rnnoise10Gb_15.pth": 11544286
+  },
+  "extracted": [
+    {
+      "path": "src/rnnoise_data.c",
+      "size": 78003012,
+      "sha256": "d6021b7697677c4d2274c912975e143765552b0e6f25500aa660fdb4a9849be5"
+    },
+    {
+      "path": "src/rnnoise_data.h",
+      "size": 926,
+      "sha256": "09ff880bddd0fc74a2ae0e5ec6c8d65714031b08d0c3f672493acd9e189c5855"
+    }
+  ],
+  "skipped_without_access": [
+    "models/rnnoise10Ga_12.pth",
+    "models/rnnoise10Gb_15.pth",
+    "src/rnnoise_data_little.c",
+    "src/rnnoise_data_little.h"
+  ],
+  "license": "BSD-3-Clause (upstream collaborator tdaede confirms CC0 or BSD-3-Clause optionally)",
+  "license_source": "https://github.com/xiph/rnnoise/issues/284",
+  "source_model_only": true
+}

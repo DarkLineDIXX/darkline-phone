@@ -1,0 +1,2711 @@
+{
+  "schema": "darkline-sdk-voice-source-v1",
+  "components": [
+    "ortp",
+    "mediastreamer2"
+  ],
+  "source_git_url": "https://gitlab.linphone.org/BC/public/linphone-sdk.git",
+  "mirror_tree_api": "https://api.github.com/repos/BelledonneCommunications/linphone-sdk/git/trees/40a0da77344ad3a25e2d71dd72154239ba4cb4fe?recursive=1",
+  "commit": "40a0da77344ad3a25e2d71dd72154239ba4cb4fe",
+  "tree_entries": 6633,
+  "profile": "Android voice-only P0: video/MKV/PCAP/JPEG and desktop drivers/legacy disabled codecs OFF, Android sound/Opus/Speex DSP/ZRTP/SRTP retained; Baudot default and unconditionally compiled VoIP sources retained, public ABI headers and Java wrapper sources retained, CMake still generates six text shader headers on Android even video OFF. No media, fixtures, archives or generated binary data. Component source closure NOT proven.",
+  "previous_scope_note": "Previous agent reported 83 oRTP and 228 MS2 files; exact former manifest lost. Current reviewed candidate scope deliberately reconstructed from pinned CMake and metadata independently; not a claim identical former batch.",
+  "files": [
+    {
+      "path": "mediastreamer2/CMakeLists.txt",
+      "git_blob_sha": "8139196084558981e0e66c5e0a95e54bcd9c0ad6",
+      "size": 30293,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "23ebd323a8d3c69bc18c53f07dd3cb2c4266efc95dc9afbe79f78e1058bccd03"
+    },
+    {
+      "path": "mediastreamer2/LICENSE.txt",
+      "git_blob_sha": "be3f7b28e564e7dd05eaf59d64adba1a4065ac0e",
+      "size": 34523,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0"
+    },
+    {
+      "path": "mediastreamer2/README.md",
+      "git_blob_sha": "bc38305b7f98fc90ba7c01bc67c1078a2c71f2d4",
+      "size": 7192,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "5ce6cafdada76ecc25196783db7bd1cc573c6fafb9eda1ae52e97600c62c565d"
+    },
+    {
+      "path": "mediastreamer2/cmake/FindOpus.cmake",
+      "git_blob_sha": "75de4f9a1608af265449ac0dda674a1dd7fdc1db",
+      "size": 2585,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "6ad60890a40457fcbe1b0a36934a1d0dcc46c56799fad170f294409dd09061c4"
+    },
+    {
+      "path": "mediastreamer2/cmake/FindSRTP.cmake",
+      "git_blob_sha": "e212107293d1b733606b0ba006657d68b5bf816f",
+      "size": 3339,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "b98502d93a0882b1f424813f59939448bdbce92a95be8e3f930e9937a9923787"
+    },
+    {
+      "path": "mediastreamer2/cmake/FindSpeex.cmake",
+      "git_blob_sha": "abc7cc729b96ce484d244c512a42b56a4a7311db",
+      "size": 2279,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "14ceb0e036f43e44bad406153232b980d30ac8bde4638c181e72d232836710e0"
+    },
+    {
+      "path": "mediastreamer2/cmake/FindSpeexDSP.cmake",
+      "git_blob_sha": "f9a5b71b776fe0eb2d51cfe41bc81ea3809e0394",
+      "size": 2385,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "8052df7723a5cb6c9bb09c3613311ec7a8819526a9535cda106c44dfc188b19e"
+    },
+    {
+      "path": "mediastreamer2/cmake/Mediastreamer2Config.cmake.in",
+      "git_blob_sha": "65dbea49a2dd9eab11cfbb687480e2e7dd59633a",
+      "size": 3715,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "64c05181ec2c9f2fa5a16ab0b8c1ae2a14f6cd419e2d34f814b072662e7a1f3e"
+    },
+    {
+      "path": "mediastreamer2/define-filters.awk",
+      "git_blob_sha": "019556326c2bae75a5887e514fa39d50719c3f47",
+      "size": 110,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "ef8878d7f5db85082cd21e6ef911617a8ae5a46d0d9002933b72ac05701f7088"
+    },
+    {
+      "path": "mediastreamer2/define-ms_base_filter_descs.awk",
+      "git_blob_sha": "c0ae5151fe70b9722cd07e15001ca47766cd8043",
+      "size": 109,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "1d624dd7c65b1b199ba2190fed7139218a91bbc784f6ef9b3f795f8ee0de1fd5"
+    },
+    {
+      "path": "mediastreamer2/define-ms_voip_filter_descs.awk",
+      "git_blob_sha": "77684939b5928a47e8a2bb77240675bacfdbba27",
+      "size": 109,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "69e14909d3988dd03396b9886556877a19d77dd74c6789009b26ddcfbd500c0a"
+    },
+    {
+      "path": "mediastreamer2/extract-filters-names.awk",
+      "git_blob_sha": "573e69458f64dd35f6e8c5fca4d2835f91962893",
+      "size": 72,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "9c2489592e3065c03f08e0e91e3ac81465221363961d2005b127bdcdafbe86b8"
+    },
+    {
+      "path": "mediastreamer2/include/CMakeLists.txt",
+      "git_blob_sha": "d01538793b7bd423f96591b9268d86ea1f9afe88",
+      "size": 2567,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "d93cd613596fed4ae337c2a3011bceb10bc0898b3f8f11e81c18b4c8e171e7a3"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/allfilters.h",
+      "git_blob_sha": "f188f029eb4e6972cfa49bcc2b02f2039157a74c",
+      "size": 4499,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "031ed4e9985d9a0abe09933bb5e02edc6cf2a7e0b5230be0a3d4c7f7c2354540"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/android_utils.h",
+      "git_blob_sha": "fe07b18ae8a66b779507a05c83a7afc43cd88f6b",
+      "size": 8199,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "3d3757a0e9133372615519931f35e0e54b0c54113e1afc037d02fb40bb8df02e"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/baudot.h",
+      "git_blob_sha": "e7c138cc752bcc3bf8b7138d8d97cf1cf4999158",
+      "size": 3246,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "eef8ca2d1d3f7aa9898b5f202ef456d25378598749d1d6541aab92aa5f52a457"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/bitratecontrol.h",
+      "git_blob_sha": "1e8e590cf05ce6aa7d6e525e582078ba868be0b0",
+      "size": 10805,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "b4bb19e5d3e96b55ce3d054c36228c3c1d03a70465e40b521838352266731e65"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/bits_rw.h",
+      "git_blob_sha": "34649911bb7f6a81f5a61aa75c5d9184a28e60e5",
+      "size": 1968,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "c0ca6a86f99174fd8ece0ff2cf885d093ac1a16ffefb6ed13c6a04075f3a9385"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/box-plot.h",
+      "git_blob_sha": "df3537878e538fa500aaded5d7c6660ced1fc758",
+      "size": 1810,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "d2796ac3cdf7726c4e299a810bf4766a3057ca738731f3f6d3978872a3ff34b2"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/devices.h",
+      "git_blob_sha": "b6967520ed11eea1930d359915fbee5a889a47af",
+      "size": 5135,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "546a3847ed2e5c152039d594497b0bd4b58e2240afb761470e3e39afc7bac432"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/dsptools.h",
+      "git_blob_sha": "c63155d1823bc649ee233f81e0d89b10acd5da35",
+      "size": 12273,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "8a22ec275655a2d9e61f5b10e53512d4f3794a86d157c6cac10ec5c629808b99"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/dtls_srtp.h",
+      "git_blob_sha": "b91d6af1bb97e3407ec7e078dd78a04f49bd8c7d",
+      "size": 3850,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "55d552a07ff19c67232d3ddb3b9b6b6ec4d3d1e2fa54f33c571904a82f7170a5"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/dtmfgen.h",
+      "git_blob_sha": "725b84aad94181da11de3ea08fdb5a79216e6b0b",
+      "size": 2769,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "f6da320f7b028bea563a78beeb7fd09afd6c529d66bb2d9fb5a3d7dd9d807e3a"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/flowcontrol.h",
+      "git_blob_sha": "6a5ba000c957d06fb247e7254dfb8c1bc8dfd544",
+      "size": 2989,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "4a23290cc2e192b3b217311cd856e51e8e3457497eaec3991efda020fae86c94"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/formats.h",
+      "git_blob_sha": "f3caa7e4e123b5c92e040aa956333c032ccb77ae",
+      "size": 2294,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "0e230e418fc9ce4ad08051ef632f0addc580468f5f7471bfd6fd44b742f3e01d"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/ice.h",
+      "git_blob_sha": "106a002d8abb82216f72f9a543915f882f7a4f9c",
+      "size": 40669,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "a69f90267c5cb23949b404679bff56a764b3ef09ff6d67165c05b9ca2435b0f6"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/mediastream.h",
+      "git_blob_sha": "2cc2f2148d147a50e8296b1858d52fbfa9116968",
+      "size": 86017,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "e2f2c896196f47d716ded3eafde031e63cc1adbd37fdc99cce314bb5d7249f57"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/ms_srtp.h",
+      "git_blob_sha": "f475c2d4fad98f667e0bc753ebdc1b78ad2f4292",
+      "size": 15491,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "3e2d7e57c3a7f35a1e3516760deed6a18ae9d126c375a35f57ccdf969ad1fb33"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msanalysedisplay.h",
+      "git_blob_sha": "c2ac41c37c452bfb1e90e53f05ced052d0764bfb",
+      "size": 1111,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "359e110e27eaf0c059ea35a2361b01c34f7e4d77ff3254dcc1a59fa395d79973"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msasync.h",
+      "git_blob_sha": "83f2c25c0b87819d5352ef3010a245a65de5d268",
+      "size": 3813,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "0fb571e2998d30e847061286a1144790e9a2d726acc0f514dabb9fa37314c253"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msaudiomixer.h",
+      "git_blob_sha": "4eb07014885d8b3ba64d374b4d2da6a2bf9f1251",
+      "size": 1803,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "b558c57db50ce893c46e58dc4e8091db3fd2c417a337ddfdf2fe156936d3aea4"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/mschanadapter.h",
+      "git_blob_sha": "deeabb6ff760e04eeab84d43ea0743af5b505e7b",
+      "size": 1125,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "07a3b28c23329ed3554405e6449f7533d25a8f913f2700e85420b42ba22f174d"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/mscngdtx.h",
+      "git_blob_sha": "31fd4f27131cd1b59ab2463fdbcfcc95f045b79d",
+      "size": 1129,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "fb087abd50640709b850d404d13da57cc3f01abca1cdb19da8753ae61c2dcef2"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/mscodecutils.h",
+      "git_blob_sha": "b7578f7a1f5b3ab44a0f94fa43328aa3b1ad2e08",
+      "size": 10012,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "c46d566afaac0ca590ccd1c7d16bde71db141defc868821411b1af602e430b40"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/mscommon.h",
+      "git_blob_sha": "a01a18349b159369cd499cad4cc240da8a2db78f",
+      "size": 20658,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "50b3f1989d3b7526197f198cf8a3e74f8251d595c7121fb999ff89f3f3f8ff36"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msconference.h",
+      "git_blob_sha": "30392c3c10cd6f5de565bf089443f8b21a04ca1f",
+      "size": 18808,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "b74b9f7a4918119d748b1f8e45a7aa1e9210ee1cffe01e47eb310a5b8549359f"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msequalizer.h",
+      "git_blob_sha": "d09baf70d349f3b00a9c7496620090b60c885b77",
+      "size": 1948,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "4736c441818d095259383bb4ef6f70b959cfa9fecb8f0a4be884147e128b151c"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/mseventqueue.h",
+      "git_blob_sha": "bd96880b48e2c496e24e7ddb212bb82a392b1827",
+      "size": 2190,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "7b49638ed3828597f393b5a1dcc19ad4e566ef4e863f6c1f0ce3fbdb28cd10d5"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msextdisplay.h",
+      "git_blob_sha": "8e333b610332ed8ed53ef8f0d7c041e8d81574fe",
+      "size": 1249,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "f44643c9fc351e5793c0527b3cf12803c5ea90216708423d13bf33a10d726308"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msfactory.h",
+      "git_blob_sha": "658a8284bfa20cb477936cef70d958f227c19436",
+      "size": 15814,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "e7ad237738828868fd2843a4176d5bf4c97bbc17fecd0339990af3f369d52256"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msfileplayer.h",
+      "git_blob_sha": "6c3e0f8137dc866d2ecd5260ab19ee4ea49351e0",
+      "size": 1669,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "01c4dc2584251ea5c524a8dbf3034c6cddb7d9e26f95dc6d316bd4d1ddff4366"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msfilerec.h",
+      "git_blob_sha": "38e6e97ec655be4e217b1f21712fbc973c22db8a",
+      "size": 1245,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "a0f785d034d4fe0ae3aa46e14c3ae88918cf9d7ca5f2caf897dfc254873c69d4"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msfilter.h",
+      "git_blob_sha": "52091651dac434de6da3cbe22c8eec71ee3ccf72",
+      "size": 27407,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "953abfe77c62c8433458970674c5cdbf3bb09b05baa42ae82c7b8fef03e1a07c"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msgenericplc.h",
+      "git_blob_sha": "b087694f6c0d287ec38d8436bfb2072fc6b6ac1f",
+      "size": 1014,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "0a386c166deff398d5096f258dbcad7198d6fed3b2b992540ee08495b06433da"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msinterfaces.h",
+      "git_blob_sha": "baf5aacd6f5cc7d0269f4e3a507de2e7e682fff0",
+      "size": 15460,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "dc4e3a2a2e625fab488ce282ab05e19d02f3f1246f373e80bf02107a10bae6f5"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msitc.h",
+      "git_blob_sha": "d3efa8b86dcd754657b628d2cf95723f9edad70e",
+      "size": 993,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "11ad92aaa1b3446cfc046904a391418176e89a083a1bf88aeffa8b80febaa056"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msjava.h",
+      "git_blob_sha": "538af7f22c5e18d1bc033d2099414d41445f1773",
+      "size": 1404,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "f406a043d98bf53db0b71bfc70e662ab60ed79404b8641bbf75faf1aef16925f"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msjpegwriter.h",
+      "git_blob_sha": "edbd13121b0b0069a53a8ed666db6c99701ecbb3",
+      "size": 1426,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "fd6616a7179a9e3cc91fb26f4978b19676382418f1a11f0bf8141baf250e6468"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msmediaplayer.h",
+      "git_blob_sha": "c1285439bd575617be3a78ebfd6a9b091980a332",
+      "size": 6908,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "a52d277031a8479476770c03f3a81e9ed09480ea4de6e51ccb9d6925567aa6b1"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msmediarecorder.h",
+      "git_blob_sha": "ac723be2b5713d45544a11e47c5c21e358658966",
+      "size": 5214,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "0ec6cc26b338ee1cece67a135af14e88ef632f6a03b09308cd993429001732e7"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msmire.h",
+      "git_blob_sha": "e1b9c881ca1f2593414a94b14a3c8b0f7a9bbed1",
+      "size": 1059,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "8beb54bc5e120f1e520ce2ffdfdae9bdee0c8b85915b3ba946b1c3a74c447575"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msnoisesuppressor.h",
+      "git_blob_sha": "3b9317f1f26a6b27b70dbcedd534ed1ca84377c8",
+      "size": 1175,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "74fab52161af7f21b97eb4eb96c6e5c914c36ae174f2563a5348c62af177ab80"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msogl.h",
+      "git_blob_sha": "88240b10dda38f27409eef45f37c9de4d8c34841",
+      "size": 3048,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "027204031fb6975e76af4dd3cf32c33557af6ee7af1de0c75b1d4aa3f42f0cb3"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msogl_functions.h",
+      "git_blob_sha": "8acb70de498d64e51db07db63a68f34742efd445",
+      "size": 30325,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "d5e2127f379e81b2d578b9611d5c3bcfd202ff13ab4a24e1fa1e2cee58da24a7"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/mspacketrouter.h",
+      "git_blob_sha": "bff4f6adcb4cdd9518efedf37c6d1368a33977b2",
+      "size": 3234,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "c7af6b0eb12569336c053f0da7b6bd88373068d71930e998049f7377dfd27f28"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/mspcapfileplayer.h",
+      "git_blob_sha": "4467a9778973e33342303546e716fa847c6764bb",
+      "size": 2735,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "43a8a86ed34cb99f5a03b74f25b29af4dd7682af5663a33cba0ebd0bbd673b12"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msqrcodereader.h",
+      "git_blob_sha": "f7d9cd6ed4332a78daec1a2ca3163fc8c17b4425",
+      "size": 1390,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "2b9740255ca16832cf78cf921d59f97ff5d2cb2e311f5c39c5396d09ef69bbc6"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msqueue.h",
+      "git_blob_sha": "9ef8c5ef510d7ec65b416e84e60b7279074d83bf",
+      "size": 9277,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "e0565c536a836a6683f9ffeefcba941fceb434c64b69c50f8d8b75d3b3fd788f"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msrtp.h",
+      "git_blob_sha": "b210afcad0f24646ac6699a4c547a3a881313416",
+      "size": 5642,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "aba69d88f037c2bdc77a92ef4610ec5a5a3928c9223f1ea58a958da319f3bdb8"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msrtt4103.h",
+      "git_blob_sha": "3ae01e976052504c54cd4546ef86e79ce52a3f44",
+      "size": 2064,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "e9f08590d201bec47bd6e8779a1eeb6881141ebbb71557d684189783f91fd987"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msscreensharing.h",
+      "git_blob_sha": "3ca702f1465184f228c6db6f5013cede2eae3844",
+      "size": 3215,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "66a27b63d01dbac4cb1f13690c4c06bd9389d381f3ad91a8364ac6c219c8bc6b"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/mssndcard.h",
+      "git_blob_sha": "568725c382274415f7366e3da1ba3549cde10e2e",
+      "size": 26713,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "5e891f572ca224b4f235e87251d7c8bc241ce0abc2b55fcbb1fbe62b67558cdc"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/mstee.h",
+      "git_blob_sha": "35fcf86e794bb5e0f21e4bed3f6eb47a23a11319",
+      "size": 1076,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "5a75b47cf0259933b53783aa6925bbd7085a8c1355b9c709283e93dd9013a998"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msticker.h",
+      "git_blob_sha": "a32aded000bfefe246870355756635f2a36d3b1a",
+      "size": 10520,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "05b76179da06e510e71807b3b4d073c0dd8e9166209ade799593026b757433b3"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/mstonedetector.h",
+      "git_blob_sha": "06f86c0d87031225c378eca46b90e63ab59f25db",
+      "size": 2020,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "710df74551417b40baf2d5b2094d0a409bb4a7834b9fd1f6166f13a220154e71"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msudp.h",
+      "git_blob_sha": "1b7c58321f9f3adbf33199c288cfba585aee20c6",
+      "size": 1113,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "6cab9d40151ef27888be3ec75efe9d92085cef29fec4450716919e30f6f77fe4"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msutils.h",
+      "git_blob_sha": "9da3ee5417e3c511954bb0bb3665b86c14b01dde",
+      "size": 5092,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "a2dc3eb5442ba8c8287668f7dc37e31fd4ba82385dd01946004fc34dda3fd346"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msv4l.h",
+      "git_blob_sha": "220e9ca83b155c1eed1626c12e7e3dd8f996b367",
+      "size": 1161,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "5018907d67f2cebce9fbdbe75c0705984f94612ec4bdd99fc7c518d0b8e3a5cd"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msvaddtx.h",
+      "git_blob_sha": "d335ab76f10e3a95bc00d1d1e8eea99b0d579931",
+      "size": 1246,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "7584b4f7b1de1c2ba2955f0439315b8de1941a95e12b54939b150fb783aaed4b"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msvideo.h",
+      "git_blob_sha": "7194f5ebb2a84e28c08be621bf122e1e339cf608",
+      "size": 30638,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "bd97b2074881f0313e5cfde248482dda3fee68291747f1b54a1642b538af2ec1"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msvideoout.h",
+      "git_blob_sha": "3a68ac781337f8a1a297aa36fbeec57c529d3ac3",
+      "size": 965,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "1c1fb3038a78ee0200316c8f654ea59e0ee3f05709a07b13c126b38469e24bf0"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msvideopresets.h",
+      "git_blob_sha": "1c4313394716cdc1b798a2e31e08fdfa942c39a3",
+      "size": 4176,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "5cf191765c07dead256b8329ce3a4cb4e6ce37b6b978769148df39702933f06b"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msvideoqualitycontroller.h",
+      "git_blob_sha": "7219ec624b931ca53aa4281a79879532a285a9a3",
+      "size": 2000,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "3b46acdbe5d85860ad001f12a18f39fe52343368b5863660a6fdbdfb524b8711"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/msvolume.h",
+      "git_blob_sha": "05d5d342d9a1d34cd3c091d56e209e9264cc3543",
+      "size": 3857,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "e15563ebb8e25d0914dd24112549654c9c1de85e1e98b347a4b34aa46af80746"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/mswebcam.h",
+      "git_blob_sha": "7952cfa4ebdeab1f40a3a24547814a546d0dd827",
+      "size": 7128,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "07e3631ff455c38e322e1d2deb0455f3959d33b6663b2d41c0f848515d0c1351"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/qualityindicator.h",
+      "git_blob_sha": "906542c6136372a5f20727e6b1e0c0ab004817f3",
+      "size": 3384,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "ea5512143b6d47cc6c2f9dd9a5d6509975d33df3c686731b4136c3543e882d4a"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/rfc3984.h",
+      "git_blob_sha": "c78b8ee6eb4c4c5969e6bd99e972e93bd5cf7956",
+      "size": 2630,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "613c7a4d15410aa597d1ff3ee3b5a9f6134b1ef98c7aee15d85e7fbff6f82269"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/stun.h",
+      "git_blob_sha": "ae1a4422853b81d1b261b299b69996692041cb83",
+      "size": 18538,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "4b1154d71bb6a38569b646d0f22d04d88c4bbb7d37b91f3e15599f0287b51940"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/upnp_igd.h",
+      "git_blob_sha": "23ec2805b1bf78061a6775ab5e27f8e2612e45d5",
+      "size": 3729,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "9b98fe62bcdcec200b1245d4508cf783404674ac6002911ba2e36dc6a9a0064d"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/video-aggregator.h",
+      "git_blob_sha": "f36dbe441c7b10e7f9b3414d16a2671bbefd5c18",
+      "size": 983,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "000cf1050c87ecfec6f49c1dec6acdbcc85395a5cd7d0180480fae344368db0a"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/x11_helper.h",
+      "git_blob_sha": "9b51ec4f02b972f9540ba30e98aa4e2fd118b6de",
+      "size": 1698,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "7005b3ea47b1b4ef1c0d9f44743108415fe11b68a96c42fed79c0285973e2df6"
+    },
+    {
+      "path": "mediastreamer2/include/mediastreamer2/zrtp.h",
+      "git_blob_sha": "1a9faa4c00592479609bb06e544d1615b48bc9c5",
+      "size": 12316,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "9f7b07734884a1923171d49e37a3e6a1a84b3328bd96a7f220f548dceb559dde"
+    },
+    {
+      "path": "mediastreamer2/java/AndroidManifest.xml",
+      "git_blob_sha": "c61e2e3eea2788bcc02f935e6a86b7fb34d440a2",
+      "size": 1156,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "f66816b81ed0c6d3aa0a6ac06c6d0311f18dfb229f6feb3c280cf3e8a3f398f9"
+    },
+    {
+      "path": "mediastreamer2/java/mediastreamerSdk.gradle",
+      "git_blob_sha": "586f5bc5e47ac7cf69e7ddbb28423f316dada154",
+      "size": 2091,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "9e1d00e0c9b434545dc13c6d9cf4c01ef0ae864a22b9b722e3ecee11a4051c23"
+    },
+    {
+      "path": "mediastreamer2/java/proguard.cfg",
+      "git_blob_sha": "b1cdf17b5bb40b4839cfc80f7e91bbcf7b94f798",
+      "size": 1248,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "dd6120639a4b1c63eb939e47be0dbbc73da3ce44fff4698e9e8d8f637810cb2a"
+    },
+    {
+      "path": "mediastreamer2/java/src/org/linphone/mediastream/AACFilter.java",
+      "git_blob_sha": "e29a7ca78384662da98270890fbcb2672afa57fe",
+      "size": 8219,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "a2a1f867b0023ad1b0b114dcd22f58a9748cd62ce0d448974236cebf0eae96de"
+    },
+    {
+      "path": "mediastreamer2/java/src/org/linphone/mediastream/Factory.java",
+      "git_blob_sha": "8f7d22db2affba97b2e5796201f1e3b298e217f4",
+      "size": 3979,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "1e9165c375fc798584dca6136fac44eaf87042ca0f9e3b90f6a29b58338599c2"
+    },
+    {
+      "path": "mediastreamer2/java/src/org/linphone/mediastream/Log.java",
+      "git_blob_sha": "7f63e3231d5fb8a4be5a29adbad7828bc0050e11",
+      "size": 1784,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "9b64ae2a8c9f2cd286fbcbab86b6ab1585fb12a74b3c4813a05fe3fb02a718c7"
+    },
+    {
+      "path": "mediastreamer2/java/src/org/linphone/mediastream/MediastreamException.java",
+      "git_blob_sha": "4d1d66e481ce96f0955bd8bcde89af52e8a3e7f8",
+      "size": 1237,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "7e297a1806693f73bb910352ec2061f69e704d6d392d3e675e156036126431af"
+    },
+    {
+      "path": "mediastreamer2/java/src/org/linphone/mediastream/MediastreamerAndroidContext.java",
+      "git_blob_sha": "9d209c0ae2172ca976664e976112828db7848613",
+      "size": 20468,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "f85b700dc24c7c247c7ecc4b75e57938e74a8bbe7583dd26a9f740822f92603e"
+    },
+    {
+      "path": "mediastreamer2/java/src/org/linphone/mediastream/Version.java",
+      "git_blob_sha": "9291ede68fcc56f9c0d543b28fe219b96d312f7d",
+      "size": 5768,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "a1d4096d6cf5e76de368fd73b3f5a9dbd32cc17c8ddf11e6f5129c9bf773f279"
+    },
+    {
+      "path": "mediastreamer2/java/src/org/linphone/mediastream/video/AndroidVideoWindowImpl.java",
+      "git_blob_sha": "a2c9511249edcb15480d8e08e9f9b84c2807939a",
+      "size": 9046,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "ba4b251b48001f6169efd7e090f9c7f3690cd60ecb3572fe9a9b64e3eecac208"
+    },
+    {
+      "path": "mediastreamer2/java/src/org/linphone/mediastream/video/capture/AndroidVideoApi5JniWrapper.java",
+      "git_blob_sha": "ef59fc7e10f513b0b801926e3454b13e8ee119ab",
+      "size": 10667,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "e790f8490b6e3fed116eab57ef7fd85e33679a9e6c6f9126b9e635dc459f5579"
+    },
+    {
+      "path": "mediastreamer2/java/src/org/linphone/mediastream/video/capture/AndroidVideoApi8JniWrapper.java",
+      "git_blob_sha": "8390868636073c1f4fc0d5f4e5a14c5826277843",
+      "size": 3360,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "1c6112ef3be23d93f1211ce39fe23d18649d6a07384217170c29e940fc4f2bc7"
+    },
+    {
+      "path": "mediastreamer2/java/src/org/linphone/mediastream/video/capture/AndroidVideoApi9JniWrapper.java",
+      "git_blob_sha": "d74fd1482a1640154cb44f2794761714b363327c",
+      "size": 7696,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "1abfa3009162b3c864c900f767f22c807e172b64580c2ee29ecaa658ffddb525"
+    },
+    {
+      "path": "mediastreamer2/java/src/org/linphone/mediastream/video/capture/CaptureTextureView.java",
+      "git_blob_sha": "55f6986da1aab5f7dfea24a64e8db5773f9b2f7c",
+      "size": 8553,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "00cce4488e0205efc24491baaafea79adf93874fd90dd1583edbf56b62be5c6d"
+    },
+    {
+      "path": "mediastreamer2/java/src/org/linphone/mediastream/video/capture/hwconf/AndroidCameraConfiguration.java",
+      "git_blob_sha": "1f5ba099f091163b46d30a68b40d72212313b94b",
+      "size": 3575,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "3a08ca1b482a48b7febad68790c4bec0c2e3ab1fc784577328c08a3f76deae39"
+    },
+    {
+      "path": "mediastreamer2/java/src/org/linphone/mediastream/video/capture/hwconf/AndroidCameraConfigurationReader21.java",
+      "git_blob_sha": "79dab129a7c0ac0f79185d25cf2f270d60243938",
+      "size": 3535,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "149bd6bc737f6d3fc25bca5d5406d05c44fc27045b209a7121e761bbe66c249c"
+    },
+    {
+      "path": "mediastreamer2/java/src/org/linphone/mediastream/video/capture/hwconf/AndroidCameraConfigurationReader5.java",
+      "git_blob_sha": "9e98a14bba606c74731e3a5c2e3f788c7d890823",
+      "size": 2267,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "58b8f81fa5b69ddcb82bb2664e63f44cc325e1a5e52ac40e96870fa555f53445"
+    },
+    {
+      "path": "mediastreamer2/java/src/org/linphone/mediastream/video/capture/hwconf/AndroidCameraConfigurationReader9.java",
+      "git_blob_sha": "f67beb54110f3e4595bb7977144d83843165d8f8",
+      "size": 1800,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "c06e2103ae045db7b9c2cbb8e84d9ca20d8e2a39ecc1578593c45493ddb82be6"
+    },
+    {
+      "path": "mediastreamer2/java/src/org/linphone/mediastream/video/capture/hwconf/Hacks.java",
+      "git_blob_sha": "c335f36f3aca4e00c2a2e03a9f59474197c1ea55",
+      "size": 4351,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "96b4faa089f0afb2701621a44fca028e0b6bd0f3ca035d01eea28df04a41f1eb"
+    },
+    {
+      "path": "mediastreamer2/java/src/org/linphone/mediastream/video/display/GL2JNIView.java",
+      "git_blob_sha": "3a6f230709ee6baad1d3ba2bb7f8d83458f3df2e",
+      "size": 11698,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "3648b7d2d962d507c84ad66ab44af942df7cd99891e7849a5477f61b8e842b9e"
+    },
+    {
+      "path": "mediastreamer2/java/src/org/linphone/mediastream/video/display/OpenGLESDisplay.java",
+      "git_blob_sha": "23b0ef3633751be237f008158483a0649f7bb67f",
+      "size": 1037,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "f8edf8b4903562fae8ea9977e95320723427c215090a9c77e952707dc0a3c927"
+    },
+    {
+      "path": "mediastreamer2/mediastreamer-config.h.cmake",
+      "git_blob_sha": "a8b6cb514b0f2e8f28fa7469688dc1a076f6efae",
+      "size": 3154,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "387941c32b2600d470b9fa11979f8e72d0296359d7350b9cb60fa7bc33ae681e"
+    },
+    {
+      "path": "mediastreamer2/mediastreamer.pc.in",
+      "git_blob_sha": "3870fda82cc9752b85afb1b5f4cb63dc0134dfb6",
+      "size": 332,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "0ccff9140bb250a3d44992243ee97c7744dbefe2e5caaf0c28a7d741c3e844c9"
+    },
+    {
+      "path": "mediastreamer2/src/CMakeLists.txt",
+      "git_blob_sha": "d6fe941afc9e8150daa5d41dd7fdf8ea6142707c",
+      "size": 26747,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "3245380b111bde5c09631d10bf74aa378184d3b4275219449d4ea11736993e2f"
+    },
+    {
+      "path": "mediastreamer2/src/YCbCr_to_RGB.frag",
+      "git_blob_sha": "08e16d69e43282343e25fdf00ba3fb588ec7b816",
+      "size": 1237,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "7269995d3c38039033807fc51bf0b7234d3c402a38e00f8c3085f72f2d2d0909"
+    },
+    {
+      "path": "mediastreamer2/src/YCbCr_to_RGB_es.frag",
+      "git_blob_sha": "42f365de39cffd99aff3da243189f925b840c1c2",
+      "size": 1242,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "018cc09e1a65b2e287a3cf60db313e01d2115f14174cc9add1ce61cc7de88e3d"
+    },
+    {
+      "path": "mediastreamer2/src/android/AudioRecord.h",
+      "git_blob_sha": "6e21adfa8e0cbe14018a39d327326114ecfb274f",
+      "size": 14040,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "4fdd0ade1609732fea1abf0e7cc76b4cefcf71fe4929264d73e9d9da27b25003"
+    },
+    {
+      "path": "mediastreamer2/src/android/AudioSystem.h",
+      "git_blob_sha": "e40b516653184bef9a1d35af06997a64c608ff87",
+      "size": 12325,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "a65c6eb7619ff6c19522a0e86a8c89a949969d26fa361a2c9b586fb0fff289a2"
+    },
+    {
+      "path": "mediastreamer2/src/android/AudioTrack.h",
+      "git_blob_sha": "859eb0b0af8faffb682d9d858d29f8c5b4e4994e",
+      "size": 17616,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "8e5196efba47bbaf37c665b04ed80f6681fbd34799815bb59a90b6c267b01460"
+    },
+    {
+      "path": "mediastreamer2/src/android/String8.h",
+      "git_blob_sha": "83896a14c37b36c2676f5effa440527ac4f77785",
+      "size": 1556,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "826bdfe051df234db7310b90d1cf55056b27c4b18b122eefdb2d316cfb710d6d"
+    },
+    {
+      "path": "mediastreamer2/src/android/androidsound_opensles.cpp",
+      "git_blob_sha": "2c99a152bb2f6a12f6b832ebdbeae15e9f8b73b9",
+      "size": 50131,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "7dc85c082aaeaecbf0cb93b0628fe69803a4934e7d3aae72531da2baaf843c08"
+    },
+    {
+      "path": "mediastreamer2/src/android/androidsound_utils.cpp",
+      "git_blob_sha": "02bcd3437243508d43dce0174e40204a18767c1a",
+      "size": 21558,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "4ba6f72210422796ec98bcfb676e87a0413e7fe4a78df359befc6e877177966b"
+    },
+    {
+      "path": "mediastreamer2/src/android/androidsound_utils_depr.cpp",
+      "git_blob_sha": "437d5617b32eef2d335827a3989577597cdff382",
+      "size": 18118,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "12536cfe34beb6c0f4ee1acf2be44cf39c7d7ec06c1309f5aacbdb7415695384"
+    },
+    {
+      "path": "mediastreamer2/src/android/audio.h",
+      "git_blob_sha": "c5e2d92a086d399ea3b3119660887e41ace568a7",
+      "size": 18196,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "77b4ade6799872119a2bbc72454ea993ec498fa7922c930e8b8f9c684985b1b2"
+    },
+    {
+      "path": "mediastreamer2/src/android/hardware_echo_canceller.cpp",
+      "git_blob_sha": "e3e06e3fdffdc7f81b3e6268f5db44c04de2fab5",
+      "size": 4243,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "3a7db5f4f42c32a30bff16604344e4ab1b935ee5e1006a8c3608d4cddcaa81bd"
+    },
+    {
+      "path": "mediastreamer2/src/android/loader.h",
+      "git_blob_sha": "100241a160407be4137b61adbda87a98a536b61a",
+      "size": 31839,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "8143cbdbf33d1a77775d38d51306a2453bb34ce2608e7db927ee58afdd9abe1c"
+    },
+    {
+      "path": "mediastreamer2/src/audiofilters/alaw.c",
+      "git_blob_sha": "d690be411eda80979bdb5aa2658aa5321483b668",
+      "size": 7971,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "6c26994285a27e89c568d48cb5c11c2ffb392689c84c38f6804a26edd3e9b7c1"
+    },
+    {
+      "path": "mediastreamer2/src/audiofilters/asyncrw.c",
+      "git_blob_sha": "abc30ebe24c5cd3a34b6b9f03304c1a47f48e8d2",
+      "size": 5580,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "66c573778215e91475a1499769269588a63fb4e3d1997b34e8067b0303ab2c55"
+    },
+    {
+      "path": "mediastreamer2/src/audiofilters/asyncrw.h",
+      "git_blob_sha": "d6eab7b7c94dcff3063f482f5eff9391e3b39ddf",
+      "size": 1497,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "b18de230e55dd02b9b709dc5caeef63f9550e38bf05798dcf4181803cb0e082c"
+    },
+    {
+      "path": "mediastreamer2/src/audiofilters/audiomixer.c",
+      "git_blob_sha": "66d92c5f01d00f463c56bf80c730b01f19e75578",
+      "size": 14201,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "c93371531eeb8dedce69b35f14fe53e123d887ab1047862f236549fd6e3ac3c5"
+    },
+    {
+      "path": "mediastreamer2/src/audiofilters/chanadapt.c",
+      "git_blob_sha": "2c4f1fe2d183fad384fc3dac338316b5d58d886c",
+      "size": 7509,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "aba1f8a49a0a9fb9827a2f957e19acddf20024029786c9b52c736bf82b2e3d59"
+    },
+    {
+      "path": "mediastreamer2/src/audiofilters/devices.c",
+      "git_blob_sha": "8721b1fbd015df7efe1d04d822463571274a0b1f",
+      "size": 26784,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "443ffb11fbafc13c3a81c03bb5f7ae7cdee25b200e338b85f53e0d1ffe63d601"
+    },
+    {
+      "path": "mediastreamer2/src/audiofilters/dtmfgen.c",
+      "git_blob_sha": "edad95c69f21f5561a637cd23513fede8852b5bc",
+      "size": 11168,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "396666c593ef507ff2c01cc660a838e9e1561247eef111eddf95c819609e0d1a"
+    },
+    {
+      "path": "mediastreamer2/src/audiofilters/equalizer.c",
+      "git_blob_sha": "eb9339d2fa4f5ce3acf6ee775df8cadc09d1c0e1",
+      "size": 11752,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "5dea01a6ef66d1f2b363029e9dae28e24e1043e4c6b8f6cb9070423ddb258b66"
+    },
+    {
+      "path": "mediastreamer2/src/audiofilters/flowcontrol.c",
+      "git_blob_sha": "040dfb34089123e201118581fd2b7df7d898df7c",
+      "size": 10442,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "7b02573ca5ca564054e194d2f9cb21de413e9a6597e542013f601146718c3374"
+    },
+    {
+      "path": "mediastreamer2/src/audiofilters/g711.c",
+      "git_blob_sha": "c1e377d94b9c7fc4c12870a2def391ac443f3cfc",
+      "size": 9028,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "edfb683055d41aaeccef77e4c65690bffec6b1faa263e5b31520a2d5e6b60045"
+    },
+    {
+      "path": "mediastreamer2/src/audiofilters/g711.h",
+      "git_blob_sha": "75ae51fc6e0b3961e938dfc6b19bfe7c11660530",
+      "size": 1284,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "d863123bd469c1822e48005a7d879d9244bfd14ac450b033b9143d2bae017a7b"
+    },
+    {
+      "path": "mediastreamer2/src/audiofilters/genericplc.c",
+      "git_blob_sha": "871baba5d715980866832003d83eee6812ef6bd8",
+      "size": 11086,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "a417be959275496b01c69e1f6de51668ef45f1543500226c677b1818777fa30c"
+    },
+    {
+      "path": "mediastreamer2/src/audiofilters/genericplc.h",
+      "git_blob_sha": "d5eb4ad9affdedf20f2936d8abd478434c25b2a6",
+      "size": 3180,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "3c9b55db85e06479d2a628502b436ab40deebf8540ebcff778edeb713408c0c1"
+    },
+    {
+      "path": "mediastreamer2/src/audiofilters/l16.c",
+      "git_blob_sha": "e339a1b9ae48177651c5a4705868c2e2cd71d246",
+      "size": 7622,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "8b6a11145d99036834ee0110efbfcff688092da04c85b4a7e17f4dde3f010389"
+    },
+    {
+      "path": "mediastreamer2/src/audiofilters/msfileplayer.c",
+      "git_blob_sha": "ddee3d31d990c9960fdfecad58e2a26a1afbe10c",
+      "size": 18056,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "62470d57f787f4a19d968ec963a5d170fba0a77539cc6e1997ff8b1f96eee1b9"
+    },
+    {
+      "path": "mediastreamer2/src/audiofilters/msfilerec.c",
+      "git_blob_sha": "3da24ade27198ee4fb8e3369801e229ffd30e86b",
+      "size": 10441,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "ad7ebbd8af576f09caae0de1d01af3cf5162b0b928a775d3b25cb7c09151dfe7"
+    },
+    {
+      "path": "mediastreamer2/src/audiofilters/msg722.c",
+      "git_blob_sha": "8b92181f92d4044269a3f59f8b6793f0292194c6",
+      "size": 13040,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "7651f7f1e57d263d4b0eadb615ff18938a1cd07bb0889acd01d9e4d65303cdec"
+    },
+    {
+      "path": "mediastreamer2/src/audiofilters/msgenericplc.c",
+      "git_blob_sha": "0689bb4953fab22e72f3a485c5a4e3b8578cd12e",
+      "size": 10529,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "97d650a996c5cb755232100bfc933c4fe8e8b2e1a9c099729abd8606a2976aeb"
+    },
+    {
+      "path": "mediastreamer2/src/audiofilters/msopus.c",
+      "git_blob_sha": "e082f07cacf7d7d5da2e36235bc727bb22ee9204",
+      "size": 34718,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "9870ec1f08c546999db8c75992da8b6a7c0d9d677ae736d1a36f0c2e116e5c4f"
+    },
+    {
+      "path": "mediastreamer2/src/audiofilters/msresample.c",
+      "git_blob_sha": "9bf3a86686e72900f0bccedc03dfec98b9a2328b",
+      "size": 9266,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "0d274b565e78b6900587f45fb0df4b2cbb2073a1864a3c6dbf5c557686c877c9"
+    },
+    {
+      "path": "mediastreamer2/src/audiofilters/msspeex.c",
+      "git_blob_sha": "be80dc41c508a42de6ed9d43feddfa1176522a27",
+      "size": 20137,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "f2535c09ce485c172145823f6c6341a0883919fc6907458762ae782a47cd5e2b"
+    },
+    {
+      "path": "mediastreamer2/src/audiofilters/msvaddtx.c",
+      "git_blob_sha": "b1c6ece53496451c3a1442931f2435d7f2188166",
+      "size": 6862,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "f69b7fc0444558ef9462b8b524282045f242aff93edab511959ff1e2a77ebbbb"
+    },
+    {
+      "path": "mediastreamer2/src/audiofilters/msvolume.c",
+      "git_blob_sha": "f7061bd4779a638d624451e18240444993713dae",
+      "size": 19313,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "3c5cd0ca567afb73e7db2083549c9640ad010a3386886e05e8e05cf536774d3e"
+    },
+    {
+      "path": "mediastreamer2/src/audiofilters/speexec.c",
+      "git_blob_sha": "e6e0d5a857176ccac99df47ef220ed4f96d77229",
+      "size": 13525,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "7147a859c3de05cb0d9ac586bbdff25cd29af34fb0a29a7173494df1dd31a74c"
+    },
+    {
+      "path": "mediastreamer2/src/audiofilters/tonedetector.cpp",
+      "git_blob_sha": "5bcef98a8a38e2eaeb04530a265ed1bba2848df7",
+      "size": 5914,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "cba4beb3dd27a17ba122848be19e2541bdad33a0ac1c53674a26bdd03e81dfde"
+    },
+    {
+      "path": "mediastreamer2/src/audiofilters/ulaw.c",
+      "git_blob_sha": "64c4c2bc0c632d8aa8640141c7df2cff98ff25e7",
+      "size": 8003,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "200d4e0858b6d2273998eeb13f16cc1396488b5e155d1c1209baf916810670f4"
+    },
+    {
+      "path": "mediastreamer2/src/audiofilters/waveheader.h",
+      "git_blob_sha": "b1df781b2de650c858498f9295328284348b16a9",
+      "size": 3114,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "22ba1dab62e7228f73a0116459aaa31a0c2f719f74dfb48e102954309444f773"
+    },
+    {
+      "path": "mediastreamer2/src/base/eventqueue.c",
+      "git_blob_sha": "bd54f48585e232b05910b50666449325f8594e1f",
+      "size": 7510,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "6eb1d398743a72e7db3e30b5f431c810992f29ae3e1ec3e495f15de443ba6fb1"
+    },
+    {
+      "path": "mediastreamer2/src/base/msasync.c",
+      "git_blob_sha": "91df2f65138af66d95bb8de29fe4637ee898db71",
+      "size": 8259,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "dfd8c2c96c6476fac0be98aea23045b238eea1e32b6b88f932a389c0441e2154"
+    },
+    {
+      "path": "mediastreamer2/src/base/mscommon.c",
+      "git_blob_sha": "a2d80fdfbf654a46a2c0893ad96d929a58056a8a",
+      "size": 12599,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "0851b57f321f7f0c8f9e83f435ac5202d5f76588b69dd69b73d3a733cc5e8b90"
+    },
+    {
+      "path": "mediastreamer2/src/base/msfactory.c",
+      "git_blob_sha": "c4d338a236e0e8ca9d7782331078ec0fb39fcd31",
+      "size": 38535,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "7149adc24d2b262dfae559712e7456cb04f75fdce5c28fa970c30641562856f6"
+    },
+    {
+      "path": "mediastreamer2/src/base/msfilter.c",
+      "git_blob_sha": "41e9b496e701c46c321fa5e31f0e4cc25e30ba71",
+      "size": 12460,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "3e9251e3b4956c4e9c95fd30a98c4e03fa10685b9acd5818b2aca637c5d16a49"
+    },
+    {
+      "path": "mediastreamer2/src/base/msqueue.c",
+      "git_blob_sha": "77c6f85cdc526bdc9096efc78302c1becb690333",
+      "size": 8426,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "48fcbf46090bf9f1bf3900c7171920576b3f3929241e47f49e7f7c21a945fe7d"
+    },
+    {
+      "path": "mediastreamer2/src/base/mssndcard.c",
+      "git_blob_sha": "d7877a70e395e2ff9eb2b3b5ad594984879c3ef0",
+      "size": 23961,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "b1d777394040a6e0183bc07777a57de5857544455a145695fc3fa17134ffeaea"
+    },
+    {
+      "path": "mediastreamer2/src/base/msticker.c",
+      "git_blob_sha": "bb0e8830c96195d44c43204c699bdcd4293690df",
+      "size": 22335,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "b24ff72730336dd2f6c4082e869ac3cb5fe5f68960a7527bede84dd0c3c2d6f8"
+    },
+    {
+      "path": "mediastreamer2/src/base/msvideopresets.c",
+      "git_blob_sha": "fca742bb965b165790d245e46e5bc81729a41469",
+      "size": 5617,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "6905bbfd08b3d595b4c4fe0c8a8bd522e3b791cdec58b7389b646ac11975da2a"
+    },
+    {
+      "path": "mediastreamer2/src/base/mswebcam.c",
+      "git_blob_sha": "bb86e46b2f5c7ae8e8fbdb6410ad5a0f853ea5c7",
+      "size": 4983,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "3302df75695a2d138bb0bd401938a2606b62b217ffbb770d02493c596aa4a114"
+    },
+    {
+      "path": "mediastreamer2/src/base/mtu.c",
+      "git_blob_sha": "7d6574e04dd47bfa5d46847e84b7ca593313e684",
+      "size": 8261,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "3772db16929b5b1ae175b05e1636d62c640dd103273939bf19e3d5bdc0223fe3"
+    },
+    {
+      "path": "mediastreamer2/src/baudot/baudot_context.h",
+      "git_blob_sha": "04b8be500cbee925d9342031ea634f94f70b5739",
+      "size": 1739,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "9e0a44d139b541217de82fb88cba9a53fad4705860912c1c8c62564e12145aca"
+    },
+    {
+      "path": "mediastreamer2/src/baudot/baudot_decoding_context.cpp",
+      "git_blob_sha": "017c74582d12f31250a9a29d0d7a17ed02c04e82",
+      "size": 3192,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "52781af89d6d986625acfe5aad4bf3df84a809f7d92a7ada257328e660d9d666"
+    },
+    {
+      "path": "mediastreamer2/src/baudot/baudot_decoding_context.h",
+      "git_blob_sha": "27f4d784faf2c364aba863db4613fa9268c7797e",
+      "size": 1484,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "b2c0d2ae9a45c1977249512944abcf5e15957556ef2e6795385a02546938b547"
+    },
+    {
+      "path": "mediastreamer2/src/baudot/baudot_detector_filter.cpp",
+      "git_blob_sha": "b19eaab38d9e3bb284b6a1764c62d4599d823b19",
+      "size": 15062,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "b20791fd6a3851e6dce347aa0da4a2c60529080c6a719869e9c02cad33f80680"
+    },
+    {
+      "path": "mediastreamer2/src/baudot/baudot_encoding_context.cpp",
+      "git_blob_sha": "690d38f4fc5124e3cdc52ecc00e815289a96a53e",
+      "size": 17579,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "d216bd36e1cdd9304cf260f3fa772adcc9476bbe60b5d5865b4c6d9ea840b8eb"
+    },
+    {
+      "path": "mediastreamer2/src/baudot/baudot_encoding_context.h",
+      "git_blob_sha": "04246c867e62ae1afdf3a2c62cf7131cb74fd895",
+      "size": 1987,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "322d288a033a12edceb9e6837f677b65aa8b2bbef93afb20288737914d208caf"
+    },
+    {
+      "path": "mediastreamer2/src/baudot/baudot_filters.h",
+      "git_blob_sha": "380069d9c7a79e2271f9a6424e5ff06da8735171",
+      "size": 1227,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "9750f92d4f03e6c6ae0439e08f0ec481aa04396115959032d36aee3c9bab48d0"
+    },
+    {
+      "path": "mediastreamer2/src/baudot/baudot_generator_filter.cpp",
+      "git_blob_sha": "6250eb1df206402d1d312e55f15ae14002404661",
+      "size": 10464,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "1a19e5e3c705f48adfb3062ed334848dfa941f995357ace99d35e3b6ef6a117d"
+    },
+    {
+      "path": "mediastreamer2/src/crypto/dtls_srtp.cpp",
+      "git_blob_sha": "49d77c631ed0ef5d3068bac45271b54beddc3283",
+      "size": 32095,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "7dca755374a37bfbcb624e6b42d2989b3669ac3a89d113b8298e9200d09d735d"
+    },
+    {
+      "path": "mediastreamer2/src/crypto/ms_srtp.cpp",
+      "git_blob_sha": "d33925347682c7b53c42b8f362e42d29a21b4dc5",
+      "size": 74117,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "4929506557174fdac681e4bba6cd1a90c943b76531aa3923bb19699112cc2cf6"
+    },
+    {
+      "path": "mediastreamer2/src/crypto/zrtp.c",
+      "git_blob_sha": "3cb3c1671888cce1024654433ceab97e23afd25b",
+      "size": 51823,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "c2026c7ab4c3f9204c297dff25cc1acaac2d3392070eeaa8921fe6f40c55c2d1"
+    },
+    {
+      "path": "mediastreamer2/src/generate_descs_header.cmake",
+      "git_blob_sha": "c72024f7eb006a5f3ab3bcc183a7bd59e6e3b110",
+      "size": 2430,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "b778dca6c5cd35e0862ac89bc86b30d614b8feb8174a08e8faa8a2a73246bf46"
+    },
+    {
+      "path": "mediastreamer2/src/generate_yuv2rgb_header.cmake",
+      "git_blob_sha": "11b85558d12c128c03309f6f5e68f5122dc3ba10",
+      "size": 1676,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "3059c7706c5f11156c2dc67d86dc2e073fe5e175fe3b62528c0676dc143ea47d"
+    },
+    {
+      "path": "mediastreamer2/src/libsrtp.map",
+      "git_blob_sha": "5f4c25eb5b1c760f7cfcbfd92e94c19a76afef10",
+      "size": 38,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "c5b456a19cb8f2b20b1fdf4b998913fa53db671eeaa1ba3e0841ed0867a3800c"
+    },
+    {
+      "path": "mediastreamer2/src/otherfilters/itc.c",
+      "git_blob_sha": "b9e9514150c8f26593258ba5b13b4e778fc0da7c",
+      "size": 9607,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "cea08710eac3bc947e6f23140d9dad1657004f264975b1b29281560250fbfd34"
+    },
+    {
+      "path": "mediastreamer2/src/otherfilters/join.c",
+      "git_blob_sha": "83bc58f7360f9877a84a0908005fc22cd1bac36d",
+      "size": 2242,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "d1418c8a9da43c345dd2a600d2299abe54ae164729e6f5d81d021c06e2179a36"
+    },
+    {
+      "path": "mediastreamer2/src/otherfilters/msrtp.c",
+      "git_blob_sha": "becb14e6b897c4efdc512f1833752c687299ace9",
+      "size": 39255,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "3d71117c762c072e3a05b5787e4be3731cc8429d2f75350999b555dac7ddebd5"
+    },
+    {
+      "path": "mediastreamer2/src/otherfilters/msudp.c",
+      "git_blob_sha": "1bd8e46b00068e261f873ba51fb69f57658ddeb2",
+      "size": 3408,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "4f92a1cd1c65bfe1f277553ecb6c107d1c2cc6785108987d2f191fd3da4acb68"
+    },
+    {
+      "path": "mediastreamer2/src/otherfilters/rfc4103_sink.c",
+      "git_blob_sha": "c119490d73e5aa7c4421c2a4b438a6402fe1110d",
+      "size": 9987,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "178f2068a696139fb6300f3fe51f44d0e8fa3991869c0df0b572b3b910a972b7"
+    },
+    {
+      "path": "mediastreamer2/src/otherfilters/rfc4103_source.c",
+      "git_blob_sha": "55f1f08fd69b1e1d34f9c8cfbf41c3665bde3016",
+      "size": 8576,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "eab31aace04b8d75285bd703b12ebbefeca53d5cde3fd880dea7ca57f3772cb5"
+    },
+    {
+      "path": "mediastreamer2/src/otherfilters/tee.c",
+      "git_blob_sha": "e52b0f6df0591f85314ba16321724e1c1fbaf1b9",
+      "size": 2953,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "071dc49dbed9fc0f5f4a5d484f94c8d976330a55c4848845df30d537ec9f81da"
+    },
+    {
+      "path": "mediastreamer2/src/otherfilters/void.c",
+      "git_blob_sha": "19a4f859f390d03cbc5193bb88ebf1d967d2c3ef",
+      "size": 4732,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "f9e5835792511554249366f28fbaa022a967d3fc4a1061c59d0e60f92940fa8b"
+    },
+    {
+      "path": "mediastreamer2/src/screen_transform.vert",
+      "git_blob_sha": "740a2e20bef2178068f846691de251197b3c4af3",
+      "size": 404,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "dcc00a211e526982f01c57c2576950c7b2cd892696685ba7f079ad7c849f174d"
+    },
+    {
+      "path": "mediastreamer2/src/screen_transform_es.vert",
+      "git_blob_sha": "a5f84354c46d5f40a5e28d20635bdea4d7e8657f",
+      "size": 409,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "858e4ec054cc0a9292c9d4b3774c026ef5d89d9716df4915fbb8b9868b6601d9"
+    },
+    {
+      "path": "mediastreamer2/src/utils/_kiss_fft_guts.h",
+      "git_blob_sha": "f9522954dae35b2a28af512e7c9356086338bb1b",
+      "size": 11599,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "d35a30462e0cc581660a1ae217755a18f615367ca14ba6600471adea87d4d295"
+    },
+    {
+      "path": "mediastreamer2/src/utils/audiodiff.c",
+      "git_blob_sha": "ffdcb86cd7da5f08d9b2ddb8b6b8f7d8b91e2748",
+      "size": 22244,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "560769899839b533c3986c8dccba623a6d1311deff14c6380bc6a27baa190561"
+    },
+    {
+      "path": "mediastreamer2/src/utils/box-plot.c",
+      "git_blob_sha": "1a1802b076582841c9824c4bbcaad26162f4db1b",
+      "size": 3620,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "d4c9a7e766d7fae5b1a9256a0ab14ff672eb96dad5880b5b5e5e4135713783d4"
+    },
+    {
+      "path": "mediastreamer2/src/utils/dsptools.c",
+      "git_blob_sha": "456508b0f2adc765c1b683bff8cd354ac1ca8675",
+      "size": 10609,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "b15afd34eeff7f7fb3c882f72176fc453551ebd2c342c28e83c105b272e52535"
+    },
+    {
+      "path": "mediastreamer2/src/utils/fd_portab.h",
+      "git_blob_sha": "a898e4ea7fca610cb82d9e5daff1beb13a07c137",
+      "size": 1730,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "5737c249af43c52e14443ba09b02228260de5e36ec1bef3b85b71454abeaae40"
+    },
+    {
+      "path": "mediastreamer2/src/utils/filter-interface/decoder-filter.h",
+      "git_blob_sha": "3b5e187fb5ae4eefdd08385c910d49f2226896de",
+      "size": 1444,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "1a6d7773a140cddaf7f781b9e680721ddcfbcd2277570bf18be750089d3718a6"
+    },
+    {
+      "path": "mediastreamer2/src/utils/filter-interface/encoder-filter.h",
+      "git_blob_sha": "fb2814408420107ef96779ad1e8c9e002ffdcf5f",
+      "size": 1585,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "c8d7278faf0da32de7d382633a331a969010c88caad4cc53ab6b225fe5c6c224"
+    },
+    {
+      "path": "mediastreamer2/src/utils/filter-interface/filter-base.h",
+      "git_blob_sha": "f74b6fe047420655b55a418b55c4af5d9d86d11e",
+      "size": 2057,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "2713cbc75c3f1ab69920f0ef95bc2779b771fd71dca53814c08c292223f52a2a"
+    },
+    {
+      "path": "mediastreamer2/src/utils/filter-wrapper/decoding-filter-wrapper.cpp",
+      "git_blob_sha": "c718b20a8490949d26a97e02a8abb6de0c30f0a7",
+      "size": 3130,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "715b52aa79d86653bfb0cdb5fdc1bdf8a2845f064de4ddc523befff680d0a6a6"
+    },
+    {
+      "path": "mediastreamer2/src/utils/filter-wrapper/decoding-filter-wrapper.h",
+      "git_blob_sha": "1e80b259b94de1d25582ce0d5471ffd0b3c826ab",
+      "size": 3036,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "d4e120dcf767256cc16f9b3a4609bf55867d117c6ce1db3a65a8ce6575d6d17f"
+    },
+    {
+      "path": "mediastreamer2/src/utils/filter-wrapper/encoding-filter-wrapper.cpp",
+      "git_blob_sha": "dafd653c7dcfbcf9d06dd706208aa018f0e566c9",
+      "size": 3652,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "aaa67eafe6653f072ed2b8dbc2ceb3f5d7b172592b5c4eb96dd6201bc474f715"
+    },
+    {
+      "path": "mediastreamer2/src/utils/filter-wrapper/encoding-filter-wrapper.h",
+      "git_blob_sha": "e8cfd67b4e15c66a82185f2f21dd358826ca05c9",
+      "size": 3690,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "4ef573edbcf3cd643ecc565c5839901951d6419f0a732ea8d57bf8b40392c3d2"
+    },
+    {
+      "path": "mediastreamer2/src/utils/filter-wrapper/filter-wrapper-base.h",
+      "git_blob_sha": "3708d5908c0c7e6a06afb8190d232f2acac2d12e",
+      "size": 3902,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "e60b05a849816aa5e23de6790d3725f1b64e3e101fd5605b03d4f2357629357a"
+    },
+    {
+      "path": "mediastreamer2/src/utils/g722.h",
+      "git_blob_sha": "1f0a828c13c35ef0de64857fe6939223277168f7",
+      "size": 3414,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "d72e2b1f717a34bd617728c58086b308a502c411320bc85315a45d48d3dea8aa"
+    },
+    {
+      "path": "mediastreamer2/src/utils/g722_decode.c",
+      "git_blob_sha": "d6572845a3ca7db56ba8887e90fa7cbb2bf8e073",
+      "size": 9682,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "10756fbf63670960d56fdbe9ef611e67be0d51d58f0191ee248ba69aa8e6a63f"
+    },
+    {
+      "path": "mediastreamer2/src/utils/g722_encode.c",
+      "git_blob_sha": "e23cb95502664228f2d9c2dd83bbf3f3991a596e",
+      "size": 9530,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "fad6d601410e5c9fb4f3d4d5ba1b62eec3277f16addac03a74f185b7fd8826c1"
+    },
+    {
+      "path": "mediastreamer2/src/utils/goertzel_state.cpp",
+      "git_blob_sha": "178f53150ca129c3d9ffa8c5951e1bff54eac39e",
+      "size": 1672,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "e423f4382d0f4655611d638fddaddfe25b6a3f00c21386c464a840b925170da1"
+    },
+    {
+      "path": "mediastreamer2/src/utils/goertzel_state.h",
+      "git_blob_sha": "c40b930351ec8c1c8655c010bba1c7a39958cb0f",
+      "size": 1660,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "10c13e7c3e17b3466ca225afb9c83819fb59a8af622929c4b4fa0cc16b2bf61d"
+    },
+    {
+      "path": "mediastreamer2/src/utils/key-frame-indicator/header-extension-key-frame-indicator.h",
+      "git_blob_sha": "ac3a9e9b1c1f2d13c2fb70216e6c40f485212faa",
+      "size": 1383,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "f6daedc19cee383cfb3adaabfb8a60bc15a7afbb131815b2235027afb6436ee3"
+    },
+    {
+      "path": "mediastreamer2/src/utils/key-frame-indicator/key-frame-indicator.h",
+      "git_blob_sha": "566fdf6c04d26faea420237a113f95d71f31aed2",
+      "size": 1496,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "28c9957a8929cab5baa9beb08de66d9a06c5221dfef89b036a7d9308df4ac8be"
+    },
+    {
+      "path": "mediastreamer2/src/utils/key-frame-indicator/vp8-key-frame-indicator.h",
+      "git_blob_sha": "1068ae70e011e58ae0045bd9b5053a21fea35d9d",
+      "size": 1141,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "a796666da1a11cdded80924d21cbe880d1720a94c749bfa62d71dbd8eb3a67d3"
+    },
+    {
+      "path": "mediastreamer2/src/utils/kiss_fft.c",
+      "git_blob_sha": "159d58e91e6ce368454620b876d041070680c5aa",
+      "size": 14074,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "58e91b6bee86448f6918d29b7af890b91087e3503a7736a2e0f9eaaebe5351ca"
+    },
+    {
+      "path": "mediastreamer2/src/utils/kiss_fft.h",
+      "git_blob_sha": "510670a9302f5bcb7b203a42a8084f1715b62d8e",
+      "size": 3101,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "698eb886e209aab9069297d93eb8aba774a1dba04f2219a73638ddb6f5cf9d86"
+    },
+    {
+      "path": "mediastreamer2/src/utils/kiss_fftr.c",
+      "git_blob_sha": "a97559fd50fba2622bcdef6136d6f67407565bff",
+      "size": 9990,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "b48bf1940beb515a3e2b15e92560fc3244dae72ec70b5a4f8f4b638bd70d9cb1"
+    },
+    {
+      "path": "mediastreamer2/src/utils/kiss_fftr.h",
+      "git_blob_sha": "19f38d3ae1de6f4356b1127ef5196b15a759a055",
+      "size": 1223,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "7f53891bf32051ebd0b83513da0d8de51748b3932ebe89a9aba86cb798cebac0"
+    },
+    {
+      "path": "mediastreamer2/src/utils/msjava.c",
+      "git_blob_sha": "5606d510fca9fd80c78d6cc7176744fe0936898c",
+      "size": 7043,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "acc5a7aee35f34f566513a2544d8e7ec327613db224695779b1e729e025b8862"
+    },
+    {
+      "path": "mediastreamer2/src/utils/pcap_sender.c",
+      "git_blob_sha": "21f196be46caa407d3dcbca031dff100e1ac32a3",
+      "size": 4589,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "1af69ea17c69e395cefd16868311c66d4004f9d98f0c34b727d4c020780e04e7"
+    },
+    {
+      "path": "mediastreamer2/src/utils/pcap_sender.h",
+      "git_blob_sha": "61544da90baf46146386509438d6908b53c66cb6",
+      "size": 2775,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "6c2bc1930c1dd59b158d5c6a6166bda4cc7d2fcfa2aca1026f9fb558340714ee"
+    },
+    {
+      "path": "mediastreamer2/src/utils/srtp_prefix.h",
+      "git_blob_sha": "0e9fa73cea3c50c46f9dd7a5dcbdfb266906a6ba",
+      "size": 1947,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "5c4701227bae59ce6ba48e7bed817e80818d643fb82d9ce19e69714bdeb96225"
+    },
+    {
+      "path": "mediastreamer2/src/utils/stream_regulator.c",
+      "git_blob_sha": "cd8727ece0483c2b2f9f11a2bad3af4c3354dc95",
+      "size": 2427,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "5ecdd7631e3a49995b11c798b7f5cf33aaa36ad5b3e22fb40d0e3181a17af16d"
+    },
+    {
+      "path": "mediastreamer2/src/utils/stream_regulator.h",
+      "git_blob_sha": "f547a636456684a6cff524fbbd1d04648da37c58",
+      "size": 2610,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "e16dc7f7a72cba7d7347acd09c68dce85e26ad39d53c4db7c728897ef369106e"
+    },
+    {
+      "path": "mediastreamer2/src/videofilters/multimedia-container-interface.h",
+      "git_blob_sha": "0ab1ec9112421c6ca5cd683d965edf60db8043ea",
+      "size": 5217,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "c453d338c6f672d1e2403c45217ffc0b28149f878ce5eb3cd3fc543d8b1383a6"
+    },
+    {
+      "path": "mediastreamer2/src/videofilters/packet-router.cpp",
+      "git_blob_sha": "e10b99a241d7a2e2f76d32a9abaf8f1e27af41e5",
+      "size": 38111,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "a31fc377d0b286f98ae4fa4f9ac1064a69b00c0c601aae98a3a4949c094b514f"
+    },
+    {
+      "path": "mediastreamer2/src/videofilters/packet-router.h",
+      "git_blob_sha": "fc7c02c707ec0a5683940a7a325480447bd9a37f",
+      "size": 8115,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "c4b31e709c5296f4de7666b6dec4ddd4c082cbec4008beca021c9b174dbd218b"
+    },
+    {
+      "path": "mediastreamer2/src/videofilters/smff/player.cpp",
+      "git_blob_sha": "dfc79c7e857f36e7e6c1567dd60ae475e30b8fd6",
+      "size": 11970,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "810f89c25f260046e666c3b4c4f4c7d2c5acbc6fc11d9a19b44c4f734d3ef9f0"
+    },
+    {
+      "path": "mediastreamer2/src/videofilters/smff/recorder.cpp",
+      "git_blob_sha": "4acc7c17cd2eac6deac9484e2fd5846276f5e209",
+      "size": 11932,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "4cbc11bc93c8fcbcbb1748ac7ac5cdeb105639aa49c9bf3ffcbb7c460e3d8d93"
+    },
+    {
+      "path": "mediastreamer2/src/videofilters/smff/smff.cpp",
+      "git_blob_sha": "c41101d693e4b641f1e80730654d418dde6c3c72",
+      "size": 21378,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "645b6425272c7d897a89eb3ff2fef4cd745e16306608d3d7a8206cb6536aa937"
+    },
+    {
+      "path": "mediastreamer2/src/videofilters/smff/smff.h",
+      "git_blob_sha": "1857536f3eda395c00c1e0fcc3c946d93692d648",
+      "size": 6988,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "ba01b9b46d946e23f362e90841dc3936d0ad1afd6e5c029c225702e71d0b5862"
+    },
+    {
+      "path": "mediastreamer2/src/voip/audioconference.c",
+      "git_blob_sha": "89d6f14b8be221427629ab029cbb588a642d3547",
+      "size": 26667,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "3fc7294e6d211b5b2eea32744342cad29b69ae9cbc92e20c6dfcca9aa5cb46cf"
+    },
+    {
+      "path": "mediastreamer2/src/voip/audiostream.c",
+      "git_blob_sha": "0866f7fe91f13b7a843afa468c378664d1d0d373",
+      "size": 120404,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "e4627330d734a87489600e7cc559257ea6371124c18140a369744fc77c3aa38d"
+    },
+    {
+      "path": "mediastreamer2/src/voip/audiostreamvolumes.cpp",
+      "git_blob_sha": "7853f4ffef68ffae3bd0abdb7bea6e605af373c8",
+      "size": 3507,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "89dbf1deb8a2ed32884ce9a3d7fe54fe0881d2cc26e0ce73511aa39454d41e07"
+    },
+    {
+      "path": "mediastreamer2/src/voip/bandwidthcontroller.c",
+      "git_blob_sha": "4ea4e13c93f409cb450e74b0b967aa79a2281c2a",
+      "size": 20555,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "634e8a0c11183ec7ed0a9a8d27b0e4302298c3e63ddce64d72acf82ce2378343"
+    },
+    {
+      "path": "mediastreamer2/src/voip/bitratecontrol.c",
+      "git_blob_sha": "e3ad76173c022969197320450be5d7e3b3f05f3e",
+      "size": 4894,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "0e922598d44c3b2c341f892eccdb40270cb5c7e9d2dd22e6279c5d6ae69b6aab"
+    },
+    {
+      "path": "mediastreamer2/src/voip/bitratedriver.c",
+      "git_blob_sha": "6d765c074e3cbd36a49d7a528a2f63b1e47892bb",
+      "size": 14971,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "199a0bcf0adf2fc90c3ba092bad1a216247e51fe87ba453693ff96303b1f4a48"
+    },
+    {
+      "path": "mediastreamer2/src/voip/ice.c",
+      "git_blob_sha": "6055acc7d49e2fc6a995ea0ef41764fb76aee59b",
+      "size": 215663,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "00c20ac0b02bfc2b2937de8da6be86a04b77b8bb08cb7bfb820059fe44f3590a"
+    },
+    {
+      "path": "mediastreamer2/src/voip/layouts.h",
+      "git_blob_sha": "d002bc4c597ac884ee7cbf7312d7cf4640c914cf",
+      "size": 1414,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "931dddf88c98522ee391fee809fef9a080f8987c74ba710f452630cf8bfbff2e"
+    },
+    {
+      "path": "mediastreamer2/src/voip/mediastream.c",
+      "git_blob_sha": "96814d48a8c01761dcfeee8bd24aca2b6e76b45a",
+      "size": 49755,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "5c33dded705e50c41af53fbd691991ae5251da9b1305845ec77a0b8acbee771e"
+    },
+    {
+      "path": "mediastreamer2/src/voip/msiframerequestslimiter.c",
+      "git_blob_sha": "0af666a125ae37f3a31ac74026b9a0b7b7277277",
+      "size": 1718,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "770bd4889d804ff7651c18f82de004a946d71308df499bfdf317128627e1311f"
+    },
+    {
+      "path": "mediastreamer2/src/voip/msmediaplayer.c",
+      "git_blob_sha": "04e06e37d460c9a02b81eff10ea5974b702ebdd0",
+      "size": 23032,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "1886ca05f40584e8009936684805c502fc85d00c58eddbd79e8319cb4d618938"
+    },
+    {
+      "path": "mediastreamer2/src/voip/msmediarecorder.c",
+      "git_blob_sha": "5c475479c977e561119a63749527d4981d749265",
+      "size": 21436,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "ff6bb4c4973dcb748705eac4ac656362256f98122e2bc9985587122dec3c55cb"
+    },
+    {
+      "path": "mediastreamer2/src/voip/msvideo_neon.h",
+      "git_blob_sha": "dd6c625419a719fd1e817fd577a7e2ac154635cc",
+      "size": 1762,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "44e58728d9321d0b37bb5bd2594b266416755067c7613547444346c5bc2fbb7c"
+    },
+    {
+      "path": "mediastreamer2/src/voip/msvoip.c",
+      "git_blob_sha": "5cffdc48c0f45d41e7f2259fe869beb6aa9db217",
+      "size": 10367,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "f3ecba0f23222b23b319322878d51710b9f6ac8c57471cff2dec61521e814850"
+    },
+    {
+      "path": "mediastreamer2/src/voip/msvoip_jni.cc",
+      "git_blob_sha": "13aa061087afc8431994cdae7900deed3693ce86",
+      "size": 3183,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "273f5d20e7c7b096ab34a14abb7040deec7285dcfb9bcbfecb4a9a74bdda2847"
+    },
+    {
+      "path": "mediastreamer2/src/voip/offeranswer.c",
+      "git_blob_sha": "beded28f1b3c172b969a87d89833a22ec4d24f60",
+      "size": 8170,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "77531bc7688650427185877b305d7b786e3a298b1d10cd99f16f62233875e9fa"
+    },
+    {
+      "path": "mediastreamer2/src/voip/private.h",
+      "git_blob_sha": "5eef51bfc81f96bcbba7af096306fcec3b289308",
+      "size": 6240,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "43d994cfeffb5166a5f98ea46b9275ae76b9de58f8c7bd637c5e62e83aa5a046"
+    },
+    {
+      "path": "mediastreamer2/src/voip/qosanalyzer.c",
+      "git_blob_sha": "4b0f5d096437ddb69c601e4e50f18b427f24f8fe",
+      "size": 25916,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "ae970695643975d540bcf08a6de9df9bb454b81c08ba489e2625ddd83531f264"
+    },
+    {
+      "path": "mediastreamer2/src/voip/qosanalyzer.h",
+      "git_blob_sha": "0da2ed8f7225d40a462b2072ffa75342b9775d5a",
+      "size": 3136,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "f1acb25ce55b56259d70c9cbec02aa28ad1736d0fd15259ae53499c98ddcea78"
+    },
+    {
+      "path": "mediastreamer2/src/voip/qualityindicator.c",
+      "git_blob_sha": "4bc4a94b4878ef76515008a5b576aac111b5330b",
+      "size": 7765,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "46cf1a07beee487cde8cb5031c516faff9bc82d5e7a7e1f346b713e95e2d01ef"
+    },
+    {
+      "path": "mediastreamer2/src/voip/rfc2429.h",
+      "git_blob_sha": "5ce1927ff9781b37de604efa8d1b1213c2a30c2c",
+      "size": 1562,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "30eafa9dde7c0f903828f5e3a87de99bf4b2b2ad630df68b1de932943e8a2fbd"
+    },
+    {
+      "path": "mediastreamer2/src/voip/rfc4103_textstream.c",
+      "git_blob_sha": "446e9355643498e00bacf6b40d1d52bc04cf724b",
+      "size": 10115,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "43f54499e9b46db443903077e9f944ffb420b700fc535366928d982990cc77f9"
+    },
+    {
+      "path": "mediastreamer2/src/voip/ringstream.c",
+      "git_blob_sha": "52fd248259fefba675911c8864dc30c75be668ad",
+      "size": 12566,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "d75a3843009f6e9d18193e4f72de57b937fc758758edd1fae87f310ba8ab7c0a"
+    },
+    {
+      "path": "mediastreamer2/src/voip/stun.c",
+      "git_blob_sha": "d4b2e87b30ce70625eb60aec7c9ea7dcac69795a",
+      "size": 64349,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "87935e7cced7016b096b1c2c41814da4481fadf8f841b07da9586a85dc48e8d8"
+    },
+    {
+      "path": "mediastreamer2/src/voip/turn_tcp.cpp",
+      "git_blob_sha": "5e9d32c36fd63bc0c01a1302340a8da777a58d9d",
+      "size": 26550,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "bb5d098c40df2fb89270db717f5fd14390dd789b72ea4c570fc7c62d3b72c6c3"
+    },
+    {
+      "path": "mediastreamer2/src/voip/turn_tcp.h",
+      "git_blob_sha": "db5f3ddeb497e672bcfe4e7bf22f77d6269f9057",
+      "size": 7114,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "71651a42d069393b68185bf1b73edc95f519a088aecbc60be93a7a8c93166f44"
+    },
+    {
+      "path": "mediastreamer2/src/voip/video-conference.cpp",
+      "git_blob_sha": "516269add5be49fcf1fa7abcbcb0a2f2849d80ce",
+      "size": 17284,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "ef4808b5e9e65994cf4ddba3972930a47484de1eef2a03b146c364f6a95a65ea"
+    },
+    {
+      "path": "mediastreamer2/src/voip/video-conference.h",
+      "git_blob_sha": "fc6f20c9d3aedf5509a79f4886a78206751de55b",
+      "size": 3615,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "853d4b5232c7696a0e3dd4d049cedef747a583cbdacebceba7e56b66670c83b4"
+    },
+    {
+      "path": "mediastreamer2/src/voip/video-decoder.h",
+      "git_blob_sha": "7e799bd9228396c1de0520456312e02d196d32d8",
+      "size": 1277,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "68e64f0732dd44bfd13bd8607f17efd87d5b936043728d77e7087a26efc4ae87"
+    },
+    {
+      "path": "mediastreamer2/src/voip/video-encoder.h",
+      "git_blob_sha": "214257c3c77d5251edf14114341be50e9319981a",
+      "size": 1494,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "4f61e4b8ba7e4f6ced29d6fa02d291a0491520536c2982595831028ff816b504"
+    },
+    {
+      "path": "mediastreamer2/src/voip/video-endpoint.cpp",
+      "git_blob_sha": "f9103707bcb07fe3ebe25a770ea29366616ed90b",
+      "size": 6447,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "d82e4580dc2dec6f3233835f2124d5077d4ccae104476271ee96de51e46eb158"
+    },
+    {
+      "path": "mediastreamer2/src/voip/vp8rtpfmt.h",
+      "git_blob_sha": "f2d16eb3f2cc01137a5eeec3733ef49f522d0e94",
+      "size": 4360,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "306dac1e049f2aea4c47645e46bd2e935701797cf92343b61ee1158fcf7e6559"
+    },
+    {
+      "path": "mediastreamer2/src/yuv2rgb.fs",
+      "git_blob_sha": "289bb7c3a95bf3b194a46f18cc748ce8f855106d",
+      "size": 597,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "7d734662102fb96a320225bf743edd8ed6d2fafd34ce68be64a6362f6a4a1dbf"
+    },
+    {
+      "path": "mediastreamer2/src/yuv2rgb.vs",
+      "git_blob_sha": "a4f29bdd36996349ed0d895845ecceee3d4a5502",
+      "size": 397,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "15021a807a124c8488a86dde33a071cc6d9de39029ec1fa8a2f3da0861975f69"
+    },
+    {
+      "path": "ortp/AUTHORS.md",
+      "git_blob_sha": "49ae562b8844dd39f8b4781edf3e0354c2c399b9",
+      "size": 1041,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "d95f578c8bb906cfc1bb754fcbb58f6f9f6a7ae9c96379837d58b232d84374b9"
+    },
+    {
+      "path": "ortp/CMakeLists.txt",
+      "git_blob_sha": "bfb2a6f8ef00419091d511d6ad4453de0f4bf82e",
+      "size": 7471,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "f094f1838c2b045c85832c95ea3ff111b55d3d29c9843e03bf9264efa88d4e0e"
+    },
+    {
+      "path": "ortp/LICENSE.txt",
+      "git_blob_sha": "be3f7b28e564e7dd05eaf59d64adba1a4065ac0e",
+      "size": 34523,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0"
+    },
+    {
+      "path": "ortp/README.md",
+      "git_blob_sha": "7b54dc3d9f5b2bf5ea94eabbbd81de3288b96532",
+      "size": 3081,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "dd0b6fd097cd3c172b50aa06e124c0c6eba38d296b0af944df2515978cbfd0eb"
+    },
+    {
+      "path": "ortp/cmake/OrtpConfig.cmake.in",
+      "git_blob_sha": "bb2e2b9148bb659a4992ba0ba6d3a9ecc7e68fe5",
+      "size": 1679,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "4afbc758c37ffc5a878d80022813c039bc3868c30a123024340030b9db7f630e"
+    },
+    {
+      "path": "ortp/include/CMakeLists.txt",
+      "git_blob_sha": "55187ef357391ab3dcfa8ce92705db70eff9122b",
+      "size": 1595,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "b18710a9349b1ea9601e25f79ae14d0ad18f375eb3c119e788c75390f08e9146"
+    },
+    {
+      "path": "ortp/include/ortp/event.h",
+      "git_blob_sha": "933b06c3f7cc5817fe4136f5c7593fe5e6e1d3e5",
+      "size": 7534,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "7746abb44aa66cff41d297c5289e08e750a75501052d009f260a37d97a896a18"
+    },
+    {
+      "path": "ortp/include/ortp/logging.h",
+      "git_blob_sha": "d6908df0c61cc67bdf8907fe786e4a12e0b69b22",
+      "size": 4044,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "3a0721c0039220eecab48f5353751f56ec5585627c114a1786d9a8eb6fb96996"
+    },
+    {
+      "path": "ortp/include/ortp/nack.h",
+      "git_blob_sha": "a56b5637cc82c3f5918e64e91e5a093390941a42",
+      "size": 1784,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "d373c5a5b9fcd3eefa15e045e050cdcf5f41162d73ab03fb24d9107f7657d841"
+    },
+    {
+      "path": "ortp/include/ortp/ortp.h",
+      "git_blob_sha": "6fe796d69fd80dc1c61bf35cf5211cb77af753b4",
+      "size": 2902,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "f6ca3a8f05a9ec137ca8e16d439ff1af2c37781cd32af7c603ed6867944fc64d"
+    },
+    {
+      "path": "ortp/include/ortp/payloadtype.h",
+      "git_blob_sha": "424c8109b4fc2ec04c649451e29890604b4354cc",
+      "size": 8159,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "d26144cfa86ad84f92302ee3a1697dbe1b84d60f354dcb72d03495daca0dcd2b"
+    },
+    {
+      "path": "ortp/include/ortp/port.h",
+      "git_blob_sha": "04e77f6b1ee7f5d0a8a172deef5b9f8b9a1600b4",
+      "size": 9409,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "a8a3bccd2515df4691f238aaa713ae8c05b46d9db7902c640bb4b210c3a67d0a"
+    },
+    {
+      "path": "ortp/include/ortp/rtcp.h",
+      "git_blob_sha": "4237bc8317adb449fee64d578d7959dfb7217599",
+      "size": 23494,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "6d0bc4c7b06941b037db07b25b7d7857f29c9b7391d664e4b4006bdd978f9e37"
+    },
+    {
+      "path": "ortp/include/ortp/rtp.h",
+      "git_blob_sha": "49722db21f29b02aa375e4d308e6ffcda4e2ef20",
+      "size": 8448,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "6ac3996ab525eb8e276656bcb0f8d9b2ece68c8bbfa29d7fc550e3552b03439f"
+    },
+    {
+      "path": "ortp/include/ortp/rtpprofile.h",
+      "git_blob_sha": "665227b8d21e743721857d67d9149ccf1ca2fca5",
+      "size": 3787,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "40bebb250fc9d0b7555f63d4e8bffbf9fd4a95d508c3f31f57ac0ff2c713b00c"
+    },
+    {
+      "path": "ortp/include/ortp/rtpsession.h",
+      "git_blob_sha": "8a1b369d87a3687f6954281cb200295f8776ad86",
+      "size": 52273,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "e7894d319c9589e7fac70fc56148c2f274f4546f3b811d23e301b9754534bc96"
+    },
+    {
+      "path": "ortp/include/ortp/rtpsignaltable.h",
+      "git_blob_sha": "a9316c1711c782819edad7a4c9586258cd1378ba",
+      "size": 2698,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "117beef145bc675f3dbed4f96cd2c238c813bac01f6945db10fc927d9cfce5d7"
+    },
+    {
+      "path": "ortp/include/ortp/sessionset.h",
+      "git_blob_sha": "583eba04870e44dffcbcd4183fc47654133165f6",
+      "size": 4274,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "efff62875769c892556b15592fdca50dc5daf565f785158c56b9783c5a93646c"
+    },
+    {
+      "path": "ortp/include/ortp/str_utils.h",
+      "git_blob_sha": "171411a109ab5a5091d840f011e4562b1e00c0b6",
+      "size": 8780,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "d3df254bb7c885095b622aa45c325eccba9c95b39becf894e2762467d5accd6e"
+    },
+    {
+      "path": "ortp/include/ortp/telephonyevents.h",
+      "git_blob_sha": "d28e310656827db00ec63f5c8e8755ae6384d86b",
+      "size": 3092,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "9583ef1043e317eeaa2b25861bc8ca125936640b7ae6221a532beda813661bc3"
+    },
+    {
+      "path": "ortp/include/ortp/utils.h",
+      "git_blob_sha": "fcd8662771aff867e2f3f8e8de8437612e3c1fed",
+      "size": 3605,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "2606fab35e9ee1510e2bc7d5dd7b1e66af208bcf3cc8266af16f6556b7e471a5"
+    },
+    {
+      "path": "ortp/ortp-config.h.cmake",
+      "git_blob_sha": "e0c530112f1904f1f7c259937e0fab5501f684a5",
+      "size": 1768,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "823e79168a97431d12548f367d137619b515703661d5fadd08c497a33f634a8b"
+    },
+    {
+      "path": "ortp/ortp.pc.in",
+      "git_blob_sha": "41eeb4a5429b998423e0434e7c4a27a6bc359417",
+      "size": 310,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "cd7ce3e921f3e7e05c5923911c1d3ebd02bd73fd2c23f21bb9b91cfcdac249dc"
+    },
+    {
+      "path": "ortp/src/CMakeLists.txt",
+      "git_blob_sha": "6f49aadfff5b58ebe728a5996ad115e15cae3953",
+      "size": 4603,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "dd8682a3cc643ca719e35778ba04ee26d940bc4d08b6c88db44b1fdb2c4d8486"
+    },
+    {
+      "path": "ortp/src/audiobandwidthestimator.c",
+      "git_blob_sha": "21cfe7a7900788a367a9b71082090b9b5ff88a76",
+      "size": 11365,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "11a19ea1f54ee48303d6f9414a6ec1ad18feabd08d4b827f1d16ea96a7ab8086"
+    },
+    {
+      "path": "ortp/src/audiobandwidthestimator.h",
+      "git_blob_sha": "05ea23677cd9786e595fcd72d367d8a854ca3caa",
+      "size": 4505,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "899b79c9ccd1e64d935e9fab9148dd406ceeec0b9a19340b3ae7cf26c391a6fd"
+    },
+    {
+      "path": "ortp/src/avprofile.c",
+      "git_blob_sha": "ac47b8d75459b6d52a2cfeb6b73d80c2348c29db",
+      "size": 26100,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "ece774079346a3f9bce6d14205240d997a56f770c035630ec5e0a139c7e5225a"
+    },
+    {
+      "path": "ortp/src/bandwidth-measurer.cc",
+      "git_blob_sha": "bdcb0e0b4716dd4dbf31083e02192fff81e93982",
+      "size": 4318,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "c343b24e35db8f4fb1424aa52c80016b25fdc36f5f01b95a4b31e15468f6aa1c"
+    },
+    {
+      "path": "ortp/src/congestiondetector.c",
+      "git_blob_sha": "7bc8964629eff8f5b57a9fb13d92cc9a4fffe048",
+      "size": 8190,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "ab6ceec56d2d710353710e4afc1a8b61c398267644a382a2d4e7bd6325e76629"
+    },
+    {
+      "path": "ortp/src/congestiondetector.h",
+      "git_blob_sha": "5690047915e6c60bd7d5c227305c4c502ba0f485",
+      "size": 1850,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "55ba6729ee7dae53d63906e02f04f33460a0155a88d65575c4c413f7970df58f"
+    },
+    {
+      "path": "ortp/src/dblk.cc",
+      "git_blob_sha": "9eb8e917d8165d01bcd93d8a64faed8c3da34726",
+      "size": 2215,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "67c1fb7751bea08195fc8f12a87c4e0d570c6c780c2d8e04eea069694368dc28"
+    },
+    {
+      "path": "ortp/src/event.c",
+      "git_blob_sha": "d9b25a2e874c813877f1896543ec76529f1ee67d",
+      "size": 5469,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "c52d5adec876428d46a8047e29b33693b453b7e5e3fbd4860ce4cd9840c1a552"
+    },
+    {
+      "path": "ortp/src/extremum.c",
+      "git_blob_sha": "1b8a7ee395940fcfda1d97a9568201dc3811ee88",
+      "size": 2539,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "b193d8b78a776228e6dc03780f6429d2703422f323b9f7635a36037207430a92"
+    },
+    {
+      "path": "ortp/src/fecstream/fec-encoder.cpp",
+      "git_blob_sha": "44c184532ed6687e7272e2bf0176ee9deef3c220",
+      "size": 4787,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "9f666005c28b3e8d9060797e04b81d804c38d64dc9f24b9e3853b5fd46f1f9fc"
+    },
+    {
+      "path": "ortp/src/fecstream/fec-encoder.h",
+      "git_blob_sha": "643d5d647b28b99cf4521b57826fa5828b2ae9ad",
+      "size": 10471,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "4727b41613ddc0550f15164ad34ce6f17b88e45d8dc481cf100a93bb568a41cf"
+    },
+    {
+      "path": "ortp/src/fecstream/fec-packets-connection.cpp",
+      "git_blob_sha": "1be357174cc0e215d343a215786b32e4c33d8a45",
+      "size": 5361,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "759f98320f46107310c96af4ae3b310bff979c9a66fb4a4aefd186bc196d4656"
+    },
+    {
+      "path": "ortp/src/fecstream/fec-packets-connection.h",
+      "git_blob_sha": "61681f1f8571317dd4c52fc90733d1bd45597441",
+      "size": 11224,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "de2dd6d79776aa4d735cb8f0d4251a7053ea2bc60f22dd4a3b66f85af92016f7"
+    },
+    {
+      "path": "ortp/src/fecstream/fec-params.cpp",
+      "git_blob_sha": "ece6497a8a65087fcd318a795cea144f1c9567a2",
+      "size": 7601,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "c39bdf05ee9acc4aca3b712a9097355c9f76e0a68fda18f5d1dcab999c40e8ec"
+    },
+    {
+      "path": "ortp/src/fecstream/fec-params.h",
+      "git_blob_sha": "79dd79444c4e2489f973f8e184948d63318424d5",
+      "size": 13538,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "9a10c89e174564c8a7d794fd81301b4522840b1a9683cfe9d4e9d7d441df62d9"
+    },
+    {
+      "path": "ortp/src/fecstream/fec-stream-stats.cc",
+      "git_blob_sha": "40d92a6917a85f75df4e534860f938199192dc8b",
+      "size": 11518,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "1f476ee4868cfc3b4083b8f9fa48cd1909c22af5d84ec48456bd5e6e8028ba0b"
+    },
+    {
+      "path": "ortp/src/fecstream/fec-stream-stats.h",
+      "git_blob_sha": "6dbcfd3c5e25dc1e7f96646f00e3b045ffb83770",
+      "size": 3362,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "074d86adcc1b33e3e256912aadb81edbb1836e00e662dd292c13c726410b02e1"
+    },
+    {
+      "path": "ortp/src/fecstream/fecstream.cc",
+      "git_blob_sha": "b576d6ebf4c0a933d786dc761cf52614cf7440e8",
+      "size": 12324,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "cd6acd0beaa6bf40d82acd44536a888f2e316711f62018654097eab9c5ad3e06"
+    },
+    {
+      "path": "ortp/src/fecstream/fecstream.h",
+      "git_blob_sha": "092e15526076b564a8263499c2527a8c9dbae0fe",
+      "size": 2788,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "2a58a2380560e7b7c6639e1acac354486d3082d2f21ad6e40dbc8e5ca8ade134"
+    },
+    {
+      "path": "ortp/src/fecstream/overhead.cpp",
+      "git_blob_sha": "20589480b75e26c2ef20866c976e9036946b5dba",
+      "size": 2585,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "7850475a1cb2eb3df79427ac075d029791b36958c8455bb3f2d82ec5cc77278b"
+    },
+    {
+      "path": "ortp/src/fecstream/overhead.h",
+      "git_blob_sha": "0fc81298673f5d0ea894eb645aae123e3609a648",
+      "size": 4962,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "18f2ac33c51cb672e909b73abdc4c5ea34671934e8a10306c86689cec428a555"
+    },
+    {
+      "path": "ortp/src/fecstream/packet-api.cpp",
+      "git_blob_sha": "dfa10c9b0aa0bf9171bdd2df1093c3d398402b5a",
+      "size": 9292,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "f9fa1f152bd5139dcc0e247820f06a4a8d96ec2ea563472bdaee280aa0a20c70"
+    },
+    {
+      "path": "ortp/src/fecstream/packet-api.h",
+      "git_blob_sha": "00eba93b8857555ead006670369fd473e43b8315",
+      "size": 3991,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "60a1fe7c1c34f684a693a2386bc2ee78a351552142bd3c88c55915ea59d51c04"
+    },
+    {
+      "path": "ortp/src/fecstream/receive-cluster.cpp",
+      "git_blob_sha": "78c28b83070b479e4a8990a47689f71ff15a57ab",
+      "size": 6755,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "a08a96e84a27b6c3de1910a5502b6168cabee1e931c64ea9567a3544a2be5850"
+    },
+    {
+      "path": "ortp/src/fecstream/receive-cluster.h",
+      "git_blob_sha": "a841ddd3d5eae902484179b0cf3fa1455b3cdd1e",
+      "size": 7718,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "3f3274bddbea44aa6fe360a0d377874ef6efa6c04e7d1e38ca8ae1ccf12718a0"
+    },
+    {
+      "path": "ortp/src/jitterctl.c",
+      "git_blob_sha": "bb0b1b554190b1ef607a83c6c7bd9cb17be62d81",
+      "size": 13629,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "b48ebc7f1d18e42ce6eab73a89fba39d5695a5c442e9d68762cb0e001b764edd"
+    },
+    {
+      "path": "ortp/src/jitterctl.h",
+      "git_blob_sha": "4b0e619aa843baaac4e0005c0f9f49f65783cbc8",
+      "size": 2068,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "e79869dfb1b0bcd79c55bcd06051badbc317089b8c61d39c02b4d139282430ec"
+    },
+    {
+      "path": "ortp/src/kalmanrls.c",
+      "git_blob_sha": "e4c367338a04e78b38ebe03fa3065b1570fb9ca7",
+      "size": 2006,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "957ae0901af3803ab7bd1da96bc6415c0b9eb5c9330bfafdfd0a0327d318b77f"
+    },
+    {
+      "path": "ortp/src/logging.c",
+      "git_blob_sha": "7ab033bbc28b3a6cfffdc9b8ed542fa65af05651",
+      "size": 1146,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "5ced911b1be5c3b591191819ba3520b0a99aff97aa971eab3c1b600050f01734"
+    },
+    {
+      "path": "ortp/src/nack.c",
+      "git_blob_sha": "ce993d6502145b89b12131260f267323394b34df",
+      "size": 10172,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "bb84de6abc162b1acf98e26762ddedb2a5284d78918ebac4b94097d335366cac"
+    },
+    {
+      "path": "ortp/src/netsim.c",
+      "git_blob_sha": "4d725f3ccf310bb908aace1812e864d16c18d335",
+      "size": 18199,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "9a4995fc8e5c51c18c920675e6474d64be82be7fc173c7a20518fe54f4a7444f"
+    },
+    {
+      "path": "ortp/src/ortp.c",
+      "git_blob_sha": "661e6004087e349c97563eaf6846743a415604a8",
+      "size": 9958,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "9b08f5d8378b5d3ff3060f2ab5eedb5c75ff360f482208c2b9443c0e198351c5"
+    },
+    {
+      "path": "ortp/src/payloadtype.c",
+      "git_blob_sha": "f54a60383c2302733c725c7a806164e728d169e7",
+      "size": 6463,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "11ae3e21f1e3f19e5f5406cdd4b971f5900b1ee714c7ff58dc90299b3cc8a5bc"
+    },
+    {
+      "path": "ortp/src/port.c",
+      "git_blob_sha": "40123c010105dd1b6e4e489ffaa3116ff8a4b1f2",
+      "size": 2314,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "d6a4ca3f1dc9654452feb4b326b81065002298dfde57523ee06ea34e2679f965"
+    },
+    {
+      "path": "ortp/src/posixtimer.c",
+      "git_blob_sha": "989e613efdfa565e60193c0e07216800c514aeec",
+      "size": 7638,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "5d0d7416b7dcd2336f77f92ac3c2d9d4da8d7999e7593027bc6bb28023a7db0c"
+    },
+    {
+      "path": "ortp/src/rtcp.c",
+      "git_blob_sha": "b124837a71855bd13f88d483dafad709ba956e20",
+      "size": 31020,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "3504e3843e00c3c852ea4eb117a56045bef06166e027f13eb9297edfc14dade9"
+    },
+    {
+      "path": "ortp/src/rtcp_fb.c",
+      "git_blob_sha": "de73c56b5c6800999a3e8598304220276551c85d",
+      "size": 18935,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "e1ed5a2fcb828d9158619e24812a4d8119a4f08c9040afe5990c7635eaf1bfcd"
+    },
+    {
+      "path": "ortp/src/rtcp_xr.c",
+      "git_blob_sha": "899cc8706c73b2003e492552512a580d080b479b",
+      "size": 12583,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "007cbc1a278c6e69481ebe4508bdc15cfeeddee55a5829c4205ef1b0d9c9d092"
+    },
+    {
+      "path": "ortp/src/rtcpparse.c",
+      "git_blob_sha": "a34ac8cf5cee0e33a6b58fed97285be9dd484d93",
+      "size": 26214,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "9c6eeb700bc2dcb1b73fb991b53816b5ccc7b677bd57dbef6397f23637cd0489"
+    },
+    {
+      "path": "ortp/src/rtpaudiolevel.c",
+      "git_blob_sha": "9dbfa539badc1238fe80223444d04f28a0d204b7",
+      "size": 5595,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "63b207da67308d2bbe354aa7b144bc3a164f2ee7a9a5804189eed42556aab025"
+    },
+    {
+      "path": "ortp/src/rtpbundle.cc",
+      "git_blob_sha": "2ce1c135205c8a75935ab69e869037a077d4aa40",
+      "size": 24301,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "c19f63b02fa53cf01db0f1d052cc749eae75b07b39fe8883cdef21abd43e93c5"
+    },
+    {
+      "path": "ortp/src/rtpbundle.h",
+      "git_blob_sha": "1f4d497a3259796fae41c65a68c41ffeaed8f58c",
+      "size": 3757,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "df9dec73b6d06a63c56d7beb99fb20458d8927fb43f2f168796bcfa662f1c959"
+    },
+    {
+      "path": "ortp/src/rtpframemarking.c",
+      "git_blob_sha": "2a51fe3820f953e24649e3dc9e22ac7ff705b90d",
+      "size": 1809,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "576c3a8953fbd30b3d81838c7c32bfa74f91292bc646270d955daf5eb133d9db"
+    },
+    {
+      "path": "ortp/src/rtpparse.c",
+      "git_blob_sha": "c7a128263dfe4bff13fc591a163b4b6128484b7e",
+      "size": 15305,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "122f1386292328bfa06079ad3d84d586f6f7ff3c8434f503883d93b75734e458"
+    },
+    {
+      "path": "ortp/src/rtpprofile.c",
+      "git_blob_sha": "e3a91c186f7233c110330b199de6ea17e99350a8",
+      "size": 6299,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "f29951aeb2935dfecd2343b45b4d127b2b7c8ab8a1e489458fdcfae6f6f02268"
+    },
+    {
+      "path": "ortp/src/rtpsession.c",
+      "git_blob_sha": "f61a6df433765438a3182c327d0d25978971a21f",
+      "size": 126381,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "9d2a6d9537bb99f48a39288dd31cb705e908b6a310a621b7f1f772e6862a2db9"
+    },
+    {
+      "path": "ortp/src/rtpsession_inet.c",
+      "git_blob_sha": "fd91cd04b14f37cd6aa1f56aa33ad7044c66df1b",
+      "size": 87818,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "b0e3ff4d75e3cd013960e3b261f91cac4251b977dac56beadd2ed5e07cf2bf48"
+    },
+    {
+      "path": "ortp/src/rtpsession_priv.h",
+      "git_blob_sha": "16b58086a6909747032c07b90a2decda60f1d816",
+      "size": 5625,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "fcb29dbce497ddcc731f953fea7e2595a4767c1682892f9944b5a9f7bd7861e5"
+    },
+    {
+      "path": "ortp/src/rtpsignaltable.c",
+      "git_blob_sha": "aeca7b9a5f7807bc70a4384570d71815ede28b8b",
+      "size": 4388,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "2f7b2a111faa8c28b3ea287139935ba5ccc896b813bc9c6b1985f07ab95dc4d2"
+    },
+    {
+      "path": "ortp/src/rtptimer.c",
+      "git_blob_sha": "6608c5e15d654a3efce0dc2ee50e57d33f4ba5b3",
+      "size": 1158,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "4453a57dbbe1ef5ab7bb3da236304e4ff9c7eb83dfc36eb4ec352baf68bb7e25"
+    },
+    {
+      "path": "ortp/src/rtptimer.h",
+      "git_blob_sha": "989f48c20bc3956915406da57087930b32d09d26",
+      "size": 1404,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "ab4b7fa24799ab29be4ebec3d2f036700675b8d57220f7c4b63d35504c72821d"
+    },
+    {
+      "path": "ortp/src/scheduler.c",
+      "git_blob_sha": "993ba757440ec3d38d9ffdeb182255833f834c03",
+      "size": 6584,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "a95b77afcc9457369007bcd3e9165825b8cfc266e33a91394d7b8482c3b37e7c"
+    },
+    {
+      "path": "ortp/src/scheduler.h",
+      "git_blob_sha": "7094a58ad9867fe24659f5e9f1d0051b9c1ac208",
+      "size": 2542,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "a1e0ec1f065623c6c1f1d29762fa8719872aef76f0c7a706294b0bf5a9b6e9d1"
+    },
+    {
+      "path": "ortp/src/sessionset.c",
+      "git_blob_sha": "1d80935caac64063ed8048daa53cbbf435a79cdc",
+      "size": 7021,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "c17609961c3310c3df1b9d84bfb27c41619143075b5479c2384113b5e6864c85"
+    },
+    {
+      "path": "ortp/src/str_utils.c",
+      "git_blob_sha": "3e1ee9a01ccdc75815309498fb62c8ee89e94900",
+      "size": 11291,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "e8a8609b8af002fe25e70a1e5f804e648acdfb0004742b1e80731dc2417a7496"
+    },
+    {
+      "path": "ortp/src/telephonyevents.c",
+      "git_blob_sha": "d8df11425c0971020f52bcf4fa2d319c65bd8b09",
+      "size": 13916,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "d9e398eef66820ef1703989603f3dad44baa0a048b019155f24e3fa8cbd93750"
+    },
+    {
+      "path": "ortp/src/utils.c",
+      "git_blob_sha": "73e9abf45ac354edd8a810b45609bb79b4314c98",
+      "size": 1247,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "9857e62a4e1c198e6ec4f2c2e34eeea5312fa44770b27e89a0c26a714f3ed941"
+    },
+    {
+      "path": "ortp/src/utils.h",
+      "git_blob_sha": "2c0a629f0f07506cc8db2a6f3d06a6c5767e4c26",
+      "size": 2519,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "d396401050fc4d58948274d094b171cf1c5e284ba795a91ff0c209dbc8b11de0"
+    },
+    {
+      "path": "ortp/src/videobandwidthestimator.cc",
+      "git_blob_sha": "15206203a2f8cb24257960e2ac15e87c103b11d1",
+      "size": 9799,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "e53857d24b0fbb3eda09be31ec248cc4bf48dcf963e1940c347fd0e36078846f"
+    },
+    {
+      "path": "ortp/src/videobandwidthestimator.h",
+      "git_blob_sha": "ad7320bc24aede1d89f57edb20e4abd2c0f7e3a5",
+      "size": 3392,
+      "mode": "100644",
+      "scope": "explicit pinned Android voice candidate",
+      "sha256": "3d42c32254a087014631283d6e57de15286cb88d682f3bc8fde58709ca1ca5a8"
+    }
+  ],
+  "verified_git_objects": 335,
+  "materialized_bytes": 3598888,
+  "source_package_complete": false,
+  "android_build_verified": false,
+  "host_build_verified_in_this_reconstruction": false,
+  "fetch_protocol": "Git protocol v2, blob:none filter, isolated exact requested object database",
+  "license_sha256": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+  "license_notes": "Both component LICENSE.txt files contain AGPL v3, identical pinned root LICENSE blob be3f7b28e564e7dd05eaf59d64adba1a4065ac0e; source files may have additional per-file notices and third-party algorithm notices. Preserve exact notices. No SDK license closure claim."
+}
