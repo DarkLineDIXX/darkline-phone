@@ -436,6 +436,36 @@ jobs:
           proof={**base,"scope":"actual clean source archive native/AAR/app rebuild and synthetic emulator acceptance; engineering only","clean_archive_rebuild_verified":True,"all_four_abi_installs_verified":True,"local_source_aar_verified":True,"app_unsigned_build_verified":True,"android_emulator_runtime_verified":True,"original_aar_sha256":old_sdk["aar_sha256"],"rebuilt_aar_sha256":sdk["aar_sha256"],"aar_byte_identical":old_sdk["aar_sha256"]==sdk["aar_sha256"],"original_unsigned_apk_sha256":old_app["apk_sha256"],"rebuilt_unsigned_apk_sha256":app["apk_sha256"],"unsigned_apk_byte_identical":old_app["apk_sha256"]==app["apk_sha256"],"files":{n:digest(p/n) for n in ("clean-archive-input.json","clean-compiled-lock.json","sdk-build-provenance.json","sdk-derived-chain.json","app-source-sdk-proof.json","source-sdk-emulator-acceptance.json","resolved-runtime-inventory.json","apk-library-inventory.json")},"source_package_complete":False,"notices_complete":False,"public_release_approved":False,"signed_release_runtime_verified":False,"physical_device_runtime_verified":False}
           (p/"clean-archive-rebuild-proof.json").write_text(json.dumps(proof,indent=2)+"\n")
           PY
+      - name: Construct exact new-revision source review preview (engineering only)
+        id: sourcepreview
+        continue-on-error: true
+        shell: bash
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/clean-input/historical-review"
+          mkdir -p "$d"
+          # Exact historical reviewed source-only metadata, not old approval.
+          gh api "repos/$GITHUB_REPOSITORY/git/blobs/b7e9f1805dc05866d76a086eff3f95332fcc6821" > "$d/lock.json"
+          gh api "repos/$GITHUB_REPOSITORY/git/blobs/1c9d3da094b8911a12b1ec192b4a421b8eb0277d" > "$d/signature.json"
+          gh api "repos/$GITHUB_REPOSITORY/git/blobs/8d3880f76a2f5e4f82c9d83da3a0c416f2674eba" > "$d/notice.json"
+          python3 -B workflow-controls/scripts/sdk-source/prepare-source-review-preview.py \
+            --controls workflow-controls --reference reference \
+            --cache rebuilt/payload/app-src/reviewed-source-cache --original-evidence rebuilt/payload/evidence \
+            --source-zip "$RUNNER_TEMP/clean-input/source.zip" \
+            --clean-proof rebuilt/payload/app-src/engineering-reports/clean-archive-rebuild-proof.json \
+            --historical "$d" --work "$RUNNER_TEMP/clean-input/preview-work" --output source-review-preview \
+            --commit "$SOURCE_SHA" --cache-run "$SOURCE_RUN_ID"
+      - name: Retain exact unapproved source review preview and source digest
+        if: steps.sourcepreview.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: source-review-preview-${{ steps.resolve.outputs.source_sha }}
+          path: source-review-preview/
+          if-no-files-found: error
+          retention-days: 14
       - name: Retain text-only rebuild evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -462,4 +492,4 @@ jobs:
         if: always()
         shell: bash
         working-directory: .
-        run: rm -rf -- rebuilt "$RUNNER_TEMP/clean-input"
+        run: rm -rf -- rebuilt source-review-preview "$RUNNER_TEMP/clean-input"
