@@ -1,0 +1,62 @@
+--- a/liblinphone/wrappers/java/CMakeLists.txt
++++ b/liblinphone/wrappers/java/CMakeLists.txt
+@@ -34,6 +34,7 @@
+ 	set(_wrapper_platform "desktop")
+ endif()
+ 
++set(_provisioning_doc_args)
+ if(ENABLE_DOC)
+ 	if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Windows")
+ 		set(SED_BACKSLASH "\\\\\\")
+@@ -76,6 +77,7 @@
+ 		liblinphone-doc
+ 	)
+ else()
++	set(_provisioning_doc_args "--no-provisioning-doc")
+ 	configure_file("${PROJECT_SOURCE_DIR}/wrappers/java/overview.mustache.in" "${CMAKE_CURRENT_BINARY_DIR}/overview.mustache.in")
+ 	add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/overview.mustache"
+ 			COMMAND ${CMAKE_COMMAND} -E remove -f ${CMAKE_CURRENT_BINARY_DIR}/overview.mustache
+@@ -88,7 +90,7 @@
+ 
+ add_custom_command(OUTPUT "${jni_sources}"
+ 	COMMAND ${CMAKE_COMMAND} -E remove -f java/org/linphone/core/* src/*
+-	COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/genwrapper.py" "${PROJECT_BINARY_DIR}/coreapi/help/doc/doxygen/xml" "-o" "${CMAKE_CURRENT_BINARY_DIR}" "-v" "${STRIPPED_LINPHONE_VERSION}" "-d" "${LINPHONESDK_STATE}" "-P" "${_wrapper_platform}"
++	COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/genwrapper.py" "${PROJECT_BINARY_DIR}/coreapi/help/doc/doxygen/xml" "-o" "${CMAKE_CURRENT_BINARY_DIR}" "-v" "${STRIPPED_LINPHONE_VERSION}" "-d" "${LINPHONESDK_STATE}" "-P" "${_wrapper_platform}" ${_provisioning_doc_args}
+ 	DEPENDS ${PROJECT_SOURCE_DIR}/tools/genapixml.py ${LINPHONE_HEADER_FILES}
+ 	${PROJECT_SOURCE_DIR}/tools/metaname.py
+ 	${PROJECT_SOURCE_DIR}/tools/metadoc.py
+--- a/liblinphone/wrappers/java/genwrapper.py
++++ b/liblinphone/wrappers/java/genwrapper.py
+@@ -928,7 +928,7 @@
+         self.interfaces = {}
+         self.classes = {}
+ 
+-    def render_all(self):
++    def render_all(self, provisioning_doc=True):
+         for _interface in self.parser.namespace.interfaces:
+             self.render_java_interface(_interface)
+         for _class in self.parser.namespace.classes:
+@@ -950,7 +950,8 @@
+         self.render(self.jni, self.srcdir + '/linphone_jni.cc')
+         self.render(self.proguard, self.srcdir + '/proguard.txt')
+         self.render(self.overview, self.javadocdir + '/overview.html')
+-        self.render(self.provisioning_configuration_key, self.javadocdir + '/provisioning_configuration_key.html')
++        if provisioning_doc:
++            self.render(self.provisioning_configuration_key, self.javadocdir + '/provisioning_configuration_key.html')
+ 
+     def render(self, item, path):
+         tmppath = path + '.tmp'
+@@ -1007,6 +1008,7 @@
+     argparser.add_argument('-e --exceptions', type=bool, help='enable the wrapping of LinphoneStatus into CoreException', dest='exceptions', default=False)
+     argparser.add_argument('-P --platform', type=str, help='the platform targeted by the wrapper, either "desktop" or "android"', dest='platform', default='android')
+     argparser.add_argument('-V --verbose', action='store_true', dest='verbose_mode', default=False, help='Verbose mode.')
++    argparser.add_argument("--no-provisioning-doc", action="store_true", help="Omit provisioning HTML when documentation is disabled.")
+     args = argparser.parse_args()
+ 
+     loglevel = logging.INFO if args.verbose_mode else logging.ERROR
+@@ -1043,4 +1045,4 @@
+ 
+     genwrapper = GenWrapper(srcdir, javadir, javadocdir, args.package,
+                             args.xmldir, args.exceptions, args.directory, args.version, args.platform)
+-    genwrapper.render_all()
++    genwrapper.render_all(provisioning_doc=not args.no_provisioning_doc)

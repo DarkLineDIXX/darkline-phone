@@ -7,7 +7,7 @@ ROOT=pathlib.Path(__file__).resolve().parent
 LAYOUT={
  "sdk-controls":"","sdk-control-extra":"",
  "jsoncpp":"external/jsoncpp","libxml2-batch":"external/libxml2",
- "speex":"external/speex","opus":"external/opus","opus-android-extension":"external/opus",
+ "speex":"external/speex","opus-1.6.1":"external/opus",
  "srtp":"external/srtp","srtp-mbedtls-extension":"external/srtp",
  "sqlite3-upstream":"external/sqlite3","decaf":"external/decaf","mbedtls-full":"external/mbedtls",
  "bctoolbox":"bctoolbox","belle-sip":"belle-sip","belr":"belr","bzrtp":"bzrtp",

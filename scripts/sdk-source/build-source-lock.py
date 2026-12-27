@@ -12,7 +12,7 @@ BASE=[
  ("jsoncpp","jsoncpp-pilot-provenance.json","external/jsoncpp",None,None),
  ("libxml2-batch","libxml2-2.15.4-source-provenance.json","external/libxml2","https://github.com/GNOME/libxml2.git","96498992efa48d52b0e8b83058bd88dbdaf153c1"),
  ("speex","speex-pilot-provenance.json","external/speex",None,None),
- ("opus","opus-provenance.json","external/opus",None,None),
+ ("opus-1.6.1","opus-1.6.1-source-provenance.json","external/opus","https://github.com/xiph/opus.git","22244de5a79bd1d6d623c32e72bf1954b56235be"),
  ("srtp","srtp-source-provenance.json","external/srtp",None,None),
  ("sqlite3","sqlite3-pilot-provenance.json","external/sqlite3",None,None),
  ("decaf","decaf-native-provenance.json","external/decaf",None,None),
@@ -20,7 +20,6 @@ BASE=[
 ]
 MORE=[
  ("mbedtls-full","mbedtls-full-provenance.json","external/mbedtls",None,None),
- ("opus-android-extension","opus-android-extension-provenance.json","external/opus",None,None),
  ("srtp-mbedtls-extension","srtp-mbedtls-extension-provenance.json","external/srtp",None,None),
  ("sdk-control-extra","sdk-control-extra-provenance.json","",SDK,COMMIT),
  ("bctoolbox","bctoolbox-source-provenance.json","bctoolbox",SDK,COMMIT),
@@ -42,6 +41,9 @@ def normalize(component,proof,prefix,remote,commit,submodules):
   remote=slot["source_git_url"]; commit=slot["commit"]
  if m.get("commit",m.get("upstream_commit",m.get("sdk_commit")))!=commit:
   raise ValueError(f"pinned commit mismatch: {component}")
+ if component=="opus-1.6.1":
+  host=m.get("verified_host_ci",{}).get("host_result",{})
+  if len(m["files"])!=354 or host.get("commit")!=commit or host.get("source_paths")!=354 or any(host.get(k) is not True for k in ("generic_float_host_verified","generic_fixed_host_verified","required_exports_verified")) or host.get("android_build_verified") is not False or host.get("release_approved") is not False:raise ValueError("maintained Opus actual host receipt incomplete")
  rows=[]
  for x in m["files"]:
   path=x["path"]
@@ -65,13 +67,13 @@ def main():
  components=[]; skipped=[]
  for row in BASE+(MORE if a.include_ready else []):
   if not (ROOT/row[1]).is_file(): skipped.append(row[0]);continue
-  if row[0] in ("mbedtls-full","opus-android-extension") and (ROOT / (row[0]+"-reviewed.json")).is_file():
+  if row[0]=="mbedtls-full" and (ROOT / (row[0]+"-reviewed.json")).is_file():
    continue
   try: components.append(normalize(*row,sub))
   except Exception as e:
    if row in BASE: raise
    skipped.append(f"{row[0]}: {e}")
- lock={"schema":"darkline-reviewed-blob-lock-v1","sdk_commit":COMMIT,"components":components,"missing_components":skipped,"separately_acquired_reviewed_manifests":[n for n in ("mbedtls-full-reviewed.json","opus-android-extension-reviewed.json") if (ROOT/n).is_file()],"source_package_complete":False,"public_release_approved":False}
+ lock={"schema":"darkline-reviewed-blob-lock-v1","sdk_commit":COMMIT,"components":components,"missing_components":skipped,"separately_acquired_reviewed_manifests":[n for n in ("mbedtls-full-reviewed.json",) if (ROOT/n).is_file()],"source_package_complete":False,"public_release_approved":False}
  a.output.write_text(json.dumps(lock,indent=2)+"\n")
  print("locked",len(components),"components",sum(len(x["files"]) for x in components),"file paths; missing",skipped)
 if __name__=="__main__": main()

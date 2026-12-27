@@ -1,7 +1,7 @@
 {
   "schema": "darkline-reviewed-blob-lock-index-v1",
   "sdk_commit": "40a0da77344ad3a25e2d71dd72154239ba4cb4fe",
-  "compiled_lock_sha256": "48dad1a5fb46bae1e4f08af27e5f9fd027b35d2fe138dda877fe457a2334986f",
+  "compiled_lock_sha256": "3a11c9add35c868ea5e93b7a5041ca06ee1938f089b59c9e862028f19416b3fd",
   "components": [
     {
       "component": "sdk-controls",
@@ -32,11 +32,11 @@
       "file_count": 103
     },
     {
-      "component": "opus",
-      "commit": "f86ad14bbbe9644efee876ebb73a5931b25c4627",
-      "proof": "opus-provenance.json",
+      "component": "opus-1.6.1",
+      "commit": "22244de5a79bd1d6d623c32e72bf1954b56235be",
+      "proof": "opus-1.6.1-source-provenance.json",
       "prefix": "external/opus",
-      "file_count": 221
+      "file_count": 354
     },
     {
       "component": "srtp",
@@ -152,8 +152,7 @@
     }
   ],
   "separately_acquired_reviewed_manifests": [
-    "mbedtls-full-reviewed.json",
-    "opus-android-extension-reviewed.json"
+    "mbedtls-full-reviewed.json"
   ],
   "missing_components": [],
   "source_package_complete": false,

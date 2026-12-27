@@ -1,0 +1,2868 @@
+{
+  "schema": 1,
+  "commit": "22244de5a79bd1d6d623c32e72bf1954b56235be",
+  "transport": "git",
+  "files": [
+    {
+      "path": "AUTHORS",
+      "mode": "100644",
+      "size": 239,
+      "git_blob_sha": "b3d22a20c908ed21d42ceac81ec2255b0d7f55dc",
+      "reason": "official reviewed build control/notice",
+      "sha256": "f9fd849e652219ce98e008303370b352d37663d0ffb27b8dc514ad93c9c7438b"
+    },
+    {
+      "path": "CMakeLists.txt",
+      "mode": "100644",
+      "size": 31685,
+      "git_blob_sha": "fcf034b195205b0e4160f33142961edcc0a9b21c",
+      "reason": "official reviewed build control/notice",
+      "sha256": "5429c90612bf6210e5999452ad98fb3e9d561f3b89a4916cb3a95e8106233c51"
+    },
+    {
+      "path": "COPYING",
+      "mode": "100644",
+      "size": 1945,
+      "git_blob_sha": "75711467a3eb220f35f72afdb55a4734ee5cdb47",
+      "reason": "official reviewed build control/notice",
+      "sha256": "01e1167d54a096d123cf6dfbbeb19587278845c6481d2d66d545669846079551"
+    },
+    {
+      "path": "LICENSE_PLEASE_READ.txt",
+      "mode": "100644",
+      "size": 703,
+      "git_blob_sha": "bc88efa6cb05789a6a6e697577ae6d8e5532e5df",
+      "reason": "official reviewed build control/notice",
+      "sha256": "7efb4989e0cd1b256229bdf2f09300c5d14e35db0e7476bfb87fac243498273d"
+    },
+    {
+      "path": "Makefile.am",
+      "mode": "100644",
+      "size": 16056,
+      "git_blob_sha": "cc03cd37bae89ac743763432d64866869fcb60bd",
+      "reason": "official reviewed build control/notice",
+      "sha256": "c079ba7e7a99776856da288af5fbc5b1c9ec92746739f4ee56cb71a369d6f599"
+    },
+    {
+      "path": "README",
+      "mode": "100644",
+      "size": 7198,
+      "git_blob_sha": "bcf2376db8df856ae58e0988c78c63fb58af0858",
+      "reason": "official reviewed build control/notice",
+      "sha256": "9bdf02594da8c33af8b7bdb7a2ac98f6fdc6abc71d5fb198e7b186286a681dca"
+    },
+    {
+      "path": "celt/_kiss_fft_guts.h",
+      "mode": "100644",
+      "size": 6212,
+      "git_blob_sha": "db443c05364f5c0f8304732f93c3f16e32df2811",
+      "reason": "production header closure",
+      "sha256": "c61749211e75ab6088ea19cf05e777645b8762ac8917b7ec92dc24f630b0c392"
+    },
+    {
+      "path": "celt/arch.h",
+      "mode": "100644",
+      "size": 12547,
+      "git_blob_sha": "63b8ebe601be2e0dd2bd4ef86c5f33293088f80d",
+      "reason": "production header closure",
+      "sha256": "6cd5b41be6d13e9300bb5eae18bf1ab739882f4db31e3a3a3d54c415c5b9c797"
+    },
+    {
+      "path": "celt/arm/arm_celt_map.c",
+      "mode": "100644",
+      "size": 8041,
+      "git_blob_sha": "931c011ddd1b5a22c8f8a0923650d581fec74d4b",
+      "reason": "production codec source from official mk source list",
+      "sha256": "a74b7ca0155bc55b6d1b6d74bb637bf6aa1e2ccad0bdf905b0acd6e5c807949b"
+    },
+    {
+      "path": "celt/arm/armcpu.c",
+      "mode": "100644",
+      "size": 9535,
+      "git_blob_sha": "f03408c100e24076aae86513aaf9c12b10dcecf0",
+      "reason": "production codec source from official mk source list",
+      "sha256": "18f5b330475db86f261b1327946417948cdea16ab4e991322887f8a07612a03f"
+    },
+    {
+      "path": "celt/arm/armcpu.h",
+      "mode": "100644",
+      "size": 2830,
+      "git_blob_sha": "6d5803d81a80a7d48a275dcde58bf2a9bba7686d",
+      "reason": "production header closure",
+      "sha256": "9bfc2da335b5a37cde9dbeb16c9666c9678f0d8487466825678f6c2bbc4b520d"
+    },
+    {
+      "path": "celt/arm/armopts.s.in",
+      "mode": "100644",
+      "size": 1715,
+      "git_blob_sha": "3d8aaf27541a3143c86df858ae8387092d91f4d3",
+      "reason": "production codec source from official mk source list",
+      "sha256": "71f3374dfbd38081f35e0367dd3727740287c1cf03e12bc5a224a151fd73a02b"
+    },
+    {
+      "path": "celt/arm/celt_fft_ne10.c",
+      "mode": "100644",
+      "size": 5703,
+      "git_blob_sha": "ea5fd7808b089c965840f61fb60919358f9af3c9",
+      "reason": "production codec source from official mk source list",
+      "sha256": "ae0850b3625da625051aaf8edef4c7a546dedd7ada123e8066204ace242b8274"
+    },
+    {
+      "path": "celt/arm/celt_mdct_ne10.c",
+      "mode": "100644",
+      "size": 8118,
+      "git_blob_sha": "3531d02d10066428e6fe6b9a20ed11f0510ca5af",
+      "reason": "production codec source from official mk source list",
+      "sha256": "65bc6082c1ab50cb24b172befdb98b0f5ae3a5ca1eabb039cd297698feb7fb5a"
+    },
+    {
+      "path": "celt/arm/celt_neon_intr.c",
+      "mode": "100644",
+      "size": 13324,
+      "git_blob_sha": "69b90d7dc51d5c00603796d558633657ed819acf",
+      "reason": "production codec source from official mk source list",
+      "sha256": "ea912260479f6b355407ac561d2679ea40073ddce5a767d5cc8094b724fbf83d"
+    },
+    {
+      "path": "celt/arm/celt_pitch_xcorr_arm.s",
+      "mode": "100644",
+      "size": 20117,
+      "git_blob_sha": "65a4461fff95dc9a6bdb2d86fa8f620d5ebd7bea",
+      "reason": "production codec source from official mk source list",
+      "sha256": "39135fbbfc4723f5b2afaa8db413b5f5c5c8a44aec7cf615010a05c54b522389"
+    },
+    {
+      "path": "celt/arm/fft_arm.h",
+      "mode": "100644",
+      "size": 2428,
+      "git_blob_sha": "0b78175f3a9aa632045f13fafb20d4e91799d2b5",
+      "reason": "production header closure",
+      "sha256": "c23b268a1e646e0a9a3637df8e2e425ad8d41f7b19aaa184da3112549b16c41b"
+    },
+    {
+      "path": "celt/arm/fixed_arm64.h",
+      "mode": "100644",
+      "size": 1484,
+      "git_blob_sha": "c6fbd3db2c17dd6d1916158e1cb3db328bd2ece5",
+      "reason": "production header closure",
+      "sha256": "36b30b4ae61eb54631afa262acc85bbd4a5d50c4d7d6a49d698791e4b79b657e"
+    },
+    {
+      "path": "celt/arm/fixed_armv4.h",
+      "mode": "100644",
+      "size": 2952,
+      "git_blob_sha": "d84888a772acf9b8534b8e030f204189dffe748c",
+      "reason": "production header closure",
+      "sha256": "2ca28bd5f429c412f2695c70c6de278cc292f527d3ac6467681e96b6cc7d222e"
+    },
+    {
+      "path": "celt/arm/fixed_armv5e.h",
+      "mode": "100644",
+      "size": 4284,
+      "git_blob_sha": "6bf73cbace346bf3c2887d2399b508b6b8ba5d77",
+      "reason": "production header closure",
+      "sha256": "378844bbe1a5844d0acdf94932fa2563dfc7b2cb2ce553db9ef2bc4b793b4115"
+    },
+    {
+      "path": "celt/arm/kiss_fft_armv4.h",
+      "mode": "100644",
+      "size": 4465,
+      "git_blob_sha": "e4faad6f2b982c0d54680a62e10a36f18dc46fa9",
+      "reason": "production header closure",
+      "sha256": "6dd2447644f7f255fc6c4e12174fcf8b06ce5eb838d59ce0f5358941617ed555"
+    },
+    {
+      "path": "celt/arm/kiss_fft_armv5e.h",
+      "mode": "100644",
+      "size": 4101,
+      "git_blob_sha": "9eca183d77d6d148396c1b51e7e92870910bb853",
+      "reason": "production header closure",
+      "sha256": "f13a165fe38f4dc7ede8926407eb8b2118889a7674ab65dea6db25183c74eac3"
+    },
+    {
+      "path": "celt/arm/mathops_arm.h",
+      "mode": "100644",
+      "size": 3884,
+      "git_blob_sha": "b1f91699797faea7687226e8f922c89bdb547700",
+      "reason": "production header closure",
+      "sha256": "a9a8361ee8ed4c442bb820126be1f5b5612386db4268fb8c0de93dceadb9b2db"
+    },
+    {
+      "path": "celt/arm/mdct_arm.h",
+      "mode": "100644",
+      "size": 2621,
+      "git_blob_sha": "14200bac4b3463c6e722ecf2a21e98c9fda33d09",
+      "reason": "production header closure",
+      "sha256": "e33da2e6ef87bf80bb5ea116b35bc8e6f615a541fb6bb88b4d4ca2b484849f64"
+    },
+    {
+      "path": "celt/arm/pitch_arm.h",
+      "mode": "100644",
+      "size": 6631,
+      "git_blob_sha": "bed8b04eac11fc6ed779fca97d04b4d2d01e4b51",
+      "reason": "production header closure",
+      "sha256": "6c941e3c917e60b6b10df2ca594be14ad43c21cf8ad9d0bf78fe6537b308ae09"
+    },
+    {
+      "path": "celt/arm/pitch_neon_intr.c",
+      "mode": "100644",
+      "size": 10415,
+      "git_blob_sha": "43885f528cb64a9a17e47422d39960b6bb98b865",
+      "reason": "production codec source from official mk source list",
+      "sha256": "3ac262214a575b6a9b147602be983ff09c3040e7d4a4d5673e754dfe79b9f2a8"
+    },
+    {
+      "path": "celt/bands.c",
+      "mode": "100644",
+      "size": 61074,
+      "git_blob_sha": "afde197ef8f4c42a7d13c49968f2cc33f3d71e8b",
+      "reason": "production codec source from official mk source list",
+      "sha256": "fc7ddcc7a46135c2cd89016025e4b96d30e9b514565610115467405d78d63ec6"
+    },
+    {
+      "path": "celt/bands.h",
+      "mode": "100644",
+      "size": 5577,
+      "git_blob_sha": "e7fee53f62ddf91d52b51d6d5dcd17da5d935ca1",
+      "reason": "production header closure",
+      "sha256": "2167a3fcca0789942d46cdc2f870d77d66d09ec1840ee1db8a508ae16126fad8"
+    },
+    {
+      "path": "celt/celt.c",
+      "mode": "100644",
+      "size": 11029,
+      "git_blob_sha": "c0db737397de27f30ac69f6569bf20692899014c",
+      "reason": "production codec source from official mk source list",
+      "sha256": "d3c1b484c4d895bceda7c543534fc607bf4c6e2b1ca4b080dee8a5b8433a95d9"
+    },
+    {
+      "path": "celt/celt.h",
+      "mode": "100644",
+      "size": 8878,
+      "git_blob_sha": "c33e11ed014a157b04538667fc74d9114076382e",
+      "reason": "production header closure",
+      "sha256": "1c2b136abe5af480d3a579742ebf099ea345622645c1852c151ca2817c92eb53"
+    },
+    {
+      "path": "celt/celt_decoder.c",
+      "mode": "100644",
+      "size": 61451,
+      "git_blob_sha": "aba91c12ac2ec743758a4cd8c21c14322060a44e",
+      "reason": "production codec source from official mk source list",
+      "sha256": "a53393c70ae917d39229f34bce2c16ada535807e095cad00a4580aee48c9bfdb"
+    },
+    {
+      "path": "celt/celt_encoder.c",
+      "mode": "100644",
+      "size": 107002,
+      "git_blob_sha": "ab97ed677e943b361138050228e11e71c67b6182",
+      "reason": "production codec source from official mk source list",
+      "sha256": "5fa1a138c061cb4939141ff6704c33229e07168de72d9dcf071f17277829ced7"
+    },
+    {
+      "path": "celt/celt_lpc.c",
+      "mode": "100644",
+      "size": 10753,
+      "git_blob_sha": "e5a1c4852950d885d27992b2bfef445f23080448",
+      "reason": "production codec source from official mk source list",
+      "sha256": "8c6eb20b52aa9d52a83453fd3e33372f2faf1791ea6cfcd8d9d294b005cd0801"
+    },
+    {
+      "path": "celt/celt_lpc.h",
+      "mode": "100644",
+      "size": 2240,
+      "git_blob_sha": "e7109465f64a4661264fc3c44eaae874d1fba79d",
+      "reason": "production header closure",
+      "sha256": "e10b2e2e610b16a2003d00599467dfed45d300726eb28d0934857ebe2dc822cf"
+    },
+    {
+      "path": "celt/cpu_support.h",
+      "mode": "100644",
+      "size": 2434,
+      "git_blob_sha": "9f13d8aecf3a4a48ace708682e0ce58ab1aba6f8",
+      "reason": "production header closure",
+      "sha256": "02bf67720c974a87fa96aad556c4847acc3370ecd16a95170193724197bc9c0e"
+    },
+    {
+      "path": "celt/cwrs.c",
+      "mode": "100644",
+      "size": 28394,
+      "git_blob_sha": "8a280ce36ee51b0c67246a69246cad72742df494",
+      "reason": "production codec source from official mk source list",
+      "sha256": "6579428627c7cbdc5de0e977bd81559f1e75cc7dd620bcb29ef7b4770ae13e44"
+    },
+    {
+      "path": "celt/cwrs.h",
+      "mode": "100644",
+      "size": 1885,
+      "git_blob_sha": "7cd47174593cf4a1f0ca7b07717460624f03c9d9",
+      "reason": "production header closure",
+      "sha256": "7705be67d58e7fbdea384dde5f3c404ef814fbb8ecbfca61f731d11e8201bdc7"
+    },
+    {
+      "path": "celt/ecintrin.h",
+      "mode": "100644",
+      "size": 3679,
+      "git_blob_sha": "66a4c36ea40d5cf0c523f066cb3093fea5a0ec1e",
+      "reason": "production header closure",
+      "sha256": "c1100f45bdf70d2243740a7891a5def54cf483b51d024a35ac915b630639b556"
+    },
+    {
+      "path": "celt/entcode.c",
+      "mode": "100644",
+      "size": 5700,
+      "git_blob_sha": "70f32016ecee977045d9f05da7c7fa16346d4142",
+      "reason": "production codec source from official mk source list",
+      "sha256": "fb52778fb752126b6da6366d29d532ee98d66eb366a28e913562eb9520ba9208"
+    },
+    {
+      "path": "celt/entcode.h",
+      "mode": "100644",
+      "size": 5423,
+      "git_blob_sha": "de145c7193c40174c5fba399e5ecee8ecf4f4135",
+      "reason": "production header closure",
+      "sha256": "97e7742ae4251b545326aadcc898635e90f22d5dc18fa63471c118b8bd79d1e8"
+    },
+    {
+      "path": "celt/entdec.c",
+      "mode": "100644",
+      "size": 8374,
+      "git_blob_sha": "027aa24bcaff848273d0a3615c71fb38fbf0528b",
+      "reason": "production codec source from official mk source list",
+      "sha256": "f2d74695ceeb927210dcf76d653241ebdfd465a1c23128604640d218cdd93c38"
+    },
+    {
+      "path": "celt/entdec.h",
+      "mode": "100644",
+      "size": 5348,
+      "git_blob_sha": "c81f26fdb246f0b3622e569aa8ba1446255268b0",
+      "reason": "production header closure",
+      "sha256": "31485453c516ad9be38a03b50a3c450fd5a9b7c7fad2d9e6c05357fd07efe0a9"
+    },
+    {
+      "path": "celt/entenc.c",
+      "mode": "100644",
+      "size": 9881,
+      "git_blob_sha": "ede00c8484e9bfe8d8810659f11fd0276c77a779",
+      "reason": "production codec source from official mk source list",
+      "sha256": "56e0843479ae5db15696125ba6ac3d0a0c26fa8b677d4d6bd457686865408572"
+    },
+    {
+      "path": "celt/entenc.h",
+      "mode": "100644",
+      "size": 5905,
+      "git_blob_sha": "c7bcf006c23344b428f54a343ed17637784a233b",
+      "reason": "production header closure",
+      "sha256": "b54d50fa515e4cf2f4b5a5a7a99269b85e24aefb533dd55d407660d1105b5a01"
+    },
+    {
+      "path": "celt/fixed_c5x.h",
+      "mode": "100644",
+      "size": 2525,
+      "git_blob_sha": "ea95a998c3c3f879e10ccd72eff200d1cece9720",
+      "reason": "production header closure",
+      "sha256": "22b33645dcdbc52a949fdd39de23797cb4908f0ef6b231c5032979f490827bef"
+    },
+    {
+      "path": "celt/fixed_c6x.h",
+      "mode": "100644",
+      "size": 2189,
+      "git_blob_sha": "bb6ad927803f9fabc155e10bd7da845fce2e8ce8",
+      "reason": "production header closure",
+      "sha256": "e78714ffbdf4a6e240fd8a3b79d0227193492276c0ad29c08f1b62947ef24720"
+    },
+    {
+      "path": "celt/fixed_debug.h",
+      "mode": "100644",
+      "size": 23889,
+      "git_blob_sha": "34c3646d6359de26f0b4b3e7986aed2ae83cda1b",
+      "reason": "production header closure",
+      "sha256": "de221abc89897587eed6e08272a3905c7a1eb5aa10b656051727e9f147a9f80b"
+    },
+    {
+      "path": "celt/fixed_generic.h",
+      "mode": "100644",
+      "size": 10413,
+      "git_blob_sha": "ee9ea1844df598683a0e5b8f6b5732f5749ee427",
+      "reason": "production header closure",
+      "sha256": "d102d53bb299308b832590760913a95dcd4bef9684d6e92134852e932587995f"
+    },
+    {
+      "path": "celt/float_cast.h",
+      "mode": "100644",
+      "size": 5955,
+      "git_blob_sha": "120a536951e13f90ea37a2cae6f9542827763fbb",
+      "reason": "production header closure",
+      "sha256": "043f39a90f0dc86092dfa7a76916cb123d06084b16e984b7a2f6375dea42fbfc"
+    },
+    {
+      "path": "celt/kiss_fft.c",
+      "mode": "100644",
+      "size": 18531,
+      "git_blob_sha": "24400e862a41de162fc8fdace4887be97af1a1bc",
+      "reason": "production codec source from official mk source list",
+      "sha256": "0ff3c57ce9dededbf9925338808223ee8e164b5847f2b320da49b11bac4024d0"
+    },
+    {
+      "path": "celt/kiss_fft.h",
+      "mode": "100644",
+      "size": 6754,
+      "git_blob_sha": "20eb0b21cc5c2b1096694ca16d12db043275122f",
+      "reason": "production header closure",
+      "sha256": "1f293823406831f90dea83170c9d8ca0161254ab2f5f932b4110e8c8e96927b7"
+    },
+    {
+      "path": "celt/laplace.c",
+      "mode": "100644",
+      "size": 6257,
+      "git_blob_sha": "2180966662536a325476cff270ac42ce562e6735",
+      "reason": "production codec source from official mk source list",
+      "sha256": "6a33bdc5bf3a3350f51f92aafa281e4163fdffc88c9e7b0718f6eb770dc595e7"
+    },
+    {
+      "path": "celt/laplace.h",
+      "mode": "100644",
+      "size": 2349,
+      "git_blob_sha": "8010ad9755f91ab18b77466f7d1d093d2a0937c4",
+      "reason": "production header closure",
+      "sha256": "27102a1e7f24879c6871df971b7215b119d574bc25a3af9740c343d3b285ae82"
+    },
+    {
+      "path": "celt/mathops.c",
+      "mode": "100644",
+      "size": 11265,
+      "git_blob_sha": "dbb3761e6bdf11a3349bed1d22e6660f3f782a79",
+      "reason": "production codec source from official mk source list",
+      "sha256": "25199450cc613fc9784add776204dc81d12478fde0d00c746fb1ac62ba85c10e"
+    },
+    {
+      "path": "celt/mathops.h",
+      "mode": "100644",
+      "size": 22889,
+      "git_blob_sha": "4b6fa15cc26372149914003e8c7f2fa3ba12d017",
+      "reason": "production header closure",
+      "sha256": "79bf06946bf6ab97e6eb933193bcc654d0a7503132044c22714d7cdcc22ba22f"
+    },
+    {
+      "path": "celt/mdct.c",
+      "mode": "100644",
+      "size": 12338,
+      "git_blob_sha": "2b8a0bce9fbc06c49c99fd48a97244b1a41ed786",
+      "reason": "production codec source from official mk source list",
+      "sha256": "8a21116be9b1332926586f8f44af0e1afd9bb7e8a65614683f972654a0668dcb"
+    },
+    {
+      "path": "celt/mdct.h",
+      "mode": "100644",
+      "size": 4771,
+      "git_blob_sha": "529b706d90e7ef958dde8c52020bc5c557eb6706",
+      "reason": "production header closure",
+      "sha256": "fe4d55da1aa03159403379a1cf9d6373da7b27ed0f1de63f8f726e9d9cffd41a"
+    },
+    {
+      "path": "celt/mfrngcod.h",
+      "mode": "100644",
+      "size": 2232,
+      "git_blob_sha": "809152a59a96407e6a8921e007b291155dd833e2",
+      "reason": "production header closure",
+      "sha256": "5974c2341889a1c2e9775c2a21b3a55d4cbc1ebef90fe4412789aca4f4a19504"
+    },
+    {
+      "path": "celt/mips/celt_mipsr1.h",
+      "mode": "100644",
+      "size": 5781,
+      "git_blob_sha": "8a5d0c90ac9d2ae16a5d31116b4d7df1aa71357e",
+      "reason": "production header closure",
+      "sha256": "83b62f49eb94bddc26f29e8e945bbf147248c64485cb28f760b5097877605f15"
+    },
+    {
+      "path": "celt/mips/fixed_generic_mipsr1.h",
+      "mode": "100644",
+      "size": 4854,
+      "git_blob_sha": "144cf9447fb1f4f5af3ee156eb74e5093bc913d7",
+      "reason": "production header closure",
+      "sha256": "ebbe5110bb581614b905c5682fcc571a2ffe0faf5621e45b36eb21374e2cec88"
+    },
+    {
+      "path": "celt/mips/kiss_fft_mipsr1.h",
+      "mode": "100644",
+      "size": 8542,
+      "git_blob_sha": "215dd0d3ceaf641bdfdcf45c5f00feba92f197d8",
+      "reason": "production header closure",
+      "sha256": "c4b44780228dd53198e396db5cd0f1e62d24e30377d046856d41ad784bf2947a"
+    },
+    {
+      "path": "celt/mips/mdct_mipsr1.h",
+      "mode": "100644",
+      "size": 11932,
+      "git_blob_sha": "bc349cc250215f6156db1d8100f4a16e8960f31e",
+      "reason": "production header closure",
+      "sha256": "9cb8459d5044ea1b36bc8819b93180070cfce21b90f098f561e784e7e1c9f0f8"
+    },
+    {
+      "path": "celt/mips/pitch_mipsr1.h",
+      "mode": "100644",
+      "size": 10276,
+      "git_blob_sha": "9b73a126bef7f50047b7c693e230fdba33143cf1",
+      "reason": "production header closure",
+      "sha256": "ced0e8b13f68a8a3f28b240e146c28f652acbf42180bd732587045b7a41686fa"
+    },
+    {
+      "path": "celt/modes.c",
+      "mode": "100644",
+      "size": 16674,
+      "git_blob_sha": "1f4abcf6b07da3f07fd5b21dff68ba0f6d80303a",
+      "reason": "production codec source from official mk source list",
+      "sha256": "03e61ddf326812e4d0d7c00067319af74e1cc5653e2c9551e5a322cad1f73480"
+    },
+    {
+      "path": "celt/modes.h",
+      "mode": "100644",
+      "size": 2665,
+      "git_blob_sha": "06bfc65f172a6fa4f3f04662d747bee3a18ab864",
+      "reason": "production header closure",
+      "sha256": "f1e503db4939cefaaaf9b5c744023223de0acdb51d2e33238e60bb0495e81c3f"
+    },
+    {
+      "path": "celt/os_support.h",
+      "mode": "100644",
+      "size": 3291,
+      "git_blob_sha": "48d742b3d633151572a9a2e8799d016698c31b80",
+      "reason": "production header closure",
+      "sha256": "9e0b4572b0c5f366fd6f954d8f70d598d5f2b9d6cd7d123fc0f57cfff54abfd6"
+    },
+    {
+      "path": "celt/pitch.c",
+      "mode": "100644",
+      "size": 15133,
+      "git_blob_sha": "fe3b0bd31063c6f594e685fe958133ba709acc6e",
+      "reason": "production codec source from official mk source list",
+      "sha256": "ad93368ae01b6fcadd28905e6ed5a55ad165ae5031654540af77d1ffe55acfd5"
+    },
+    {
+      "path": "celt/pitch.h",
+      "mode": "100644",
+      "size": 6284,
+      "git_blob_sha": "e5eecdd9a392bc8500dda831b62c6ece5af0b3cc",
+      "reason": "production header closure",
+      "sha256": "546220cfc7b32796a1f18b37ce75864e94b0016ea8a5eaace1f06c70aa8e20e2"
+    },
+    {
+      "path": "celt/quant_bands.c",
+      "mode": "100644",
+      "size": 18965,
+      "git_blob_sha": "4bb1e286ed0c30956d8b86a94e202922c24b7f37",
+      "reason": "production codec source from official mk source list",
+      "sha256": "bec6e7ac19ff02b83480c6ca6a01c084566781856a1e3442b7468bf25a4b937b"
+    },
+    {
+      "path": "celt/quant_bands.h",
+      "mode": "100644",
+      "size": 2998,
+      "git_blob_sha": "6677fca2ca0b14a9159832baddedab9575a87d1d",
+      "reason": "production header closure",
+      "sha256": "ea86cddfd98268902f37662cbe67d168fb8c1d5d23ad6e6a82b8f6f511048874"
+    },
+    {
+      "path": "celt/rate.c",
+      "mode": "100644",
+      "size": 29415,
+      "git_blob_sha": "9eed2e1ecb3e61d4ef55a7c7d4a5b6af891a9e77",
+      "reason": "production codec source from official mk source list",
+      "sha256": "f288c8b88882e6500ee5fbb9036eef1ee572e0301d28cd686061c815747a7b9e"
+    },
+    {
+      "path": "celt/rate.h",
+      "mode": "100644",
+      "size": 3606,
+      "git_blob_sha": "659c80f3a5627181e54bbef3db1dcaee77cb9906",
+      "reason": "production header closure",
+      "sha256": "7bc335949f2e6e7d4e28c23681c4fc6f3c99733848deb7d1a24e908431f0d8a6"
+    },
+    {
+      "path": "celt/stack_alloc.h",
+      "mode": "100644",
+      "size": 6798,
+      "git_blob_sha": "04b14ff2686dc4b6b6dcae86a1aadd973c2682d9",
+      "reason": "production header closure",
+      "sha256": "791a3ed2f579d0031213dd2e59446b2160f887c2df158f00b254bb08e66a739f"
+    },
+    {
+      "path": "celt/static_modes_fixed.h",
+      "mode": "100644",
+      "size": 203202,
+      "git_blob_sha": "5bac867a74e5ccd4fb006fe7e8c71b0c226cab09",
+      "reason": "production header closure",
+      "sha256": "75a8932d1c3681fae719b58c4495914e4cdb2826efdf5809d73f64c4e05d4387"
+    },
+    {
+      "path": "celt/static_modes_fixed_arm_ne10.h",
+      "mode": "100644",
+      "size": 25209,
+      "git_blob_sha": "7623092192507ede3682b118abb8046466c42178",
+      "reason": "production header closure",
+      "sha256": "9c49d71262dc31eecef4612291b98f9284bc702b8f1257dd549a2bc7ff6d1503"
+    },
+    {
+      "path": "celt/static_modes_float.h",
+      "mode": "100644",
+      "size": 149322,
+      "git_blob_sha": "1bccc3b40597e85851cc093acf3ee20e2ff5fe88",
+      "reason": "production header closure",
+      "sha256": "c3cf8439cdcf9281a5a0a66eefd5f9d0c82537c6f88e33b53ace9c9b3880f60c"
+    },
+    {
+      "path": "celt/static_modes_float_arm_ne10.h",
+      "mode": "100644",
+      "size": 28613,
+      "git_blob_sha": "66e1abb1013279302e453dd10785cf29fa1c6dce",
+      "reason": "production header closure",
+      "sha256": "f17e57248f303d0fa87f099ebb8bb3d6361497c90b3fd614c17522be5c20135a"
+    },
+    {
+      "path": "celt/vq.c",
+      "mode": "100644",
+      "size": 25048,
+      "git_blob_sha": "fbe652fe89a7d1a2b6e8dd8776159d9e93b7b5d0",
+      "reason": "production codec source from official mk source list",
+      "sha256": "7f488e7ced4080d267e4ff44cb512861a47a49d45891277f4e898fe680dad0e5"
+    },
+    {
+      "path": "celt/vq.h",
+      "mode": "100644",
+      "size": 3921,
+      "git_blob_sha": "07fa44abef72567f70facedd16c5e86452ba0e36",
+      "reason": "production header closure",
+      "sha256": "b6c4c1ff9eb7aeb71cef86fe18d33446c9b9a71b4e82f002840d7f13028195f5"
+    },
+    {
+      "path": "celt/x86/celt_lpc_sse.h",
+      "mode": "100644",
+      "size": 2273,
+      "git_blob_sha": "90e69ecf633a60ce575aac00299f034163274b68",
+      "reason": "production header closure",
+      "sha256": "ed9c69b4f64a234a15374a8a7c0bed584c316b2f9ddc583f06efc129ecc37e9c"
+    },
+    {
+      "path": "celt/x86/celt_lpc_sse4_1.c",
+      "mode": "100644",
+      "size": 3038,
+      "git_blob_sha": "229a7625ded508d4272327885cfd7d17a869de67",
+      "reason": "production codec source from official mk source list",
+      "sha256": "14029aa815d785b457ae277cc986d310635263c7950ab2fdeca8931170d208a9"
+    },
+    {
+      "path": "celt/x86/pitch_avx.c",
+      "mode": "100644",
+      "size": 4507,
+      "git_blob_sha": "f731762d84ad4cd1577af460359aa80047c64b92",
+      "reason": "production codec source from official mk source list",
+      "sha256": "93397ac70d0d4952b9b9db0f542d4e44c0ae935d5f3104d9397398e957dc2e7b"
+    },
+    {
+      "path": "celt/x86/pitch_sse.c",
+      "mode": "100644",
+      "size": 5901,
+      "git_blob_sha": "20e73126b623228f850e172c7b8fac01e92fd0cf",
+      "reason": "production codec source from official mk source list",
+      "sha256": "95bacc0ffe6dbf11a49f4d892b5485e0748a4e6ccf2f001a42e2edbc31be0203"
+    },
+    {
+      "path": "celt/x86/pitch_sse.h",
+      "mode": "100644",
+      "size": 7273,
+      "git_blob_sha": "127581f3e1c18aa66eccdb4adfa6e2d087802b38",
+      "reason": "production header closure",
+      "sha256": "610c078ff00a4c841def50cac60092d72adcc6fc88c735f14c87b7ed4df83de2"
+    },
+    {
+      "path": "celt/x86/pitch_sse2.c",
+      "mode": "100644",
+      "size": 3240,
+      "git_blob_sha": "114f2113097d213cf32bc7bd8e0d0e89da7a80e0",
+      "reason": "production codec source from official mk source list",
+      "sha256": "4403c0f5982dd4845dce4b303590ff04437499d57c0a02bc745e1e27520eccd9"
+    },
+    {
+      "path": "celt/x86/pitch_sse4_1.c",
+      "mode": "100644",
+      "size": 7815,
+      "git_blob_sha": "a14ea41ee2e41dea9805dd5c1767adfd1c1c67b3",
+      "reason": "production codec source from official mk source list",
+      "sha256": "18b391a66b6d11ae55d92588f87cc9fcf7a19d6188568c107351583c91c9f89c"
+    },
+    {
+      "path": "celt/x86/vq_sse.h",
+      "mode": "100644",
+      "size": 1996,
+      "git_blob_sha": "444503b6309da8a318911f8194ace47ac20d2fdd",
+      "reason": "production header closure",
+      "sha256": "26ec674e13a6c6c4c87e7fc04d8f3bcec47276c8022b2d0a03763db8d6541ae2"
+    },
+    {
+      "path": "celt/x86/vq_sse2.c",
+      "mode": "100644",
+      "size": 7736,
+      "git_blob_sha": "4c4ebf8e2dde2991cf8ed776a1a6614acbfe07b0",
+      "reason": "production codec source from official mk source list",
+      "sha256": "76bf727c4eec667c8d8d275b9537aa4f133b57e067bd9ba778e00b3bc390baf2"
+    },
+    {
+      "path": "celt/x86/x86_arch_macros.h",
+      "mode": "100644",
+      "size": 1618,
+      "git_blob_sha": "975b443e9311fe015182b555a581d35b1cb0a936",
+      "reason": "production header closure",
+      "sha256": "b6118942870b62ff78731edc3025e55230c3fadaf28ec2f4024d786210631505"
+    },
+    {
+      "path": "celt/x86/x86_celt_map.c",
+      "mode": "100644",
+      "size": 5555,
+      "git_blob_sha": "ba8eafe6adccfa3c91ce484b1d947b30f12bc01f",
+      "reason": "production codec source from official mk source list",
+      "sha256": "8f67562fef7176e1a318a00745bbf65c148ac02d985c11a79b488a4c36d8b4bc"
+    },
+    {
+      "path": "celt/x86/x86cpu.c",
+      "mode": "100644",
+      "size": 5261,
+      "git_blob_sha": "2e7c32aeec4360ae0461915bfcc09692a5d4393f",
+      "reason": "production codec source from official mk source list",
+      "sha256": "c3d9e639236391e09beafa385baa16a3d4c94a1337876b88159fb49a3fcba104"
+    },
+    {
+      "path": "celt/x86/x86cpu.h",
+      "mode": "100644",
+      "size": 4247,
+      "git_blob_sha": "1e5b6a4cb34611681ad0d47fe005538a744f6dc3",
+      "reason": "production header closure",
+      "sha256": "82297f62289e349b30f6d0d01e07a3dce2b162d1b8c2754c5751bcc459134f52"
+    },
+    {
+      "path": "celt_headers.mk",
+      "mode": "100644",
+      "size": 1173,
+      "git_blob_sha": "7a3047f90c039de331b2c65514c0236832073d14",
+      "reason": "official reviewed build control/notice",
+      "sha256": "4fa77562651bc65086597676a53c7f029e2661e1f854b5624577a53f3781e5d5"
+    },
+    {
+      "path": "celt_sources.mk",
+      "mode": "100644",
+      "size": 961,
+      "git_blob_sha": "6b73d48ea2c7989746f582f3a3dbacff554aa73f",
+      "reason": "official reviewed build control/notice",
+      "sha256": "0ecbea48a3344b76a83887247aebbfd04e6d297087a0297b3744f5006dad2209"
+    },
+    {
+      "path": "cmake/CFeatureCheck.cmake",
+      "mode": "100644",
+      "size": 1036,
+      "git_blob_sha": "08828f585c9cebd239bdc5c22e5b5ebee01c290e",
+      "reason": "official reviewed build control/notice",
+      "sha256": "3eeaaff76e5f7632812a528bb23bb2598b0afe42903f7828e131350777bfb577"
+    },
+    {
+      "path": "cmake/OpusBuildtype.cmake",
+      "mode": "100644",
+      "size": 858,
+      "git_blob_sha": "557cc89b3b44a2aae12b82b9c818613285d85271",
+      "reason": "official reviewed build control/notice",
+      "sha256": "9c241d6eb2cdd5c3bae796e4bddec28a53959843592ff34466b7f730cff9b7b2"
+    },
+    {
+      "path": "cmake/OpusConfig.cmake",
+      "mode": "100644",
+      "size": 3456,
+      "git_blob_sha": "e9319fbadd29401ddd3b8f7bd64110950b8466c0",
+      "reason": "official reviewed build control/notice",
+      "sha256": "bf4a8c1d92b31a3c966b7e65002da2b0ce82af091ebc9457244a775e28ac8693"
+    },
+    {
+      "path": "cmake/OpusConfig.cmake.in",
+      "mode": "100644",
+      "size": 628,
+      "git_blob_sha": "0b21231d4f12a7b97e81c3be4f883fea68221185",
+      "reason": "official reviewed build control/notice",
+      "sha256": "0c2cf9af7a25b3e46b7315ef351f3c1f4b33a4cb9ccbe8d7c2c6dfc6dab839d5"
+    },
+    {
+      "path": "cmake/OpusFunctions.cmake",
+      "mode": "100644",
+      "size": 6794,
+      "git_blob_sha": "2db77d7f860a60cb2064e63e43bda04675f86dc0",
+      "reason": "official reviewed build control/notice",
+      "sha256": "a615e07114deaa97453351a74ededa54320fffac832433e8cbea7448079bb087"
+    },
+    {
+      "path": "cmake/OpusPackageVersion.cmake",
+      "mode": "100644",
+      "size": 2473,
+      "git_blob_sha": "447ce3b174347a462fcb1dbbfc035d0f66c69a93",
+      "reason": "official reviewed build control/notice",
+      "sha256": "454aab4bd2bbe90981a24a098a3b2f43dd15f741eb00e911de05f9229b8ddc3f"
+    },
+    {
+      "path": "cmake/OpusSources.cmake",
+      "mode": "100644",
+      "size": 3991,
+      "git_blob_sha": "06cb0d4fa9643aed35033d59ce9da14d5f0b79c4",
+      "reason": "official reviewed build control/notice",
+      "sha256": "ba7c925326aa573bd21e8a4e7f2f2966399db744beb8a5aa453a07f7a3f5f997"
+    },
+    {
+      "path": "cmake/config.h.cmake.in",
+      "mode": "100644",
+      "size": 48,
+      "git_blob_sha": "5550842c5e1c1417947b9cf6404850b6f993b0a3",
+      "reason": "official reviewed build control/notice",
+      "sha256": "d952c638e1405ac68d78fc0843a0d81d48deb751d478440cd9577fb26ce19aa7"
+    },
+    {
+      "path": "cmake/cpu_info_by_asm.c",
+      "mode": "100644",
+      "size": 723,
+      "git_blob_sha": "1a70a815a7994dc3874b4a383f87852e2e46b792",
+      "reason": "official reviewed build control/notice",
+      "sha256": "25a52af91a1892e99916750f9a245bcfa4289015444f628b13df592f4b40583b"
+    },
+    {
+      "path": "cmake/cpu_info_by_c.c",
+      "mode": "100644",
+      "size": 256,
+      "git_blob_sha": "117084eb7317babccbae95f856329e9b62542b04",
+      "reason": "official reviewed build control/notice",
+      "sha256": "01996433a2309e023d90a264f74ed944760ae219b083149b0488a56fe86d6345"
+    },
+    {
+      "path": "cmake/vla.c",
+      "mode": "100644",
+      "size": 102,
+      "git_blob_sha": "05b211979ed4799a7e28a6b430e815a48a97a04d",
+      "reason": "official reviewed build control/notice",
+      "sha256": "83bdbc0b62c5d31d570c987dfc7cf253c28a8f40d583a648372de92653fedf3e"
+    },
+    {
+      "path": "configure.ac",
+      "mode": "100644",
+      "size": 41371,
+      "git_blob_sha": "3d7e816b8d68d023ece34393a064c6339dbf9e7d",
+      "reason": "exact official build control; CMake reads libtool version triplet without executing Autoconf",
+      "sha256": "3ea2e11ef34ca70ef4e861594398da52ef846a07f688f17a99ed1e6b596b9415"
+    },
+    {
+      "path": "dnn/burg.h",
+      "mode": "100644",
+      "size": 2464,
+      "git_blob_sha": "f5998d2f7f96e89a0a8e4227f0219b90ef8c53ae",
+      "reason": "conditional runtime DNN header (DNN implementation and model weights disabled)",
+      "sha256": "866d915ee4046e126dd3e7c87d822cbcf6c691e59f32e8ebf4715bfacf3f6ba7"
+    },
+    {
+      "path": "dnn/common.h",
+      "mode": "100644",
+      "size": 1040,
+      "git_blob_sha": "b3bec7300a2268aba862eedf35c518baa679e354",
+      "reason": "conditional runtime DNN header (DNN implementation and model weights disabled)",
+      "sha256": "012ec8b0166d54a5cb096e0c1d47765156d8f69537f1317dd98c5e87fd94e8c8"
+    },
+    {
+      "path": "dnn/dred_coding.h",
+      "mode": "100644",
+      "size": 1511,
+      "git_blob_sha": "1ce040c23c46b201e7c99871030ad01cc6ae19ab",
+      "reason": "conditional runtime DNN header (DNN implementation and model weights disabled)",
+      "sha256": "fc3e86fcfa6bf4c7f2da662629dee6a81e4d71c8956d1c4549d6d554733c9910"
+    },
+    {
+      "path": "dnn/dred_config.h",
+      "mode": "100644",
+      "size": 2165,
+      "git_blob_sha": "d84f89658eb15638a55161f3598dca39b19fb841",
+      "reason": "conditional runtime DNN header (DNN implementation and model weights disabled)",
+      "sha256": "52b1e4019880966ae809613fd07f40ff8e8a8d25f45435b7737d17bf85379339"
+    },
+    {
+      "path": "dnn/dred_decoder.h",
+      "mode": "100644",
+      "size": 1969,
+      "git_blob_sha": "74d1dfcd9cc74a921a00057946aba9baa1a66931",
+      "reason": "conditional runtime DNN header (DNN implementation and model weights disabled)",
+      "sha256": "6f976fc27029af9f5c54702edf086e8850cbd73e5a7dfd2a55777f38f412f517"
+    },
+    {
+      "path": "dnn/dred_encoder.h",
+      "mode": "100644",
+      "size": 2655,
+      "git_blob_sha": "6987222c81034c3230e5d1d05172a05152ca5215",
+      "reason": "conditional runtime DNN header (DNN implementation and model weights disabled)",
+      "sha256": "453b2d47226c35cf0d0ec77fd2c84934971cf657fba095a1086cf73454ed0173"
+    },
+    {
+      "path": "dnn/dred_rdovae.h",
+      "mode": "100644",
+      "size": 1623,
+      "git_blob_sha": "89ea39acf40d7b43bfe71771cc6b283de14ed74e",
+      "reason": "conditional runtime DNN header (DNN implementation and model weights disabled)",
+      "sha256": "7b1b0c292f7a06fcb3e282717adb34ed89ed9f23840aea04c5aaadf9683ca58d"
+    },
+    {
+      "path": "dnn/dred_rdovae_dec.h",
+      "mode": "100644",
+      "size": 2352,
+      "git_blob_sha": "4e66911c6b8db2fa8782aa0e5b94df503b19c66b",
+      "reason": "conditional runtime DNN header (DNN implementation and model weights disabled)",
+      "sha256": "0e647b4ea6ffaec294850e0d1be9266f16ccee98f1532e2f1cd9129bc9a1f793"
+    },
+    {
+      "path": "dnn/dred_rdovae_enc.h",
+      "mode": "100644",
+      "size": 2128,
+      "git_blob_sha": "6fe537ee7e850c8b0d1335d47f20e32a26d93e7a",
+      "reason": "conditional runtime DNN header (DNN implementation and model weights disabled)",
+      "sha256": "71b5efa375d93fac6c249ee5524bb0a69349cb3d9ec3a7af7a2de2cfe09bb840"
+    },
+    {
+      "path": "dnn/fargan.h",
+      "mode": "100644",
+      "size": 2641,
+      "git_blob_sha": "d44ae89bec19ef9f8479ab3305fe8a48d208413a",
+      "reason": "conditional runtime DNN header (DNN implementation and model weights disabled)",
+      "sha256": "e1761b61669f70ed6ae918772b8fae3ed9fe5c65f67d2ce3d68749ac4bd9a4ad"
+    },
+    {
+      "path": "dnn/freq.h",
+      "mode": "100644",
+      "size": 2388,
+      "git_blob_sha": "d6d28d2f10a3f8528e709aeb3e127fe6f3faf95d",
+      "reason": "conditional runtime DNN header (DNN implementation and model weights disabled)",
+      "sha256": "007974d8a8854199604e0510b4cd4d463a60fa1c2c34463251d9e097e5fbc031"
+    },
+    {
+      "path": "dnn/fwgan.h",
+      "mode": "100644",
+      "size": 2942,
+      "git_blob_sha": "acb7014d7c165d73ac30c2e52fe8f34725a4f7d6",
+      "reason": "conditional runtime DNN header (DNN implementation and model weights disabled)",
+      "sha256": "1e6313e19d3cc3fa528bcedab9836f75e965982f6b39b27bda46aab9b5b1dfb6"
+    },
+    {
+      "path": "dnn/kiss99.h",
+      "mode": "100644",
+      "size": 1882,
+      "git_blob_sha": "c1416d10984ee6d596108b8039b45fc9bb3c9674",
+      "reason": "conditional runtime DNN header (DNN implementation and model weights disabled)",
+      "sha256": "56d3880aa188612d31f3f6ebed29437f7bd6691e20a385228bf754ecc7211545"
+    },
+    {
+      "path": "dnn/lossgen.h",
+      "mode": "100644",
+      "size": 1895,
+      "git_blob_sha": "78253e688844e987e4110629963d3011624eff64",
+      "reason": "conditional runtime DNN header (DNN implementation and model weights disabled)",
+      "sha256": "738e377ae6f7adddc522df7f0129f96c4631634672f699e6212f69891f31d47c"
+    },
+    {
+      "path": "dnn/lpcnet.h",
+      "mode": "100644",
+      "size": 7193,
+      "git_blob_sha": "4a981246664c1fcec245acf0e4de5db4165255df",
+      "reason": "conditional runtime DNN header (DNN implementation and model weights disabled)",
+      "sha256": "31d773c937996174bb38233390b58da8459ff6cadda5a5f4cfb085f57ab90518"
+    },
+    {
+      "path": "dnn/lpcnet_private.h",
+      "mode": "100644",
+      "size": 2563,
+      "git_blob_sha": "69ba12bd04b3e33ddcd8fb75ecf7c64cac8e8a0c",
+      "reason": "conditional runtime DNN header (DNN implementation and model weights disabled)",
+      "sha256": "31bacd0b49cf76df0f379b553cdd899cdc11fbba9c1a815525e123c79c178aea"
+    },
+    {
+      "path": "dnn/nndsp.h",
+      "mode": "100644",
+      "size": 4152,
+      "git_blob_sha": "1bce70d1090e57050773e4e51616b98302d549c2",
+      "reason": "conditional runtime DNN header (DNN implementation and model weights disabled)",
+      "sha256": "0da4042f6b0ffdaf684f1ed06ace42142ae78341325a8474d014e0a51490e7f2"
+    },
+    {
+      "path": "dnn/nnet.h",
+      "mode": "100644",
+      "size": 5717,
+      "git_blob_sha": "8a44170b112fc21a3f19dd6cc738841691d10a00",
+      "reason": "conditional runtime DNN header (DNN implementation and model weights disabled)",
+      "sha256": "be76402755570a7d9251f1cb9e9960792378dbb52bb5273f5478ceeb83571d10"
+    },
+    {
+      "path": "dnn/nnet_arch.h",
+      "mode": "100644",
+      "size": 9293,
+      "git_blob_sha": "a855250ad68814717668c2147b7312cb8b92416f",
+      "reason": "conditional runtime DNN header (DNN implementation and model weights disabled)",
+      "sha256": "3b227cd54ae376c21050a1116261665c9c8d82b9ec46b1c9aed9af6a6cd444d0"
+    },
+    {
+      "path": "dnn/osce.h",
+      "mode": "100644",
+      "size": 4088,
+      "git_blob_sha": "915e6ba23ba0f5da97a75c8c9101cdcebb63fc28",
+      "reason": "conditional runtime DNN header (DNN implementation and model weights disabled)",
+      "sha256": "e9f1784cf1372d95ca75eff9a778e9d297ed45af4be6fc82c52d0a79d15f10d0"
+    },
+    {
+      "path": "dnn/osce_config.h",
+      "mode": "100644",
+      "size": 2222,
+      "git_blob_sha": "9374c6980a49a6cd3012eb690d97729cc9e509b1",
+      "reason": "conditional runtime DNN header (DNN implementation and model weights disabled)",
+      "sha256": "7e5cce5ad1f2b0dbbba2766bb7f92ec821abd78d374ddfc760f872e9d2bd0cf3"
+    },
+    {
+      "path": "dnn/osce_features.h",
+      "mode": "100644",
+      "size": 3054,
+      "git_blob_sha": "ae276c99b5244bfde070561af1a7b859db29887f",
+      "reason": "conditional runtime DNN header (DNN implementation and model weights disabled)",
+      "sha256": "d482f57c0771caf588a6ad0328e33cae6373f834aff95887bfdbbe516eba151d"
+    },
+    {
+      "path": "dnn/osce_structs.h",
+      "mode": "100644",
+      "size": 4667,
+      "git_blob_sha": "b44ee7723462b3b9133cf69dce1f48ce7d2561f5",
+      "reason": "conditional runtime DNN header (DNN implementation and model weights disabled)",
+      "sha256": "4c460b9fd382c8fbf97f81a4067a8628932403e18fc8004654ca423a3bf02cc2"
+    },
+    {
+      "path": "dnn/pitchdnn.h",
+      "mode": "100644",
+      "size": 710,
+      "git_blob_sha": "25fa3a4b0e6cfc71dafb33a1336199fdc178892f",
+      "reason": "conditional runtime DNN header (DNN implementation and model weights disabled)",
+      "sha256": "deb690e8a4c80e224ca3ff7f115388969560704147db8ec90357fd67cf225d54"
+    },
+    {
+      "path": "dnn/tansig_table.h",
+      "mode": "100644",
+      "size": 2378,
+      "git_blob_sha": "ebec7e3a9aef9214e2e4447ebb2d2b5ff5dbf892",
+      "reason": "conditional runtime DNN header (DNN implementation and model weights disabled)",
+      "sha256": "9c865491efad7e1b05946636987fe923265a6fd4e1950d0870b45a930fed1472"
+    },
+    {
+      "path": "dnn/vec.h",
+      "mode": "100644",
+      "size": 11175,
+      "git_blob_sha": "8e96cbf36591bea993f9a57b3b9ba8816c7cf0d0",
+      "reason": "conditional runtime DNN header (DNN implementation and model weights disabled)",
+      "sha256": "fbdf49c54d60cfaa81607caef2f2d83bebde51de2a53aee2607b114350425a8e"
+    },
+    {
+      "path": "dnn/vec_avx.h",
+      "mode": "100644",
+      "size": 25068,
+      "git_blob_sha": "ff667782dae6c6ad24bf65395ea1ab169b7a60ce",
+      "reason": "conditional runtime DNN header (DNN implementation and model weights disabled)",
+      "sha256": "c7d296bbc2f8a920b08e2b895831bfe2343a4b0180367d934a8b77a1e4042cc7"
+    },
+    {
+      "path": "dnn/vec_neon.h",
+      "mode": "100644",
+      "size": 13641,
+      "git_blob_sha": "93e1771a36638feb7f97f25d90c929689a9790a1",
+      "reason": "conditional runtime DNN header (DNN implementation and model weights disabled)",
+      "sha256": "0fa404539200c5149adfd212ea0eebce1b22529a917b6a051a727d797a6964bb"
+    },
+    {
+      "path": "include/opus.h",
+      "mode": "100644",
+      "size": 59505,
+      "git_blob_sha": "802be9f957b44ea188e1758926c1715eebc516e5",
+      "reason": "production header closure",
+      "sha256": "036f6a6e83a20e943505743e113e90d6278cbe8240f7d5bb90b3f86261e783e3"
+    },
+    {
+      "path": "include/opus_custom.h",
+      "mode": "100644",
+      "size": 16965,
+      "git_blob_sha": "128650f8e1e7ab8fb4e4611b83b201c9658917e3",
+      "reason": "production header closure",
+      "sha256": "3b67a36b36eac7d712f712a4e57d602a7ff9df753d184b0743bbca8628ccff4b"
+    },
+    {
+      "path": "include/opus_defines.h",
+      "mode": "100644",
+      "size": 38558,
+      "git_blob_sha": "4a61406dbba60021c09b745d0737a5828e129823",
+      "reason": "production header closure",
+      "sha256": "bbd4d4e3ba99f6982b1c8d8f5541814ad77d8e8babf3cc788cf23d517b2ca9d6"
+    },
+    {
+      "path": "include/opus_multistream.h",
+      "mode": "100644",
+      "size": 38267,
+      "git_blob_sha": "81fb2bb709134cd90f1f55dd7a12eefded91db5b",
+      "reason": "production header closure",
+      "sha256": "fd99c4594b4b57e406e9cab45a777895dd1b4c8de067088aa54ed7ae100b13f0"
+    },
+    {
+      "path": "include/opus_projection.h",
+      "mode": "100644",
+      "size": 32998,
+      "git_blob_sha": "26f3cbb4811e8a3d6d0dfe939833e8f24a4fdfb9",
+      "reason": "production header closure",
+      "sha256": "11b3427e9ca342308a93adc9a081e2479685e5b7811a3a53540609f1bbc488ad"
+    },
+    {
+      "path": "include/opus_types.h",
+      "mode": "100644",
+      "size": 5157,
+      "git_blob_sha": "7cf675580ffb0ad9ba7b040a5c03eb2828910486",
+      "reason": "production header closure",
+      "sha256": "19cb301ea1eedbcbdbb5049363de061893bf11c20e505a657b69ce6ffa5b11fa"
+    },
+    {
+      "path": "lpcnet_headers.mk",
+      "mode": "100644",
+      "size": 798,
+      "git_blob_sha": "a60be2a7a3facad92a2b621ec7ad6749b662974b",
+      "reason": "official reviewed build control/notice",
+      "sha256": "f4e46e2e3b58561e39c73de893902446e1a6a5087f05b1ee0d69d48589add377"
+    },
+    {
+      "path": "lpcnet_sources.mk",
+      "mode": "100644",
+      "size": 951,
+      "git_blob_sha": "be0a308402c59f0b3446c6f29711e5f055080cf0",
+      "reason": "official reviewed build control/notice",
+      "sha256": "dace3dc1b67ee63b54b9502bebd52f37725d916fc1a5caddf41f080cc717884c"
+    },
+    {
+      "path": "opus-uninstalled.pc.in",
+      "mode": "100644",
+      "size": 322,
+      "git_blob_sha": "19f5c933dddda59058931c4d23f0ae0a2cc2f954",
+      "reason": "official reviewed build control/notice",
+      "sha256": "d3c7df9aeb66374457797f85d6a5b4ac34ffce157776d08ddc3085140354f3df"
+    },
+    {
+      "path": "opus.pc.in",
+      "mode": "100644",
+      "size": 347,
+      "git_blob_sha": "6946e7de5c903250f90ec2b0932b034c69e9f963",
+      "reason": "official reviewed build control/notice",
+      "sha256": "33529e32f3c32ceb16a52b115de03c83d0256a9cc194c0fe80b125c56987354d"
+    },
+    {
+      "path": "opus_headers.mk",
+      "mode": "100644",
+      "size": 159,
+      "git_blob_sha": "4c73e935270c4f9388c50fb3eb04612b4e3c14ae",
+      "reason": "official reviewed build control/notice",
+      "sha256": "266b41f6408906c6820a6d09c47dd74041bbe75d0380e9754bdd37fa1afe772d"
+    },
+    {
+      "path": "opus_sources.mk",
+      "mode": "100644",
+      "size": 356,
+      "git_blob_sha": "91589efa8a31a5cd60a98b3261c6b2e57bde76a3",
+      "reason": "official reviewed build control/notice",
+      "sha256": "43dced503e1ba8a9d7328615e16b878f6041502e28279d43c1335612e35450f9"
+    },
+    {
+      "path": "silk/A2NLSF.c",
+      "mode": "100644",
+      "size": 10759,
+      "git_blob_sha": "b487686ff9c6d129c0656fb1095de8a289fc4dba",
+      "reason": "production codec source from official mk source list",
+      "sha256": "8552687904b2db168cf9787aa2700369ae9bc76ee0f36dd77fe9b1bf32cce465"
+    },
+    {
+      "path": "silk/API.h",
+      "mode": "100644",
+      "size": 8353,
+      "git_blob_sha": "7920218f73e58f1c4edc0f5b74c434270c2523c1",
+      "reason": "production header closure",
+      "sha256": "00d2a2ff0d5228b2eeac4e1645531185537a07982cad2d2231cce287b8171acf"
+    },
+    {
+      "path": "silk/CNG.c",
+      "mode": "100644",
+      "size": 9920,
+      "git_blob_sha": "2a910099ed36e3aa02deb814d4ddbe83877d9ce0",
+      "reason": "production codec source from official mk source list",
+      "sha256": "e3741a6e4f23f941c1dc4589a7254d5d21f12ae01002376ec36270992daa8b52"
+    },
+    {
+      "path": "silk/HP_variable_cutoff.c",
+      "mode": "100644",
+      "size": 3989,
+      "git_blob_sha": "bbe10f04cefad52b191415a5396d90671dfddf3b",
+      "reason": "production codec source from official mk source list",
+      "sha256": "e528fcf0eebc186dcb31e751e27892ea144c94af1f4fe5749890e7297f986184"
+    },
+    {
+      "path": "silk/Inlines.h",
+      "mode": "100644",
+      "size": 7244,
+      "git_blob_sha": "02473ae66fbdfecb368a28678b0d06c034b07132",
+      "reason": "production header closure",
+      "sha256": "295558194c3b1778d5ced3b409ffcc011f0e5df3e25e2bcb8be28ef649ae9881"
+    },
+    {
+      "path": "silk/LPC_analysis_filter.c",
+      "mode": "100644",
+      "size": 5015,
+      "git_blob_sha": "d34b5eb709aa72eab38fe64c73b0a1892686036b",
+      "reason": "production codec source from official mk source list",
+      "sha256": "5cd8edb8558515d477f7c65c4f597d15c68d65b6d90cc303965d317666821c23"
+    },
+    {
+      "path": "silk/LPC_fit.c",
+      "mode": "100644",
+      "size": 4042,
+      "git_blob_sha": "c0690a1fc9a8437602e86a1da77bd905ae0e1710",
+      "reason": "production codec source from official mk source list",
+      "sha256": "27e0d8a40024c0d6532705792c7278a3ca280e408da71993efeb485fd8f03ea6"
+    },
+    {
+      "path": "silk/LPC_inv_pred_gain.c",
+      "mode": "100644",
+      "size": 6161,
+      "git_blob_sha": "a3746a6ef9f3187468ccd6944837d8c02bbadd18",
+      "reason": "production codec source from official mk source list",
+      "sha256": "c2cc22922cd31554eaa8920ac31238a901139b9cb7964621f6f5f49bedd2b720"
+    },
+    {
+      "path": "silk/LP_variable_cutoff.c",
+      "mode": "100644",
+      "size": 6552,
+      "git_blob_sha": "79112ad354a157ae68beda4d355f0f116f2b6f8a",
+      "reason": "production codec source from official mk source list",
+      "sha256": "e17cec3098ec1df1529cef41dbd9a83ec7d54477fea7b593b3331171927af481"
+    },
+    {
+      "path": "silk/MacroCount.h",
+      "mode": "100644",
+      "size": 20763,
+      "git_blob_sha": "bbeb14b87dd4be3c620de5553e01b3091c87c929",
+      "reason": "production header closure",
+      "sha256": "8d822f074a31b6edf49c1a9b45f6cab36d5193393aef94b73c6ff3c4d64ac4fc"
+    },
+    {
+      "path": "silk/MacroDebug.h",
+      "mode": "100644",
+      "size": 33581,
+      "git_blob_sha": "3110da9a7560fe42699247ad89c8f97cca032f8c",
+      "reason": "production header closure",
+      "sha256": "aefab84ea6848a81b1c48bbcf60935f70751ded68853d5c7d0ebb1249bd75773"
+    },
+    {
+      "path": "silk/NLSF2A.c",
+      "mode": "100644",
+      "size": 6361,
+      "git_blob_sha": "fcddc54ce705da868d64431fa11c7bf5ca5cbd8c",
+      "reason": "production codec source from official mk source list",
+      "sha256": "ce17793880db88d7247596f30415f86ceda690e2ea289a6eff27f2665bc8633c"
+    },
+    {
+      "path": "silk/NLSF_VQ.c",
+      "mode": "100644",
+      "size": 3975,
+      "git_blob_sha": "b83182a79cc0e116c456baad0e7ae93bc017e09f",
+      "reason": "production codec source from official mk source list",
+      "sha256": "a918199e31254c639ee9f18ce24c4676c7bc9cc3a58fb1296cc416b8ee123e10"
+    },
+    {
+      "path": "silk/NLSF_VQ_weights_laroia.c",
+      "mode": "100644",
+      "size": 3937,
+      "git_blob_sha": "9873bcde108736f87b88eaecb8b17a50b2134d1e",
+      "reason": "production codec source from official mk source list",
+      "sha256": "5b44c124016b70dd95b94dd66bdf70d4ce6db0fc5dd52420466720c1fcce8cec"
+    },
+    {
+      "path": "silk/NLSF_decode.c",
+      "mode": "100644",
+      "size": 4766,
+      "git_blob_sha": "eeb0ba8c92c8b60f7dc61953fd8054e874ba07d2",
+      "reason": "production codec source from official mk source list",
+      "sha256": "3d723c92896df39bf399e7758b119d641261048f5e199935e61cab287cf8b8e1"
+    },
+    {
+      "path": "silk/NLSF_del_dec_quant.c",
+      "mode": "100644",
+      "size": 11896,
+      "git_blob_sha": "44a16acd0bc11ab733bbb0bbe42c378b21d4af1f",
+      "reason": "production codec source from official mk source list",
+      "sha256": "3d045d2d59317aa7bd7ea277936ddf34770588931065ac34f3400c14234a5509"
+    },
+    {
+      "path": "silk/NLSF_encode.c",
+      "mode": "100644",
+      "size": 6129,
+      "git_blob_sha": "01ac7db78c01b890ef110cc084907d8a8e95638c",
+      "reason": "production codec source from official mk source list",
+      "sha256": "e0bb31a1fe04f30fa2f10a06ee31179293198702b2ddf9bb3bdbde449e119121"
+    },
+    {
+      "path": "silk/NLSF_stabilize.c",
+      "mode": "100644",
+      "size": 6347,
+      "git_blob_sha": "8f3426b91e6831beb7e282a8655434e121b7069a",
+      "reason": "production codec source from official mk source list",
+      "sha256": "14c69720cd90614d8fdf1a0bb05a051598b00783370633323bafec8ff310e2ac"
+    },
+    {
+      "path": "silk/NLSF_unpack.c",
+      "mode": "100644",
+      "size": 2948,
+      "git_blob_sha": "d1627dce42091ee605220a6d87b3a455507a435c",
+      "reason": "production codec source from official mk source list",
+      "sha256": "049555e005febe8cedd19e72886f108835e4883e69013bf95050984de070faac"
+    },
+    {
+      "path": "silk/NSQ.c",
+      "mode": "100644",
+      "size": 22868,
+      "git_blob_sha": "4ffdf3d9a50fc863e864fcf28814e2f359fb32b4",
+      "reason": "production codec source from official mk source list",
+      "sha256": "bce8cb89be691137a0ca9d92e4d5998aad67fb77f6eebbedf67246e8fd12cf8a"
+    },
+    {
+      "path": "silk/NSQ.h",
+      "mode": "100644",
+      "size": 4343,
+      "git_blob_sha": "c0f2343c8286fbf9ffd4100a046a733d1708177c",
+      "reason": "production header closure",
+      "sha256": "db57d49d839862a0da83585b75e7a436fc80e1e2b25e82aeb66a8afd9ccaf951"
+    },
+    {
+      "path": "silk/NSQ_del_dec.c",
+      "mode": "100644",
+      "size": 39492,
+      "git_blob_sha": "31ac11af4c7829ae627e1063d09a6274424c425a",
+      "reason": "production codec source from official mk source list",
+      "sha256": "5b7cc8f24a00f5d7094f8c632b517d034f39628147918c4f89c72327bc773b63"
+    },
+    {
+      "path": "silk/PLC.c",
+      "mode": "100644",
+      "size": 21986,
+      "git_blob_sha": "26aa889855d18d10da74ad62901b1a909cf69385",
+      "reason": "production codec source from official mk source list",
+      "sha256": "914eb9ce1f7bd3cf68cbe5f8e91f5411c872006a99a6665409e66f307af01427"
+    },
+    {
+      "path": "silk/PLC.h",
+      "mode": "100644",
+      "size": 3339,
+      "git_blob_sha": "7dffcc3c2ca592afd92b2863a22c70291d7d9497",
+      "reason": "production header closure",
+      "sha256": "013f9159a95bf705df435a11cbe0b1ec39d207db8bac9a7180585657f130db32"
+    },
+    {
+      "path": "silk/SigProc_FIX.h",
+      "mode": "100644",
+      "size": 39392,
+      "git_blob_sha": "053da9ab0b517b7e9de85b036ccab0dd990b8cd2",
+      "reason": "production header closure",
+      "sha256": "37942e211d5ba6443a8da5841f374023f5bba4899d25134fe2dca62c4cac5cf9"
+    },
+    {
+      "path": "silk/VAD.c",
+      "mode": "100644",
+      "size": 15007,
+      "git_blob_sha": "d0cda52162c1c4c7bb527f125b953c836bf3664c",
+      "reason": "production codec source from official mk source list",
+      "sha256": "710ca80daa272b7a3d2965caf335ab165bb1cc7c8260ef89d79ccf386c587ff4"
+    },
+    {
+      "path": "silk/VQ_WMat_EC.c",
+      "mode": "100644",
+      "size": 7139,
+      "git_blob_sha": "245a7e4b06d17b91c6a5de90adc6fa8eec635041",
+      "reason": "production codec source from official mk source list",
+      "sha256": "0cf17b00ece99000bc536ddb479a619362194b228e2563223b211453359412b4"
+    },
+    {
+      "path": "silk/ana_filt_bank_1.c",
+      "mode": "100644",
+      "size": 3782,
+      "git_blob_sha": "3907f8c1b283a3b93ef08891e86ec6f306bad81b",
+      "reason": "production codec source from official mk source list",
+      "sha256": "23ab2f6ef89e6106f8a8a417f07055b091f7b25c5693f7f2007d5e82edb4f849"
+    },
+    {
+      "path": "silk/arm/LPC_inv_pred_gain_arm.h",
+      "mode": "100644",
+      "size": 3243,
+      "git_blob_sha": "9895b555c8870520d02906faadb52dcfbbfbc964",
+      "reason": "production header closure",
+      "sha256": "8ea077fa01c4d1fff026c049aef8b45244283c9e5252d8e2137c335f93eba5d7"
+    },
+    {
+      "path": "silk/arm/LPC_inv_pred_gain_neon_intr.c",
+      "mode": "100644",
+      "size": 13314,
+      "git_blob_sha": "726e6667b4a511ed5f38e321d724265384824d48",
+      "reason": "production codec source from official mk source list",
+      "sha256": "059e0ea219640da89a6498402be12993c2f78de51de5a1525d31d028738e098d"
+    },
+    {
+      "path": "silk/arm/NSQ_del_dec_arm.h",
+      "mode": "100644",
+      "size": 5450,
+      "git_blob_sha": "0c4fcfccb4712087be6ce50b48ab90717757bfa9",
+      "reason": "production header closure",
+      "sha256": "62562cc02daee5b58e47b1bd2c3627ac156a916b2979d88f7b6be744b13ba709"
+    },
+    {
+      "path": "silk/arm/NSQ_del_dec_neon_intr.c",
+      "mode": "100644",
+      "size": 65908,
+      "git_blob_sha": "668dde6dc45b070f842318301a0326158d690b22",
+      "reason": "production codec source from official mk source list",
+      "sha256": "ebccee0f1209f45739c3b9d0cb41a52700b2696fb387e64a281ab2b591172429"
+    },
+    {
+      "path": "silk/arm/NSQ_neon.c",
+      "mode": "100644",
+      "size": 4800,
+      "git_blob_sha": "964252997367eb3fbb33f680f658369ab2e71031",
+      "reason": "production codec source from official mk source list",
+      "sha256": "f6c3e1678bad77b6a768eec9e63ebab7a511d993945188100a0c999a81dc3938"
+    },
+    {
+      "path": "silk/arm/NSQ_neon.h",
+      "mode": "100644",
+      "size": 4991,
+      "git_blob_sha": "f03d8ddd98307ab3f3ff2cfe039358479c1926c9",
+      "reason": "production header closure",
+      "sha256": "7b9a67fe7b93362fefc6fac31b06d6104beb44c3056b159cba82da24ffcdbb5c"
+    },
+    {
+      "path": "silk/arm/SigProc_FIX_armv4.h",
+      "mode": "100644",
+      "size": 2064,
+      "git_blob_sha": "ff62b1e5d63e399e6098d2ffca3fc5d539ecd4b4",
+      "reason": "production header closure",
+      "sha256": "13a42ba7bf226dd2325f074f825d8fd69b1ae7e7acb0a188bc7683b420590ad3"
+    },
+    {
+      "path": "silk/arm/SigProc_FIX_armv5e.h",
+      "mode": "100644",
+      "size": 2390,
+      "git_blob_sha": "617a09cab1750518d393428587fb6d0bf2cc2240",
+      "reason": "production header closure",
+      "sha256": "49844e22c381ccac30d6a8a1f0fdfeeeb68d7325f6d741b0e1a0c12033f7f948"
+    },
+    {
+      "path": "silk/arm/arm_silk_map.c",
+      "mode": "100644",
+      "size": 7911,
+      "git_blob_sha": "a91f79b59f70f4f892aa1e373a335571d1c83ae6",
+      "reason": "production codec source from official mk source list",
+      "sha256": "48a8e2a1f7f30d536d3a9ee0a7e6f6fccf8556b2d1b03b6fe0e07aa1709daf7a"
+    },
+    {
+      "path": "silk/arm/biquad_alt_arm.h",
+      "mode": "100644",
+      "size": 4430,
+      "git_blob_sha": "66ea9f43dd0b37b2d633087f1a25e9986fce2d6e",
+      "reason": "production header closure",
+      "sha256": "f252b371df2859167ce6d703ccad896b1a26f991bf5db4a20465b801c541f001"
+    },
+    {
+      "path": "silk/arm/biquad_alt_neon_intr.c",
+      "mode": "100644",
+      "size": 12350,
+      "git_blob_sha": "97157331858ca8bf69ac5293cb68e23cd6d4f33b",
+      "reason": "production codec source from official mk source list",
+      "sha256": "c7125aac0cc8dd0d2c65020b20e10806b28b84302a1a4e3733654049a49c8262"
+    },
+    {
+      "path": "silk/arm/macros_arm64.h",
+      "mode": "100644",
+      "size": 1878,
+      "git_blob_sha": "ed030413c5cdbc943ecb3207bd5b65b025afd29f",
+      "reason": "production header closure",
+      "sha256": "868478b984f4fdaf1c13eea31c1f04a687537cf31e9837c3e9dddafada6a7f79"
+    },
+    {
+      "path": "silk/arm/macros_armv4.h",
+      "mode": "100644",
+      "size": 3835,
+      "git_blob_sha": "877eb18dd58129cc159152dd4b09d6759a84a277",
+      "reason": "production header closure",
+      "sha256": "5b66d8f8f0cdd89b7d11ea5b0ed6548122a401a77e188f8294151e9f12914b6e"
+    },
+    {
+      "path": "silk/arm/macros_armv5e.h",
+      "mode": "100644",
+      "size": 6263,
+      "git_blob_sha": "b14ec65ddb29a22b093460c38aeb68ba5ed5407d",
+      "reason": "production header closure",
+      "sha256": "7185f1caebd4e429a29fba2dec43b7abbcd5377117fab3070cd3cf83322d2af1"
+    },
+    {
+      "path": "silk/biquad_alt.c",
+      "mode": "100644",
+      "size": 6886,
+      "git_blob_sha": "54566a43c0013c7b7ed378069a44867cca93231f",
+      "reason": "production codec source from official mk source list",
+      "sha256": "cab5911f028eb96570859f2608bec00bdef8bc2ba338019b414abf583b12fdf3"
+    },
+    {
+      "path": "silk/bwexpander.c",
+      "mode": "100644",
+      "size": 2760,
+      "git_blob_sha": "afa97907ec802c63c65d5267c1458c07c8257208",
+      "reason": "production codec source from official mk source list",
+      "sha256": "f01c2e6752d806974054c5b0ac5b9fbe1fef88b59873dcaae87974521f2d0256"
+    },
+    {
+      "path": "silk/bwexpander_32.c",
+      "mode": "100644",
+      "size": 2574,
+      "git_blob_sha": "1b37d969ccc5686f641036a3fe37307f81955f6e",
+      "reason": "production codec source from official mk source list",
+      "sha256": "695726d8e425b68ecd9e2af47fef31246066c01303f6d37dffba709462584474"
+    },
+    {
+      "path": "silk/check_control_input.c",
+      "mode": "100644",
+      "size": 5029,
+      "git_blob_sha": "b4e96e7bfbf1a9056f5507090e745f6cefec65b4",
+      "reason": "production codec source from official mk source list",
+      "sha256": "739c90c5e6e5bad607d720dc34f39a4f36147fc63d42bc399cc0a1d739cf18f6"
+    },
+    {
+      "path": "silk/code_signs.c",
+      "mode": "100644",
+      "size": 5554,
+      "git_blob_sha": "dfd1dca9a18f505cc0340338d45707228186774a",
+      "reason": "production codec source from official mk source list",
+      "sha256": "becd3134a77e972d70e2845cf10ac4a597233040c37d58338ffe9085859660a2"
+    },
+    {
+      "path": "silk/control.h",
+      "mode": "100644",
+      "size": 6661,
+      "git_blob_sha": "1a06cbe382762a8c098e3c40f6ce135cd13b0502",
+      "reason": "production header closure",
+      "sha256": "a9fc44c0719b6c3506695b2667d53f0093877fabb251bfac57edd2fb5e08a784"
+    },
+    {
+      "path": "silk/control_SNR.c",
+      "mode": "100644",
+      "size": 5447,
+      "git_blob_sha": "455acad6f6706601dd1b13c443164c5a513b2675",
+      "reason": "production codec source from official mk source list",
+      "sha256": "4b6b102ebc8acdc0bd44c5beab07032b15b69b20631e933def5a3781f7a63808"
+    },
+    {
+      "path": "silk/control_audio_bandwidth.c",
+      "mode": "100644",
+      "size": 5919,
+      "git_blob_sha": "f6d22d839530d08d8203cbde4122d109171347cf",
+      "reason": "production codec source from official mk source list",
+      "sha256": "3282b7f2833226e70c1291e4a92f3a63d724da60323c263dab822df6740223e5"
+    },
+    {
+      "path": "silk/control_codec.c",
+      "mode": "100644",
+      "size": 20591,
+      "git_blob_sha": "784ffe66d665d48f95e897d891287b38f97b36f2",
+      "reason": "production codec source from official mk source list",
+      "sha256": "9c84153924c2033d1c539b97d1bb358d6c63a451883971745c6c9a550de2053b"
+    },
+    {
+      "path": "silk/debug.c",
+      "mode": "100644",
+      "size": 6941,
+      "git_blob_sha": "ddf9299f1fefd48c74c2508268faae3acc83eef0",
+      "reason": "production codec source from official mk source list",
+      "sha256": "1958d5e7580532722c590bac325ac5873da69712c13f187f2c5284d2b7ead48b"
+    },
+    {
+      "path": "silk/debug.h",
+      "mode": "100644",
+      "size": 12924,
+      "git_blob_sha": "68190f5f5a776aed74a30bd9896d6731cd7a36fc",
+      "reason": "production header closure",
+      "sha256": "6f02588379145c4ddcbd01dfaf8bb55d06b1f477120d7eb24e389ec57004388d"
+    },
+    {
+      "path": "silk/dec_API.c",
+      "mode": "100644",
+      "size": 22827,
+      "git_blob_sha": "973c49770d151ba4e577a6eeef9242ea9b24be9d",
+      "reason": "production codec source from official mk source list",
+      "sha256": "0f94c4c985851051d3cdf40a2ebf9b96c616ee1f49b8a2ad4477a6880ff01d1b"
+    },
+    {
+      "path": "silk/decode_core.c",
+      "mode": "100644",
+      "size": 12216,
+      "git_blob_sha": "9fe91cc68c2bdf53b8e8cd0ef723a9d039a6e8de",
+      "reason": "production codec source from official mk source list",
+      "sha256": "9bec65a48d32f0b4843eaaa02cd6b49b0e853186f47695ce3f3c178d4bd3452f"
+    },
+    {
+      "path": "silk/decode_frame.c",
+      "mode": "100644",
+      "size": 7388,
+      "git_blob_sha": "9bc4ca2b0ee260e585f0a3fc5f46464e6e707052",
+      "reason": "production codec source from official mk source list",
+      "sha256": "d76755eb49d7e2ee5106945948c4613d6fbaceeec90d41f5ddc51956e185716d"
+    },
+    {
+      "path": "silk/decode_indices.c",
+      "mode": "100644",
+      "size": 7245,
+      "git_blob_sha": "268e4276b3a7d51ce37719a6e64a6f800a88bf01",
+      "reason": "production codec source from official mk source list",
+      "sha256": "4d872038c93a2e16c266b1d29f400ffa8f5a4ccf57e50cbdc4cc5fa17623f5f5"
+    },
+    {
+      "path": "silk/decode_parameters.c",
+      "mode": "100644",
+      "size": 5527,
+      "git_blob_sha": "a56a40985874f579b3d40921f56d0ce401cd481e",
+      "reason": "production codec source from official mk source list",
+      "sha256": "d86e43fd07b72472baa5036bacb277600312afc0153d243324b89d8699c8df1b"
+    },
+    {
+      "path": "silk/decode_pitch.c",
+      "mode": "100644",
+      "size": 3717,
+      "git_blob_sha": "fd1b6bf551792525a5a0a7b90283629f6b47d01a",
+      "reason": "production codec source from official mk source list",
+      "sha256": "b74b8c46973519c2a1ee535ce2f64ac89a93a3c4c0ec2de997d56cc5ca9262fa"
+    },
+    {
+      "path": "silk/decode_pulses.c",
+      "mode": "100644",
+      "size": 5598,
+      "git_blob_sha": "a56d2d3074a706a8b3ad4c3efadb30219a3ff18a",
+      "reason": "production codec source from official mk source list",
+      "sha256": "58560300a5a4ae0ee2291349a8667cce5ebb9054c4e5056aeed76e0fe2792f10"
+    },
+    {
+      "path": "silk/decoder_set_fs.c",
+      "mode": "100644",
+      "size": 4967,
+      "git_blob_sha": "c6136c7759169d84fcd7fc4d62b98113f52e24af",
+      "reason": "production codec source from official mk source list",
+      "sha256": "8cdd79180cf730d77c6e063b625b960c6199e9f75c98101ae5cd16be4dc1e008"
+    },
+    {
+      "path": "silk/define.h",
+      "mode": "100644",
+      "size": 9941,
+      "git_blob_sha": "caed67103ef89962f13980304938a93480629dbe",
+      "reason": "production header closure",
+      "sha256": "4c580873f3eaa1f9ecebeb2cf890e3bc6d24937673a0fd3e5da8eb1ea46843b1"
+    },
+    {
+      "path": "silk/enc_API.c",
+      "mode": "100644",
+      "size": 32873,
+      "git_blob_sha": "d0fee4d462929b8e97bf8bf0925035caac6950fa",
+      "reason": "production codec source from official mk source list",
+      "sha256": "3eb171190e2ad0488ef77d00eb7b20eaa1ebc3a2afde7274f8a4f7681e9f261d"
+    },
+    {
+      "path": "silk/encode_indices.c",
+      "mode": "100644",
+      "size": 9359,
+      "git_blob_sha": "8a6db2cbe1794a4d5132b85bd21b3ddbee823fa4",
+      "reason": "production codec source from official mk source list",
+      "sha256": "585e886a5e552b7645e20a9bc4139369f96aef254c01d4cbf89b757f6542e594"
+    },
+    {
+      "path": "silk/encode_pulses.c",
+      "mode": "100644",
+      "size": 8839,
+      "git_blob_sha": "8a1999138b23ebd0cab5abffe5f9d722bf129d3e",
+      "reason": "production codec source from official mk source list",
+      "sha256": "892ebd497ff473050344fbe5c9e03e3395fd6cbe07f33ee2770887ddd1b3f06f"
+    },
+    {
+      "path": "silk/errors.h",
+      "mode": "100644",
+      "size": 3572,
+      "git_blob_sha": "28b87ddd32f82feed54a1cf1a8f22c740bc1e4c8",
+      "reason": "production header closure",
+      "sha256": "899a34237a1f21867731382a94cca0c341dd9dad1bf964e74acb3f7bfb542271"
+    },
+    {
+      "path": "silk/fixed/LTP_analysis_filter_FIX.c",
+      "mode": "100644",
+      "size": 4729,
+      "git_blob_sha": "c1a4f0d45e9fd5b5a890f14c8ac35f7570480f89",
+      "reason": "production codec source from official mk source list",
+      "sha256": "1ad8d9bb824efc851ff7b9988241bd69c96a7396d92409ad43693b9f38d0690e"
+    },
+    {
+      "path": "silk/fixed/LTP_scale_ctrl_FIX.c",
+      "mode": "100644",
+      "size": 3328,
+      "git_blob_sha": "db1016e0b20ca8b435833869999e32596a2f0f56",
+      "reason": "production codec source from official mk source list",
+      "sha256": "84b9867a55eccbea6964f55e32d1c8f063f822e798cf03e8a62adcd5e16bcdc8"
+    },
+    {
+      "path": "silk/fixed/apply_sine_window_FIX.c",
+      "mode": "100644",
+      "size": 4921,
+      "git_blob_sha": "03e088a6de998738112468af691cf2eebb81bd93",
+      "reason": "production codec source from official mk source list",
+      "sha256": "d43acd197f1d9293724f4cfd12cf29f2949548e1dd4ef01e53d280b41fe32e8b"
+    },
+    {
+      "path": "silk/fixed/arm/warped_autocorrelation_FIX_arm.h",
+      "mode": "100644",
+      "size": 4273,
+      "git_blob_sha": "1992e43288519f8adb5ff4d3c3824804cdfa44c5",
+      "reason": "production header closure",
+      "sha256": "ea75f0c732c6eb449f4072f5dd89652cc4d34735b7e1f769e78bfc6b2b096505"
+    },
+    {
+      "path": "silk/fixed/arm/warped_autocorrelation_FIX_neon_intr.c",
+      "mode": "100644",
+      "size": 13544,
+      "git_blob_sha": "6f3be025cc3751a3c350c70bb3e14070fc1a4fc9",
+      "reason": "production codec source from official mk source list",
+      "sha256": "c3933a0ff61b73e6f7d74afaec244e28488e0beb6ffa3d377f6299a90f92490e"
+    },
+    {
+      "path": "silk/fixed/autocorr_FIX.c",
+      "mode": "100644",
+      "size": 2725,
+      "git_blob_sha": "de95c9869360f7a6ae94f28b9422c4b2c5d49f97",
+      "reason": "production codec source from official mk source list",
+      "sha256": "16aceb2d3d8a896a350e43ebd142cfcc1b4413212c637634b9611998c15dc271"
+    },
+    {
+      "path": "silk/fixed/burg_modified_FIX.c",
+      "mode": "100644",
+      "size": 16754,
+      "git_blob_sha": "185a12b178f732dc495096b279eb332d5910c5b5",
+      "reason": "production codec source from official mk source list",
+      "sha256": "9d4fdc704d9f7f12e985ed74f804f94ddf4d206b1d4c69710e013711d4da8b34"
+    },
+    {
+      "path": "silk/fixed/corrMatrix_FIX.c",
+      "mode": "100644",
+      "size": 8334,
+      "git_blob_sha": "3b194b1079657a9f798aa8019bcd62eaec015a2f",
+      "reason": "production codec source from official mk source list",
+      "sha256": "8cef6848e3336542c9b358781c02570a3624c35a73fb61631008c195f8c7e3d1"
+    },
+    {
+      "path": "silk/fixed/encode_frame_FIX.c",
+      "mode": "100644",
+      "size": 24314,
+      "git_blob_sha": "c2f5281f066c71f36d2cc0c16aadd2d02e0a23b3",
+      "reason": "production codec source from official mk source list",
+      "sha256": "4f2b91ba2cf8f000108028e796d1eb02d4aaee075865bb99317f4e73ba64daed"
+    },
+    {
+      "path": "silk/fixed/find_LPC_FIX.c",
+      "mode": "100644",
+      "size": 7361,
+      "git_blob_sha": "c762a0f2a2ed4394a25f143b7f5e18668afd55cc",
+      "reason": "production codec source from official mk source list",
+      "sha256": "9a805cb8cce47685da520f1237f8dc6f7040431e38a5c556c53306ac8bfb7a8e"
+    },
+    {
+      "path": "silk/fixed/find_LTP_FIX.c",
+      "mode": "100644",
+      "size": 5422,
+      "git_blob_sha": "62d4afb2507407267112ec43946aceeeedb25c23",
+      "reason": "production codec source from official mk source list",
+      "sha256": "3d3e6eb738707e0522caff41e866f3fbbd0f9827841ace1a20c4e7733e655c1c"
+    },
+    {
+      "path": "silk/fixed/find_pitch_lags_FIX.c",
+      "mode": "100644",
+      "size": 7330,
+      "git_blob_sha": "6c3379f2bb0579c4020e295c3ee5aaaca311bb70",
+      "reason": "production codec source from official mk source list",
+      "sha256": "72089cf92638ffc1371bf7631dc36d974f14258cb0ae1f21ac8c7ab9e6975bd2"
+    },
+    {
+      "path": "silk/fixed/find_pred_coefs_FIX.c",
+      "mode": "100644",
+      "size": 7655,
+      "git_blob_sha": "c49e44f6e72d06b2015d2845cce9ec2925328f56",
+      "reason": "production codec source from official mk source list",
+      "sha256": "7bd3ecb58c545780c26d841e084d284a8a5b0174e32b637322b5900b852775eb"
+    },
+    {
+      "path": "silk/fixed/k2a_FIX.c",
+      "mode": "100644",
+      "size": 2675,
+      "git_blob_sha": "549f6eadaa29de85bfd4c267c79259c6c114a9d9",
+      "reason": "production codec source from official mk source list",
+      "sha256": "0dbe9b0849bef47e8f97daf0984482526538569e25d1e4d9edc51da37962578e"
+    },
+    {
+      "path": "silk/fixed/k2a_Q16_FIX.c",
+      "mode": "100644",
+      "size": 2622,
+      "git_blob_sha": "1595aa62126625750705b5d47b42bdc586f05942",
+      "reason": "production codec source from official mk source list",
+      "sha256": "22f0dcde79d700f4acee6f44eb8f5b6ab6fe7f519240411b6486dc97e8e17b4d"
+    },
+    {
+      "path": "silk/fixed/main_FIX.h",
+      "mode": "100644",
+      "size": 19046,
+      "git_blob_sha": "53a97c5a9fe6eb27895ba853e4c3507137434172",
+      "reason": "production header closure",
+      "sha256": "eccf1f7527162d410df79c7d42e6c2d8e62b67959ae533ac053eadf8da443f88"
+    },
+    {
+      "path": "silk/fixed/mips/warped_autocorrelation_FIX_mipsr1.h",
+      "mode": "100644",
+      "size": 8196,
+      "git_blob_sha": "9d9cb05517bb2560afdea9007d02d248388dc481",
+      "reason": "production header closure",
+      "sha256": "ec8df04f301778fc4bfaaf6656ed109e329e276a5cd672d587cbd3c39fd773d1"
+    },
+    {
+      "path": "silk/fixed/noise_shape_analysis_FIX.c",
+      "mode": "100644",
+      "size": 20438,
+      "git_blob_sha": "49ea59e9994181fb2feaabc9551a782003067e26",
+      "reason": "production codec source from official mk source list",
+      "sha256": "a3ba363cd3d3c1225cedf433b7d304540aea6acb8eda758aaed1acbdc7cd23fb"
+    },
+    {
+      "path": "silk/fixed/pitch_analysis_core_FIX.c",
+      "mode": "100644",
+      "size": 34345,
+      "git_blob_sha": "14729046d29360c3e9937b61a088af79949a5501",
+      "reason": "production codec source from official mk source list",
+      "sha256": "709cfe2b80127d7544e174631df8f7d975af26598d9a64aa65fea3bc3d570c2f"
+    },
+    {
+      "path": "silk/fixed/process_gains_FIX.c",
+      "mode": "100644",
+      "size": 6595,
+      "git_blob_sha": "05aba317889bd3a5766cb01bd18f9a4150a57d5c",
+      "reason": "production codec source from official mk source list",
+      "sha256": "92a25af5a23536cac6ec4216711ae82a680be46d5b0c3b0515a2a2fec9e6d495"
+    },
+    {
+      "path": "silk/fixed/regularize_correlations_FIX.c",
+      "mode": "100644",
+      "size": 2626,
+      "git_blob_sha": "a2836b05f4f8eb230092a0cfd09bf47eaf12940c",
+      "reason": "production codec source from official mk source list",
+      "sha256": "7028df79d2ff6ddb0d271afb53509c8f7186b8de9296cfea0ee78353b8cdcf64"
+    },
+    {
+      "path": "silk/fixed/residual_energy16_FIX.c",
+      "mode": "100644",
+      "size": 4837,
+      "git_blob_sha": "7f130f3d3d4f2fa5e5c2cbaff4982c187965ace8",
+      "reason": "production codec source from official mk source list",
+      "sha256": "ca110197f01bc0db71fda0b520d710ef95e352c798e2c02210c636ddf13597d9"
+    },
+    {
+      "path": "silk/fixed/residual_energy_FIX.c",
+      "mode": "100644",
+      "size": 5389,
+      "git_blob_sha": "6c7cade9a078dc69307e75a6de3c849af12ba361",
+      "reason": "production codec source from official mk source list",
+      "sha256": "637a8f4489ff09808ec1b614fe0748719a4220f63b42f001e853449107e113f2"
+    },
+    {
+      "path": "silk/fixed/schur64_FIX.c",
+      "mode": "100644",
+      "size": 3994,
+      "git_blob_sha": "4b7e19ea596782e643d77f219eec34f94f55889d",
+      "reason": "production codec source from official mk source list",
+      "sha256": "b342eabcf7b5e821141bb9f85b22465a14ed8abde415f3178ce9f00dbbf40d84"
+    },
+    {
+      "path": "silk/fixed/schur_FIX.c",
+      "mode": "100644",
+      "size": 4447,
+      "git_blob_sha": "2840f6b1aae3e214a12a8184028b272005fb674b",
+      "reason": "production codec source from official mk source list",
+      "sha256": "adcaae65d547ddd52c7ccddcd82a13dcd25d2903520a8ca684f43c2f2a9d7892"
+    },
+    {
+      "path": "silk/fixed/structs_FIX.h",
+      "mode": "100644",
+      "size": 5158,
+      "git_blob_sha": "42920d61ba11000f8891275dfd1d6d0f3abb5d90",
+      "reason": "production header closure",
+      "sha256": "08c48813c69bf53e433a2081beec8a475a3261a396b96693f60093fcf43a5226"
+    },
+    {
+      "path": "silk/fixed/vector_ops_FIX.c",
+      "mode": "100644",
+      "size": 4767,
+      "git_blob_sha": "dcf84070a6b0081b505d593d4cc884e9e30c8d64",
+      "reason": "production codec source from official mk source list",
+      "sha256": "db8173d0b313bd066bbbec9ad807f521a874140c69dc883c522d4de3f23e8cdc"
+    },
+    {
+      "path": "silk/fixed/warped_autocorrelation_FIX.c",
+      "mode": "100644",
+      "size": 4759,
+      "git_blob_sha": "00bd9ff646d8c15e76a7a89bbf812a8a3ac90dda",
+      "reason": "production codec source from official mk source list",
+      "sha256": "fdccb382d43d0cabce0fadfaf76bfbf6cab73b1137fd87282c642a7950f5d671"
+    },
+    {
+      "path": "silk/fixed/x86/burg_modified_FIX_sse4_1.c",
+      "mode": "100644",
+      "size": 22172,
+      "git_blob_sha": "c13695ea0092817b2e4d72193ad55092b2eb718f",
+      "reason": "production codec source from official mk source list",
+      "sha256": "195fa6898178f79b232a980840101a943a89e9a921c6ea951b09e4b78f7add80"
+    },
+    {
+      "path": "silk/fixed/x86/vector_ops_FIX_sse4_1.c",
+      "mode": "100644",
+      "size": 3344,
+      "git_blob_sha": "deea85791780a54ad045f0f0ae8cdd3e07275a92",
+      "reason": "production codec source from official mk source list",
+      "sha256": "4331ecf29e02932477e4b380246d2821ad410774ed38089132e53e3e46b6d4a9"
+    },
+    {
+      "path": "silk/float/LPC_analysis_filter_FLP.c",
+      "mode": "100644",
+      "size": 10538,
+      "git_blob_sha": "f7007c3d00adf64b96823b6acbe1e4f3fce92bc4",
+      "reason": "production codec source from official mk source list",
+      "sha256": "5974dbec9c6bba9675e46200ebe784230e5051cf136cf033f518813fee9f84ce"
+    },
+    {
+      "path": "silk/float/LPC_inv_pred_gain_FLP.c",
+      "mode": "100644",
+      "size": 3289,
+      "git_blob_sha": "2be2122d61408afffb1dbfd8cd06723fb28229b9",
+      "reason": "production codec source from official mk source list",
+      "sha256": "1a12491579190a3f424e4faa6b55b8ecfbf308683719dddbd3a1b42959374e1b"
+    },
+    {
+      "path": "silk/float/LTP_analysis_filter_FLP.c",
+      "mode": "100644",
+      "size": 3729,
+      "git_blob_sha": "849b7c1c528ba6dc4bf2607edba419d760524097",
+      "reason": "production codec source from official mk source list",
+      "sha256": "12698a0a18e027134c5b6c393fe0b92f0cb7439eccc3fb46c703bbc5d264a8d4"
+    },
+    {
+      "path": "silk/float/LTP_scale_ctrl_FLP.c",
+      "mode": "100644",
+      "size": 3184,
+      "git_blob_sha": "6f30ff095f31a4acd9ddfb4d97b8cd322989f7cc",
+      "reason": "production codec source from official mk source list",
+      "sha256": "ed03a4bce5d4e6e0922fcbbc6b6f9c64fb57f3b635c8ac8f191f7fae355c5f38"
+    },
+    {
+      "path": "silk/float/SigProc_FLP.h",
+      "mode": "100644",
+      "size": 9755,
+      "git_blob_sha": "783099beb9d7e91e1451d3b483f425b5a085373b",
+      "reason": "production header closure",
+      "sha256": "7e9bd27176f29a7f8307833597015ac0ed9061a8a5af9319f80b5eac3f982f97"
+    },
+    {
+      "path": "silk/float/apply_sine_window_FLP.c",
+      "mode": "100644",
+      "size": 3437,
+      "git_blob_sha": "e49e71799165aec401b021b86bb5b873a49fee58",
+      "reason": "production codec source from official mk source list",
+      "sha256": "0eead745ca4a141bb2a339b2e036bb99a8da436e6b71759285e28d1f96e1041b"
+    },
+    {
+      "path": "silk/float/autocorrelation_FLP.c",
+      "mode": "100644",
+      "size": 2580,
+      "git_blob_sha": "4253b26ebc601886070309abb55d337928a60d81",
+      "reason": "production codec source from official mk source list",
+      "sha256": "1716a571a70c0b2b350bffd2589bfa517d3c7bf8dd609142bf42afbddb9af3b0"
+    },
+    {
+      "path": "silk/float/burg_modified_FLP.c",
+      "mode": "100644",
+      "size": 7955,
+      "git_blob_sha": "f5bef5ddbeda915e493ccece0de34e330716dd45",
+      "reason": "production codec source from official mk source list",
+      "sha256": "6a64de9a833741f42aae79575254ead019a6cb53700ba257e08de80174295617"
+    },
+    {
+      "path": "silk/float/bwexpander_FLP.c",
+      "mode": "100644",
+      "size": 2308,
+      "git_blob_sha": "d55a4d79ab63d186846e9fa70a5d7e7f9c1b767e",
+      "reason": "production codec source from official mk source list",
+      "sha256": "38d3892ce5c814d7e48e1e44a4b1844dadf640094a4107f8c5b38c8893471ce5"
+    },
+    {
+      "path": "silk/float/corrMatrix_FLP.c",
+      "mode": "100644",
+      "size": 4934,
+      "git_blob_sha": "eef6e8aa79b57bb4d1ea5611ce861373cf2ce5a5",
+      "reason": "production codec source from official mk source list",
+      "sha256": "9a2b722b96fc053d6dc2462d439c5f7ae5f3f3803009f207d49e95491190cd39"
+    },
+    {
+      "path": "silk/float/encode_frame_FLP.c",
+      "mode": "100644",
+      "size": 22671,
+      "git_blob_sha": "32e25a45148e188d4db4d9bb6ec58e99d8d8c3f1",
+      "reason": "production codec source from official mk source list",
+      "sha256": "acde33eddf0a1aea34c1e1087a20236882306fd3f76842485e9ca1d5d4bc1c39"
+    },
+    {
+      "path": "silk/float/energy_FLP.c",
+      "mode": "100644",
+      "size": 2431,
+      "git_blob_sha": "7bc7173c9cf3f46699e89cd13db3b277ade6606a",
+      "reason": "production codec source from official mk source list",
+      "sha256": "529e4b119d48e6b32f29e8155c08a23f683a706d2f939022b8bcc626e1ebfd99"
+    },
+    {
+      "path": "silk/float/find_LPC_FLP.c",
+      "mode": "100644",
+      "size": 5504,
+      "git_blob_sha": "6ccd711dc3f18a3ebbea28d882bca5a80702788d",
+      "reason": "production codec source from official mk source list",
+      "sha256": "478decee219e6722e9d6f8bbd5f7d63426005cbabce98ff37fea69c4b2659c60"
+    },
+    {
+      "path": "silk/float/find_LTP_FLP.c",
+      "mode": "100644",
+      "size": 3407,
+      "git_blob_sha": "90aeeac0b7b0429dfd7dee50ad59d575b1676bd1",
+      "reason": "production codec source from official mk source list",
+      "sha256": "a0ae23321591d7c44531d98b6d395b5152904a88573fa615c6a51bd039d2e737"
+    },
+    {
+      "path": "silk/float/find_pitch_lags_FLP.c",
+      "mode": "100644",
+      "size": 6486,
+      "git_blob_sha": "796a9243f79521071dc604a0cb993a96937a4046",
+      "reason": "production codec source from official mk source list",
+      "sha256": "701d3c268a7127e5754bc2cb76eca7e65d8c2c1fc9eb9e13ee26b2da421abd7e"
+    },
+    {
+      "path": "silk/float/find_pred_coefs_FLP.c",
+      "mode": "100644",
+      "size": 6078,
+      "git_blob_sha": "01c2d34d67711059751fc48773b6231416c62171",
+      "reason": "production codec source from official mk source list",
+      "sha256": "17b8bd4593264dfe7867072f1194e6078acba2d5854e6d7d5c66db99c4682b3a"
+    },
+    {
+      "path": "silk/float/inner_product_FLP.c",
+      "mode": "100644",
+      "size": 2451,
+      "git_blob_sha": "88b160ab403d5946ef31e561ac56bb5b5ec3fc3a",
+      "reason": "production codec source from official mk source list",
+      "sha256": "8a59ade632bca67ce002460c4e1e40e455530026aeb06fa8ceb405d75156ec22"
+    },
+    {
+      "path": "silk/float/k2a_FLP.c",
+      "mode": "100644",
+      "size": 2535,
+      "git_blob_sha": "1448008dbbed139791089132b0e391b2e7e07f6b",
+      "reason": "production codec source from official mk source list",
+      "sha256": "3a4d870b0ed0891ec21ad3202cb1430b51b6c5adfd42eeb2fe2245857ea3ccfc"
+    },
+    {
+      "path": "silk/float/main_FLP.h",
+      "mode": "100644",
+      "size": 19456,
+      "git_blob_sha": "8173bb32a3d3bdd75506eecca8da5aa9620c140f",
+      "reason": "production header closure",
+      "sha256": "127574da3a364129e6af44229021ee675655284930e5a663a33cbb299793121e"
+    },
+    {
+      "path": "silk/float/noise_shape_analysis_FLP.c",
+      "mode": "100644",
+      "size": 15331,
+      "git_blob_sha": "0b5ea95218a1e2a2f990fc7cb57e3aa3abac0bbc",
+      "reason": "production codec source from official mk source list",
+      "sha256": "58db4ee733367aae2f357140f1ea8ed4cd4dd3be0f231667fcb3f251f24afc1a"
+    },
+    {
+      "path": "silk/float/pitch_analysis_core_FLP.c",
+      "mode": "100644",
+      "size": 29437,
+      "git_blob_sha": "0530a8831ac2d8370f56fb922ede334cc0b879ba",
+      "reason": "production codec source from official mk source list",
+      "sha256": "a9dbf4ed03f1a79a13715ab56d9e8135ba7f02ced6c729dac70642199c9b500e"
+    },
+    {
+      "path": "silk/float/process_gains_FLP.c",
+      "mode": "100644",
+      "size": 5107,
+      "git_blob_sha": "c0da0dae44b0cae6d36bb785cf921a7b2ebdfe37",
+      "reason": "production codec source from official mk source list",
+      "sha256": "a25547c792d4654dd0c09e2e6239a50ddb2e5ff10b6b85f759540c4c42fbade4"
+    },
+    {
+      "path": "silk/float/regularize_correlations_FLP.c",
+      "mode": "100644",
+      "size": 2437,
+      "git_blob_sha": "df4612604ca03ec8b81b865abb333b64afc097f2",
+      "reason": "production codec source from official mk source list",
+      "sha256": "eec0b68f4fc4b2a64739082b937f2a11e9453544553f0c16e302eca4d02c8745"
+    },
+    {
+      "path": "silk/float/residual_energy_FLP.c",
+      "mode": "100644",
+      "size": 5947,
+      "git_blob_sha": "1bd07b33a4d4b687ef2e1860c89d6b09ee03234d",
+      "reason": "production codec source from official mk source list",
+      "sha256": "689eed8cd9073486d546a67f4521facae7e4202138c4536b5beaf2e348294ae9"
+    },
+    {
+      "path": "silk/float/scale_copy_vector_FLP.c",
+      "mode": "100644",
+      "size": 2413,
+      "git_blob_sha": "20db32b3b19a4bbd782bea7255db1bf97270eee3",
+      "reason": "production codec source from official mk source list",
+      "sha256": "1bea4131e7f036320950bfef7bfb69cb0c4a9de3e1b45ae20905d3c6c7a13da7"
+    },
+    {
+      "path": "silk/float/scale_vector_FLP.c",
+      "mode": "100644",
+      "size": 2261,
+      "git_blob_sha": "108fdcbed54d9f2ab22a8ff5fec1ad543e240664",
+      "reason": "production codec source from official mk source list",
+      "sha256": "a88ffc8aabbf32b99b59160079a51344d38fa67eaeb747754a54b0d17dfaf745"
+    },
+    {
+      "path": "silk/float/schur_FLP.c",
+      "mode": "100644",
+      "size": 3065,
+      "git_blob_sha": "8526c748d35d47379f483c4912077892c3fccb9e",
+      "reason": "production codec source from official mk source list",
+      "sha256": "1f7035b3d546cc3cd89ff29b54ac07760bb5734573ffa907807630fd57cb6de2"
+    },
+    {
+      "path": "silk/float/sort_FLP.c",
+      "mode": "100644",
+      "size": 3684,
+      "git_blob_sha": "0e18f319505be296465d77a2e32f825a72e60d59",
+      "reason": "production codec source from official mk source list",
+      "sha256": "8e4b046f47318b523d4fa2fbedbf4e7b58544dab929befbe1f11e31d17c43ad2"
+    },
+    {
+      "path": "silk/float/structs_FLP.h",
+      "mode": "100644",
+      "size": 4812,
+      "git_blob_sha": "8eac15c192d7502574dd213a93b9bd8b2c78a3e5",
+      "reason": "production header closure",
+      "sha256": "e1f4ec45222d3501e89ea19935606779ae18c7f127b3b1ff1857d86886b182b4"
+    },
+    {
+      "path": "silk/float/warped_autocorrelation_FLP.c",
+      "mode": "100644",
+      "size": 3660,
+      "git_blob_sha": "116dab923f3226dfa387902e91b998fe42c9a337",
+      "reason": "production codec source from official mk source list",
+      "sha256": "8ae489f2562b552a3a4a56b7aca95b8fe3513c03e7be84184548eac3b0e3bd0d"
+    },
+    {
+      "path": "silk/float/wrappers_FLP.c",
+      "mode": "100644",
+      "size": 10535,
+      "git_blob_sha": "c0c183e35a1210f2248cc4cb73699fee54ecb7c0",
+      "reason": "production codec source from official mk source list",
+      "sha256": "04d0ece91c8149cf09f204a0270855a9c297f52743e1d315a24b5dd359ce3a95"
+    },
+    {
+      "path": "silk/float/x86/inner_product_FLP_avx2.c",
+      "mode": "100644",
+      "size": 3348,
+      "git_blob_sha": "4a2daaf595f75ae4320a8cfce1f77131a9399ccd",
+      "reason": "production codec source from official mk source list",
+      "sha256": "1c13473ef50e0491aa9cab33ba77fcff81f7ade1a676a081d6482b032571821a"
+    },
+    {
+      "path": "silk/gain_quant.c",
+      "mode": "100644",
+      "size": 6928,
+      "git_blob_sha": "ee65245aa367105ee1e0dfa8b5f2619d8c223820",
+      "reason": "production codec source from official mk source list",
+      "sha256": "070223b7a20976d91c8f557c5552537db2c452e459483d886f78daf71c5d17b7"
+    },
+    {
+      "path": "silk/init_decoder.c",
+      "mode": "100644",
+      "size": 3057,
+      "git_blob_sha": "64fbd7e380ffec1b3bcb1f99e1a9e230ac70f1c8",
+      "reason": "production codec source from official mk source list",
+      "sha256": "67d4da1fa2a546432ba3ce7f815cab5f759c24daff9c11746217e1aca4b0feb0"
+    },
+    {
+      "path": "silk/init_encoder.c",
+      "mode": "100644",
+      "size": 2930,
+      "git_blob_sha": "10d41287fed4e4703473902f1225270166cd99ca",
+      "reason": "production codec source from official mk source list",
+      "sha256": "0c06e1afc8aea2828426b599578f9708b0ea00c6ba3d76d5c2e0d4117e21ddf6"
+    },
+    {
+      "path": "silk/inner_prod_aligned.c",
+      "mode": "100644",
+      "size": 2451,
+      "git_blob_sha": "257ae9e04eb33d89f7ca97083a95b9b64f68fb31",
+      "reason": "production codec source from official mk source list",
+      "sha256": "11356406441d6257ce6941e408937eaeb22135849e38b551ea78d7bd624130d3"
+    },
+    {
+      "path": "silk/interpolate.c",
+      "mode": "100644",
+      "size": 2601,
+      "git_blob_sha": "833c28ef8e8af72ca4cd21fd6ea7bd67d89f11ac",
+      "reason": "production codec source from official mk source list",
+      "sha256": "99eb0e43ca938348d5762b3d9c6f0f002933683363ab0e86bfcdcfccdeb93a86"
+    },
+    {
+      "path": "silk/lin2log.c",
+      "mode": "100644",
+      "size": 2219,
+      "git_blob_sha": "5a05d8205b3a1a282ba069a758b0f2872ab7fd6f",
+      "reason": "production codec source from official mk source list",
+      "sha256": "75a642c6d99bfe79e2ddc924e9b96bdf3e0ef7359cfa2e28df4606ad4f86750f"
+    },
+    {
+      "path": "silk/log2lin.c",
+      "mode": "100644",
+      "size": 2636,
+      "git_blob_sha": "b7c48e47407b6504004a5f5a7373adb89025f14e",
+      "reason": "production codec source from official mk source list",
+      "sha256": "4ce500b6b3ae8f96a6cce5b93391e85459ec88e640cd8430a32ce7337fed8923"
+    },
+    {
+      "path": "silk/macros.h",
+      "mode": "100644",
+      "size": 6501,
+      "git_blob_sha": "26cfeb61a2bfd930674bd35625d14146b1f49802",
+      "reason": "production header closure",
+      "sha256": "7fb2ce02a79df147f9220a4fbc1effe531305881092f4b7d003057666223ebfd"
+    },
+    {
+      "path": "silk/main.h",
+      "mode": "100644",
+      "size": 33034,
+      "git_blob_sha": "5ca9aa52a52ab69ec971b0b994ecbc13e1edda2e",
+      "reason": "production header closure",
+      "sha256": "5ea6800f56e83fc6f15f7b7c8b189c4686a1f81b1cc75e18f580e305d5f455f2"
+    },
+    {
+      "path": "silk/mips/NSQ_mips.h",
+      "mode": "100644",
+      "size": 5280,
+      "git_blob_sha": "fd691ee337666fdd37a0bac42d97ddd15087fbb8",
+      "reason": "production header closure",
+      "sha256": "407e10d3cf4529bfde097833f4b39b30b4cbadc4dc83ae264286aab8e93453a7"
+    },
+    {
+      "path": "silk/mips/macros_mipsr1.h",
+      "mode": "100644",
+      "size": 3443,
+      "git_blob_sha": "7b126421f77104f7129b4081b7f9977111ff8503",
+      "reason": "production header closure",
+      "sha256": "6058c0aab57ef2bb12c2fd7f62cf34ceebf4a6682a94367c640b88e5b921d97f"
+    },
+    {
+      "path": "silk/mips/sigproc_fix_mipsr1.h",
+      "mode": "100644",
+      "size": 2212,
+      "git_blob_sha": "51520c0a6fd550cb872906244e6afc1c0cc138aa",
+      "reason": "production header closure",
+      "sha256": "0002ac0dd96f0983ef1f01613444819b97eb1e24cefa5e9341327646a400f0f7"
+    },
+    {
+      "path": "silk/pitch_est_defines.h",
+      "mode": "100644",
+      "size": 4060,
+      "git_blob_sha": "ee844623db4aae47892d85b3f32f5a41f02b5eea",
+      "reason": "production header closure",
+      "sha256": "a51197e9131a105cb12547ac520320a5ad9633c9a89dd74848999ca748f18af4"
+    },
+    {
+      "path": "silk/pitch_est_tables.c",
+      "mode": "100644",
+      "size": 3589,
+      "git_blob_sha": "81a8bacaca2b4824480f50256d8d215b6ccaba61",
+      "reason": "production codec source from official mk source list",
+      "sha256": "c0cf34e7d5ced41d7117c345edddc4ecefaf80ef2a55950a3a95582da7e3e334"
+    },
+    {
+      "path": "silk/process_NLSFs.c",
+      "mode": "100644",
+      "size": 5447,
+      "git_blob_sha": "d1308095413e28e814b3903551e1f32d71a06d73",
+      "reason": "production codec source from official mk source list",
+      "sha256": "dfd4b5527fd6ff43d6eec50dacfd51a5819fe5ebca2a6797d25548d61c5dfb19"
+    },
+    {
+      "path": "silk/quant_LTP_gains.c",
+      "mode": "100644",
+      "size": 7346,
+      "git_blob_sha": "d6b8eff8d1864ccfa21a26a6bc597ebc2dbcedb3",
+      "reason": "production codec source from official mk source list",
+      "sha256": "81b85acad8242d5e423377999300c15ab4ec789c52615fa3ff7ac59aa1d0c7fd"
+    },
+    {
+      "path": "silk/resampler.c",
+      "mode": "100644",
+      "size": 10146,
+      "git_blob_sha": "2fe6eaac1a2b6410b38d49e53bfbe445448f4f96",
+      "reason": "production codec source from official mk source list",
+      "sha256": "b75329b716a429b50e937bf7975aedd200543d8a7e4e1c77a4572b2975740ba3"
+    },
+    {
+      "path": "silk/resampler_down2.c",
+      "mode": "100644",
+      "size": 3474,
+      "git_blob_sha": "febe4956d828be2dd9909c4c488f12868e364642",
+      "reason": "production codec source from official mk source list",
+      "sha256": "0f988cdc80644b0dc0c25b84765bd0f11a2851b1913204db47eb064af6dd4cf1"
+    },
+    {
+      "path": "silk/resampler_down2_3.c",
+      "mode": "100644",
+      "size": 4765,
+      "git_blob_sha": "4342614dcccc11348bf9e45c4e20691e19f69982",
+      "reason": "production codec source from official mk source list",
+      "sha256": "2ab8318bf4bc64de8491ac0272cdf19c79bf036725b17f21fc870e280b1ebc72"
+    },
+    {
+      "path": "silk/resampler_private.h",
+      "mode": "100644",
+      "size": 4485,
+      "git_blob_sha": "1b7d35389b5e7505586bc57b5cfaeedd077e05b8",
+      "reason": "production header closure",
+      "sha256": "b8985c3e4b2d1a7db5ef0585d57bbe5106804d5c04648ab7a400c2d89f589e67"
+    },
+    {
+      "path": "silk/resampler_private_AR2.c",
+      "mode": "100644",
+      "size": 2664,
+      "git_blob_sha": "73523d94ade51dfb541967a98ec29177d3a18c5e",
+      "reason": "production codec source from official mk source list",
+      "sha256": "ae6142c28e724374e0a0f8e988e27ead22c6d52fb4e0ede4467cac3d500b2f2c"
+    },
+    {
+      "path": "silk/resampler_private_IIR_FIR.c",
+      "mode": "100644",
+      "size": 5231,
+      "git_blob_sha": "6b2b3a2e1832e43db373b6c9994eef423ccc9a93",
+      "reason": "production codec source from official mk source list",
+      "sha256": "584c7b2afbcb56ba03016401408d8eecb1393640eee947d0bae78fc141f425be"
+    },
+    {
+      "path": "silk/resampler_private_down_FIR.c",
+      "mode": "100644",
+      "size": 10897,
+      "git_blob_sha": "3e8735a35a2ed30c3aeb4024b0e3005b30b23508",
+      "reason": "production codec source from official mk source list",
+      "sha256": "175b7b6863fecff32d9e36e497bbc666e7083ceb35dcca7d40502de58eb4fabd"
+    },
+    {
+      "path": "silk/resampler_private_up2_HQ.c",
+      "mode": "100644",
+      "size": 5367,
+      "git_blob_sha": "c7ec8de3651dad354901166c665c6dd7d5bc9e39",
+      "reason": "production codec source from official mk source list",
+      "sha256": "f06a982b8856e1575371d147ddb9a03033f0569e8d7f969536133e606ef32a36"
+    },
+    {
+      "path": "silk/resampler_rom.c",
+      "mode": "100644",
+      "size": 4747,
+      "git_blob_sha": "5e6b04476aae74a7e1219d3b118a1e75834a7979",
+      "reason": "production codec source from official mk source list",
+      "sha256": "ec3ba5c620ee504d0a902290ae54bc8b434754e57e294a501a82757b9c9d6ddd"
+    },
+    {
+      "path": "silk/resampler_rom.h",
+      "mode": "100644",
+      "size": 3224,
+      "git_blob_sha": "b0579e0e85fcd187731b7e7e7bd7058f40976acf",
+      "reason": "production header closure",
+      "sha256": "68bfa7fc24650e0af574ee853764e40849952eb58e84e26739d0ac2cedf49942"
+    },
+    {
+      "path": "silk/resampler_structs.h",
+      "mode": "100644",
+      "size": 2546,
+      "git_blob_sha": "80b426a67644706c7683a8f506f0fe8bb74f8fd8",
+      "reason": "production header closure",
+      "sha256": "0f82b16200ce0d9afdb81c670b44d7435dc79efa8e2a37e7b529efd565f2b84d"
+    },
+    {
+      "path": "silk/shell_coder.c",
+      "mode": "100644",
+      "size": 7718,
+      "git_blob_sha": "4af341474bc7b2e6188585fa984d7cfc8521319a",
+      "reason": "production codec source from official mk source list",
+      "sha256": "60b5a2786238f669eb48dc9a81c072707a11691be3a73029ceb643a6dee5d7dd"
+    },
+    {
+      "path": "silk/sigm_Q15.c",
+      "mode": "100644",
+      "size": 3163,
+      "git_blob_sha": "39a52dba20e4610b917764311589cf05aaf7c70b",
+      "reason": "production codec source from official mk source list",
+      "sha256": "bfa177d2ab282ce9b36f46e72603784c0ada059ef43d87d13293b34d205d366f"
+    },
+    {
+      "path": "silk/sort.c",
+      "mode": "100644",
+      "size": 6265,
+      "git_blob_sha": "4fba16f831be592f46a59f458177de1019938a5b",
+      "reason": "production codec source from official mk source list",
+      "sha256": "adf6ce2c63bd04e092e43bece82fb52cd6dc281d2b6bbfdd24f95fd54c27fef1"
+    },
+    {
+      "path": "silk/stereo_LR_to_MS.c",
+      "mode": "100644",
+      "size": 12481,
+      "git_blob_sha": "751452cb1913d150d17c0a35c5fc29108a7d17b3",
+      "reason": "production codec source from official mk source list",
+      "sha256": "36f67d3eff5c77522733bbc9d2c19c2ae3ae96e5b6ee4b4da84734edafe305e9"
+    },
+    {
+      "path": "silk/stereo_MS_to_LR.c",
+      "mode": "100644",
+      "size": 4899,
+      "git_blob_sha": "1e01bb6eb3742b95c39bc80625eb14f95647a183",
+      "reason": "production codec source from official mk source list",
+      "sha256": "55298e28fe9248ac067273533140ae73220b4f220222974b1e79accedea9a61a"
+    },
+    {
+      "path": "silk/stereo_decode_pred.c",
+      "mode": "100644",
+      "size": 3417,
+      "git_blob_sha": "56ba3925e8717d54e08fc26dec50cf033f3ed88e",
+      "reason": "production codec source from official mk source list",
+      "sha256": "b852fbd96ea37d0387b523e5aec0526e0afe5d64457c5da44e6d6903cca27e8b"
+    },
+    {
+      "path": "silk/stereo_encode_pred.c",
+      "mode": "100644",
+      "size": 2885,
+      "git_blob_sha": "03becb673612a07f17aea87e48c07e9f0001b29f",
+      "reason": "production codec source from official mk source list",
+      "sha256": "405b710c9b7cebcbe49262ee865a75f63fd6375fba565b30c8aee488d09b6e22"
+    },
+    {
+      "path": "silk/stereo_find_predictor.c",
+      "mode": "100644",
+      "size": 4374,
+      "git_blob_sha": "e30e90bddc28aefc83ae3dfa5a58a2860c047092",
+      "reason": "production codec source from official mk source list",
+      "sha256": "b77b33b43ab9f72947d6b853a282b639a633345b30e71e1817f122d487941fa1"
+    },
+    {
+      "path": "silk/stereo_quant_pred.c",
+      "mode": "100644",
+      "size": 3404,
+      "git_blob_sha": "d4ced6c3e82ffb40b74c42c34e35298635183702",
+      "reason": "production codec source from official mk source list",
+      "sha256": "8d1895de054a67a8501af9bf977d20be91f3a9efc50d67bd683dd0a09da69732"
+    },
+    {
+      "path": "silk/structs.h",
+      "mode": "100644",
+      "size": 21801,
+      "git_blob_sha": "f3ea0b331882535fa9a96985f0c2e197cc38cc57",
+      "reason": "production header closure",
+      "sha256": "255e5bfce33917a4c5e379a5371f939e7d34b1eb131a398c65a38a438c3ad2d8"
+    },
+    {
+      "path": "silk/sum_sqr_shift.c",
+      "mode": "100644",
+      "size": 3789,
+      "git_blob_sha": "90ceb7684d2443dafe3c928e78e9e6ee132ac3a6",
+      "reason": "production codec source from official mk source list",
+      "sha256": "0a9db7e0b0b5f577ffdc277a03a043dbeac3d3dc9d05abcbc798169c3abfc44f"
+    },
+    {
+      "path": "silk/table_LSF_cos.c",
+      "mode": "100644",
+      "size": 4191,
+      "git_blob_sha": "ec9dc6392791fec793b8670beba579bd7e2f1947",
+      "reason": "production codec source from official mk source list",
+      "sha256": "9cae32dfdc4ab45e5f288a4fd74cf8bb5dace19c651ec54b6c064024434d52c2"
+    },
+    {
+      "path": "silk/tables.h",
+      "mode": "100644",
+      "size": 7110,
+      "git_blob_sha": "da12b66f64241f45eda46e5f76ad2d7e49a86d3b",
+      "reason": "production header closure",
+      "sha256": "2155bc78731ed37a76106d1f48d5c1125bd9cf579e9da9edb73c07c370bb3942"
+    },
+    {
+      "path": "silk/tables_LTP.c",
+      "mode": "100644",
+      "size": 7432,
+      "git_blob_sha": "5e12c8643e5b0f15c1c9486a8845c833f1ddf341",
+      "reason": "production codec source from official mk source list",
+      "sha256": "95b4912701d4dfd46f0364603092885818c00604808c9b7f606e40eec34fb3f0"
+    },
+    {
+      "path": "silk/tables_NLSF_CB_NB_MB.c",
+      "mode": "100644",
+      "size": 10785,
+      "git_blob_sha": "195d5b95bd154cc4a94f2ee63b7688a5ec0671f7",
+      "reason": "production codec source from official mk source list",
+      "sha256": "94e49118901f9f9e4f09c9c088f6eeb8936f200686517d791440c26c523463f5"
+    },
+    {
+      "path": "silk/tables_NLSF_CB_WB.c",
+      "mode": "100644",
+      "size": 14498,
+      "git_blob_sha": "4212791258d17f66e118d954993e09ca652d6cc7",
+      "reason": "production codec source from official mk source list",
+      "sha256": "58511404ed6a4f6a8f5b0051e9328df1b60a8c6d59928382438be2cddabc05d8"
+    },
+    {
+      "path": "silk/tables_gain.c",
+      "mode": "100644",
+      "size": 2451,
+      "git_blob_sha": "fb2a3eeb5a67f1b970f88afb37736186f5d447a7",
+      "reason": "production codec source from official mk source list",
+      "sha256": "79b3ca1d67ff4dc665a837a9c6f22063fa706486846df77ae48376f02d1a6914"
+    },
+    {
+      "path": "silk/tables_other.c",
+      "mode": "100644",
+      "size": 4714,
+      "git_blob_sha": "b558bf7224f54667e022ae30c86e1d27fbdaf4cb",
+      "reason": "production codec source from official mk source list",
+      "sha256": "07b309e991adab0496fe0a0622195c9b8c11c17290582fd39fe0b357ef7afa5d"
+    },
+    {
+      "path": "silk/tables_pitch_lag.c",
+      "mode": "100644",
+      "size": 3066,
+      "git_blob_sha": "72490df064c77d827a5b609955bd702a99c11ab4",
+      "reason": "production codec source from official mk source list",
+      "sha256": "0cb26e4e711a16a728aeb3943bf9c23a488de6abd2fe455076f418e325605c4c"
+    },
+    {
+      "path": "silk/tables_pulses_per_block.c",
+      "mode": "100644",
+      "size": 11423,
+      "git_blob_sha": "c7c01c8893fa857cd5dba35f90eeb4cac5512817",
+      "reason": "production codec source from official mk source list",
+      "sha256": "2fb238cd37048303f2dfa033b1e4c4d6decc427ba81c8eccacae5e19dc7b77fd"
+    },
+    {
+      "path": "silk/tuning_parameters.h",
+      "mode": "100644",
+      "size": 6122,
+      "git_blob_sha": "e2a23eb8b2c1869be72d3dff5c99dc22f5b6e561",
+      "reason": "production header closure",
+      "sha256": "2823d20d758d468c1b5936914d679e25f42a20efb8487686aeaf72a3f00048b4"
+    },
+    {
+      "path": "silk/typedef.h",
+      "mode": "100644",
+      "size": 3522,
+      "git_blob_sha": "1c712df096fa1081106db1bcf7980f43a0b559fe",
+      "reason": "production header closure",
+      "sha256": "a25409c0741545a75f28bf8a51ccdc3a7ba2421e783bd02baafe379e6d43e5b7"
+    },
+    {
+      "path": "silk/x86/NSQ_del_dec_avx2.c",
+      "mode": "100644",
+      "size": 52645,
+      "git_blob_sha": "02038fced62f2c53ccff10ebf59e81c17a76f1b9",
+      "reason": "production codec source from official mk source list",
+      "sha256": "3545a29befed0efebfd07c0368ea06150dc9273a16523784b7e3608191f36f24"
+    },
+    {
+      "path": "silk/x86/NSQ_del_dec_sse4_1.c",
+      "mode": "100644",
+      "size": 48765,
+      "git_blob_sha": "5937682d2aef65af6ffa60b8f79e515e01845f44",
+      "reason": "production codec source from official mk source list",
+      "sha256": "6946c7df19162b5d1fc048583e732736d53978a9de6a34df8cabf22ec8e20091"
+    },
+    {
+      "path": "silk/x86/NSQ_sse4_1.c",
+      "mode": "100644",
+      "size": 36013,
+      "git_blob_sha": "3c9aca7ba1a9b0963845d925e9d9b5f7657fa30a",
+      "reason": "production codec source from official mk source list",
+      "sha256": "36a7281d0dc9493ffd1dab3176b9d4b44bf8b42312fd34df61dc1e7c2477644f"
+    },
+    {
+      "path": "silk/x86/SigProc_FIX_sse.h",
+      "mode": "100644",
+      "size": 5274,
+      "git_blob_sha": "89a5ec888a1158ebb7b551190218c76400b4ac91",
+      "reason": "production header closure",
+      "sha256": "2534456f00468ed99a32b61d29d94f6ad12976f77b7fa60b160932211c9a4580"
+    },
+    {
+      "path": "silk/x86/VAD_sse4_1.c",
+      "mode": "100644",
+      "size": 12012,
+      "git_blob_sha": "9e06bc79d050c3e64c2a2c1bb4abc6956ed118f1",
+      "reason": "production codec source from official mk source list",
+      "sha256": "1147c6602371ae0eaaf8fb7c960fc74b8340a12dd06c0a731b439e3ce0e4d60a"
+    },
+    {
+      "path": "silk/x86/VQ_WMat_EC_sse4_1.c",
+      "mode": "100644",
+      "size": 8236,
+      "git_blob_sha": "df4626b60a973f4530155511daa68aad808a6f2a",
+      "reason": "production codec source from official mk source list",
+      "sha256": "e3c21cd270f6a9bf6ace216c77c5c21175e551e6212c3c2b15f5ed8b0c240203"
+    },
+    {
+      "path": "silk/x86/main_sse.h",
+      "mode": "100644",
+      "size": 20671,
+      "git_blob_sha": "b254d53e7a46fe058fc7336f2e8f4276865883d7",
+      "reason": "production header closure",
+      "sha256": "26199bfd27e6e448170428aa898b40dca9acf5fc58ea2daa2a6923d34431d3b8"
+    },
+    {
+      "path": "silk/x86/x86_silk_map.c",
+      "mode": "100644",
+      "size": 10081,
+      "git_blob_sha": "39ad75276cc2fdaebb83656ea60981ff17dc2514",
+      "reason": "production codec source from official mk source list",
+      "sha256": "2e69446b1c0a30fbc51b8dfeb552bca5a91778eb2333eb4fe9198fa096ac3767"
+    },
+    {
+      "path": "silk/xtensa/SigProc_FIX_lx7.h",
+      "mode": "100644",
+      "size": 1960,
+      "git_blob_sha": "97391a00f74abf2fa408fefe00dfb48bb2ae9209",
+      "reason": "production header closure",
+      "sha256": "d820fb71c96e9e67c7d180005461d7ac4f1a7f4e912d8c223e64eadfb86f61c1"
+    },
+    {
+      "path": "silk/xtensa/macros_lx7.h",
+      "mode": "100644",
+      "size": 3120,
+      "git_blob_sha": "fed6c9ef958ba561f3b98d42741ef3cdfc6df459",
+      "reason": "production header closure",
+      "sha256": "c4b58ae99b3d2b75d9cd07f36bad28257da51e67f5212545341782172109ce1d"
+    },
+    {
+      "path": "silk_headers.mk",
+      "mode": "100644",
+      "size": 1028,
+      "git_blob_sha": "0586ea1ce69d3d97d7841b8a35ac2134ecbefbff",
+      "reason": "official reviewed build control/notice",
+      "sha256": "dd3bc27107615be97f0390e4f537401b84a136d3f6600e1c72389ce864d7b861"
+    },
+    {
+      "path": "silk_sources.mk",
+      "mode": "100644",
+      "size": 4259,
+      "git_blob_sha": "3780b1647fefaa897f72e7fb44570be91a4d0214",
+      "reason": "official reviewed build control/notice",
+      "sha256": "e834190c31fd9b5d2606c14a1c00a180fa2ac0ea33330eeef0c45d9dc835a90a"
+    },
+    {
+      "path": "src/analysis.c",
+      "mode": "100644",
+      "size": 36284,
+      "git_blob_sha": "c353230ad4810cdc237394aa4f2ac7d16facb94d",
+      "reason": "production codec source from official mk source list",
+      "sha256": "d2442fc330fc2576d30df080d68be4aca8803df15edcfcfa48078c13ebbc3ff8"
+    },
+    {
+      "path": "src/analysis.h",
+      "mode": "100644",
+      "size": 3583,
+      "git_blob_sha": "cb19cc0dfa1fbd97feb515b846ca87168f63cea2",
+      "reason": "production header closure",
+      "sha256": "525530813f8650a82df8e3be6f5fe6e2a953d500af81225fc0294971ecdd4a79"
+    },
+    {
+      "path": "src/extensions.c",
+      "mode": "100644",
+      "size": 23462,
+      "git_blob_sha": "d505978fce73a55d09b25af7d0574580a39c9271",
+      "reason": "production codec source from official mk source list",
+      "sha256": "82a896f6067d32cbb489b694f2e90f2dec8208f0a68ca40e1d123e312a1408b5"
+    },
+    {
+      "path": "src/mapping_matrix.c",
+      "mode": "100644",
+      "size": 54289,
+      "git_blob_sha": "6a68100f792c7ee08382a4fcec617c38a44c533a",
+      "reason": "production codec source from official mk source list",
+      "sha256": "9a3a297f7ecab73c54f8d63cc3146f2ae9971ce7f8a897c3a3037bda163a224a"
+    },
+    {
+      "path": "src/mapping_matrix.h",
+      "mode": "100644",
+      "size": 4882,
+      "git_blob_sha": "eedf23260a81b6669effa134ce22bb4c6ae22cc9",
+      "reason": "production header closure",
+      "sha256": "31152417c02791f49dcfe8b3a96d519a88e1ade84129e99f6d4aa88707c940e3"
+    },
+    {
+      "path": "src/mlp.c",
+      "mode": "100644",
+      "size": 4181,
+      "git_blob_sha": "b1dbab5aef38a01eaf154faabe91fd9fdd7d46ba",
+      "reason": "production codec source from official mk source list",
+      "sha256": "162884422e9b91d368b695aa5f84d74f9585cbf2b13a45e6bbca65df880db06c"
+    },
+    {
+      "path": "src/mlp.h",
+      "mode": "100644",
+      "size": 2096,
+      "git_blob_sha": "e6b1a8f76cb9dc8e46dac32b1c8c6b1a4ec32402",
+      "reason": "production header closure",
+      "sha256": "bb553cd83e8081e79244682cce949ad1d6b584232d43eff30a1a254100dba07b"
+    },
+    {
+      "path": "src/mlp_data.c",
+      "mode": "100644",
+      "size": 24120,
+      "git_blob_sha": "30477cb47718a198b77e03e5d2373cfbde7991f8",
+      "reason": "production codec source from official mk source list",
+      "sha256": "662233815b4d6a626259f9acffa14dcf65d5a2666c76233fd66b9b3e2f86bbaa"
+    },
+    {
+      "path": "src/opus.c",
+      "mode": "100644",
+      "size": 11274,
+      "git_blob_sha": "01be6895e90ced9115620313c83f0c26f43c7958",
+      "reason": "production codec source from official mk source list",
+      "sha256": "1cee175636295bbd576ff384b77c31663b04fe09619598a452e067229205ade1"
+    },
+    {
+      "path": "src/opus_decoder.c",
+      "mode": "100644",
+      "size": 49619,
+      "git_blob_sha": "1678e1e309265d58b764c0bf6505d1b8f81085db",
+      "reason": "production codec source from official mk source list",
+      "sha256": "ddc60846096a83669aa33992481ce088eca791d6478ecdbf1e445a59d678779a"
+    },
+    {
+      "path": "src/opus_encoder.c",
+      "mode": "100644",
+      "size": 119683,
+      "git_blob_sha": "a74631fc24deb8bc47757509dd23bfef8a511961",
+      "reason": "production codec source from official mk source list",
+      "sha256": "c9e0a841e60fb904c9918f9f9a82f744cefed0b55ea47d9d7027dd6b95ac2a2c"
+    },
+    {
+      "path": "src/opus_multistream.c",
+      "mode": "100644",
+      "size": 2683,
+      "git_blob_sha": "895fc1685239240e8bbeb3d87d56761db54d8388",
+      "reason": "production codec source from official mk source list",
+      "sha256": "8dfa4d943290cbe8161c518ff7ed0440c9645fd38c76d1579bca72deef99340a"
+    },
+    {
+      "path": "src/opus_multistream_decoder.c",
+      "mode": "100644",
+      "size": 15178,
+      "git_blob_sha": "121b33ad51533c0ce89c7bf18d4c5b1a9624aecf",
+      "reason": "production codec source from official mk source list",
+      "sha256": "833ee4f41937bf9fcbe6c88a90a2b75a9d9fddba2981825e202e74e71d6ec581"
+    },
+    {
+      "path": "src/opus_multistream_encoder.c",
+      "mode": "100644",
+      "size": 39935,
+      "git_blob_sha": "79c0d3b7d65b81c44e4c2bcdd3bcdacc15b9ebe2",
+      "reason": "production codec source from official mk source list",
+      "sha256": "77349f4db763eb733e3e96328de1120023f7b1bc0bcb2e8b041b90213dd5e2da"
+    },
+    {
+      "path": "src/opus_private.h",
+      "mode": "100644",
+      "size": 9225,
+      "git_blob_sha": "289f97ffab8662cf2cffdc0d0b8d95a7fd1d912b",
+      "reason": "production header closure",
+      "sha256": "546ef810679530ec9e1129ca72e6fba29c4eba30ed56737b544525cea58feec8"
+    },
+    {
+      "path": "src/opus_projection_decoder.c",
+      "mode": "100644",
+      "size": 8481,
+      "git_blob_sha": "f4905750599a9a1ea90c6c48877dc0c6992124ce",
+      "reason": "production codec source from official mk source list",
+      "sha256": "61bf853457a0ad6ad459668e7db072e5e098de93cf99140ed6ea851b134e92a1"
+    },
+    {
+      "path": "src/opus_projection_encoder.c",
+      "mode": "100644",
+      "size": 16886,
+      "git_blob_sha": "9b03900aef21f3231c813aa74a0710ec61eba988",
+      "reason": "production codec source from official mk source list",
+      "sha256": "c2774b136e3ff667cc8c8e3a8b49dbd8e592491f5bcbe7bdbc44b08bc41d01a6"
+    },
+    {
+      "path": "src/repacketizer.c",
+      "mode": "100644",
+      "size": 13751,
+      "git_blob_sha": "667176e11f3a7b9d3bafa19f57f13c0ae207b061",
+      "reason": "production codec source from official mk source list",
+      "sha256": "f05394de7387cd1264cad6ab77bfeacbc126ebce5bae41ef8a63fd13380a35af"
+    },
+    {
+      "path": "src/tansig_table.h",
+      "mode": "100644",
+      "size": 2304,
+      "git_blob_sha": "c76f844a72f428eb0c1abf87f399acc8074118ca",
+      "reason": "production header closure",
+      "sha256": "835fcdf08d5b92e249fbe9ba6cdd9758688a5fdf134efb9da0e42989e8c18b8a"
+    }
+  ],
+  "materialized_bytes": 3795338,
+  "source_package_complete": false,
+  "android_build_verified": false,
+  "received_unique_blobs": 354,
+  "ignored_metadata_objects": {
+    "commit": 0,
+    "tree": 0
+  },
+  "public_release_approved": false,
+  "verified_host_ci": {
+    "run_id": 52096841989,
+    "job_id": 161088363140,
+    "artifact_id": 17971565013,
+    "artifact_sha256": "4e0360545380df2652f7e7b6b2b0542dcb52b4847d29fe95967f4603e12a2a23",
+    "source_entries_verified": 354,
+    "host_result": {
+      "commit": "22244de5a79bd1d6d623c32e72bf1954b56235be",
+      "source_paths": 354,
+      "generic_float_host_verified": true,
+      "generic_fixed_host_verified": true,
+      "required_exports_verified": true,
+      "android_build_verified": false,
+      "release_approved": false,
+      "results": {
+        "OFF": "Opus host smoke PASS (libopus 1.6.1)",
+        "ON": "Opus host smoke PASS (libopus 1.6.1-fixed)"
+      }
+    }
+  }
+}

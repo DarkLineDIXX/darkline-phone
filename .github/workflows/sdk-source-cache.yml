@@ -7,7 +7,10 @@ on:
       - scripts/sdk-source/materialize-reviewed-lock.py
       - scripts/sdk-source/build-source-lock.py
       - scripts/sdk-source/mbedtls-full-reviewed.json
-      - scripts/sdk-source/opus-android-extension-reviewed.json
+      - scripts/sdk-source/opus-1.6.1-reviewed.json
+      - scripts/sdk-source/opus-1.6.1-source-provenance.json
+      - scripts/sdk-source/opus-1.6.1-acquire.py
+      - scripts/sdk-source/opus_161_http.py
       - scripts/sdk-source/sqlite3-upstream-3550000.py
       - scripts/sdk-source/sqlite3-upstream-3550000-lock.json
       - scripts/sdk-source/build-host-grammars.sh
@@ -37,15 +40,12 @@ jobs:
           python3 -B scripts/sdk-source/materialize-reviewed-lock.py --lock "$RUNNER_TEMP/sdk-compiled-lock.json"
       - name: Materialize exact source-only development cache
         run: python3 -B scripts/sdk-source/materialize-reviewed-lock.py --lock "$RUNNER_TEMP/sdk-compiled-lock.json" --execute --destination reviewed-source-cache
-      - name: Recover reviewed MbedTLS full and Android Opus production inputs
+      - name: Recover reviewed MbedTLS full production inputs
         shell: bash
         run: |
           set -euo pipefail
           if [[ -f scripts/sdk-source/mbedtls-full-acquire.py ]]; then
             python3 -B scripts/sdk-source/mbedtls-full-acquire.py --retrieve reviewed-source-cache/mbedtls-full
-          fi
-          if [[ -f scripts/sdk-source/opus-android-extension-acquire.py ]]; then
-            python3 -B scripts/sdk-source/opus-android-extension-acquire.py --retrieve reviewed-source-cache/opus-android-extension
           fi
       - name: Materialize official SQLite 3.55.0 production source
         run: python3 -B scripts/sdk-source/sqlite3-upstream-3550000.py --download --vendor-cache reviewed-source-cache/sqlite3 --output reviewed-source-cache/sqlite3-upstream
