@@ -1,0 +1,5424 @@
+{
+  "schema": 1,
+  "repository": "https://gitlab.linphone.org/BC/public/linphone-sdk.git",
+  "mirror_tree_api": "https://api.github.com/repos/BelledonneCommunications/linphone-sdk/git/trees/40a0da77344ad3a25e2d71dd72154239ba4cb4fe?recursive=1",
+  "sdk_commit": "40a0da77344ad3a25e2d71dd72154239ba4cb4fe",
+  "sdk_tree_entries": 6633,
+  "component_path": "liblinphone",
+  "reconstructed_after_workspace_loss": true,
+  "previous_reviewed_batch_observed": {
+    "files": 1057,
+    "unique_blobs": 1054,
+    "bytes": 16321391,
+    "exact_manifest_and_provenance_lost": true
+  },
+  "reviewed_path_count": 1068,
+  "reviewed_unique_blobs": 1065,
+  "reviewed_bytes": 16408424,
+  "native_reviewed_allowlist": {
+    ".gitattributes": {
+      "git_blob_sha": "c50ed6db9778b4a4c03d759af41343f893f73042",
+      "size": 13,
+      "mode": "100644"
+    },
+    "CHANGELOG.md": {
+      "git_blob_sha": "94cf9553186d5ba528445da550fa870b5ea95248",
+      "size": 28710,
+      "mode": "100644"
+    },
+    "CMakeLists.txt": {
+      "git_blob_sha": "72eca0cd86cb3d56a4319496498a74f5682c4406",
+      "size": 17329,
+      "mode": "100644"
+    },
+    "LICENSE.txt": {
+      "git_blob_sha": "be3f7b28e564e7dd05eaf59d64adba1a4065ac0e",
+      "size": 34523,
+      "mode": "100644"
+    },
+    "NEWS": {
+      "git_blob_sha": "a132df289304824ebdac4af303243636a0d3a8ed",
+      "size": 16795,
+      "mode": "100644"
+    },
+    "README.md": {
+      "git_blob_sha": "7d9369a14c9c925942c21a5b1db67e2bc17cd7c0",
+      "size": 4197,
+      "mode": "100644"
+    },
+    "build/CMakeLists.txt": {
+      "git_blob_sha": "e8c59da2790c0c647e8e49133d72f3ecfb7e4998",
+      "size": 1299,
+      "mode": "100644"
+    },
+    "cmake/FindHidAPI.cmake": {
+      "git_blob_sha": "4c88d18d2bb6bdc1a2a116452f6003558713fc9c",
+      "size": 3460,
+      "mode": "100644"
+    },
+    "cmake/FindJsonCPP.cmake": {
+      "git_blob_sha": "59e971a586cd9b1228ce222774a110cac666a6b9",
+      "size": 2350,
+      "mode": "100644"
+    },
+    "cmake/FindMsAaudio.cmake": {
+      "git_blob_sha": "b81306e743daef5882ed737d99fb4a6c5daea96d",
+      "size": 1753,
+      "mode": "100644"
+    },
+    "cmake/FindMsAndroidCamera2.cmake": {
+      "git_blob_sha": "1dc03759ef642961549688a9f4a65901777a6897",
+      "size": 1897,
+      "mode": "100644"
+    },
+    "cmake/FindMsWebRtc.cmake": {
+      "git_blob_sha": "1410d971d65d1292db97417ce3cc116a23213e2b",
+      "size": 1753,
+      "mode": "100644"
+    },
+    "cmake/FindOpenLDAP.cmake": {
+      "git_blob_sha": "df9d753dcdf0508b20632cabeda7855046b5fa61",
+      "size": 3990,
+      "mode": "100644"
+    },
+    "cmake/FindSoci.cmake": {
+      "git_blob_sha": "2bd1e94f9f472533b2f36b5df97efe4d9d0d2115",
+      "size": 5326,
+      "mode": "100644"
+    },
+    "cmake/FindTurboJpeg.cmake": {
+      "git_blob_sha": "6de8f5d0e4f6d1eb97804e97adfaf6afe069eb3d",
+      "size": 2930,
+      "mode": "100644"
+    },
+    "cmake/FindZXing.cmake": {
+      "git_blob_sha": "3c2cffde1f5fcccd482967fe1d322db3f206ed23",
+      "size": 2685,
+      "mode": "100644"
+    },
+    "cmake/LibLinphoneConfig.cmake.in": {
+      "git_blob_sha": "9c3d80fecb18be236c0a48b30fb167d13dcf4bc0",
+      "size": 2771,
+      "mode": "100644"
+    },
+    "cmake/Tools.cmake": {
+      "git_blob_sha": "d54dacb61dc775fd9aed3ae01bbaccaa617780a4",
+      "size": 1376,
+      "mode": "100644"
+    },
+    "config.h.cmake": {
+      "git_blob_sha": "0c74c91d928ef7d495c4dbb245146b6cce34ff77",
+      "size": 3218,
+      "mode": "100644"
+    },
+    "coreapi/CMakeLists.txt": {
+      "git_blob_sha": "700ef8559054ede2e5aa915356aae5c8208da4bb",
+      "size": 4376,
+      "mode": "100644"
+    },
+    "coreapi/TunnelManager.cc": {
+      "git_blob_sha": "1f597ad3a78224362969927e0aeb197e141202ef",
+      "size": 24208,
+      "mode": "100644"
+    },
+    "coreapi/TunnelManager.hh": {
+      "git_blob_sha": "0681c68db385620757753f307d95bff43c140c9c",
+      "size": 9836,
+      "mode": "100644"
+    },
+    "coreapi/bellesip_sal/sal_address_impl.c": {
+      "git_blob_sha": "2a097e828a4aa4bd1d3a513fcd1480f3094d8390",
+      "size": 15426,
+      "mode": "100644"
+    },
+    "coreapi/bellesip_sal/sal_impl.c": {
+      "git_blob_sha": "35444ddee10d74ca6002efdf1ff614acc6a5ca82",
+      "size": 19668,
+      "mode": "100644"
+    },
+    "coreapi/bellesip_sal/sal_impl.h": {
+      "git_blob_sha": "50c454fd71c013828b1aab51b2bf9a4b4f260907",
+      "size": 2492,
+      "mode": "100644"
+    },
+    "coreapi/bellesip_sal/sal_op_impl.c": {
+      "git_blob_sha": "086761506ba562819b5dff9a8b6077d8957e0e5a",
+      "size": 3747,
+      "mode": "100644"
+    },
+    "coreapi/bellesip_sal/sal_sdp.c": {
+      "git_blob_sha": "3cdd879519cdde6ba2e8b3c83f8149cb724c3a76",
+      "size": 7854,
+      "mode": "100644"
+    },
+    "coreapi/callbacks.c": {
+      "git_blob_sha": "ee575da65f832333051163a3887acb640bfdd9b6",
+      "size": 58942,
+      "mode": "100644"
+    },
+    "coreapi/chat.c": {
+      "git_blob_sha": "3efb2eb007bb324d96085736deed9ee81c320d18",
+      "size": 14818,
+      "mode": "100644"
+    },
+    "coreapi/contact_providers_priv.h": {
+      "git_blob_sha": "5f4f4bda567bb59630a04e0875e332c1b4d881e8",
+      "size": 2897,
+      "mode": "100644"
+    },
+    "coreapi/contactprovider.c": {
+      "git_blob_sha": "ceaa2d81899d61634e59ded0ae1e16e123e4531f",
+      "size": 4807,
+      "mode": "100644"
+    },
+    "coreapi/core_private.h": {
+      "git_blob_sha": "e4d5b4be19d70fe76d876ba3caa28ea12d58465a",
+      "size": 1233,
+      "mode": "100644"
+    },
+    "coreapi/ec-calibrator.c": {
+      "git_blob_sha": "6cc728b80d06a8e8ae3a9b13d64246ee6e7117e8",
+      "size": 16043,
+      "mode": "100644"
+    },
+    "coreapi/echo-tester.c": {
+      "git_blob_sha": "1697d959f48708f43c5ad2ae15fadb0559531e17",
+      "size": 3684,
+      "mode": "100644"
+    },
+    "coreapi/enum.c": {
+      "git_blob_sha": "528e1c1961596df04173aad8a21b000ce7862981",
+      "size": 4220,
+      "mode": "100644"
+    },
+    "coreapi/enum.h": {
+      "git_blob_sha": "e334cdf0a42a152e983d06a0135fca27ee997448",
+      "size": 1224,
+      "mode": "100644"
+    },
+    "coreapi/error_info.c": {
+      "git_blob_sha": "470d76233e2cdd56f98c567b2266fe45abd6fa29",
+      "size": 12484,
+      "mode": "100644"
+    },
+    "coreapi/help/CMakeLists.txt": {
+      "git_blob_sha": "a26f74ba1eee16daea174f747701095f54313de2",
+      "size": 1113,
+      "mode": "100644"
+    },
+    "coreapi/help/doc/CMakeLists.txt": {
+      "git_blob_sha": "f73d0dcecc737f04b3190c9fea3427673e9c1e5a",
+      "size": 1895,
+      "mode": "100644"
+    },
+    "coreapi/help/doc/doxygen/CMakeLists.txt": {
+      "git_blob_sha": "0fc6c8b5d29ded075ce9da609cff6f7573d04725",
+      "size": 4703,
+      "mode": "100644"
+    },
+    "coreapi/help/doc/doxygen/Doxyfile.in": {
+      "git_blob_sha": "7184b826938e3abf835ffea9118bab21a21c0b83",
+      "size": 100715,
+      "mode": "100644"
+    },
+    "coreapi/help/doc/doxygen/doxygen.dox.in": {
+      "git_blob_sha": "824fbf653e43f54939b9ee87bf329cd27f3d06e3",
+      "size": 10830,
+      "mode": "100644"
+    },
+    "coreapi/help/doc/doxygen/provisioning_configuration_key.dox.in": {
+      "git_blob_sha": "ce8195d11c4a045f6bd3424ff872586c1d9a30fa",
+      "size": 9711,
+      "mode": "100644"
+    },
+    "coreapi/help/doc/generate_javadoc.sh.in": {
+      "git_blob_sha": "b2af1b048620f1884fb9badf8ad760b7f534ed6e",
+      "size": 394,
+      "mode": "100755"
+    },
+    "coreapi/im_encryption_engine.c": {
+      "git_blob_sha": "eee103c6f6c55cd080d0e797c98509c3b808a827",
+      "size": 6305,
+      "mode": "100644"
+    },
+    "coreapi/im_notif_policy.c": {
+      "git_blob_sha": "53f6a4fc79489c311e95f540c4782ef80a02e420",
+      "size": 10586,
+      "mode": "100644"
+    },
+    "coreapi/info.c": {
+      "git_blob_sha": "4e6827c3280d8baeaf5e8341d88207d8d1e27de2",
+      "size": 4642,
+      "mode": "100644"
+    },
+    "coreapi/linphone_tunnel.cc": {
+      "git_blob_sha": "2eecf54c4db6bf3e1dd8890f7c09d0ba3150752e",
+      "size": 17669,
+      "mode": "100644"
+    },
+    "coreapi/linphone_tunnel_config.c": {
+      "git_blob_sha": "05c65f16cf19d36d1eabc3ce538ae7e0ab441d29",
+      "size": 4737,
+      "mode": "100644"
+    },
+    "coreapi/linphone_tunnel_stubs.c": {
+      "git_blob_sha": "6bcc3b044823534d710f5fc07dae16a1c572d14c",
+      "size": 6645,
+      "mode": "100644"
+    },
+    "coreapi/linphonecall.c": {
+      "git_blob_sha": "985330109331f082cd4298e1aa736f03641d4b14",
+      "size": 3528,
+      "mode": "100644"
+    },
+    "coreapi/linphonecore.c": {
+      "git_blob_sha": "b1be296d2ee80898a6742951f2abab40e6f26a65",
+      "size": 402835,
+      "mode": "100644"
+    },
+    "coreapi/linphonecore_ios.cc": {
+      "git_blob_sha": "0cd5bbb3336cb732448bcb3d21e3bc3fc588b855",
+      "size": 1717,
+      "mode": "100644"
+    },
+    "coreapi/logging-private.h": {
+      "git_blob_sha": "94b82f3df02da685c720f2cb98037c0e56499bb4",
+      "size": 2137,
+      "mode": "100644"
+    },
+    "coreapi/logging.c": {
+      "git_blob_sha": "8a1145c6f7a648157850bab617dd0cf412a00926",
+      "size": 14779,
+      "mode": "100644"
+    },
+    "coreapi/lpc2xml.c": {
+      "git_blob_sha": "1588161c583497e9e759470e528af7c70ac3440b",
+      "size": 10260,
+      "mode": "100644"
+    },
+    "coreapi/lpc2xml.h": {
+      "git_blob_sha": "ec70b51d523af0d7092f7b1d790078e444a3309d",
+      "size": 1770,
+      "mode": "100644"
+    },
+    "coreapi/lpconfig.c": {
+      "git_blob_sha": "61c44d2892d8060878e895481a39fe3abc9ed3cd",
+      "size": 44200,
+      "mode": "100644"
+    },
+    "coreapi/lsd.c": {
+      "git_blob_sha": "02cbcfd58e769d273b459940d533df8b588111ce",
+      "size": 9983,
+      "mode": "100644"
+    },
+    "coreapi/misc.c": {
+      "git_blob_sha": "ad889f5efe6dc96e1e0f905de12fdc7e5d109843",
+      "size": 41079,
+      "mode": "100644"
+    },
+    "coreapi/private.h": {
+      "git_blob_sha": "d63231f0524bc7c47f615b520927439b57e8f72a",
+      "size": 6459,
+      "mode": "100644"
+    },
+    "coreapi/private_functions.h": {
+      "git_blob_sha": "a6689df279ac04cd8b487f912d27ee046cf1a119",
+      "size": 77743,
+      "mode": "100644"
+    },
+    "coreapi/private_structs.h": {
+      "git_blob_sha": "8e14ab78ba1cccc6d8cdf69216d751f84646bde9",
+      "size": 27473,
+      "mode": "100644"
+    },
+    "coreapi/private_types.h": {
+      "git_blob_sha": "4c5decdefcf05a5e68d7325f902b87bbdba2433a",
+      "size": 1983,
+      "mode": "100644"
+    },
+    "coreapi/proxy.c": {
+      "git_blob_sha": "d397fe45b25b1ed191dec0b1ac96ef1848048901",
+      "size": 32254,
+      "mode": "100644"
+    },
+    "coreapi/quality_reporting.c": {
+      "git_blob_sha": "ebe02ad7f96c1dd6bdb75cf2c8d8818885a32837",
+      "size": 41561,
+      "mode": "100644"
+    },
+    "coreapi/quality_reporting.h": {
+      "git_blob_sha": "3e0eeb6c0117a10ee204a1a3908c8d8309696376",
+      "size": 6955,
+      "mode": "100644"
+    },
+    "coreapi/remote_provisioning.c": {
+      "git_blob_sha": "68225141e76df64d84b9331cb3129b9584c928a7",
+      "size": 9647,
+      "mode": "100644"
+    },
+    "coreapi/ringtoneplayer.c": {
+      "git_blob_sha": "680aa874feb5d258fa1eeb3852ae2f2f98c87dc8",
+      "size": 5100,
+      "mode": "100644"
+    },
+    "coreapi/ringtoneplayer_ios.h": {
+      "git_blob_sha": "e9b4310b17c67a16555f8fe8311a5d6404eb88e2",
+      "size": 1575,
+      "mode": "100644"
+    },
+    "coreapi/sqlite3_bctbx_vfs.c": {
+      "git_blob_sha": "c8330542fe60eecd5da1329ad14a7779e1146b1e",
+      "size": 12861,
+      "mode": "100644"
+    },
+    "coreapi/sqlite3_bctbx_vfs.h": {
+      "git_blob_sha": "68593ecf81aedbe808359aab079f7550edd18273",
+      "size": 2956,
+      "mode": "100644"
+    },
+    "coreapi/tester_utils.cpp": {
+      "git_blob_sha": "a7d7108e1dfd100b013980e20ab98f898b532e15",
+      "size": 13326,
+      "mode": "100644"
+    },
+    "coreapi/tester_utils.h": {
+      "git_blob_sha": "822d2d827f2435b0ac4dfb267baaa76e02745986",
+      "size": 26022,
+      "mode": "100644"
+    },
+    "coreapi/update_check.c": {
+      "git_blob_sha": "6f713dc3bf5ceab5b1e49e15ace16e3c2a0ae694",
+      "size": 5195,
+      "mode": "100644"
+    },
+    "coreapi/video_definition.c": {
+      "git_blob_sha": "1d7f7c052de6c98bd1f1264bf28d068d7097b162",
+      "size": 4771,
+      "mode": "100644"
+    },
+    "coreapi/vtables.c": {
+      "git_blob_sha": "8e5f10554f85279ecb55fa7c5e2215f4d693602a",
+      "size": 29713,
+      "mode": "100644"
+    },
+    "coreapi/xml2lpc.c": {
+      "git_blob_sha": "2f4935a0494ad1bbff2a918971f2245fda4e0e37",
+      "size": 11090,
+      "mode": "100644"
+    },
+    "coreapi/xml2lpc.h": {
+      "git_blob_sha": "d98ad36a88fbd2db7c0a1e29fb4cce6b7acbcda2",
+      "size": 2079,
+      "mode": "100644"
+    },
+    "coreapi/xmlrpc.c": {
+      "git_blob_sha": "0734fafd6d7f2d049828081a316c763fca0e0964",
+      "size": 21677,
+      "mode": "100644"
+    },
+    "include/CMakeLists.txt": {
+      "git_blob_sha": "90dab7f0d5865b598c228c191b43b80b4cd3e40d",
+      "size": 5606,
+      "mode": "100644"
+    },
+    "include/MSVC/inttypes.h": {
+      "git_blob_sha": "da259a25d86d735a7cffc08c106b02a6013fbc6e",
+      "size": 7391,
+      "mode": "100644"
+    },
+    "include/MSVC/stdint.h": {
+      "git_blob_sha": "285b92691b77dc45864ff75aa0419355d5567486",
+      "size": 7511,
+      "mode": "100644"
+    },
+    "include/Modules/module.modulemap": {
+      "git_blob_sha": "b03d0e4065adaf458f2ead3df7e66acba6c97e1d",
+      "size": 182,
+      "mode": "100644"
+    },
+    "include/Modules/swift-umbrella.h": {
+      "git_blob_sha": "cf7c3e6f6a04ab78db2ca4f2607294c33407fc8e",
+      "size": 1252,
+      "mode": "100644"
+    },
+    "include/linphone/account_creator.h": {
+      "git_blob_sha": "17a753ed17510e2938fc80d66791e05c0df1585e",
+      "size": 47044,
+      "mode": "100644"
+    },
+    "include/linphone/account_creator_service.h": {
+      "git_blob_sha": "e1f610a249ccfc30044c724354ea9dee2e31defe",
+      "size": 17458,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-account-cbs.h": {
+      "git_blob_sha": "f33f186331ae1d95c935a1b1b5680531da0a4679",
+      "size": 4663,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-account-device.h": {
+      "git_blob_sha": "af1b2666512b671b9995bb2ff8f18a0701280442",
+      "size": 3149,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-account-manager-services-request-cbs.h": {
+      "git_blob_sha": "3b2845ddaf9a4d6d2be6b1cab87815964a324827",
+      "size": 5271,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-account-manager-services-request.h": {
+      "git_blob_sha": "c12f2f68e785f9c2d2643145a50aa01c8e82b716",
+      "size": 4316,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-account-manager-services.h": {
+      "git_blob_sha": "958bfa79efd790fa188eec36037c96dc1718fb58",
+      "size": 12500,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-account-params.h": {
+      "git_blob_sha": "39e113b0ed26bcf06601293ba867bfd0fe00d7d0",
+      "size": 52365,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-account.h": {
+      "git_blob_sha": "d107cd7d8be5fc23b50e919fea4b54e4146eebf2",
+      "size": 20474,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-address.h": {
+      "git_blob_sha": "a66b8de3a76266f0589655fae17d204632bb3ad9",
+      "size": 14155,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-alert-cbs.h": {
+      "git_blob_sha": "48dbee6f2a0b344ce03984f30f5095a1868b48f5",
+      "size": 2899,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-alert.h": {
+      "git_blob_sha": "21e5b999ec8f364828530740ef541a7c907ca29b",
+      "size": 4781,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-api.h": {
+      "git_blob_sha": "99a4a372c01f63092f45e57f25353e201f87719c",
+      "size": 3667,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-audio-device.h": {
+      "git_blob_sha": "2f769237dfdf0cfac3ef6ad58c9d32c8ffab116d",
+      "size": 4958,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-auth-info.h": {
+      "git_blob_sha": "ac9a45191827806f6fdc805a522bae4694988073",
+      "size": 17278,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-bearer-token.h": {
+      "git_blob_sha": "941d6aa64fd248da7cfd0a7f40d339505896b6df",
+      "size": 1996,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-buffer.h": {
+      "git_blob_sha": "d633c72aad06695c36761e2c6e03333b1a089da5",
+      "size": 4630,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-call-cbs.h": {
+      "git_blob_sha": "a19e8d2687510f5b4993c64b7adc71f74698e36d",
+      "size": 18977,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-call-log.h": {
+      "git_blob_sha": "8c0b2ece6ca6c0092134d5ad597d5648c66bc4bf",
+      "size": 11374,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-call-stats.h": {
+      "git_blob_sha": "df622ba77b7c973772b20d4f54d5b6973303059d",
+      "size": 14130,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-call.h": {
+      "git_blob_sha": "4d08f7d7cf2c7936e9b5b13980bf8b18e40a82a1",
+      "size": 56231,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-callbacks.h": {
+      "git_blob_sha": "b978731939288e517064e0b20b335502d8f9c3de",
+      "size": 52729,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-carddav-params.h": {
+      "git_blob_sha": "a7387ff8b0814da40cd411fccea96c29a2c00f08",
+      "size": 5264,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-chat-message-cbs.h": {
+      "git_blob_sha": "145c8796d94091e9bae86bfd352bfb0ce2c3a079",
+      "size": 12223,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-chat-message-reaction.h": {
+      "git_blob_sha": "cef9733acbf5930bd8095caa9c8a6e6afae2009e",
+      "size": 2824,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-chat-message.h": {
+      "git_blob_sha": "b8163f4d18d14cc738c33eb7a3b2b51ff58a8c10",
+      "size": 30964,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-chat-params.h": {
+      "git_blob_sha": "38224bec1f5aac2917f678fc0aeb6e20f08ea174",
+      "size": 9747,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-chat-room-cbs.h": {
+      "git_blob_sha": "ee9c93288c735e4e0a330540232e2347a50d27b3",
+      "size": 28615,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-chat-room-params.h": {
+      "git_blob_sha": "df2e277c2bb6481ae6567fa90b2bc0003c27d95d",
+      "size": 9652,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-chat-room.h": {
+      "git_blob_sha": "43aa9240189b1d8142f8f23783fc300e56b96807",
+      "size": 54760,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-composing-participant.h": {
+      "git_blob_sha": "458e65613b9cfd720645c1190cb9eadd7bfa1177",
+      "size": 2858,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-conference-cbs.h": {
+      "git_blob_sha": "064074b9426eec67ddd77b469348e6a9b87c48ba",
+      "size": 17288,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-conference-info.h": {
+      "git_blob_sha": "a24fbc112ae7dcafb867815a82d820ac9d3040ca",
+      "size": 16365,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-conference-params.h": {
+      "git_blob_sha": "b0d5a2ab4e3676e7eeb33a7a5241c99706c0bab6",
+      "size": 19669,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-conference-scheduler.h": {
+      "git_blob_sha": "32ef6a90ba0b1008e5dc96b2452afa44fdd6a0c2",
+      "size": 10464,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-conference.h": {
+      "git_blob_sha": "dfd0513254636e522cfd58897c5a140f2cd39ed5",
+      "size": 28942,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-content.h": {
+      "git_blob_sha": "03c8c1393a775f900c3c67a30e4a4a711907223d",
+      "size": 16648,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-dial-plan.h": {
+      "git_blob_sha": "c9d6a56fb81d2ddeb506981d9ebb2d1182a36622",
+      "size": 5949,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-dictionary.h": {
+      "git_blob_sha": "56196e0dbddb08bb759217476fcc7ee1cc93362f",
+      "size": 5554,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-digest-authentication-policy.h": {
+      "git_blob_sha": "5f4a0352437ee016db47451d21e1de70fcd059d3",
+      "size": 4993,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-ekt-info.h": {
+      "git_blob_sha": "cbb071d54c8f8204dac6031c02936313ae7f261e",
+      "size": 3825,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-event-cbs.h": {
+      "git_blob_sha": "1a118ca9d81c829e521461442659770a33d4c78a",
+      "size": 5867,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-event-log.h": {
+      "git_blob_sha": "a6d32b6a43831f7ca13c0cee298c1dd64a990236",
+      "size": 7869,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-event.h": {
+      "git_blob_sha": "a2eb1bbf238fad4c66faa605ec29335c89e4cc05",
+      "size": 13416,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-factory.h": {
+      "git_blob_sha": "b4f96aad95f7fb17634f80a755efaa6e367a9357",
+      "size": 52118,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-friend-device.h": {
+      "git_blob_sha": "8427aeabcea6b74012cb64ccb784095561e41a32",
+      "size": 2777,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-friend-list.h": {
+      "git_blob_sha": "b94a17eccb56fe5e2a57ee13c59b0fe1944ed232",
+      "size": 25081,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-friend-phone-number.h": {
+      "git_blob_sha": "9a11c029b46651515f5a0c5d4bb6847bc4b831fa",
+      "size": 3756,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-friend.h": {
+      "git_blob_sha": "42fd5e05f06c0bdf70deeb7836ac889a19ea1825",
+      "size": 27460,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-ldap-params.h": {
+      "git_blob_sha": "1ff62742407a0d7f46d63498e1f2472ade912041",
+      "size": 19954,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-ldap.h": {
+      "git_blob_sha": "4a7111c2872ba7eea291db607473d8a70abec275",
+      "size": 4690,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-magic-search-cbs.h": {
+      "git_blob_sha": "28704d1c7dc975eddc4ac2cb798e9b1c79013b88",
+      "size": 5921,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-magic-search.h": {
+      "git_blob_sha": "1eca64e707ebad95154f3e230fef5e8a476108cc",
+      "size": 10894,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-message-waiting-indication.h": {
+      "git_blob_sha": "213360e3672b8da0ba611107fd079074a6ad6b8b",
+      "size": 8137,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-nat-policy.h": {
+      "git_blob_sha": "1a5ce67b1c5555413029cf684c343f16d1cdae8c",
+      "size": 12470,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-participant-device-cbs.h": {
+      "git_blob_sha": "662fa05a418df96f60d08b1018b578a7ba4c1fb1",
+      "size": 10509,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-participant-device-identity.h": {
+      "git_blob_sha": "25754500d1f1aad055e009f396dc73c29bfc1baa",
+      "size": 4848,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-participant-device.h": {
+      "git_blob_sha": "728d1d03e7246d8f5c6ca01f283a4a442b0d71f4",
+      "size": 15016,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-participant-imdn-state.h": {
+      "git_blob_sha": "7fc4fe94c1f0290b58fdef3341a71962f68f5179",
+      "size": 3688,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-participant-info.h": {
+      "git_blob_sha": "2a6730f13ba45593726877abe66d390749328e80",
+      "size": 5364,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-participant.h": {
+      "git_blob_sha": "c13b4fd970b7bafe7c88485536ce687fcd26a668",
+      "size": 5930,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-payload-type.h": {
+      "git_blob_sha": "c866c5468ca894a408fcb218bd98bc8ccd450a0b",
+      "size": 7875,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-player.h": {
+      "git_blob_sha": "498bb8b242929a1f65185e6d2857fc611ad674bd",
+      "size": 8772,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-presence.h": {
+      "git_blob_sha": "51c634360fbde5c5e87e0dee06cab65d772ba218",
+      "size": 44318,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-push-notification-config.h": {
+      "git_blob_sha": "e75c85b63376742ed11926756f82dc7521959ed5",
+      "size": 13625,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-push-notification-message.h": {
+      "git_blob_sha": "94eec250b44f49f214409a7da86b16cf5205a889",
+      "size": 6490,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-recorder-params.h": {
+      "git_blob_sha": "d327958c512389ec459319a072ca7e7196685f78",
+      "size": 5212,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-recorder.h": {
+      "git_blob_sha": "eec346aa7d67e52db9124be4fc83082791ba94ff",
+      "size": 5237,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-remote-contact-directory.h": {
+      "git_blob_sha": "b6a2062f5bf77bdbac123b70ebbd89fbcabaa629",
+      "size": 8254,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-search-result.h": {
+      "git_blob_sha": "7667738f01e44cd77e404e19a0a67dda9d80b243",
+      "size": 4315,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-signal-information.h": {
+      "git_blob_sha": "8a8c196226afb12379cb1a1bae02dadbe5a2d816",
+      "size": 4084,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-types.h": {
+      "git_blob_sha": "e6075a18aed55e81517c7bb249c6e4a147faccd5",
+      "size": 33303,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-vcard.h": {
+      "git_blob_sha": "4b0f57159c1d7fcf32b305e751cec26a5a06976a",
+      "size": 11928,
+      "mode": "100644"
+    },
+    "include/linphone/api/c-video-source-descriptor.h": {
+      "git_blob_sha": "2da54a51cf61cedc7273c7ab112dd88751f67a3d",
+      "size": 7554,
+      "mode": "100644"
+    },
+    "include/linphone/call.h": {
+      "git_blob_sha": "7da4ec22b6ea5cb358d3c844b01aeb83259c3856",
+      "size": 1023,
+      "mode": "100644"
+    },
+    "include/linphone/call_params.h": {
+      "git_blob_sha": "5943a4a3430fffcfa0e88ec3510e8a193f3e1d34",
+      "size": 44072,
+      "mode": "100644"
+    },
+    "include/linphone/call_stats.h": {
+      "git_blob_sha": "b751911afdd347c85a502abbc01e6484d2d3c250",
+      "size": 971,
+      "mode": "100644"
+    },
+    "include/linphone/callbacks.h": {
+      "git_blob_sha": "0b4e21d52508478d0901e704f379e4e2d6ee33db",
+      "size": 49490,
+      "mode": "100644"
+    },
+    "include/linphone/chat.h": {
+      "git_blob_sha": "e8beee7729e86d69a2c93e1122852cc740254d01",
+      "size": 1914,
+      "mode": "100644"
+    },
+    "include/linphone/contactprovider.h": {
+      "git_blob_sha": "39fd2b32b4242f465d5d8af20ea7cac8cb689617",
+      "size": 2802,
+      "mode": "100644"
+    },
+    "include/linphone/core.h": {
+      "git_blob_sha": "0d4422dcb603914eea62434add1498f75f275506",
+      "size": 440911,
+      "mode": "100644"
+    },
+    "include/linphone/core_utils.h": {
+      "git_blob_sha": "2d065566b5e0dc4d879da51bce12200bd3e91051",
+      "size": 9539,
+      "mode": "100644"
+    },
+    "include/linphone/defs.h": {
+      "git_blob_sha": "1472cbcdc069061bbdbb2c710cda105a69277836",
+      "size": 1381,
+      "mode": "100644"
+    },
+    "include/linphone/enums/c-enums.h": {
+      "git_blob_sha": "60bb569c1c8e018ad943069865d1ee0de40af4e7",
+      "size": 11057,
+      "mode": "100644"
+    },
+    "include/linphone/enums/call-enums.h": {
+      "git_blob_sha": "b2cb863eb5c81ab054a6457c60b8a4b57b055702",
+      "size": 6040,
+      "mode": "100644"
+    },
+    "include/linphone/enums/chat-message-enums.h": {
+      "git_blob_sha": "8220113eddf0ea3a75d957cc8e0787ed42db5854",
+      "size": 2984,
+      "mode": "100644"
+    },
+    "include/linphone/enums/chat-room-enums.h": {
+      "git_blob_sha": "bf622ac8830f2528097ad2d908cb9043ef74e6c4",
+      "size": 5007,
+      "mode": "100644"
+    },
+    "include/linphone/enums/conference-enums.h": {
+      "git_blob_sha": "77389f3887bae16ef83a4dfdcd946c80993fba0f",
+      "size": 6203,
+      "mode": "100644"
+    },
+    "include/linphone/enums/encryption-engine-enums.h": {
+      "git_blob_sha": "49e6300e7c524912ebaea7d2c70815c3a9e8fec4",
+      "size": 1587,
+      "mode": "100644"
+    },
+    "include/linphone/enums/event-log-enums.h": {
+      "git_blob_sha": "43ec4fe8b547c7634b5da711cff814052a9eb907",
+      "size": 4924,
+      "mode": "100644"
+    },
+    "include/linphone/enums/participant-device-enums.h": {
+      "git_blob_sha": "da5bcbb80c04294d7c98a30ff707aac6cc535357",
+      "size": 3795,
+      "mode": "100644"
+    },
+    "include/linphone/enums/participant-enums.h": {
+      "git_blob_sha": "372bdbc43d438d34ffb15604ecb17bcfc14daf4a",
+      "size": 1491,
+      "mode": "100644"
+    },
+    "include/linphone/enums/security-event-enums.h": {
+      "git_blob_sha": "af9e5fc48fa3de8154f4070868bcbe59444d0e38",
+      "size": 1783,
+      "mode": "100644"
+    },
+    "include/linphone/error_info.h": {
+      "git_blob_sha": "3f674d0ca788cb0824314059257f8246f4124f5e",
+      "size": 7337,
+      "mode": "100644"
+    },
+    "include/linphone/factory.h": {
+      "git_blob_sha": "b11d6139689e6185379976794aa5860ea2318fec",
+      "size": 984,
+      "mode": "100644"
+    },
+    "include/linphone/flexi-api-client.h": {
+      "git_blob_sha": "50cb5ab7607485d71d3c34746eb5e70ec33f1aa8",
+      "size": 6706,
+      "mode": "100644"
+    },
+    "include/linphone/friend.h": {
+      "git_blob_sha": "4ac4a0d2dc53ba8fde1d5371ae6b0c282d131d0a",
+      "size": 955,
+      "mode": "100644"
+    },
+    "include/linphone/friendlist.h": {
+      "git_blob_sha": "2d896998ce8eeb3441983caea3e40117b82e7f0f",
+      "size": 972,
+      "mode": "100644"
+    },
+    "include/linphone/headers.h": {
+      "git_blob_sha": "9091905758bb7b31b52271bd01c342e0ecea4917",
+      "size": 2163,
+      "mode": "100644"
+    },
+    "include/linphone/im_encryption_engine.h": {
+      "git_blob_sha": "5f74d15a31b1735ee311e83f3547480c14e3f8fd",
+      "size": 8668,
+      "mode": "100644"
+    },
+    "include/linphone/im_notif_policy.h": {
+      "git_blob_sha": "4152fa18bbf6dc5c3a43e0b31e5523a16545d3a4",
+      "size": 8370,
+      "mode": "100644"
+    },
+    "include/linphone/info_message.h": {
+      "git_blob_sha": "d77ad62bc5b5bd173fe2dcceb0cfdad7f130b368",
+      "size": 3214,
+      "mode": "100644"
+    },
+    "include/linphone/linphone_proxy_config.h": {
+      "git_blob_sha": "486375c89147a74c583fb2663fd70e748460e8ab",
+      "size": 961,
+      "mode": "100644"
+    },
+    "include/linphone/linphone_tunnel.h": {
+      "git_blob_sha": "62d2d3b887041d3676e4da6ccad487460d08d6ff",
+      "size": 1706,
+      "mode": "100644"
+    },
+    "include/linphone/linphonecore.h": {
+      "git_blob_sha": "1fcb56c97a9b3c598f27b42d5db27622bc683c85",
+      "size": 935,
+      "mode": "100644"
+    },
+    "include/linphone/linphonecore_utils.h": {
+      "git_blob_sha": "76e6c2d25976050a9f5732d38f3ed3097148329e",
+      "size": 953,
+      "mode": "100644"
+    },
+    "include/linphone/linphonepresence.h": {
+      "git_blob_sha": "fcff0d36a0ef8432049f483e9e53cec92d97909b",
+      "size": 984,
+      "mode": "100644"
+    },
+    "include/linphone/logging.h": {
+      "git_blob_sha": "1a52621073f0567bf42b66168c388a6ab745128b",
+      "size": 12562,
+      "mode": "100644"
+    },
+    "include/linphone/lpconfig.h": {
+      "git_blob_sha": "09ecde81c547824fb7b7e9d2b0cd10135cd9e27b",
+      "size": 33227,
+      "mode": "100644"
+    },
+    "include/linphone/misc.h": {
+      "git_blob_sha": "774f5ab3a87e3ccb603dbe3ac6f85a18407906bf",
+      "size": 10121,
+      "mode": "100644"
+    },
+    "include/linphone/player.h": {
+      "git_blob_sha": "01b379bb6e660e832a687e174faef9b649e79516",
+      "size": 958,
+      "mode": "100644"
+    },
+    "include/linphone/presence.h": {
+      "git_blob_sha": "d5676a4fea1da192249fc1a61e1ecc0c5661efee",
+      "size": 963,
+      "mode": "100644"
+    },
+    "include/linphone/proxy_config.h": {
+      "git_blob_sha": "9be08296a541bc0a69cccc965dde68395c560d8b",
+      "size": 38836,
+      "mode": "100644"
+    },
+    "include/linphone/ringtoneplayer.h": {
+      "git_blob_sha": "2b32bd7af8cf20df4a5826fb94e66cc1e012ce26",
+      "size": 3666,
+      "mode": "100644"
+    },
+    "include/linphone/tunnel.h": {
+      "git_blob_sha": "f91194350bba9976c1ac541df271d67bd49c953c",
+      "size": 17470,
+      "mode": "100644"
+    },
+    "include/linphone/types.h": {
+      "git_blob_sha": "7d4517e0282ae58a1554d49fb4cb6d9aed44dfd7",
+      "size": 58966,
+      "mode": "100644"
+    },
+    "include/linphone/utils/algorithm.h": {
+      "git_blob_sha": "c6e0772442e3de5d400b933de0676a9e59e0ff69",
+      "size": 2253,
+      "mode": "100644"
+    },
+    "include/linphone/utils/enum-generator.h": {
+      "git_blob_sha": "f536edb19e218733419b035a72c3badee96e75f5",
+      "size": 5298,
+      "mode": "100644"
+    },
+    "include/linphone/utils/enum-mask.h": {
+      "git_blob_sha": "22c2f6716151708daeb296a737e4601b717095f5",
+      "size": 4724,
+      "mode": "100644"
+    },
+    "include/linphone/utils/fs.h": {
+      "git_blob_sha": "44cb0c902fd20fc6bb15b22479b634a7402aa4d5",
+      "size": 1265,
+      "mode": "100644"
+    },
+    "include/linphone/utils/general.h": {
+      "git_blob_sha": "483b36481b24b8d5671688e5c7520bd2bb3eb406",
+      "size": 13478,
+      "mode": "100644"
+    },
+    "include/linphone/utils/magic-macros.h": {
+      "git_blob_sha": "06b0be41a41192c8b7461c567e260ca839200672",
+      "size": 20508,
+      "mode": "100644"
+    },
+    "include/linphone/utils/static-string.h": {
+      "git_blob_sha": "7d6310dfc9fc22577648dacbf6653533c4585835",
+      "size": 6857,
+      "mode": "100644"
+    },
+    "include/linphone/utils/traits.h": {
+      "git_blob_sha": "385fdd36e61999106a7f8e10c33d03f7b4302fed",
+      "size": 1857,
+      "mode": "100644"
+    },
+    "include/linphone/utils/utils.h": {
+      "git_blob_sha": "891915d8713ec4b27bce0511089a6a54ecc1b7d1",
+      "size": 13278,
+      "mode": "100644"
+    },
+    "include/linphone/vcard.h": {
+      "git_blob_sha": "5fb22ed6ca7cb77e0810b5fbdd3bf0ff230bed00",
+      "size": 951,
+      "mode": "100644"
+    },
+    "include/linphone/video_definition.h": {
+      "git_blob_sha": "62a400180e199c7a2881c4821e27303a6c34ff8f",
+      "size": 6484,
+      "mode": "100644"
+    },
+    "include/linphone/wrapper_utils.h": {
+      "git_blob_sha": "36d7a832ef93a0951b1f78d208b78dfb12c25847",
+      "size": 9254,
+      "mode": "100644"
+    },
+    "include/linphone/xmlrpc.h": {
+      "git_blob_sha": "a1de50e60936a4544e0f8f00e5dc03662be9f1df",
+      "size": 12074,
+      "mode": "100644"
+    },
+    "libxsd/CMakeLists.txt": {
+      "git_blob_sha": "9410c98b58f42fec9014f39d5c5787691c9a622b",
+      "size": 1191,
+      "mode": "100644"
+    },
+    "libxsd/FLOSSE": {
+      "git_blob_sha": "cbf8b2c1e3629f978843dca7bd88ca5968025894",
+      "size": 3814,
+      "mode": "100644"
+    },
+    "libxsd/GPLv2": {
+      "git_blob_sha": "3912109b5cd65a68039d473c11c9f7ac2303e06d",
+      "size": 18011,
+      "mode": "100644"
+    },
+    "libxsd/LICENSE": {
+      "git_blob_sha": "42346bf949ad38b497b4359c5b169be8258b2102",
+      "size": 1378,
+      "mode": "100644"
+    },
+    "libxsd/README": {
+      "git_blob_sha": "25fd38afb53b35bda042dc3cfc7d3eb970514285",
+      "size": 408,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/auto-array.hxx": {
+      "git_blob_sha": "584785e8de2178e28fac4d6b9663dc2f1b88d3c3",
+      "size": 2045,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/compilers/vc-8/post.hxx": {
+      "git_blob_sha": "a8d25a6a79f752ac212d0d99cfff43158f7122f3",
+      "size": 203,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/compilers/vc-8/pre.hxx": {
+      "git_blob_sha": "82ca41dd1efdfd041659686c7f3b73e876f2f760",
+      "size": 850,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/config.hxx": {
+      "git_blob_sha": "385841731c43067ed364fe55e6b9c4908fcba8ac",
+      "size": 1160,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/exceptions.hxx": {
+      "git_blob_sha": "45f5dc652c58c9df9531c148ca55acd20393357d",
+      "size": 402,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/document.hxx": {
+      "git_blob_sha": "731808b7fe0a7e5fd26b7fb16ca37b2ae731707b",
+      "size": 2594,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/document.txx": {
+      "git_blob_sha": "3c2557473a8c31265d2203de2bbecd600312c242",
+      "size": 2874,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/elements.hxx": {
+      "git_blob_sha": "2f814d155b5edc49894586840ff6fef5ba3c35a7",
+      "size": 2676,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/elements.txx": {
+      "git_blob_sha": "3aaf0172cbd596452b6c8b2edc7d450b2f69d0cd",
+      "size": 976,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/error-handler.hxx": {
+      "git_blob_sha": "1352beceba7f5cd7fbb85a60609f30d144044556",
+      "size": 1232,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/error-handler.txx": {
+      "git_blob_sha": "db247a7131562383cf037e5986a96a7f0dcc0009",
+      "size": 1021,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/exceptions.hxx": {
+      "git_blob_sha": "04cf30fbfaca9acf7b785fef6fb2a3135272139c",
+      "size": 2982,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/exceptions.ixx": {
+      "git_blob_sha": "f7489f3332a82d760e67a326d5244e60af9ee4c4",
+      "size": 2955,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/exceptions.txx": {
+      "git_blob_sha": "d0e52b6e3b6071a0fa85306da2de7bb4a2524ff3",
+      "size": 1197,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/expat/elements.hxx": {
+      "git_blob_sha": "86e7a73044c8ee2558403247d2f4e8e6e9d35a9f",
+      "size": 10520,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/expat/elements.txx": {
+      "git_blob_sha": "d3fc0d9c199066c5605c5bf50a1ee5d5fd1ea324",
+      "size": 23966,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/map.hxx": {
+      "git_blob_sha": "d097f1636b7f388f771720b73ce45baf69670af4",
+      "size": 1811,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/map.ixx": {
+      "git_blob_sha": "96fc937f2e9bba382f6baeb35eee53086aa3f01f",
+      "size": 548,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/map.txx": {
+      "git_blob_sha": "3f85760a1c99ddc716959663c15371a3505e28bb",
+      "size": 645,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/non-validating/parser.hxx": {
+      "git_blob_sha": "4ecc4f1117027a86cc4549e4e85f08ce08522edd",
+      "size": 6030,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/non-validating/parser.txx": {
+      "git_blob_sha": "79b65681b022b20d96f4dce02dca3f962949954e",
+      "size": 13149,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/non-validating/xml-schema-pimpl.hxx": {
+      "git_blob_sha": "fc1f8382ce386149ca8410a71984284625a4054f",
+      "size": 16330,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/non-validating/xml-schema-pimpl.ixx": {
+      "git_blob_sha": "35556936af35dff29bf22f1a7d11d8ec2f9d030f",
+      "size": 2565,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/non-validating/xml-schema-pimpl.txx": {
+      "git_blob_sha": "28280f578682851220e1cd17e184747f7e57665a",
+      "size": 47400,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/non-validating/xml-schema-pskel.hxx": {
+      "git_blob_sha": "334be01f7b682fbdf303ecba1271e8e101d0f887",
+      "size": 14078,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/non-validating/xml-schema-pskel.ixx": {
+      "git_blob_sha": "44cc6e4db7f5bef81f24d547c79404ba52f98220",
+      "size": 30155,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/non-validating/xml-schema-pskel.txx": {
+      "git_blob_sha": "e2fd1b3bdadb32d6647d5e7f04bb96d987d2a901",
+      "size": 1778,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/schema-exceptions.hxx": {
+      "git_blob_sha": "8fd2defae96a38d06ba8a9dc757278a944a071d8",
+      "size": 4108,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/schema-exceptions.ixx": {
+      "git_blob_sha": "71be381972ebc7d02a1514e364a7030d722890b9",
+      "size": 3455,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/schema-exceptions.txx": {
+      "git_blob_sha": "77c569a7017aebbd7076c05c832c2bbeff900577",
+      "size": 2022,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/substitution-map.hxx": {
+      "git_blob_sha": "d191e289d8fcd5d1218a517f3516e94600cc3c13",
+      "size": 5851,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/substitution-map.txx": {
+      "git_blob_sha": "45216cd0945b1e62db1dfa4203e046ea22164a63",
+      "size": 2101,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/validating/exceptions.hxx": {
+      "git_blob_sha": "07086e365c22153cbe8d89da65332086fbcc7627",
+      "size": 3612,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/validating/exceptions.ixx": {
+      "git_blob_sha": "72bfe8d849dc482eb0f4d482e71ccea6ef1eae47",
+      "size": 4088,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/validating/exceptions.txx": {
+      "git_blob_sha": "c2b89286e745ccd93514a39aa58c1279468a794a",
+      "size": 2453,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/validating/inheritance-map.hxx": {
+      "git_blob_sha": "b8ae9389c93c4f2bf5f5322c82eb982476719b6c",
+      "size": 2302,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/validating/inheritance-map.txx": {
+      "git_blob_sha": "ba4803e86e252987028b5d37fb416ea124172f73",
+      "size": 1675,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/validating/parser.hxx": {
+      "git_blob_sha": "c305fe1e72206a9e79f31cf3a1de32a151a68fd8",
+      "size": 11970,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/validating/parser.txx": {
+      "git_blob_sha": "9a5800af6d45605ca4188bfd1a434cb88730ce76",
+      "size": 19063,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/validating/xml-schema-pimpl.hxx": {
+      "git_blob_sha": "ae64d2ba253dbbfb83dc1733a744fea65f7b4157",
+      "size": 22609,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/validating/xml-schema-pimpl.ixx": {
+      "git_blob_sha": "94a9b8e4b8a561fc4c314d1a40c5932c5091c9c9",
+      "size": 13247,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/validating/xml-schema-pimpl.txx": {
+      "git_blob_sha": "ad587c54bf8caa841cb77e8b6b7b422875b6debd",
+      "size": 67703,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/validating/xml-schema-pskel.hxx": {
+      "git_blob_sha": "ffc7de3b9df9f2ab72a00dd22086c7e94b9683ff",
+      "size": 14076,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/validating/xml-schema-pskel.ixx": {
+      "git_blob_sha": "b6da227e77857fa58f73107b235251f4cee61170",
+      "size": 30119,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/validating/xml-schema-pskel.txx": {
+      "git_blob_sha": "49d53c595db9e4d2be68c5e3e383032837a77769",
+      "size": 1800,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/xerces/elements.hxx": {
+      "git_blob_sha": "da493f9f903c82d16be70b0ed206e8b714db55b1",
+      "size": 14424,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/xerces/elements.txx": {
+      "git_blob_sha": "4ca46d14edbbff0b33eb97c1d00fefa40c513d85",
+      "size": 28320,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/xml-schema.hxx": {
+      "git_blob_sha": "cc3dd5f17b3125aae463d7b513d696a65c0f69c1",
+      "size": 11358,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/xml-schema.ixx": {
+      "git_blob_sha": "06ead343dd0ddd5f2a2e63dcea10f6ffb19b371d",
+      "size": 20502,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/parser/xml-schema.txx": {
+      "git_blob_sha": "90e558d2d9cb82a88a015d6ab876b467ba520199",
+      "size": 731,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/post.hxx": {
+      "git_blob_sha": "7a9c63e2859c4a6f3edad72ea736bd30e287fe3e",
+      "size": 270,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/pre.hxx": {
+      "git_blob_sha": "f0633c9278d76721e26b49c285d109abfc9652c1",
+      "size": 342,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/ro-string.hxx": {
+      "git_blob_sha": "2140e4439f7729eba903847224773a44d9260b29",
+      "size": 8640,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/ro-string.txx": {
+      "git_blob_sha": "56d5bbd3670f2ce152fccdd900b500b9533d1943",
+      "size": 2897,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/ace-cdr-stream-common.hxx": {
+      "git_blob_sha": "7a9fbffed13d92122d49f06f561511ebb42484be",
+      "size": 596,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/ace-cdr-stream-extraction.hxx": {
+      "git_blob_sha": "b843ffad57524d8b60b7ec8fef5fa84af008ae51",
+      "size": 7637,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/ace-cdr-stream-insertion.hxx": {
+      "git_blob_sha": "3fa92adb972c7116dc6ab810bef8b7287705be23",
+      "size": 6982,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/bits/literals.hxx": {
+      "git_blob_sha": "a690e761a4342b0f276f3158e8ea5b3e32eb3e35",
+      "size": 5401,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/bits/literals.ixx": {
+      "git_blob_sha": "9a27d993ad7daa9fbcc47ff460c1f4d9f1572c4c",
+      "size": 16449,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/buffer.hxx": {
+      "git_blob_sha": "9ce568ccb3fdd6927c85c69e0e6d28776ab781d1",
+      "size": 9018,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/buffer.txx": {
+      "git_blob_sha": "c358e98ddf89e707fa71b4f805d7d88246656228",
+      "size": 3183,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/comparison-map.hxx": {
+      "git_blob_sha": "a316b21a015649ec3bfba6d1ff255372bff3e6dd",
+      "size": 2576,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/comparison-map.txx": {
+      "git_blob_sha": "af23d640564cc054927a684ce57fea19138c51f9",
+      "size": 7244,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/containers-wildcard.hxx": {
+      "git_blob_sha": "549df732c0078ab8a6b948971f425bf2f60d4af6",
+      "size": 30208,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/containers.hxx": {
+      "git_blob_sha": "60410d879d50c9c924744f9b9687bfd767b82725",
+      "size": 24899,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/containers.txx": {
+      "git_blob_sha": "2a3573f57f94deb0eb3c851b7287c786520fd207",
+      "size": 5555,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/date-time-extraction.txx": {
+      "git_blob_sha": "4ada1a0f6c330a88956478cc8edaca6820fbefcc",
+      "size": 3275,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/date-time-insertion.txx": {
+      "git_blob_sha": "b41ffce513ae425aa8f0907f577bed9ee851b0c2",
+      "size": 3724,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/date-time-ostream.txx": {
+      "git_blob_sha": "830cd49cc438a94b4bca8e0926b78236fb7742d3",
+      "size": 6594,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/date-time.hxx": {
+      "git_blob_sha": "9526f926712573728e7ae82f840efa25b19c9387",
+      "size": 56812,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/date-time.ixx": {
+      "git_blob_sha": "00d7f8cdaceff21528bf102d232c73a083e7e732",
+      "size": 20998,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/date-time.txx": {
+      "git_blob_sha": "f5b9b8e48c18be0833b3f4aa9cd93e8c2ef60386",
+      "size": 2085,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/element-map.hxx": {
+      "git_blob_sha": "0f4883d2db50ff43933c28a8eec02ca2b445d83e",
+      "size": 3679,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/element-map.txx": {
+      "git_blob_sha": "32fe8736301430e4cb8e3a3edff339d770b8ce16",
+      "size": 1865,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/elements.hxx": {
+      "git_blob_sha": "a3bbea439947a91574da459cd35f93859edfc430",
+      "size": 51321,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/elements.ixx": {
+      "git_blob_sha": "844ccf7d200badea5bd30a38a69bd985d22cd1f4",
+      "size": 6532,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/elements.txx": {
+      "git_blob_sha": "4a8ca6e2c979206f6d36d71913901503ddc131df",
+      "size": 1746,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/error-handler.hxx": {
+      "git_blob_sha": "e520ccec96cb39d7410e2e820f1bdca4d7743e87",
+      "size": 1324,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/error-handler.txx": {
+      "git_blob_sha": "8520856ab7ec4f02567693709f0ddb670bdd738a",
+      "size": 813,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/exceptions.hxx": {
+      "git_blob_sha": "d8714166050a77320d200f53711666a5c9c2fcda",
+      "size": 24147,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/exceptions.txx": {
+      "git_blob_sha": "2544f422f5e1f794c24f3704b545e33dea357bd6",
+      "size": 12437,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/facet.hxx": {
+      "git_blob_sha": "e17ead13d23be4d92642f8ef5d1bd7b846af975c",
+      "size": 873,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/istream-fwd.hxx": {
+      "git_blob_sha": "bd20fff5ca87362d2ef7b723287bbddc396d2096",
+      "size": 415,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/istream.hxx": {
+      "git_blob_sha": "45e334b14bb78a3e2dd86b88453fb39e0893bf81",
+      "size": 9112,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/iterator-adapter.hxx": {
+      "git_blob_sha": "0a54604b41d1cfb9b838127419d3ff8ed0ceffe0",
+      "size": 6968,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/list.hxx": {
+      "git_blob_sha": "d1fe907d20baced008e5a8d75da5d0134cbc0be8",
+      "size": 3288,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/ostream.hxx": {
+      "git_blob_sha": "ec15c51334937f259ac2add92ae8129f31db0396",
+      "size": 6162,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/parsing.hxx": {
+      "git_blob_sha": "f811788e932b7dae4935180671fba167af31a711",
+      "size": 360,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/parsing.txx": {
+      "git_blob_sha": "73e06f4fffab026f71a322857c1318bf70027e40",
+      "size": 25495,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/parsing/boolean.hxx": {
+      "git_blob_sha": "8bbd3a8abfc44dc37ef9f3f0321658b7318bc6b8",
+      "size": 2106,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/parsing/byte.hxx": {
+      "git_blob_sha": "d6cf1d3389e9959a4ac496f84120aad940ec1fea",
+      "size": 2147,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/parsing/date-time.txx": {
+      "git_blob_sha": "29b12b6817ddde71d50d6c3738893a547a113804",
+      "size": 17802,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/parsing/decimal.hxx": {
+      "git_blob_sha": "b615d3c1ac485ba68c284689dfd53c465f674c1f",
+      "size": 2229,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/parsing/double.hxx": {
+      "git_blob_sha": "4466f7d334ae589ce896e4d1fa07ca81f7f2adcb",
+      "size": 2533,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/parsing/element-map.txx": {
+      "git_blob_sha": "6ac9674f6cb06e121873fd9d66c7de6efe12fe7d",
+      "size": 1172,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/parsing/float.hxx": {
+      "git_blob_sha": "ee582e5f8a51fe279e6921b89d4af131a1c07001",
+      "size": 2510,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/parsing/int.hxx": {
+      "git_blob_sha": "b4eec88de8aa27d88166c2f5b2fedad3b579a2ed",
+      "size": 2058,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/parsing/long.hxx": {
+      "git_blob_sha": "070e66d755b575425bceab8b62ef23699e3ee6b4",
+      "size": 2110,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/parsing/short.hxx": {
+      "git_blob_sha": "90d5144c18f3db3f776f85fbafa25a1445f95068",
+      "size": 2082,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/parsing/unsigned-byte.hxx": {
+      "git_blob_sha": "c172e93e3a143d312db8c84839fdc5e5c35579f4",
+      "size": 2208,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/parsing/unsigned-int.hxx": {
+      "git_blob_sha": "07fb7f2dddd0af7e6643518962c97b8640430002",
+      "size": 2166,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/parsing/unsigned-long.hxx": {
+      "git_blob_sha": "0036e0dd440fcf5d2fb88e2ea888e9cbaaef57c2",
+      "size": 2218,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/parsing/unsigned-short.hxx": {
+      "git_blob_sha": "838a2a88dfa9267e9a75643ad9470479c5a06469",
+      "size": 2190,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/serialization.hxx": {
+      "git_blob_sha": "24b26e2de1302ad094a949114da00ea5246c8a34",
+      "size": 1287,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/serialization.txx": {
+      "git_blob_sha": "ef0a44cce4e8e142ea9883780895da0ecc807518",
+      "size": 19362,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/serialization/boolean.hxx": {
+      "git_blob_sha": "90978c4cb4b7e2aefb93a36f5795d72c42a61108",
+      "size": 1135,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/serialization/byte.hxx": {
+      "git_blob_sha": "bd7bceb2f31432f0b1aba2b787d3a686e15a8dd1",
+      "size": 941,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/serialization/date-time.txx": {
+      "git_blob_sha": "c2a02d6fd1c5522c1d6551f2873bc63e5b1863a9",
+      "size": 15105,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/serialization/decimal.hxx": {
+      "git_blob_sha": "6e488094595abd53e62bcbeff684ed14d83e2866",
+      "size": 3312,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/serialization/double.hxx": {
+      "git_blob_sha": "bc4d5c424ef6770b8e112ba543eb24fff4bd5d17",
+      "size": 2486,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/serialization/element-map.txx": {
+      "git_blob_sha": "63149f48592d46f4cdb23166cf4f26c2569376b9",
+      "size": 1116,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/serialization/float.hxx": {
+      "git_blob_sha": "9aa79b0bddf19c6c31cbacb3e9d31d69708b4e7a",
+      "size": 2323,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/serialization/int.hxx": {
+      "git_blob_sha": "f96124a5152eee40cd200e6f01c77e340245a830",
+      "size": 850,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/serialization/long.hxx": {
+      "git_blob_sha": "98a46322e438953e188fdfc29c223db9a4b7d493",
+      "size": 872,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/serialization/short.hxx": {
+      "git_blob_sha": "f8a9b949bbc14de44d23861cc01bd2ebfba54a3c",
+      "size": 864,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/serialization/unsigned-byte.hxx": {
+      "git_blob_sha": "f30c5754f9c857fb00923dbb9ed3ea5cbc785b5d",
+      "size": 1010,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/serialization/unsigned-int.hxx": {
+      "git_blob_sha": "7dbb3a8a5ffe300066078b78d1170ebfec35311e",
+      "size": 913,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/serialization/unsigned-long.hxx": {
+      "git_blob_sha": "8808e34251c5056f52d6b4de66cffbcfa2e39c7d",
+      "size": 935,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/serialization/unsigned-short.hxx": {
+      "git_blob_sha": "ac3a4483fc76d042ebd51b5ed790088e07b10375",
+      "size": 927,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/std-ostream-map.hxx": {
+      "git_blob_sha": "836ee307624962177a6d39c6426403d7f95ccd02",
+      "size": 2649,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/std-ostream-map.txx": {
+      "git_blob_sha": "ef65ef2150405bcf0fc89385b4bd21008a892d6f",
+      "size": 7240,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/std-ostream-operators.hxx": {
+      "git_blob_sha": "9a8f9768257cdbe6f84da10ab57c85d08812ee4b",
+      "size": 6340,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/stream-extraction-map.hxx": {
+      "git_blob_sha": "f57c435e57e427accc5b5677104bf715def8e6d9",
+      "size": 2704,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/stream-extraction-map.txx": {
+      "git_blob_sha": "61dd306f02813f9a676461f73121db3825cc1289",
+      "size": 9138,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/stream-extraction.hxx": {
+      "git_blob_sha": "ee39bcc01d103a0ac003af57623be96b52884e46",
+      "size": 6809,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/stream-insertion-map.hxx": {
+      "git_blob_sha": "c8a113b9ed9258995523cbc1104ad270e23c7628",
+      "size": 3869,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/stream-insertion-map.txx": {
+      "git_blob_sha": "78fbacbfbd81eb633c953279de047d3989feb9eb",
+      "size": 9947,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/stream-insertion.hxx": {
+      "git_blob_sha": "b04846f35b8094ff81000940b1f03a72a9f2c5b8",
+      "size": 6137,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/text.hxx": {
+      "git_blob_sha": "8808787c67935a4172d39b791ce7ddca86d77095",
+      "size": 582,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/text.txx": {
+      "git_blob_sha": "6764d5cf8efa646f7014be1bde8e599a520532ee",
+      "size": 1470,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/type-factory-map.hxx": {
+      "git_blob_sha": "b2558c72c4ef1f7e8e0efeef3e3e8210ae4703a4",
+      "size": 4460,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/type-factory-map.txx": {
+      "git_blob_sha": "e1fe0cc34576bcb87b0e926a34aa1e22b62e44b8",
+      "size": 13398,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/type-serializer-map.hxx": {
+      "git_blob_sha": "f461b7d371a8e668de1a87c142bb74331b35a733",
+      "size": 6248,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/type-serializer-map.txx": {
+      "git_blob_sha": "44a2204bb093a72008e91fe4c936ea7c3f8bffe9",
+      "size": 16493,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/types.hxx": {
+      "git_blob_sha": "288a2916bc64cbc477ef296d9fb74c7aa80c9bc0",
+      "size": 114615,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/types.txx": {
+      "git_blob_sha": "a5ef95dc618afc84ce935e224d51c0a7d675fc19",
+      "size": 12022,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/xdr-stream-common.hxx": {
+      "git_blob_sha": "d3b6ce12ae94cfa2cd2eeb4d6ba26c306f5377ba",
+      "size": 572,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/xdr-stream-extraction.hxx": {
+      "git_blob_sha": "d64825b02a5008324c475544669c9cd06901a216",
+      "size": 6581,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/tree/xdr-stream-insertion.hxx": {
+      "git_blob_sha": "113569f6189da390f903d929bf262b95cf5699fa",
+      "size": 6648,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/version.hxx": {
+      "git_blob_sha": "2e2312fe396a0b493f2b4110822ebafac920367e",
+      "size": 714,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/bits/literals.hxx": {
+      "git_blob_sha": "51d08ad1a48e09657f5f9fbe1c3a8284084a89a0",
+      "size": 1552,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/bits/literals.ixx": {
+      "git_blob_sha": "bd8f4edd2f2c6eabab2104f3b4491cfabb77f8b2",
+      "size": 4979,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/char-iso8859-1.hxx": {
+      "git_blob_sha": "309e8efa9e8cc2528e7eb4f3129960e8e023a850",
+      "size": 1825,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/char-iso8859-1.txx": {
+      "git_blob_sha": "acef18cdce4dfefc59843897f5f3b8923510024d",
+      "size": 2538,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/char-lcp.hxx": {
+      "git_blob_sha": "ce462294dd63bb309e169886a08796bf499a9bcc",
+      "size": 1520,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/char-lcp.txx": {
+      "git_blob_sha": "c71d92f67d5165b332a0a47be8e642c8d57b3120",
+      "size": 1755,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/char-utf8.hxx": {
+      "git_blob_sha": "afc923a6297f4d0e56691745d2cf478c9f3a1d2c",
+      "size": 1466,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/char-utf8.txx": {
+      "git_blob_sha": "a6511beb4c9df9158f861d117ba54f8ae721a19b",
+      "size": 6784,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/dom/auto-ptr.hxx": {
+      "git_blob_sha": "fc8f1948a259454bda7e5baca28b1c17a31477fe",
+      "size": 5075,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/dom/bits/error-handler-proxy.hxx": {
+      "git_blob_sha": "01111e1db1aadfa647bc28dc52d18a058620d975",
+      "size": 1480,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/dom/bits/error-handler-proxy.txx": {
+      "git_blob_sha": "7e5579b2e0ba7d84aa7a132078c1a514631c5ede",
+      "size": 1777,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/dom/elements.hxx": {
+      "git_blob_sha": "613b978a2fe06a370b43ae1962683e4312edb725",
+      "size": 755,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/dom/elements.txx": {
+      "git_blob_sha": "c49367632a63f614340ef17c40d1687d1954506f",
+      "size": 1504,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/dom/parsing-header.hxx": {
+      "git_blob_sha": "f9ec033fbf0e82b856ad2d0c272a67cf7f3b6ccd",
+      "size": 477,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/dom/parsing-source.hxx": {
+      "git_blob_sha": "fac100676e9e7f784d0169334f3b2bda3560282c",
+      "size": 3958,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/dom/parsing-source.txx": {
+      "git_blob_sha": "c2958bee3c88e307429ba31a5662cd4f90be5645",
+      "size": 13247,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/dom/serialization-header.hxx": {
+      "git_blob_sha": "a3cbff4f3946497c5bf9b4087a39ed409be85bf6",
+      "size": 1858,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/dom/serialization-header.txx": {
+      "git_blob_sha": "14a6d952f457a3b4af7b1db6565254b6f6d7aabf",
+      "size": 5247,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/dom/serialization-source.hxx": {
+      "git_blob_sha": "905691711e3899370392a25a4b12821e6ba1bc6d",
+      "size": 5560,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/dom/serialization-source.txx": {
+      "git_blob_sha": "eed1196aaee7ef87c7e0cdd95b24a45dfbaae3a1",
+      "size": 11467,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/dom/wildcard-source.hxx": {
+      "git_blob_sha": "95de7646898fb53cc8ff9f938441c644db726398",
+      "size": 663,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/dom/wildcard-source.txx": {
+      "git_blob_sha": "cce6922bc0b7879d9e47d285c65c27829d8cbad1",
+      "size": 1023,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/elements.hxx": {
+      "git_blob_sha": "107b36da0331fcb59403b18e6dd03e2591479f37",
+      "size": 2614,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/elements.txx": {
+      "git_blob_sha": "37adcf01e1014b304e35ce5f83c37cdaf1fdb73f",
+      "size": 1608,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/error-handler.hxx": {
+      "git_blob_sha": "616d081e222b04dbf52f3eef49dab573fef850cb",
+      "size": 1213,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/exceptions.hxx": {
+      "git_blob_sha": "ef1ec7a74790085c39ca06ea6e4d0aee6d4ed1c8",
+      "size": 395,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/qualified-name.hxx": {
+      "git_blob_sha": "bfdf4f3f1967f03eb447483330baa37b1626de4e",
+      "size": 1956,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/sax/bits/error-handler-proxy.hxx": {
+      "git_blob_sha": "0cfacc2297f7ddba22026440bd31dfc431c66747",
+      "size": 1919,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/sax/bits/error-handler-proxy.txx": {
+      "git_blob_sha": "24b8a3d0036f940a9bca2f140f8f24d560327b00",
+      "size": 2042,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/sax/std-input-source.hxx": {
+      "git_blob_sha": "00b23978929c227edafe239e9160695624a4f288",
+      "size": 4212,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/std-memory-manager.hxx": {
+      "git_blob_sha": "e4d6f5b8d3c889743d58893a208dfc1bb9b16af5",
+      "size": 1174,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/string.hxx": {
+      "git_blob_sha": "9f4767ba49eb10666302ae7af1a3a9b4f26787c2",
+      "size": 1999,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/string.ixx": {
+      "git_blob_sha": "ede125e2db2898a9f0d90269a38a4f96bed9d2e9",
+      "size": 4089,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/xml/string.txx": {
+      "git_blob_sha": "e6adb983a50b255c5082365dc67d82f199a869d0",
+      "size": 3863,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/zc-istream.hxx": {
+      "git_blob_sha": "440fdd4ef6bc0a501aceeafbbc50b238af1d2127",
+      "size": 4374,
+      "mode": "100644"
+    },
+    "libxsd/xsd/cxx/zc-istream.txx": {
+      "git_blob_sha": "b37e067b5ce620e33bda5d378ee7a41a583ae81b",
+      "size": 1877,
+      "mode": "100644"
+    },
+    "share/CMakeLists.txt": {
+      "git_blob_sha": "4d10341089879916f9b93a4f1ef6b10f086e0299",
+      "size": 2518,
+      "mode": "100644"
+    },
+    "share/Makefile.inc": {
+      "git_blob_sha": "3bc5cf04de134a016c0027e71149d068f8b4fe56",
+      "size": 598,
+      "mode": "100644"
+    },
+    "share/linphone.pc.in": {
+      "git_blob_sha": "87beb0b0b444186c9ad945a5938d8c940265cde6",
+      "size": 246,
+      "mode": "100644"
+    },
+    "share/rings/CMakeLists.txt": {
+      "git_blob_sha": "f4d0b9c70335b177c74049864e085e2616010f94",
+      "size": 1450,
+      "mode": "100644"
+    },
+    "share/rootca.pem": {
+      "git_blob_sha": "23176df6b548f070a2c9fccf3d105226009519b6",
+      "size": 200090,
+      "mode": "100644"
+    },
+    "share/xml/imdn.xsd": {
+      "git_blob_sha": "9969b2b88d85e1d011d30b1b9893549fad906f7e",
+      "size": 576,
+      "mode": "100644"
+    },
+    "share/xml/lpconfig.xsd": {
+      "git_blob_sha": "49bb56180e31686f6856bc75f0343e61558c5a20",
+      "size": 1496,
+      "mode": "100644"
+    },
+    "share/xml/pidfonline.xsd": {
+      "git_blob_sha": "c0465d1dc28fb14f064a3f27106d8f507bbb7a8a",
+      "size": 322,
+      "mode": "100644"
+    },
+    "src/CMakeLists.txt": {
+      "git_blob_sha": "dbc78e22bc1aaa112245ceee63d2e44fa54e2f82",
+      "size": 31876,
+      "mode": "100644"
+    },
+    "src/account-manager-services/account-manager-services-request.cpp": {
+      "git_blob_sha": "6797eea52ef9b452122f2712ca52fff6fef98aff",
+      "size": 13503,
+      "mode": "100644"
+    },
+    "src/account-manager-services/account-manager-services-request.h": {
+      "git_blob_sha": "6ce0514d843831fb699ed774c9550bd429ac5c4b",
+      "size": 4151,
+      "mode": "100644"
+    },
+    "src/account-manager-services/account-manager-services.cpp": {
+      "git_blob_sha": "de8a575ae8be02c9319c8be3854a15cbe929047a",
+      "size": 12577,
+      "mode": "100644"
+    },
+    "src/account-manager-services/account-manager-services.h": {
+      "git_blob_sha": "1d592f1b1c5507579cca511e714d6d104f292547",
+      "size": 4526,
+      "mode": "100644"
+    },
+    "src/account/account-device.cpp": {
+      "git_blob_sha": "e451fa476a312246355a369db1fbac264c24ac03",
+      "size": 2128,
+      "mode": "100644"
+    },
+    "src/account/account-device.h": {
+      "git_blob_sha": "148f93e4ea7cc81b59d5d69a70a193112564384b",
+      "size": 2078,
+      "mode": "100644"
+    },
+    "src/account/account-params.cpp": {
+      "git_blob_sha": "2c886e57d1b932d43e7c6ea991d4002af317dd57",
+      "size": 48454,
+      "mode": "100644"
+    },
+    "src/account/account-params.h": {
+      "git_blob_sha": "e04c032005991cc580191c4a95ff325c949ff40e",
+      "size": 11223,
+      "mode": "100644"
+    },
+    "src/account/account.cpp": {
+      "git_blob_sha": "f25ae2c30fb058e9a17119d7856cca3187b3c8ae",
+      "size": 80435,
+      "mode": "100644"
+    },
+    "src/account/account.h": {
+      "git_blob_sha": "09056f7cfa5d34ec3e0f54a8514e4af703ccd317",
+      "size": 12818,
+      "mode": "100644"
+    },
+    "src/account/mwi/message-waiting-indication-summary.cpp": {
+      "git_blob_sha": "c2060e512f06e3779c9d476cedf118611a3d0b2e",
+      "size": 3255,
+      "mode": "100644"
+    },
+    "src/account/mwi/message-waiting-indication-summary.h": {
+      "git_blob_sha": "0d8a89a2cb69a92989a464a9a1ea0fe879a14642",
+      "size": 2305,
+      "mode": "100644"
+    },
+    "src/account/mwi/message-waiting-indication.cpp": {
+      "git_blob_sha": "292135c073975514970c64cc42445cd25b537d7e",
+      "size": 4938,
+      "mode": "100644"
+    },
+    "src/account/mwi/message-waiting-indication.h": {
+      "git_blob_sha": "f61821829544476d5eb4cedd14740d23d305af64",
+      "size": 2734,
+      "mode": "100644"
+    },
+    "src/account/mwi/parser/mwi-parser.cpp": {
+      "git_blob_sha": "b0f525eebf099445a26baed7591971f5ba356baf",
+      "size": 6958,
+      "mode": "100644"
+    },
+    "src/account/mwi/parser/mwi-parser.h": {
+      "git_blob_sha": "d5cba5546ae65fc2f554f5da0eae0fbef5c276b3",
+      "size": 1606,
+      "mode": "100644"
+    },
+    "src/account/mwi/parser/mwi-rules": {
+      "git_blob_sha": "62d18da669bb755a18ab405537978821122d76ce",
+      "size": 1078,
+      "mode": "100644"
+    },
+    "src/account_creator/connector_flexiapi.cpp": {
+      "git_blob_sha": "1ab7ecdaba5b52f7cbc5cccf9bb4585e79ae2565",
+      "size": 42646,
+      "mode": "100644"
+    },
+    "src/account_creator/connector_xmlrpc.cpp": {
+      "git_blob_sha": "02822986d72b3902b308752a32c5095b27073e11",
+      "size": 62779,
+      "mode": "100644"
+    },
+    "src/account_creator/flexi-api-client.cpp": {
+      "git_blob_sha": "fb4afe2ca60242ae734fad73637455e5f358ac38",
+      "size": 21266,
+      "mode": "100644"
+    },
+    "src/account_creator/main.cpp": {
+      "git_blob_sha": "44a5d0b11f5017d072d25677008292e1e03af31d",
+      "size": 31035,
+      "mode": "100644"
+    },
+    "src/account_creator/private.h": {
+      "git_blob_sha": "985d43a016f13e617cf29e157b34ac2c0d7780ff",
+      "size": 18798,
+      "mode": "100644"
+    },
+    "src/account_creator/service.cpp": {
+      "git_blob_sha": "6a34dcdeadfa6c6a423346908a668ba92c437373",
+      "size": 10930,
+      "mode": "100644"
+    },
+    "src/account_creator/utils.cpp": {
+      "git_blob_sha": "19af98c57b1a0cf718f2d17fdec071733635b991",
+      "size": 3400,
+      "mode": "100644"
+    },
+    "src/address/address-parser.cpp": {
+      "git_blob_sha": "9d503c5ee9c0ccb540737d157c137471d564daa8",
+      "size": 3010,
+      "mode": "100644"
+    },
+    "src/address/address-parser.h": {
+      "git_blob_sha": "111c192f609937d763438c3f16322ce886da3817",
+      "size": 1657,
+      "mode": "100644"
+    },
+    "src/address/address.cpp": {
+      "git_blob_sha": "2bcb851ab6b0df7d0ac41391d88645519d4653e8",
+      "size": 13460,
+      "mode": "100644"
+    },
+    "src/address/address.h": {
+      "git_blob_sha": "af687612f7fed330cbb955f3bfc24f6c919758f5",
+      "size": 6126,
+      "mode": "100644"
+    },
+    "src/alert/alert.cpp": {
+      "git_blob_sha": "91cc5444f4791975e16704e45d01e1beef88a0e0",
+      "size": 13418,
+      "mode": "100644"
+    },
+    "src/alert/alert.h": {
+      "git_blob_sha": "412c79c95463a7392f84d2038186f00694a196f8",
+      "size": 5241,
+      "mode": "100644"
+    },
+    "src/auth-info/auth-info.cpp": {
+      "git_blob_sha": "adcd22fcf6311fcced3fd333da0ecf34ed4a17c7",
+      "size": 17571,
+      "mode": "100644"
+    },
+    "src/auth-info/auth-info.h": {
+      "git_blob_sha": "9aa64afe4b51a7a4ab8e458d1289ec40d45b1d38",
+      "size": 7435,
+      "mode": "100644"
+    },
+    "src/auth-info/auth-stack.cpp": {
+      "git_blob_sha": "1e1cf4a618367822f31b379f9021aee9c9ef1100",
+      "size": 3995,
+      "mode": "100644"
+    },
+    "src/auth-info/auth-stack.h": {
+      "git_blob_sha": "6f25f7d142823dc97e46806c78b98f9da2ac63f6",
+      "size": 2862,
+      "mode": "100644"
+    },
+    "src/auth-info/bearer-token.cpp": {
+      "git_blob_sha": "138f5f3ef49dd9c8f3e14c9be11eb4029fbe40e8",
+      "size": 2047,
+      "mode": "100644"
+    },
+    "src/auth-info/bearer-token.h": {
+      "git_blob_sha": "c812c8751263191d70c3882e8e48696ee98c298e",
+      "size": 1724,
+      "mode": "100644"
+    },
+    "src/buffer/buffer.cpp": {
+      "git_blob_sha": "2fee9176fb011c3f43f4e47607049abeed54c5c2",
+      "size": 2228,
+      "mode": "100644"
+    },
+    "src/buffer/buffer.h": {
+      "git_blob_sha": "9a75e8cf5193feee5b8e4210cd061de027ee70d9",
+      "size": 1955,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-account-cbs.cpp": {
+      "git_blob_sha": "6b511bc4b9096319ddee993da5c4a627da5f7cd7",
+      "size": 2969,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-account-device.cpp": {
+      "git_blob_sha": "4e90ea218462770c5b56bfc4910c8f98ee961052",
+      "size": 2309,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-account-manager-services-request-cbs.cpp": {
+      "git_blob_sha": "3bf1e7d83b3878936d46bcf32d39c071ec3f8816",
+      "size": 3820,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-account-manager-services-request.cpp": {
+      "git_blob_sha": "3bc2e0a4408190dfe7d0eeffe65a6e78e9625291",
+      "size": 3774,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-account-manager-services.cpp": {
+      "git_blob_sha": "299593d955b510b565aa3e385e35feea6fbe6f82",
+      "size": 8914,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-account-params.cpp": {
+      "git_blob_sha": "3653f96e0611d5674f2ce6336f8c0bd5f3768390",
+      "size": 25251,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-account.cpp": {
+      "git_blob_sha": "e96459e6f2c38abc040e28eaae4ce45c1d2a98ac",
+      "size": 21034,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-address.cpp": {
+      "git_blob_sha": "f246cf968bf951abce5ec93f73152b2b7ba25abf",
+      "size": 7714,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-alert-cbs.cpp": {
+      "git_blob_sha": "66921c8b3d91aed73bc5ba5f462afcd78a9b06db",
+      "size": 1705,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-alert.cpp": {
+      "git_blob_sha": "9181cf1d5a6e129e9e20165da89853877ae4806b",
+      "size": 4036,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-audio-device.cpp": {
+      "git_blob_sha": "a367052a62b942fdd74c644ff6ce5b70b0281685",
+      "size": 3168,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-auth-info.cpp": {
+      "git_blob_sha": "36a5015247906e5cd32cc3b5e66b8bb8ad194e88",
+      "size": 12142,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-bearer-token.cpp": {
+      "git_blob_sha": "7326fcb0973d6f3fa0ef5005cf98c8feb4ac6ffe",
+      "size": 1452,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-buffer.cpp": {
+      "git_blob_sha": "d7b50786fa648075598c16f6293114bb0c456485",
+      "size": 2818,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-call-cbs.cpp": {
+      "git_blob_sha": "fddccde530e91d9bc2de8b4d7cdd1ccca558f47c",
+      "size": 10825,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-call-log.cpp": {
+      "git_blob_sha": "b2a09603408cd68ea0afb9095cfcac2d7fe5791a",
+      "size": 16774,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-call-params.cpp": {
+      "git_blob_sha": "55f1810c54b694e83536ac2730cba35b7a4969e0",
+      "size": 34103,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-call-stats.cpp": {
+      "git_blob_sha": "d4863943e663234aea890e8a2b30ce8b81bd88b5",
+      "size": 11818,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-call.cpp": {
+      "git_blob_sha": "9ed993f84ce33ff98a033883450ec853b5b2ddfc",
+      "size": 37068,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-carddav-params.cpp": {
+      "git_blob_sha": "c3c93b09d0c25a85fb2af033675c1440a7f7afda",
+      "size": 2993,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-chat-message-cbs.cpp": {
+      "git_blob_sha": "42806a9141d22d84c566cadaff7e96859c28678d",
+      "size": 8051,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-chat-message-reaction.cpp": {
+      "git_blob_sha": "6eb3c8aa55c184eecaffe829ddc3a56b4c7617bb",
+      "size": 2044,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-chat-message.cpp": {
+      "git_blob_sha": "e5136b8dac9f07bce210fb2f64b07a3a2bbb9764",
+      "size": 31456,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-chat-params.cpp": {
+      "git_blob_sha": "daec7d1eafcb3d381703962622e90619e5098d5a",
+      "size": 5024,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-chat-room-cbs.cpp": {
+      "git_blob_sha": "b643cdb1b902ea7a37cddae75090821b124d12e1",
+      "size": 18297,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-chat-room-params.cpp": {
+      "git_blob_sha": "9c664a25c1bf1b4507658ef61cdc9cd61966a1ba",
+      "size": 6793,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-chat-room.cpp": {
+      "git_blob_sha": "53fd61ed370b36ffb1a6b9701d5e56b533cc4c68",
+      "size": 57670,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-composing-participant.cpp": {
+      "git_blob_sha": "5db51b9ed184a0a97f08acfd65b91ab1fd42179a",
+      "size": 2316,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-conference-cbs.cpp": {
+      "git_blob_sha": "c78a47c9082824437030a0cdeb8dc197d5ceaca9",
+      "size": 11010,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-conference-info.cpp": {
+      "git_blob_sha": "4459cf54bd1886d3f4ac77f98f73b4d220b78983",
+      "size": 12148,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-conference-params.cpp": {
+      "git_blob_sha": "10554bd3c6fb92cda795e17e6577bffe85f87433",
+      "size": 11359,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-conference-scheduler.cpp": {
+      "git_blob_sha": "bce6ad1994de8aed6db17b12311017479bb96216",
+      "size": 8571,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-conference.cpp": {
+      "git_blob_sha": "b1d4882c0069f582816c4357b29c224ef0c80884",
+      "size": 31143,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-content.cpp": {
+      "git_blob_sha": "48253f757c40fa0d5d892fe635f671ca039b7359",
+      "size": 15891,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-core.cpp": {
+      "git_blob_sha": "9226b4aef923c6544df351a2d3af5e414fe4bac5",
+      "size": 20833,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-dial-plan.cpp": {
+      "git_blob_sha": "b57fffa225703caadf02f5d6de006d80d0f5b8a6",
+      "size": 3382,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-dictionary.cpp": {
+      "git_blob_sha": "13f4e40db423928b02893d468010f0d9f807adf5",
+      "size": 3955,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-digest-authentication-policy.cpp": {
+      "git_blob_sha": "be1d314cd59b9d8011ddba533faae9ea77087942",
+      "size": 4461,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-ekt-info.cpp": {
+      "git_blob_sha": "9e648f6ebe023841637cc8b94b6b6f38f5af4ec1",
+      "size": 4685,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-event-cbs.cpp": {
+      "git_blob_sha": "58bd36040d83c5c8a1906460606acca94bb785c3",
+      "size": 3491,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-event-log.cpp": {
+      "git_blob_sha": "e067671b47a04622319dfecdc4efc7feebf31c60",
+      "size": 13504,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-event.cpp": {
+      "git_blob_sha": "8dc5b9582a84159bab1ececd3b31cdb00b20c497",
+      "size": 22145,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-factory.cpp": {
+      "git_blob_sha": "7284165e122c92d625bc542cb94d2ff4e367159d",
+      "size": 25709,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-friend-device.cpp": {
+      "git_blob_sha": "f5b682c69d426b273c2e7b51879fa46169ea88cb",
+      "size": 2144,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-friend-list.cpp": {
+      "git_blob_sha": "066fd962c161c68a7c15abb2f6147474814ff379",
+      "size": 15339,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-friend-phone-number.cpp": {
+      "git_blob_sha": "3fab4156f391967b48d473073180c25833a91188",
+      "size": 2732,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-friend.cpp": {
+      "git_blob_sha": "4f20c9322e20785304ebae993da32b0ab2118bc9",
+      "size": 35330,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-ldap-params.cpp": {
+      "git_blob_sha": "20dff7207248a00a119418b11451049a317b33fd",
+      "size": 9601,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-ldap.cpp": {
+      "git_blob_sha": "927aa68a1d22385958dc50337cede6f30fdeed52",
+      "size": 2303,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-magic-search-cbs.cpp": {
+      "git_blob_sha": "ffe3fb90c13fda3141df699a17fd218051c8b030",
+      "size": 3509,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-magic-search.cpp": {
+      "git_blob_sha": "4f4981129dc1bb7b4fc0b6623cd68d3de7144af3",
+      "size": 7560,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-message-waiting-indication.cpp": {
+      "git_blob_sha": "0683e538f2f311d089a2a1bb516804edd55f09f4",
+      "size": 5295,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-nat-policy.cpp": {
+      "git_blob_sha": "94957839074546854f60aa33be29910868613a96",
+      "size": 6515,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-participant-device-cbs.cpp": {
+      "git_blob_sha": "3534e31e7caf72b62b25ae179ea41cde6af2c967",
+      "size": 6171,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-participant-device-identity.cpp": {
+      "git_blob_sha": "93da25ffdf90efc89bc3caf66a3d7474c7ff77b8",
+      "size": 3845,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-participant-device.cpp": {
+      "git_blob_sha": "8987db4e0041072127eba37d55b6cbdcbdac03a1",
+      "size": 14367,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-participant-imdn-state.cpp": {
+      "git_blob_sha": "f95d6054cef6ff75c7acc2679a27e18199b33ac5",
+      "size": 2576,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-participant-info.cpp": {
+      "git_blob_sha": "ec3f2030d84995fa2dfa53a2f836012c76283e3b",
+      "size": 3991,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-participant.cpp": {
+      "git_blob_sha": "7e7fe56d2f95a4a39bc958844da22b3f06abfabf",
+      "size": 4615,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-payload-type.cpp": {
+      "git_blob_sha": "c23cfdf02dc3735811cc819c07e65b3b6b25b310",
+      "size": 5050,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-player.cpp": {
+      "git_blob_sha": "26bab5ac2c00c990b9a46605637dfb8373151697",
+      "size": 5809,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-presence.cpp": {
+      "git_blob_sha": "836a6aa3ea9df7b7170ada660af3193c94c96530",
+      "size": 34871,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-push-notification-config.cpp": {
+      "git_blob_sha": "26964c972ca7d32022989053de2257d0d8bf2e8c",
+      "size": 7352,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-push-notification-message.cpp": {
+      "git_blob_sha": "280e4feed70acaefa1ef67f87d7e9cd571ab2f99",
+      "size": 5196,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-recorder-params.cpp": {
+      "git_blob_sha": "570dcfdddf6e028d9be5576c76c4cbed52d01d19",
+      "size": 3563,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-recorder.cpp": {
+      "git_blob_sha": "878f6e831e25478d6f3a8502ebb813056e66932a",
+      "size": 3620,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-remote-contact-directory.cpp": {
+      "git_blob_sha": "369f726e0c15d76901358ee5ebb7d849d5d8d815",
+      "size": 5554,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-search-result.cpp": {
+      "git_blob_sha": "de09e2bae05fce980e13f505e19cee6c41727eb0",
+      "size": 2797,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-signal-information.cpp": {
+      "git_blob_sha": "dae772bdff60a653abe6bf5ae84a035124d947e6",
+      "size": 2719,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-vcard.cpp": {
+      "git_blob_sha": "aec2582cedb18c68b8e72775808133a07baf1173",
+      "size": 8862,
+      "mode": "100644"
+    },
+    "src/c-wrapper/api/c-video-source-descriptor.cpp": {
+      "git_blob_sha": "2cc84c70b8ce562e693836320957ac2f5caf8053",
+      "size": 4066,
+      "mode": "100644"
+    },
+    "src/c-wrapper/c-wrapper.cpp": {
+      "git_blob_sha": "b253e66db44369f7888f7d556e67752dc760a720",
+      "size": 1052,
+      "mode": "100644"
+    },
+    "src/c-wrapper/c-wrapper.h": {
+      "git_blob_sha": "00c4e396c50af96d0b7a14672ce623a5b9516596",
+      "size": 13607,
+      "mode": "100644"
+    },
+    "src/c-wrapper/internal/c-sal.cpp": {
+      "git_blob_sha": "4d26ba4b889ae2ee9f9983a86599c8ac042cc906",
+      "size": 9820,
+      "mode": "100644"
+    },
+    "src/c-wrapper/internal/c-sal.h": {
+      "git_blob_sha": "103e6cca5faf46f5c41a43c6a7dcf98c7501f837",
+      "size": 22911,
+      "mode": "100644"
+    },
+    "src/c-wrapper/internal/c-tools.cpp": {
+      "git_blob_sha": "2d9fca5ef3a8f9fc969452c1bd9cb08f0a3afd40",
+      "size": 1419,
+      "mode": "100644"
+    },
+    "src/c-wrapper/internal/c-tools.h": {
+      "git_blob_sha": "77e692fc9de423d1228b106d682c56cce92c6746",
+      "size": 40558,
+      "mode": "100644"
+    },
+    "src/c-wrapper/list-holder.h": {
+      "git_blob_sha": "2802e528a66f7c6ea05791c6cec456b8ea5121a3",
+      "size": 5092,
+      "mode": "100644"
+    },
+    "src/call/audio-device/audio-device.cpp": {
+      "git_blob_sha": "c06f045d4d44c47e02fc6d8697372a34083471c4",
+      "size": 5917,
+      "mode": "100644"
+    },
+    "src/call/audio-device/audio-device.h": {
+      "git_blob_sha": "80b3fe0d121b03dfceb2cc04ad3c7679ee4cd903",
+      "size": 3052,
+      "mode": "100644"
+    },
+    "src/call/call-log.cpp": {
+      "git_blob_sha": "21c38309a34b925a27eb4e4f4d0cc14513be95bf",
+      "size": 10071,
+      "mode": "100644"
+    },
+    "src/call/call-log.h": {
+      "git_blob_sha": "fcfc17ab73b88bc8c745ff60b98ab8e1f17b73e3",
+      "size": 4696,
+      "mode": "100644"
+    },
+    "src/call/call-stats.cpp": {
+      "git_blob_sha": "651a441bc83f3a4d5cd2603742752703eff0d4e1",
+      "size": 13914,
+      "mode": "100644"
+    },
+    "src/call/call-stats.h": {
+      "git_blob_sha": "58dc3b90ae6bd4280f3a102557232d7d149ffe9b",
+      "size": 7196,
+      "mode": "100644"
+    },
+    "src/call/call.cpp": {
+      "git_blob_sha": "612c057b7b3e18db0f79098a901e44bba1225928",
+      "size": 62641,
+      "mode": "100644"
+    },
+    "src/call/call.h": {
+      "git_blob_sha": "f742e7dd4cc7c93318ee91e7d106e9fc3e0647d3",
+      "size": 20706,
+      "mode": "100644"
+    },
+    "src/call/encryption-status.cpp": {
+      "git_blob_sha": "f40799dca88f2be82a545a791e18a2fcce24a139",
+      "size": 16585,
+      "mode": "100644"
+    },
+    "src/call/encryption-status.h": {
+      "git_blob_sha": "8a44ad06d324a00466d812c0aee56dd57d54cf23",
+      "size": 5005,
+      "mode": "100644"
+    },
+    "src/call/video-source/video-source-descriptor.cpp": {
+      "git_blob_sha": "8aba7f4179192477943251729fd78e4b2b263b3c",
+      "size": 4302,
+      "mode": "100644"
+    },
+    "src/call/video-source/video-source-descriptor.h": {
+      "git_blob_sha": "a44cd0bbaee25989144d0121ec4670a84f13e16b",
+      "size": 3043,
+      "mode": "100644"
+    },
+    "src/chat/chat-message/chat-message-listener.h": {
+      "git_blob_sha": "bd7660d37daa50c6bf7473e198be5877bb494e3d",
+      "size": 1443,
+      "mode": "100644"
+    },
+    "src/chat/chat-message/chat-message-p.h": {
+      "git_blob_sha": "aa98e1c1f07d26fd680c4d8c4eecd724dd9b916b",
+      "size": 12088,
+      "mode": "100644"
+    },
+    "src/chat/chat-message/chat-message-reaction.cpp": {
+      "git_blob_sha": "106e2bd5464032fd80157b5ceb1f91ef9b010b8e",
+      "size": 5367,
+      "mode": "100644"
+    },
+    "src/chat/chat-message/chat-message-reaction.h": {
+      "git_blob_sha": "1e590b56d76d2a6f8230609bedbd5a432ab0af29",
+      "size": 2653,
+      "mode": "100644"
+    },
+    "src/chat/chat-message/chat-message.cpp": {
+      "git_blob_sha": "9439a61f8f122a41f0227c5f93679467cd00c053",
+      "size": 109289,
+      "mode": "100644"
+    },
+    "src/chat/chat-message/chat-message.h": {
+      "git_blob_sha": "b7870292e7fb496f323a9781911a83e4af6a2518",
+      "size": 7826,
+      "mode": "100644"
+    },
+    "src/chat/chat-message/imdn-message-p.h": {
+      "git_blob_sha": "fb8837cab10b37e2c1b8eb6949216e955bcee146",
+      "size": 1644,
+      "mode": "100644"
+    },
+    "src/chat/chat-message/imdn-message.cpp": {
+      "git_blob_sha": "97f5b1c59cb5cb38d30180ae6b9edf97c221e834",
+      "size": 4861,
+      "mode": "100644"
+    },
+    "src/chat/chat-message/imdn-message.h": {
+      "git_blob_sha": "5b489e3ee7dbdcbb798db9aefbc2dd8497b1fb6f",
+      "size": 2699,
+      "mode": "100644"
+    },
+    "src/chat/chat-message/is-composing-message.cpp": {
+      "git_blob_sha": "a5e5e8a314118ba68e19db109c77f98e6f768a7a",
+      "size": 1926,
+      "mode": "100644"
+    },
+    "src/chat/chat-message/is-composing-message.h": {
+      "git_blob_sha": "b69988a85a062b179134b11ef48d00e709e2d603",
+      "size": 1685,
+      "mode": "100644"
+    },
+    "src/chat/chat-message/notification-message-p.h": {
+      "git_blob_sha": "a92a1467714a5415629f9444afa8658f871ead6e",
+      "size": 1809,
+      "mode": "100644"
+    },
+    "src/chat/chat-message/notification-message.cpp": {
+      "git_blob_sha": "d0f693becbe8d5b5755a1ffa5c908418a2a82674",
+      "size": 1731,
+      "mode": "100644"
+    },
+    "src/chat/chat-message/notification-message.h": {
+      "git_blob_sha": "fb1d2cc41a192a7b01d36711927bda0bb23837ba",
+      "size": 1673,
+      "mode": "100644"
+    },
+    "src/chat/chat-room/abstract-chat-room.cpp": {
+      "git_blob_sha": "d768d803c7295626183b79610b976264d1e7eb96",
+      "size": 3978,
+      "mode": "100644"
+    },
+    "src/chat/chat-room/abstract-chat-room.h": {
+      "git_blob_sha": "e3282c2441a4c29650ca901d99741872ec628ebf",
+      "size": 15402,
+      "mode": "100644"
+    },
+    "src/chat/chat-room/basic-chat-room.cpp": {
+      "git_blob_sha": "b252083b3ed37be6733379bf264f1e202ad2acc7",
+      "size": 5049,
+      "mode": "100644"
+    },
+    "src/chat/chat-room/basic-chat-room.h": {
+      "git_blob_sha": "b43760149744ba23098d258304c6652442a9bec1",
+      "size": 3095,
+      "mode": "100644"
+    },
+    "src/chat/chat-room/chat-params.cpp": {
+      "git_blob_sha": "f6ed0656168b397e6513a523305da1b34ac8b7d9",
+      "size": 3958,
+      "mode": "100644"
+    },
+    "src/chat/chat-room/chat-params.h": {
+      "git_blob_sha": "170f87a8c28e15c0dc4fac93f2c7ac71765a2dae",
+      "size": 3395,
+      "mode": "100644"
+    },
+    "src/chat/chat-room/chat-room-cbs.h": {
+      "git_blob_sha": "5a9a1104a4f836cc1ac52df4a77b642c014502e4",
+      "size": 3833,
+      "mode": "100644"
+    },
+    "src/chat/chat-room/chat-room.cpp": {
+      "git_blob_sha": "21f22aee0022e626e7282710def959c5089d19fe",
+      "size": 52666,
+      "mode": "100644"
+    },
+    "src/chat/chat-room/chat-room.h": {
+      "git_blob_sha": "e0e7ce102edae6c48f6bb8e6ec5d0632a628d60e",
+      "size": 14865,
+      "mode": "100644"
+    },
+    "src/chat/chat-room/client-chat-room.cpp": {
+      "git_blob_sha": "acc7e4542274be8d3fd467becb55b1f486367ba7",
+      "size": 32609,
+      "mode": "100644"
+    },
+    "src/chat/chat-room/client-chat-room.h": {
+      "git_blob_sha": "d4bf29bd7bbfc7bd02378370a060c79f01264d68",
+      "size": 4691,
+      "mode": "100644"
+    },
+    "src/chat/chat-room/composing-participant.cpp": {
+      "git_blob_sha": "8b4dcf52c2a271af64fab4dd1b99023c0c7da944",
+      "size": 1862,
+      "mode": "100644"
+    },
+    "src/chat/chat-room/composing-participant.h": {
+      "git_blob_sha": "890b872d36d1e1fe82ee3aad7d25a4a0fdac9760",
+      "size": 1678,
+      "mode": "100644"
+    },
+    "src/chat/chat-room/server-chat-room.cpp": {
+      "git_blob_sha": "f4a689afda21b1686cc19566fad0eba39ce0afb0",
+      "size": 23916,
+      "mode": "100644"
+    },
+    "src/chat/chat-room/server-chat-room.h": {
+      "git_blob_sha": "7e4a5a9038b1155be61a8d785819df9901788f3b",
+      "size": 7684,
+      "mode": "100644"
+    },
+    "src/chat/cpim/header/cpim-core-headers.cpp": {
+      "git_blob_sha": "f1df6f02a3672c99b44a7d1942ddc7bf556451e0",
+      "size": 8098,
+      "mode": "100644"
+    },
+    "src/chat/cpim/header/cpim-core-headers.h": {
+      "git_blob_sha": "55b1b98738970daba291639157d2e44b2dfaec91",
+      "size": 6786,
+      "mode": "100644"
+    },
+    "src/chat/cpim/header/cpim-generic-header.cpp": {
+      "git_blob_sha": "102f73ad8ed8896e128a0e71f4ffb63f96c21100",
+      "size": 2981,
+      "mode": "100644"
+    },
+    "src/chat/cpim/header/cpim-generic-header.h": {
+      "git_blob_sha": "9523bde0d4ec5b03a101551722693e945b59a85d",
+      "size": 1958,
+      "mode": "100644"
+    },
+    "src/chat/cpim/header/cpim-header-p.h": {
+      "git_blob_sha": "a22e5c4349fb18f220f5b9cf212b75024247cf75",
+      "size": 1238,
+      "mode": "100644"
+    },
+    "src/chat/cpim/header/cpim-header.cpp": {
+      "git_blob_sha": "013efde905969b5cd83e5ec3eff29e3764f9fbd7",
+      "size": 1098,
+      "mode": "100644"
+    },
+    "src/chat/cpim/header/cpim-header.h": {
+      "git_blob_sha": "7d91deb6cb1dc2f15975f4265e022f9e88e06013",
+      "size": 1473,
+      "mode": "100644"
+    },
+    "src/chat/cpim/message/cpim-message.cpp": {
+      "git_blob_sha": "f1d4dfb1fa7fd6a8448610724b4b2d50eb005eb4",
+      "size": 5019,
+      "mode": "100644"
+    },
+    "src/chat/cpim/message/cpim-message.h": {
+      "git_blob_sha": "61c642f6e0ee87ab5904afc1d52a10e7315792a8",
+      "size": 2214,
+      "mode": "100644"
+    },
+    "src/chat/cpim/parser/cpim-parser.cpp": {
+      "git_blob_sha": "bc05918b45241bd88950e215f607cf15290f8e79",
+      "size": 18892,
+      "mode": "100644"
+    },
+    "src/chat/cpim/parser/cpim-parser.h": {
+      "git_blob_sha": "c3f7eae4640ddd53597b9d069684a6bc321d907e",
+      "size": 1479,
+      "mode": "100644"
+    },
+    "src/chat/cpim/parser/cpim-rules": {
+      "git_blob_sha": "18c438efcf6d491b50f20acbcfd229e793edcdda",
+      "size": 4502,
+      "mode": "100644"
+    },
+    "src/chat/encryption/encryption-engine.cpp": {
+      "git_blob_sha": "ed48a96b16b7751ee8ddcdc661663c25743c74ea",
+      "size": 1593,
+      "mode": "100644"
+    },
+    "src/chat/encryption/encryption-engine.h": {
+      "git_blob_sha": "0b4ef8c947c5e3f39ab02014cd44ebdb54283eb1",
+      "size": 7214,
+      "mode": "100644"
+    },
+    "src/chat/encryption/legacy-encryption-engine.cpp": {
+      "git_blob_sha": "dd9fc954c17540417d9ced03a63a314d3a566482",
+      "size": 6759,
+      "mode": "100644"
+    },
+    "src/chat/encryption/legacy-encryption-engine.h": {
+      "git_blob_sha": "c0e84e5bad17813f3886f5d8da1231b68a31c519",
+      "size": 2705,
+      "mode": "100644"
+    },
+    "src/chat/encryption/lime-x3dh-encryption-engine.cpp": {
+      "git_blob_sha": "df75702f28410d2ff708a73821097fdcbbc6f15c",
+      "size": 58741,
+      "mode": "100644"
+    },
+    "src/chat/encryption/lime-x3dh-encryption-engine.h": {
+      "git_blob_sha": "8c9ee58bf100e1d6812f21371f7d6726352e1419",
+      "size": 6790,
+      "mode": "100644"
+    },
+    "src/chat/encryption/lime-x3dh-server-engine.cpp": {
+      "git_blob_sha": "5a56f18bf5c99358d5abd2fb4db1f67ce479d059",
+      "size": 5133,
+      "mode": "100644"
+    },
+    "src/chat/encryption/lime-x3dh-server-engine.h": {
+      "git_blob_sha": "12d6826a0731af0874d3c4a0f60af476156fcd78",
+      "size": 1603,
+      "mode": "100644"
+    },
+    "src/chat/ics/ics.cpp": {
+      "git_blob_sha": "268c9c6c086d257d763955550697a58f2c8afa8a",
+      "size": 11763,
+      "mode": "100644"
+    },
+    "src/chat/ics/ics.h": {
+      "git_blob_sha": "c0e72c5a61ed9944ee808637fb66cfa29870de22",
+      "size": 3986,
+      "mode": "100644"
+    },
+    "src/chat/ics/parser/ics-parser.cpp": {
+      "git_blob_sha": "d0a033615d647420dc42a074baeedb90914ef1af",
+      "size": 13784,
+      "mode": "100644"
+    },
+    "src/chat/ics/parser/ics-parser.h": {
+      "git_blob_sha": "08d34fd1ab438edd4c8833cae2d3834f46a2ec3d",
+      "size": 1409,
+      "mode": "100644"
+    },
+    "src/chat/ics/parser/ics-rules": {
+      "git_blob_sha": "63b5b361a8b82bf997393b0bd0267b726e082841",
+      "size": 24096,
+      "mode": "100644"
+    },
+    "src/chat/modifier/chat-message-modifier.h": {
+      "git_blob_sha": "86b06026795c98588b0c50b0fef6b4a343691bf0",
+      "size": 1910,
+      "mode": "100644"
+    },
+    "src/chat/modifier/cpim-chat-message-modifier.cpp": {
+      "git_blob_sha": "14709dccc304f52a322374087e4a536058857508",
+      "size": 20884,
+      "mode": "100644"
+    },
+    "src/chat/modifier/cpim-chat-message-modifier.h": {
+      "git_blob_sha": "8749e667245d6ba750a72f5e381a9e174328eb66",
+      "size": 2017,
+      "mode": "100644"
+    },
+    "src/chat/modifier/encryption-chat-message-modifier.cpp": {
+      "git_blob_sha": "52bb49b865fe7587c98a618ff677cd74fc1719a0",
+      "size": 2450,
+      "mode": "100644"
+    },
+    "src/chat/modifier/encryption-chat-message-modifier.h": {
+      "git_blob_sha": "554f84d9c67004f1ea3996a450c8939810ec0867",
+      "size": 1450,
+      "mode": "100644"
+    },
+    "src/chat/modifier/file-transfer-chat-message-modifier.cpp": {
+      "git_blob_sha": "40136dd1fdf0c030a55d5dca8e7792b4fc6dcd2c",
+      "size": 59459,
+      "mode": "100644"
+    },
+    "src/chat/modifier/file-transfer-chat-message-modifier.h": {
+      "git_blob_sha": "970f168aef44eb92918e9709fdcacf8b26d0e3cd",
+      "size": 5013,
+      "mode": "100644"
+    },
+    "src/chat/modifier/multipart-chat-message-modifier.cpp": {
+      "git_blob_sha": "863a327750a7e3dc27a9c8a06704352d6b34b08e",
+      "size": 2825,
+      "mode": "100644"
+    },
+    "src/chat/modifier/multipart-chat-message-modifier.h": {
+      "git_blob_sha": "d8e357bd16efffb13719b68cd4c0bea5ffe47327",
+      "size": 1445,
+      "mode": "100644"
+    },
+    "src/chat/notification/imdn.cpp": {
+      "git_blob_sha": "7769cf2cacec9d2d43e915c630e1a83524807893",
+      "size": 17243,
+      "mode": "100644"
+    },
+    "src/chat/notification/imdn.h": {
+      "git_blob_sha": "d45af1c403ac600c8f6a6a0e272a5dcac2d1a4c4",
+      "size": 3358,
+      "mode": "100644"
+    },
+    "src/chat/notification/is-composing-listener.h": {
+      "git_blob_sha": "5701ab8ae899ebc8c5dcb4017f98fa51581f353d",
+      "size": 1487,
+      "mode": "100644"
+    },
+    "src/chat/notification/is-composing.cpp": {
+      "git_blob_sha": "4f9383931f0fc7692480a5ddaa9658f792ce5f19",
+      "size": 9043,
+      "mode": "100644"
+    },
+    "src/chat/notification/is-composing.h": {
+      "git_blob_sha": "ad1cd2b407f76781022cc6ceb71a64ab28a17f8b",
+      "size": 2863,
+      "mode": "100644"
+    },
+    "src/conference/ccmp-conference-scheduler.cpp": {
+      "git_blob_sha": "018d71dd50aee7055b3fe4ca9d124054ab884192",
+      "size": 14918,
+      "mode": "100644"
+    },
+    "src/conference/ccmp-conference-scheduler.h": {
+      "git_blob_sha": "de55fee907417e1417918f8e6b7208e151641dfe",
+      "size": 1997,
+      "mode": "100644"
+    },
+    "src/conference/client-conference.cpp": {
+      "git_blob_sha": "7f646fceaaee61a601c8069024622acf9a37c807",
+      "size": 120899,
+      "mode": "100644"
+    },
+    "src/conference/client-conference.h": {
+      "git_blob_sha": "eeb55f37552007e4554b0c8252b17a8e34ad6f9b",
+      "size": 13843,
+      "mode": "100644"
+    },
+    "src/conference/conference-cbs.h": {
+      "git_blob_sha": "be6e7016e33a5088386bc55ba1bcede17944dc0e",
+      "size": 2920,
+      "mode": "100644"
+    },
+    "src/conference/conference-context.cpp": {
+      "git_blob_sha": "2939ad192179f9a4688c9d05d253699dc5c225d4",
+      "size": 5909,
+      "mode": "100644"
+    },
+    "src/conference/conference-context.h": {
+      "git_blob_sha": "7730871ac6cb5e3c0d49fd0002bea517922370e9",
+      "size": 1891,
+      "mode": "100644"
+    },
+    "src/conference/conference-enums.cpp": {
+      "git_blob_sha": "700c17ba0513adea538ee52be9b783f38ba96e01",
+      "size": 1892,
+      "mode": "100644"
+    },
+    "src/conference/conference-enums.h": {
+      "git_blob_sha": "62ad1ecd5274e4bf9e5614b8127e05b94797db6b",
+      "size": 1983,
+      "mode": "100644"
+    },
+    "src/conference/conference-id-params.cpp": {
+      "git_blob_sha": "f387ec992f0b11713176942d00db1e5d77066980",
+      "size": 1547,
+      "mode": "100644"
+    },
+    "src/conference/conference-id-params.h": {
+      "git_blob_sha": "f1c100ad315ab686ef4d2e395e1be8e14c944bae",
+      "size": 1717,
+      "mode": "100644"
+    },
+    "src/conference/conference-id.cpp": {
+      "git_blob_sha": "058c0e71e88824158d761533762292f539aae708",
+      "size": 7079,
+      "mode": "100644"
+    },
+    "src/conference/conference-id.h": {
+      "git_blob_sha": "39fb579d2360fb881879e4a0957c255e9eb9d44e",
+      "size": 4030,
+      "mode": "100644"
+    },
+    "src/conference/conference-info.cpp": {
+      "git_blob_sha": "9d23612d9c5015c43aed704803d6dd40939c985b",
+      "size": 18758,
+      "mode": "100644"
+    },
+    "src/conference/conference-info.h": {
+      "git_blob_sha": "05af45ab5e2ebc544ce27ad50c8265f6cfbdd0a2",
+      "size": 7364,
+      "mode": "100644"
+    },
+    "src/conference/conference-interface.cpp": {
+      "git_blob_sha": "7f350fe33dba3c2df2d8e8545bb7c5b7deba28cd",
+      "size": 1900,
+      "mode": "100644"
+    },
+    "src/conference/conference-interface.h": {
+      "git_blob_sha": "587fd4117891c64955d34c126e9f36cb2263aaad",
+      "size": 22548,
+      "mode": "100644"
+    },
+    "src/conference/conference-listener.h": {
+      "git_blob_sha": "03ba2941f22d1b8418764c43ed2af1f357da2226",
+      "size": 1784,
+      "mode": "100644"
+    },
+    "src/conference/conference-params-interface.cpp": {
+      "git_blob_sha": "2905596986d97cebb76cbb80df595b702689f111",
+      "size": 1820,
+      "mode": "100644"
+    },
+    "src/conference/conference-params-interface.h": {
+      "git_blob_sha": "7ecf693dc0415eb2569157bf94c66ee23357eb75",
+      "size": 4293,
+      "mode": "100644"
+    },
+    "src/conference/conference-params.cpp": {
+      "git_blob_sha": "ab52de3f857ffdfe5b4bb934175f4ece4733a16e",
+      "size": 10174,
+      "mode": "100644"
+    },
+    "src/conference/conference-params.h": {
+      "git_blob_sha": "f0dd1db108fb843517096869d00dd6c84016c9c2",
+      "size": 6882,
+      "mode": "100644"
+    },
+    "src/conference/conference-scheduler.cpp": {
+      "git_blob_sha": "a78798a253b54561e8bad27d3e3e4c37958cefd0",
+      "size": 24445,
+      "mode": "100644"
+    },
+    "src/conference/conference-scheduler.h": {
+      "git_blob_sha": "22496d998b97856f1e792327fbb3658f2e3c1d7e",
+      "size": 4846,
+      "mode": "100644"
+    },
+    "src/conference/conference.cpp": {
+      "git_blob_sha": "d69c8ae6e8cef64227fc542faa964d6c8ed74713",
+      "size": 86498,
+      "mode": "100644"
+    },
+    "src/conference/conference.h": {
+      "git_blob_sha": "80c3bddd39e04a0b49306fed90213b0ef0e3b9dc",
+      "size": 25656,
+      "mode": "100644"
+    },
+    "src/conference/db-conference-scheduler.cpp": {
+      "git_blob_sha": "c678d2ba62f29ff6d7a18fcff9989d82e3869669",
+      "size": 2569,
+      "mode": "100644"
+    },
+    "src/conference/db-conference-scheduler.h": {
+      "git_blob_sha": "7ec081992ffca2b437a76b4a7c7e1325727a9997",
+      "size": 1651,
+      "mode": "100644"
+    },
+    "src/conference/encryption/client-ekt-manager.cpp": {
+      "git_blob_sha": "fbf8018fb89bbbd3b5a28839b805d3afaca77c01",
+      "size": 17352,
+      "mode": "100644"
+    },
+    "src/conference/encryption/client-ekt-manager.h": {
+      "git_blob_sha": "8c83e371fc0cabd52e2396eada786f40d02485aa",
+      "size": 4696,
+      "mode": "100644"
+    },
+    "src/conference/encryption/ekt-info.cpp": {
+      "git_blob_sha": "29235384c62ca3beec1585ccfa6e716057886391",
+      "size": 1897,
+      "mode": "100644"
+    },
+    "src/conference/encryption/ekt-info.h": {
+      "git_blob_sha": "b56daab9df7ff922ae53ff77def671e24ca60722",
+      "size": 1834,
+      "mode": "100644"
+    },
+    "src/conference/handlers/client-conference-event-handler-base.cpp": {
+      "git_blob_sha": "fc0c9d247fa391e360a9da57eff3d5a5730aeec2",
+      "size": 2494,
+      "mode": "100644"
+    },
+    "src/conference/handlers/client-conference-event-handler-base.h": {
+      "git_blob_sha": "8446dc1a8496e2ed0ba5b99d921e0d4fb318dcda",
+      "size": 2897,
+      "mode": "100644"
+    },
+    "src/conference/handlers/client-conference-event-handler.cpp": {
+      "git_blob_sha": "3f2ed4e55ce0c32c9248e39da7f79823d8d7ef2d",
+      "size": 46942,
+      "mode": "100644"
+    },
+    "src/conference/handlers/client-conference-event-handler.h": {
+      "git_blob_sha": "8da1df73efb383806b5d08e50f919a652b8d3962",
+      "size": 4439,
+      "mode": "100644"
+    },
+    "src/conference/handlers/client-conference-list-event-handler.cpp": {
+      "git_blob_sha": "d8fc5becba3f969180cb98b6199d10903cd3087c",
+      "size": 18632,
+      "mode": "100644"
+    },
+    "src/conference/handlers/client-conference-list-event-handler.h": {
+      "git_blob_sha": "e0a5de413490277a6bf3cb87309874ec6884e0ea",
+      "size": 3581,
+      "mode": "100644"
+    },
+    "src/conference/handlers/server-conference-event-handler.cpp": {
+      "git_blob_sha": "1f560b1110415525e9c36a8e4c63daf5409ab6bc",
+      "size": 66904,
+      "mode": "100644"
+    },
+    "src/conference/handlers/server-conference-event-handler.h": {
+      "git_blob_sha": "2a36c01d9b1f6bf44b3b8ba51b57938be5a28b1f",
+      "size": 13379,
+      "mode": "100644"
+    },
+    "src/conference/handlers/server-conference-list-event-handler.cpp": {
+      "git_blob_sha": "0515f6fbece4fad29616f0662153aa1f0a0f107b",
+      "size": 10743,
+      "mode": "100644"
+    },
+    "src/conference/handlers/server-conference-list-event-handler.h": {
+      "git_blob_sha": "b8531f53ebc83613e2390817ddda68bac197cd8d",
+      "size": 2093,
+      "mode": "100644"
+    },
+    "src/conference/notify-conference-listener.cpp": {
+      "git_blob_sha": "2191996141ddee0ed24ef94d2f57a104a8e70ed8",
+      "size": 6444,
+      "mode": "100644"
+    },
+    "src/conference/notify-conference-listener.h": {
+      "git_blob_sha": "3ec36b4f28c6aa48294ae176c2b3b9e0c9c13abd",
+      "size": 9300,
+      "mode": "100644"
+    },
+    "src/conference/params/call-session-params-p.h": {
+      "git_blob_sha": "5a5c1f7894914b834bbca8545f2c0db20388e884",
+      "size": 5045,
+      "mode": "100644"
+    },
+    "src/conference/params/call-session-params.cpp": {
+      "git_blob_sha": "3ae47f541b0a8a05bc6ed4d22ca1a3a6511eaac1",
+      "size": 12870,
+      "mode": "100644"
+    },
+    "src/conference/params/call-session-params.h": {
+      "git_blob_sha": "fea5f506117d347150887e4531ecc428717aa102",
+      "size": 3945,
+      "mode": "100644"
+    },
+    "src/conference/params/media-session-params-p.h": {
+      "git_blob_sha": "12eb539ab745adb0e105e2c76efd5073808bdbd1",
+      "size": 5855,
+      "mode": "100644"
+    },
+    "src/conference/params/media-session-params.cpp": {
+      "git_blob_sha": "47c4694a3c55167eae0b25d276966a2fab959d7a",
+      "size": 25124,
+      "mode": "100644"
+    },
+    "src/conference/params/media-session-params.h": {
+      "git_blob_sha": "47fcbc10817360d66cffff65deb37371a7e3f852",
+      "size": 5857,
+      "mode": "100644"
+    },
+    "src/conference/participant-device-identity.cpp": {
+      "git_blob_sha": "5447b5698ed7c7828140975526065cf2a254c07e",
+      "size": 2543,
+      "mode": "100644"
+    },
+    "src/conference/participant-device-identity.h": {
+      "git_blob_sha": "c80c7eb83e5a5a3a12089aa109755596957cb934",
+      "size": 2127,
+      "mode": "100644"
+    },
+    "src/conference/participant-device.cpp": {
+      "git_blob_sha": "c00d16df0d918f339cbfc987673e067224458da7",
+      "size": 38439,
+      "mode": "100644"
+    },
+    "src/conference/participant-device.h": {
+      "git_blob_sha": "df1eb69d6b8708d209ffef4a0c21f31f9df163d8",
+      "size": 13118,
+      "mode": "100644"
+    },
+    "src/conference/participant-imdn-state-p.h": {
+      "git_blob_sha": "c26fe7a4c08f827f7d71113d227a4a5bf8398d02",
+      "size": 1428,
+      "mode": "100644"
+    },
+    "src/conference/participant-imdn-state.cpp": {
+      "git_blob_sha": "a6435a19999a7e8eb7ca57bcad81d5a3e662b5e2",
+      "size": 2049,
+      "mode": "100644"
+    },
+    "src/conference/participant-imdn-state.h": {
+      "git_blob_sha": "7988e3128224bc67cb3c8b30a99eef0b802df968",
+      "size": 1788,
+      "mode": "100644"
+    },
+    "src/conference/participant-info.cpp": {
+      "git_blob_sha": "01e6218d2508a6b35c9e3676dea0844d854b25f8",
+      "size": 5547,
+      "mode": "100644"
+    },
+    "src/conference/participant-info.h": {
+      "git_blob_sha": "ede956628f5d1518b554f04a06d9eef716da99e7",
+      "size": 3589,
+      "mode": "100644"
+    },
+    "src/conference/participant.cpp": {
+      "git_blob_sha": "0a460e208f08a665747e88ec0a6ae7a892896ee9",
+      "size": 14071,
+      "mode": "100644"
+    },
+    "src/conference/participant.h": {
+      "git_blob_sha": "786ca41300adcca3e7787fac328cc08a2c05062b",
+      "size": 7230,
+      "mode": "100644"
+    },
+    "src/conference/server-conference.cpp": {
+      "git_blob_sha": "2bff93aedb3e3fe158448700941e0e227c02ae3b",
+      "size": 177830,
+      "mode": "100644"
+    },
+    "src/conference/server-conference.h": {
+      "git_blob_sha": "e31baf2888739deed1064f972b2c793b52f1ced8",
+      "size": 16899,
+      "mode": "100644"
+    },
+    "src/conference/session/audio-mixer.cpp": {
+      "git_blob_sha": "9ccc1ad8f8249e8be264aedaaca5b3f997c912f9",
+      "size": 10987,
+      "mode": "100644"
+    },
+    "src/conference/session/audio-stream.cpp": {
+      "git_blob_sha": "080be5191dd6d6dc0d5ada858644e0ddca89e3c4",
+      "size": 49609,
+      "mode": "100644"
+    },
+    "src/conference/session/call-session-listener.h": {
+      "git_blob_sha": "b7ca579c4747520326ddaec3fd3f314db0603aa6",
+      "size": 8795,
+      "mode": "100644"
+    },
+    "src/conference/session/call-session-p.h": {
+      "git_blob_sha": "5876cf56117f073c2489bfe478cfd2abd122baaa",
+      "size": 7253,
+      "mode": "100644"
+    },
+    "src/conference/session/call-session.cpp": {
+      "git_blob_sha": "ba0fdbed94c28ef0e84dd97dfa01df65c5ee373e",
+      "size": 103709,
+      "mode": "100644"
+    },
+    "src/conference/session/call-session.h": {
+      "git_blob_sha": "8cda2a661d8f81718c281db2539662d2bac233d8",
+      "size": 10907,
+      "mode": "100644"
+    },
+    "src/conference/session/media-description-renderer.cpp": {
+      "git_blob_sha": "c14eeb8565d5e40895ef6ab01268d2cdb2a920f5",
+      "size": 5045,
+      "mode": "100644"
+    },
+    "src/conference/session/media-description-renderer.h": {
+      "git_blob_sha": "adc7340303fa7b2735c6d153fee65ed0aa07a00b",
+      "size": 3816,
+      "mode": "100644"
+    },
+    "src/conference/session/media-session-p.h": {
+      "git_blob_sha": "dd3c9676b3908134107c0ea8335307178df0b770",
+      "size": 18110,
+      "mode": "100644"
+    },
+    "src/conference/session/media-session.cpp": {
+      "git_blob_sha": "5c6d122debb3eb5496d4a0b1aa933891b1454d30",
+      "size": 272529,
+      "mode": "100644"
+    },
+    "src/conference/session/media-session.h": {
+      "git_blob_sha": "331ddee11d731114e95db046fc297ddc1804cfce",
+      "size": 10618,
+      "mode": "100644"
+    },
+    "src/conference/session/mixer-session.cpp": {
+      "git_blob_sha": "bb28b6325fba68833b2f32d52cce3120e3c58728",
+      "size": 3102,
+      "mode": "100644"
+    },
+    "src/conference/session/mixers.h": {
+      "git_blob_sha": "d59d8c5a09be38c1a3889d7664e0094434a601f6",
+      "size": 10261,
+      "mode": "100644"
+    },
+    "src/conference/session/ms2-stream.cpp": {
+      "git_blob_sha": "4f60229075f4ec580738f9649ab402c3c6d59150",
+      "size": 75253,
+      "mode": "100644"
+    },
+    "src/conference/session/ms2-streams.h": {
+      "git_blob_sha": "20e985e68454f342d1f195825e9026a7fac45c22",
+      "size": 19035,
+      "mode": "100644"
+    },
+    "src/conference/session/port-config.h": {
+      "git_blob_sha": "1a993c06eb09b5a9be7a932ac0fd85ef7bdbd57d",
+      "size": 1382,
+      "mode": "100644"
+    },
+    "src/conference/session/rtt-stream.cpp": {
+      "git_blob_sha": "cb970f06f6bef0355338988fd991fce88a9d1719",
+      "size": 4764,
+      "mode": "100644"
+    },
+    "src/conference/session/stream.cpp": {
+      "git_blob_sha": "85e7bbed1167f0c70249b5a7f25cc02230406347",
+      "size": 8350,
+      "mode": "100644"
+    },
+    "src/conference/session/streams-group.cpp": {
+      "git_blob_sha": "5e640a081ca861e1d0c4dfddd6b2c4686c3e780b",
+      "size": 23621,
+      "mode": "100644"
+    },
+    "src/conference/session/streams.h": {
+      "git_blob_sha": "ed735cc30a8cb555b23d6233bd8bd6cae90ab8fe",
+      "size": 21302,
+      "mode": "100644"
+    },
+    "src/conference/session/tone-manager.cpp": {
+      "git_blob_sha": "3f0090fdc2982d5b9131dc55bf9459f874f02ce1",
+      "size": 27474,
+      "mode": "100644"
+    },
+    "src/conference/session/tone-manager.h": {
+      "git_blob_sha": "dc17f2c2071bc6cdc96bb92ac30984ceb31701cc",
+      "size": 4489,
+      "mode": "100644"
+    },
+    "src/conference/session/video-mixer.cpp": {
+      "git_blob_sha": "4095159021378d61461ca38e12c90ee0c6c6562c",
+      "size": 10819,
+      "mode": "100644"
+    },
+    "src/conference/session/video-stream.cpp": {
+      "git_blob_sha": "6d436a9c1d24b683f404203ae48b38cfd025d4b5",
+      "size": 48575,
+      "mode": "100644"
+    },
+    "src/conference/sip-conference-scheduler.cpp": {
+      "git_blob_sha": "7c684d02b5b2cd9b1e58a4afbe9f165330c3acbd",
+      "size": 5635,
+      "mode": "100644"
+    },
+    "src/conference/sip-conference-scheduler.h": {
+      "git_blob_sha": "49297c005df577326f515a96f5b539c50841e092",
+      "size": 2161,
+      "mode": "100644"
+    },
+    "src/containers/lru-cache.h": {
+      "git_blob_sha": "1ed9d24b6fe1fa8b5bbb0804f93e0226e74e8629",
+      "size": 2968,
+      "mode": "100644"
+    },
+    "src/content/content-disposition.cpp": {
+      "git_blob_sha": "f2da56b0ca181c722f040fe7d7880fd35fe83270",
+      "size": 3606,
+      "mode": "100644"
+    },
+    "src/content/content-disposition.h": {
+      "git_blob_sha": "0736b397217e479296df42a4259452e101eb03d9",
+      "size": 2348,
+      "mode": "100644"
+    },
+    "src/content/content-manager.cpp": {
+      "git_blob_sha": "1b1b2883a7634d8037059f01c79bf7d3f09875e7",
+      "size": 3838,
+      "mode": "100644"
+    },
+    "src/content/content-manager.h": {
+      "git_blob_sha": "0397a76671f250510474159c4b3ae559532486fb",
+      "size": 2234,
+      "mode": "100644"
+    },
+    "src/content/content-type.cpp": {
+      "git_blob_sha": "411e0dd0cb594c0bf39ad3d24d40a2b42970e810",
+      "size": 7178,
+      "mode": "100644"
+    },
+    "src/content/content-type.h": {
+      "git_blob_sha": "54e9515c7f03ce880565e5ee899ad11cb4c5c2f7",
+      "size": 3376,
+      "mode": "100644"
+    },
+    "src/content/content.cpp": {
+      "git_blob_sha": "a702164808f4c24c99dd8ac34569969e418d41cb",
+      "size": 19653,
+      "mode": "100644"
+    },
+    "src/content/content.h": {
+      "git_blob_sha": "c2192b8b8d3516a817ec201fdfcc8294f361e7eb",
+      "size": 5294,
+      "mode": "100644"
+    },
+    "src/content/file-content.cpp": {
+      "git_blob_sha": "72f6cec7073702ad528ac2962cf6ffa4ff097c05",
+      "size": 4302,
+      "mode": "100644"
+    },
+    "src/content/file-content.h": {
+      "git_blob_sha": "152788ce36085db267ec3c05a7372ca879deafb2",
+      "size": 2589,
+      "mode": "100644"
+    },
+    "src/content/file-transfer-content.cpp": {
+      "git_blob_sha": "655563349d8b72162cdf7945ff2d20c179d5a486",
+      "size": 6264,
+      "mode": "100644"
+    },
+    "src/content/file-transfer-content.h": {
+      "git_blob_sha": "7e63da971cd5555ae3005713c2f78b0f544b9416",
+      "size": 3380,
+      "mode": "100644"
+    },
+    "src/content/header/header-p.h": {
+      "git_blob_sha": "53a2ccf7d24ac0a2c0646f39a63363589d4f78cf",
+      "size": 1290,
+      "mode": "100644"
+    },
+    "src/content/header/header-param.cpp": {
+      "git_blob_sha": "6801c157410d2ef80735db62d378a686253e802c",
+      "size": 2786,
+      "mode": "100644"
+    },
+    "src/content/header/header-param.h": {
+      "git_blob_sha": "61429a0816b972ba32b2f7b550486573b38eeba1",
+      "size": 2087,
+      "mode": "100644"
+    },
+    "src/content/header/header.cpp": {
+      "git_blob_sha": "7eb6ba298c8e7c61f32724a9379ba696d090270a",
+      "size": 4794,
+      "mode": "100644"
+    },
+    "src/content/header/header.h": {
+      "git_blob_sha": "53d8e94a83a634f61be7779cd454a7f87d71f40b",
+      "size": 2538,
+      "mode": "100644"
+    },
+    "src/core/app/ios-app-delegate.h": {
+      "git_blob_sha": "c23b4b5a312d12277f09d814affc3c0336a56872",
+      "size": 2013,
+      "mode": "100644"
+    },
+    "src/core/core-accessor.cpp": {
+      "git_blob_sha": "050d2c6591e665fba3a4c871c10b3d6033905272",
+      "size": 2303,
+      "mode": "100644"
+    },
+    "src/core/core-accessor.h": {
+      "git_blob_sha": "00217d218e350044ea576ad1de5bb0f837479400",
+      "size": 2230,
+      "mode": "100644"
+    },
+    "src/core/core-auth-info.cpp": {
+      "git_blob_sha": "a714cdffb4664de8b96092a648ecb7cf0878caaf",
+      "size": 19961,
+      "mode": "100644"
+    },
+    "src/core/core-call.cpp": {
+      "git_blob_sha": "bc722d332623462fde83cac71e7a72495b6b8989",
+      "size": 19937,
+      "mode": "100644"
+    },
+    "src/core/core-chat-room.cpp": {
+      "git_blob_sha": "6c9ffcdbac2e4973f22576f86f0c71c74868fe12",
+      "size": 50767,
+      "mode": "100644"
+    },
+    "src/core/core-listener.h": {
+      "git_blob_sha": "e34d7c14089aa3ce8249d2d668fa05c1de2c89ef",
+      "size": 2305,
+      "mode": "100644"
+    },
+    "src/core/core-p.h": {
+      "git_blob_sha": "403040a50ca34662207e55f005bb67773ea2b038",
+      "size": 13348,
+      "mode": "100644"
+    },
+    "src/core/core.cpp": {
+      "git_blob_sha": "bee627dbb97fa3cd22deed7c72003cd767cc128b",
+      "size": 147362,
+      "mode": "100644"
+    },
+    "src/core/core.h": {
+      "git_blob_sha": "d2cecabe9362e0d9c947fb498079c2588d1e1324",
+      "size": 29831,
+      "mode": "100644"
+    },
+    "src/core/paths/paths-android.cpp": {
+      "git_blob_sha": "bd6f38c6c8b1651e323a60022a5c75dc24e1ae63",
+      "size": 2728,
+      "mode": "100644"
+    },
+    "src/core/paths/paths-android.h": {
+      "git_blob_sha": "11023cd8b24fa0a28d26ceaa579c0419170cd40f",
+      "size": 1361,
+      "mode": "100644"
+    },
+    "src/core/paths/paths-apple.h": {
+      "git_blob_sha": "b4f9329da1d14f95fe19aac6a164a7eb2d721c62",
+      "size": 1355,
+      "mode": "100644"
+    },
+    "src/core/paths/paths-linux.cpp": {
+      "git_blob_sha": "5db3c62095a90bf15421c2521fcb27835fbd9eaf",
+      "size": 2276,
+      "mode": "100644"
+    },
+    "src/core/paths/paths-linux.h": {
+      "git_blob_sha": "650a7fe700636a8f885592641fbe7bf3eb045f0b",
+      "size": 1355,
+      "mode": "100644"
+    },
+    "src/core/paths/paths-windows.cpp": {
+      "git_blob_sha": "8fb40b8680cb34499ca7fc0875c6d301cca8651b",
+      "size": 3653,
+      "mode": "100644"
+    },
+    "src/core/paths/paths-windows.h": {
+      "git_blob_sha": "bec313f3a3880495dc9b220e426d30ec30c4f826",
+      "size": 1361,
+      "mode": "100644"
+    },
+    "src/core/paths/paths.cpp": {
+      "git_blob_sha": "5ccf537468d3a4b00de39f826580c2e4189a74b6",
+      "size": 1605,
+      "mode": "100644"
+    },
+    "src/core/paths/paths.h": {
+      "git_blob_sha": "93a3a8e32ae212847cdd5b2933cc1027df5f4721",
+      "size": 1258,
+      "mode": "100644"
+    },
+    "src/core/platform-helpers/android-platform-helpers.cpp": {
+      "git_blob_sha": "46d74c83c7323fa3acf1070869f260bf70054509",
+      "size": 37002,
+      "mode": "100644"
+    },
+    "src/core/platform-helpers/java-platform-helpers.cpp": {
+      "git_blob_sha": "4f7c6dfcf75f12e1aa1e2bfbdd84234594d0690f",
+      "size": 6981,
+      "mode": "100644"
+    },
+    "src/core/platform-helpers/mac-platform-helpers.h": {
+      "git_blob_sha": "bb88394f6e0a365ac9ad3e746a2290a53f163082",
+      "size": 2295,
+      "mode": "100644"
+    },
+    "src/core/platform-helpers/platform-helpers.cpp": {
+      "git_blob_sha": "4eab45e23c886f08ddb6823659ffd57d3f049de3",
+      "size": 8779,
+      "mode": "100644"
+    },
+    "src/core/platform-helpers/platform-helpers.h": {
+      "git_blob_sha": "bfc4e01155de87d41f4d14e451c61adac0835d60",
+      "size": 9440,
+      "mode": "100644"
+    },
+    "src/core/shared-core-helpers/shared-core-helpers.cpp": {
+      "git_blob_sha": "560e77255367882a5707660879500589dccb509f",
+      "size": 2339,
+      "mode": "100644"
+    },
+    "src/core/shared-core-helpers/shared-core-helpers.h": {
+      "git_blob_sha": "dfa68deeffea7a1344b5572fb393808b33f0c95e",
+      "size": 3583,
+      "mode": "100644"
+    },
+    "src/db/abstract/abstract-db-p.h": {
+      "git_blob_sha": "334db092e9fc4b4a64148da09e0f1b99861d1f3c",
+      "size": 1504,
+      "mode": "100644"
+    },
+    "src/db/abstract/abstract-db.cpp": {
+      "git_blob_sha": "0228c9359aff6e20aa9f69c25e56710d751c464b",
+      "size": 5347,
+      "mode": "100644"
+    },
+    "src/db/abstract/abstract-db.h": {
+      "git_blob_sha": "c95481291e1cdcca94d417504db67c246e399d65",
+      "size": 2463,
+      "mode": "100644"
+    },
+    "src/db/internal/db-transaction.h": {
+      "git_blob_sha": "f19d049221a87285bb18ead6dcb6e87d4368eb94",
+      "size": 5795,
+      "mode": "100644"
+    },
+    "src/db/internal/statements.cpp": {
+      "git_blob_sha": "5830a21ccbe998a55a9b2058289895181441d2c2",
+      "size": 6291,
+      "mode": "100644"
+    },
+    "src/db/internal/statements.h": {
+      "git_blob_sha": "b1e70800d55b3e14b6a53c7dbc1a2f9b0e083330",
+      "size": 1669,
+      "mode": "100644"
+    },
+    "src/db/main-db-event-key.cpp": {
+      "git_blob_sha": "3be8053f349f38a3c41a5c682a74fd98da9960d7",
+      "size": 2248,
+      "mode": "100644"
+    },
+    "src/db/main-db-event-key.h": {
+      "git_blob_sha": "1c268dd319ffa59fb15ac3ac7932192d06e27213",
+      "size": 1485,
+      "mode": "100644"
+    },
+    "src/db/main-db-key-p.h": {
+      "git_blob_sha": "9fdf041a7315285ff877899fd1dd029c8a6705fe",
+      "size": 1247,
+      "mode": "100644"
+    },
+    "src/db/main-db-key.cpp": {
+      "git_blob_sha": "5103e3356a238b1b3c8b7def681b81e80fb9e570",
+      "size": 1896,
+      "mode": "100644"
+    },
+    "src/db/main-db-key.h": {
+      "git_blob_sha": "95065c6a58d57b8c2efa99340a6af3b153151908",
+      "size": 1493,
+      "mode": "100644"
+    },
+    "src/db/main-db-p.h": {
+      "git_blob_sha": "09d8f6cc0c779bef7b9dfc19c1af30208a8cb996",
+      "size": 15563,
+      "mode": "100644"
+    },
+    "src/db/main-db.cpp": {
+      "git_blob_sha": "614b0558269fb90c7c91fe00aab8c5c43dd07b62",
+      "size": 360196,
+      "mode": "100644"
+    },
+    "src/db/main-db.h": {
+      "git_blob_sha": "dd15d2db1e70eaabb0953b2fe86494290aa1cf0b",
+      "size": 19098,
+      "mode": "100644"
+    },
+    "src/db/session/db-session.cpp": {
+      "git_blob_sha": "74089ce5aeffa80dfc6df1c6689ac3245d2f006e",
+      "size": 9088,
+      "mode": "100644"
+    },
+    "src/db/session/db-session.h": {
+      "git_blob_sha": "b7fa4757ea8da788459c21f83c4e371b9fededa7",
+      "size": 2159,
+      "mode": "100644"
+    },
+    "src/dial-plan/dial-plan.cpp": {
+      "git_blob_sha": "a0c6fe81a183fea4832d2399f85f362bd45a9af3",
+      "size": 26899,
+      "mode": "100644"
+    },
+    "src/dial-plan/dial-plan.h": {
+      "git_blob_sha": "e287e85a2cd363059189291aabc7e4c94f3a1584",
+      "size": 3873,
+      "mode": "100644"
+    },
+    "src/dictionary/dictionary.cpp": {
+      "git_blob_sha": "05079d8e75e5214002afff8a06fdf4aacc3cb99c",
+      "size": 2789,
+      "mode": "100644"
+    },
+    "src/dictionary/dictionary.h": {
+      "git_blob_sha": "3ea814fc707efadfb09255513ac364706676f068",
+      "size": 2208,
+      "mode": "100644"
+    },
+    "src/enums.h": {
+      "git_blob_sha": "ff06b018b12c61d9920de467e3b95c3b0aaa751b",
+      "size": 1137,
+      "mode": "100644"
+    },
+    "src/event-log/conference/conference-available-media-event.cpp": {
+      "git_blob_sha": "d937051e1cbdb1f599fb09ac11ca39457d63e24b",
+      "size": 2830,
+      "mode": "100644"
+    },
+    "src/event-log/conference/conference-available-media-event.h": {
+      "git_blob_sha": "ee0f8e1f3af8866864bf8a6a12e5b7f355cc926e",
+      "size": 1879,
+      "mode": "100644"
+    },
+    "src/event-log/conference/conference-call-event.cpp": {
+      "git_blob_sha": "595b8955b8f56142c7a84bd92e8e0aad9ea95c7d",
+      "size": 2165,
+      "mode": "100644"
+    },
+    "src/event-log/conference/conference-call-event.h": {
+      "git_blob_sha": "384856ae9dae5b19d1322d7a4c3dd6f174939c04",
+      "size": 1715,
+      "mode": "100644"
+    },
+    "src/event-log/conference/conference-chat-message-event.cpp": {
+      "git_blob_sha": "868339ced6be1c774b38b6ec800eb8ea7c68b873",
+      "size": 2256,
+      "mode": "100644"
+    },
+    "src/event-log/conference/conference-chat-message-event.h": {
+      "git_blob_sha": "93ad2fcfe3b625e8f109fb68c1199937b61cd6b0",
+      "size": 1513,
+      "mode": "100644"
+    },
+    "src/event-log/conference/conference-ephemeral-message-event.cpp": {
+      "git_blob_sha": "7db82c9bd93d708d6928c1825f50861c0d567ec4",
+      "size": 2646,
+      "mode": "100644"
+    },
+    "src/event-log/conference/conference-ephemeral-message-event.h": {
+      "git_blob_sha": "0dc72c78cd849ed308f0da2b27b7333d6a0ca8c1",
+      "size": 1833,
+      "mode": "100644"
+    },
+    "src/event-log/conference/conference-event-p.h": {
+      "git_blob_sha": "7c4f1bfc9f7599afaa92533258af00077610250e",
+      "size": 1314,
+      "mode": "100644"
+    },
+    "src/event-log/conference/conference-event.cpp": {
+      "git_blob_sha": "625dd4f169de538912cd1997f760bc8a18fa833e",
+      "size": 1802,
+      "mode": "100644"
+    },
+    "src/event-log/conference/conference-event.h": {
+      "git_blob_sha": "f3edc8e422ad13b46e251fc7aef0008b5c07abb5",
+      "size": 1560,
+      "mode": "100644"
+    },
+    "src/event-log/conference/conference-notified-event-p.h": {
+      "git_blob_sha": "7b33dd5d06a4b84da3dc70653aad446e23e080b8",
+      "size": 1303,
+      "mode": "100644"
+    },
+    "src/event-log/conference/conference-notified-event.cpp": {
+      "git_blob_sha": "2bf0f4d1c288515cab19aa02e9c16b7fe9d72e3a",
+      "size": 1767,
+      "mode": "100644"
+    },
+    "src/event-log/conference/conference-notified-event.h": {
+      "git_blob_sha": "4351f390947fe4bafbef43abd758ba486302aa4e",
+      "size": 2091,
+      "mode": "100644"
+    },
+    "src/event-log/conference/conference-participant-device-event.cpp": {
+      "git_blob_sha": "8167b1d1bbbb33f22a2a6e46ecd36350081b4b73",
+      "size": 2937,
+      "mode": "100644"
+    },
+    "src/event-log/conference/conference-participant-device-event.h": {
+      "git_blob_sha": "2dc965c0b753402461d85e630dcb263e9d19428f",
+      "size": 2012,
+      "mode": "100644"
+    },
+    "src/event-log/conference/conference-participant-event-p.h": {
+      "git_blob_sha": "5be2ae418e218d579422c1513ca55a7b2182593e",
+      "size": 1385,
+      "mode": "100644"
+    },
+    "src/event-log/conference/conference-participant-event.cpp": {
+      "git_blob_sha": "1e579155ffc8eb9c0103823e804591f099721fe0",
+      "size": 2717,
+      "mode": "100644"
+    },
+    "src/event-log/conference/conference-participant-event.h": {
+      "git_blob_sha": "f826c56b314025d73c02ad355081960b82c7ad8e",
+      "size": 2115,
+      "mode": "100644"
+    },
+    "src/event-log/conference/conference-security-event.cpp": {
+      "git_blob_sha": "db9fa973ed391621881d938a2fd8f5e5aefc2cc5",
+      "size": 3359,
+      "mode": "100644"
+    },
+    "src/event-log/conference/conference-security-event.h": {
+      "git_blob_sha": "6c9a2deeea25ff05dbb5bdc20bc5cdd79a6224c1",
+      "size": 2888,
+      "mode": "100644"
+    },
+    "src/event-log/conference/conference-subject-event.cpp": {
+      "git_blob_sha": "d56c74d1fb81897262082b562873c6f4bb19d6fe",
+      "size": 1821,
+      "mode": "100644"
+    },
+    "src/event-log/conference/conference-subject-event.h": {
+      "git_blob_sha": "e1e34b3cbb4fa2ab9f197ab0905fe4a982f1afbb",
+      "size": 1554,
+      "mode": "100644"
+    },
+    "src/event-log/event-log-p.h": {
+      "git_blob_sha": "7de0c6adcc72b28d20998becf57e7611308fa06b",
+      "size": 1379,
+      "mode": "100644"
+    },
+    "src/event-log/event-log.cpp": {
+      "git_blob_sha": "ccfeb17bf25f540b9dd0664698f12f7d5cc54453",
+      "size": 5136,
+      "mode": "100644"
+    },
+    "src/event-log/event-log.h": {
+      "git_blob_sha": "872f295b6875cc9ce2da482c5cd3ae1bb5b1405d",
+      "size": 4803,
+      "mode": "100644"
+    },
+    "src/event-log/events.h": {
+      "git_blob_sha": "b9c78cda212bb88d4228c576c25ba2536d992e55",
+      "size": 1284,
+      "mode": "100644"
+    },
+    "src/event/event-publish.cpp": {
+      "git_blob_sha": "65a521f96afd53a4440e48da68eb8886ca8b3c7c",
+      "size": 8632,
+      "mode": "100644"
+    },
+    "src/event/event-publish.h": {
+      "git_blob_sha": "fe13a1101ccc01b94e629953461f65137f97c540",
+      "size": 2848,
+      "mode": "100644"
+    },
+    "src/event/event-subscribe.cpp": {
+      "git_blob_sha": "b6ff187e7189ede933c080981b733b373f2574dc",
+      "size": 10277,
+      "mode": "100644"
+    },
+    "src/event/event-subscribe.h": {
+      "git_blob_sha": "3a9626b3976ed6658ee3212040382dfe82bcda9e",
+      "size": 3287,
+      "mode": "100644"
+    },
+    "src/event/event.cpp": {
+      "git_blob_sha": "8bbe673ebaa30f40d527a1a87bc92dc98f96fd0a",
+      "size": 5673,
+      "mode": "100644"
+    },
+    "src/event/event.h": {
+      "git_blob_sha": "e73240dfbca16ef7a170d05bcb0c4af28a1568d7",
+      "size": 4583,
+      "mode": "100644"
+    },
+    "src/factory/factory.cpp": {
+      "git_blob_sha": "561d0740335c0055db819175de6e2e97f0dff7ce",
+      "size": 36275,
+      "mode": "100644"
+    },
+    "src/factory/factory.h": {
+      "git_blob_sha": "0dbb8d5c40b7f81dc0431986a4e503786acaf61a",
+      "size": 12970,
+      "mode": "100644"
+    },
+    "src/friend/friend-device.cpp": {
+      "git_blob_sha": "bcf7ad8f832d5006567064fa541b50a82d849492",
+      "size": 1325,
+      "mode": "100644"
+    },
+    "src/friend/friend-device.h": {
+      "git_blob_sha": "feafa2e9f88840d196429d6a183ed05f9fc08d8f",
+      "size": 2003,
+      "mode": "100644"
+    },
+    "src/friend/friend-list.cpp": {
+      "git_blob_sha": "cb07387ce2d5d8e1d5f8376849fa8856649b2fcc",
+      "size": 49266,
+      "mode": "100644"
+    },
+    "src/friend/friend-list.h": {
+      "git_blob_sha": "b2ad0c59c766a3efda23dffe6c545d5b26bae20d",
+      "size": 11348,
+      "mode": "100644"
+    },
+    "src/friend/friend-phone-number.cpp": {
+      "git_blob_sha": "d8739dbb941ca905a81467fdf76b7cf4e39d5002",
+      "size": 3183,
+      "mode": "100644"
+    },
+    "src/friend/friend-phone-number.h": {
+      "git_blob_sha": "178a5aaa9fd38625a7ecd99205021303fe788967",
+      "size": 2064,
+      "mode": "100644"
+    },
+    "src/friend/friend.cpp": {
+      "git_blob_sha": "25e67d9be2a7025f92602bbd45413fd8d6cbbfdb",
+      "size": 38421,
+      "mode": "100644"
+    },
+    "src/friend/friend.h": {
+      "git_blob_sha": "e3111ef09081332a451071f4731113dfa0b4aebe",
+      "size": 10747,
+      "mode": "100644"
+    },
+    "src/hacks/hacks.cpp": {
+      "git_blob_sha": "443bb95cebc00b31a4144c8f31e285981bccdb9e",
+      "size": 1035,
+      "mode": "100644"
+    },
+    "src/hacks/hacks.h": {
+      "git_blob_sha": "e4e4bcc6d2ba2cc611af0074d2adf7af68fb2979",
+      "size": 1306,
+      "mode": "100644"
+    },
+    "src/hid/hid-descriptor.cpp": {
+      "git_blob_sha": "fdc699cca9728949f37686042b3ad42ab0fa40b0",
+      "size": 9317,
+      "mode": "100644"
+    },
+    "src/hid/hid-descriptor.h": {
+      "git_blob_sha": "49cfe89189733f336a14d9985bc1273117cac1b7",
+      "size": 8273,
+      "mode": "100644"
+    },
+    "src/hid/hid-device.cpp": {
+      "git_blob_sha": "bf80568cbd5e3d07c75f4adb9d474e81ae3fa1f6",
+      "size": 17351,
+      "mode": "100644"
+    },
+    "src/hid/hid-device.h": {
+      "git_blob_sha": "636b60aba2a5b9178386bece7e9e52045e19fcc3",
+      "size": 4003,
+      "mode": "100644"
+    },
+    "src/hid/hid.cpp": {
+      "git_blob_sha": "bf10d364270db91369691898a4ee78ca5164ae2b",
+      "size": 4122,
+      "mode": "100644"
+    },
+    "src/hid/hid.h": {
+      "git_blob_sha": "bf0b138beee46be7f7073cd1313ea8fc5eb2c5e7",
+      "size": 1569,
+      "mode": "100644"
+    },
+    "src/http/http-client.cpp": {
+      "git_blob_sha": "c5d99915bf91547a9a0e0c0053db6aff22e9aab4",
+      "size": 10494,
+      "mode": "100644"
+    },
+    "src/http/http-client.h": {
+      "git_blob_sha": "6ed93e0a60febd41812d50099543a7a6f65e64f8",
+      "size": 5061,
+      "mode": "100644"
+    },
+    "src/ldap/ldap-config-keys.cpp": {
+      "git_blob_sha": "5627dc5a3d5262fb230b49075b196931cfa6aa9f",
+      "size": 6020,
+      "mode": "100644"
+    },
+    "src/ldap/ldap-config-keys.h": {
+      "git_blob_sha": "395b85961ce53787c43d7ddb9544691e9756f414",
+      "size": 7008,
+      "mode": "100644"
+    },
+    "src/ldap/ldap-contact-fields.cpp": {
+      "git_blob_sha": "4f7efec782cd1d8b5bb8e22af81709c05bc01ba8",
+      "size": 982,
+      "mode": "100644"
+    },
+    "src/ldap/ldap-contact-fields.h": {
+      "git_blob_sha": "26ccba59c3a3625fc57c0b6496b9afd48eeda84e",
+      "size": 1410,
+      "mode": "100644"
+    },
+    "src/ldap/ldap-contact-provider.cpp": {
+      "git_blob_sha": "da0695dde959ddc28e5bb7c221da5fd4dc82a8a3",
+      "size": 34815,
+      "mode": "100644"
+    },
+    "src/ldap/ldap-contact-provider.h": {
+      "git_blob_sha": "e39394db9854ce0081223d55db336b9dff3d5dcf",
+      "size": 8743,
+      "mode": "100644"
+    },
+    "src/ldap/ldap-contact-search.cpp": {
+      "git_blob_sha": "9d404704e0c5049c3944c26d866b183d341e5687",
+      "size": 2521,
+      "mode": "100644"
+    },
+    "src/ldap/ldap-contact-search.h": {
+      "git_blob_sha": "ccd2dc7f564e6fffc2883a52324637ece7367d6c",
+      "size": 1933,
+      "mode": "100644"
+    },
+    "src/ldap/ldap-magic-search-plugin.cpp": {
+      "git_blob_sha": "4364906bc0d291edd1ebfc3fd0e480141f9ed9f0",
+      "size": 5219,
+      "mode": "100644"
+    },
+    "src/ldap/ldap-magic-search-plugin.h": {
+      "git_blob_sha": "d440606960664382ab377b4d1448d6d9b40fc368",
+      "size": 2362,
+      "mode": "100644"
+    },
+    "src/ldap/ldap-params.cpp": {
+      "git_blob_sha": "fa34a59ac6e34e702e0471b05fcff1b3f3561e39",
+      "size": 10497,
+      "mode": "100644"
+    },
+    "src/ldap/ldap-params.h": {
+      "git_blob_sha": "a3a30f1199d3bf74b32f1319b2b80dbd93fffcc8",
+      "size": 4001,
+      "mode": "100644"
+    },
+    "src/ldap/ldap.cpp": {
+      "git_blob_sha": "ec4b218b20d38a2aac6bb6fb427e1be3ff6c189c",
+      "size": 2701,
+      "mode": "100644"
+    },
+    "src/ldap/ldap.h": {
+      "git_blob_sha": "1df84adc34bc12e8f47a3705335ee360dab7f083",
+      "size": 1785,
+      "mode": "100644"
+    },
+    "src/logger/logger.cpp": {
+      "git_blob_sha": "65139fa8ababfb08922daac0861083ced91f7722",
+      "size": 1733,
+      "mode": "100644"
+    },
+    "src/logger/logger.h": {
+      "git_blob_sha": "7bd7d2d6fa08970d31fbfaead8d2df513750af5b",
+      "size": 2092,
+      "mode": "100644"
+    },
+    "src/nat/ice-service.cpp": {
+      "git_blob_sha": "926a09fc981b2060b9c411df4149bd909dafe17d",
+      "size": 42340,
+      "mode": "100644"
+    },
+    "src/nat/ice-service.h": {
+      "git_blob_sha": "a97d4fd508265fee0d69f5db452f5bf5a3de9c06",
+      "size": 6932,
+      "mode": "100644"
+    },
+    "src/nat/nat-policy.cpp": {
+      "git_blob_sha": "4bc5ea2ba6db6fcdec9951715f7e984bdc5f3177",
+      "size": 15934,
+      "mode": "100644"
+    },
+    "src/nat/nat-policy.h": {
+      "git_blob_sha": "dd9298b6b772b25e68e682335ca38e29b3e59dfa",
+      "size": 5279,
+      "mode": "100644"
+    },
+    "src/nat/stun-client.cpp": {
+      "git_blob_sha": "b6af9217d37ff48bff795a84f08904b518fb0938",
+      "size": 8343,
+      "mode": "100644"
+    },
+    "src/nat/stun-client.h": {
+      "git_blob_sha": "7f71cd69f918a4c8222791657a116e80250e76fe",
+      "size": 2128,
+      "mode": "100644"
+    },
+    "src/object/base-object-p.h": {
+      "git_blob_sha": "74e3777b6fe79e160eea73848f0334af26465a08",
+      "size": 1403,
+      "mode": "100644"
+    },
+    "src/object/base-object.cpp": {
+      "git_blob_sha": "89b323c473bb9df8456452746aad51264dceff00",
+      "size": 1269,
+      "mode": "100644"
+    },
+    "src/object/base-object.h": {
+      "git_blob_sha": "8f3f9499629aca1e96f598e7b372ffa3bdaab220",
+      "size": 1550,
+      "mode": "100644"
+    },
+    "src/object/clonable-object-p.h": {
+      "git_blob_sha": "6c049f312950fa9bef234f1d6bbd5d3164854593",
+      "size": 1631,
+      "mode": "100644"
+    },
+    "src/object/clonable-object.cpp": {
+      "git_blob_sha": "4eeeb55d84a6a871b456a83c83ab6c60391d1b7a",
+      "size": 2392,
+      "mode": "100644"
+    },
+    "src/object/clonable-object.h": {
+      "git_blob_sha": "e6d7bb104e9a0431c91353a4ea8b07dedbad86f7",
+      "size": 2608,
+      "mode": "100644"
+    },
+    "src/object/clonable-shared-pointer.h": {
+      "git_blob_sha": "dacba2a58632b469f256f5a317b70ad1fcbc81db",
+      "size": 3413,
+      "mode": "100644"
+    },
+    "src/object/object-head-p.h": {
+      "git_blob_sha": "77e02eccd30e7d4b5080479ba4017d8e68b57167",
+      "size": 2002,
+      "mode": "100644"
+    },
+    "src/object/object-head.h": {
+      "git_blob_sha": "59db3703df3d7e06009ace5e3ecd6fa231208459",
+      "size": 1280,
+      "mode": "100644"
+    },
+    "src/object/object-p.h": {
+      "git_blob_sha": "12e8b425b61b6c71b5d39d1071f83e977ece4ea0",
+      "size": 1535,
+      "mode": "100644"
+    },
+    "src/object/object.cpp": {
+      "git_blob_sha": "48d7cf9586e53da3eb4a52ea069e3e3f8c9be584",
+      "size": 1679,
+      "mode": "100644"
+    },
+    "src/object/object.h": {
+      "git_blob_sha": "4cf8b869afc1719abd972d36e9d35a8aa182ac3f",
+      "size": 2642,
+      "mode": "100644"
+    },
+    "src/object/property-container.cpp": {
+      "git_blob_sha": "274c478b0b7de4d4c7e03850b7b587481e7cfba7",
+      "size": 3302,
+      "mode": "100644"
+    },
+    "src/object/property-container.h": {
+      "git_blob_sha": "ecb13574f0c22b0aaf93bf40a0c898442119c31b",
+      "size": 2028,
+      "mode": "100644"
+    },
+    "src/object/singleton.h": {
+      "git_blob_sha": "70b5e84c756c84e64c3d6a6b964c4829a514c341",
+      "size": 1361,
+      "mode": "100644"
+    },
+    "src/payload-type/payload-type.cpp": {
+      "git_blob_sha": "213a366cb3e8cea47f61b752a10ac264bf35403d",
+      "size": 12923,
+      "mode": "100644"
+    },
+    "src/payload-type/payload-type.h": {
+      "git_blob_sha": "d09226fc882a14e2d93595a9c35a49d675a9a1d1",
+      "size": 2679,
+      "mode": "100644"
+    },
+    "src/player/call-player.cpp": {
+      "git_blob_sha": "e17d5432d3b7992d606c664f1952b766f6785475",
+      "size": 4824,
+      "mode": "100644"
+    },
+    "src/player/call-player.h": {
+      "git_blob_sha": "81ba0d531190194ef8cdecb219eb88214dcf6c86",
+      "size": 2005,
+      "mode": "100644"
+    },
+    "src/player/local-player.cpp": {
+      "git_blob_sha": "a03b01ad7b6cf7cefec1f0a8e545aa002cdacc89",
+      "size": 3563,
+      "mode": "100644"
+    },
+    "src/player/local-player.h": {
+      "git_blob_sha": "3b5bcf5b17217e3424aabc60449f158a6702194a",
+      "size": 2066,
+      "mode": "100644"
+    },
+    "src/player/player.cpp": {
+      "git_blob_sha": "9a7b9c35cea386c3a853708dcd1c800a082afdf9",
+      "size": 2805,
+      "mode": "100644"
+    },
+    "src/player/player.h": {
+      "git_blob_sha": "60ff9e32174197be02432dd83f814fdab308e619",
+      "size": 2501,
+      "mode": "100644"
+    },
+    "src/presence/presence-activity.cpp": {
+      "git_blob_sha": "5a380d9366d31e8ba9bfac1f5344993795b1b36b",
+      "size": 5512,
+      "mode": "100644"
+    },
+    "src/presence/presence-activity.h": {
+      "git_blob_sha": "1d0523a588f518d21e906d22e406693c713bda70",
+      "size": 2376,
+      "mode": "100644"
+    },
+    "src/presence/presence-model.cpp": {
+      "git_blob_sha": "4a7fcae90a7a5adfa1a034392a94ad609134c820",
+      "size": 26513,
+      "mode": "100644"
+    },
+    "src/presence/presence-model.h": {
+      "git_blob_sha": "2d5a1cb4a9671fea1a92c078fcce7d5255319c93",
+      "size": 5976,
+      "mode": "100644"
+    },
+    "src/presence/presence-note.cpp": {
+      "git_blob_sha": "4eecf2a6e968f465495b84361ed53021068834f2",
+      "size": 2533,
+      "mode": "100644"
+    },
+    "src/presence/presence-note.h": {
+      "git_blob_sha": "df2290ca7fc57071bf92197eb73ad1d9970fa322",
+      "size": 2057,
+      "mode": "100644"
+    },
+    "src/presence/presence-person.cpp": {
+      "git_blob_sha": "1660207c49a1aedb28d00b8c7eb7c63f87203482",
+      "size": 9022,
+      "mode": "100644"
+    },
+    "src/presence/presence-person.h": {
+      "git_blob_sha": "64bb6070dcfe701df660e16a24edc849a598763f",
+      "size": 3142,
+      "mode": "100644"
+    },
+    "src/presence/presence-service.cpp": {
+      "git_blob_sha": "8a93055250b8fa30c6471dc550c2a83bd6f38399",
+      "size": 7981,
+      "mode": "100644"
+    },
+    "src/presence/presence-service.h": {
+      "git_blob_sha": "3902cc8d7da4e0a7777e5136013288b527230510",
+      "size": 3511,
+      "mode": "100644"
+    },
+    "src/push-notification-message/push-notification-message.cpp": {
+      "git_blob_sha": "151b04c767efaed1f04a01f65b2fee08820ef2f8",
+      "size": 5237,
+      "mode": "100644"
+    },
+    "src/push-notification-message/push-notification-message.h": {
+      "git_blob_sha": "56f875f9480bb42c53c54d2eb54a25d0da163b38",
+      "size": 3239,
+      "mode": "100644"
+    },
+    "src/push-notification/push-notification-config.cpp": {
+      "git_blob_sha": "080d68d08f6508eba72024c99c21c060a04e0e8f",
+      "size": 13782,
+      "mode": "100644"
+    },
+    "src/push-notification/push-notification-config.h": {
+      "git_blob_sha": "e1ad71acc4f6757fbd4c73d8ddce0bf6b00e8c94",
+      "size": 4299,
+      "mode": "100644"
+    },
+    "src/recorder/recorder-params.cpp": {
+      "git_blob_sha": "53ed08d32d8ac1539a197a6f50dd8c00d27d0c28",
+      "size": 2633,
+      "mode": "100644"
+    },
+    "src/recorder/recorder-params.h": {
+      "git_blob_sha": "3a64c90fbea50022a7208aad81e1428235118c4e",
+      "size": 2355,
+      "mode": "100644"
+    },
+    "src/recorder/recorder.cpp": {
+      "git_blob_sha": "3768602dc84e1e0583aa005c3b2e847e8e91004e",
+      "size": 5454,
+      "mode": "100644"
+    },
+    "src/recorder/recorder.h": {
+      "git_blob_sha": "6f5fe6a6d4623419ad41ca87b22519aebd29ce6d",
+      "size": 2356,
+      "mode": "100644"
+    },
+    "src/sal/call-op.cpp": {
+      "git_blob_sha": "b20b1c2fd6a78cc71d8a0e9689acfac4013c9772",
+      "size": 85706,
+      "mode": "100644"
+    },
+    "src/sal/call-op.h": {
+      "git_blob_sha": "31bbf53729c7d6aa495456f4ae43254e3326123a",
+      "size": 8810,
+      "mode": "100644"
+    },
+    "src/sal/event-op.cpp": {
+      "git_blob_sha": "493e00ad3fde5fe76199a92bae48b81b63f8ff3b",
+      "size": 28251,
+      "mode": "100644"
+    },
+    "src/sal/event-op.h": {
+      "git_blob_sha": "90cfbca579d57f7bc08375459cce3bd1cc3ce931",
+      "size": 4232,
+      "mode": "100644"
+    },
+    "src/sal/message-op-interface.h": {
+      "git_blob_sha": "381a46787f0c1ae60773e28d469f5fafadb773a5",
+      "size": 2668,
+      "mode": "100644"
+    },
+    "src/sal/message-op.cpp": {
+      "git_blob_sha": "43e75b16fd788190970c8479953a50572092bd40",
+      "size": 3345,
+      "mode": "100644"
+    },
+    "src/sal/message-op.h": {
+      "git_blob_sha": "4c358e7b4dfdee1bf4632ae91062a17180ca8c79",
+      "size": 1715,
+      "mode": "100644"
+    },
+    "src/sal/offeranswer.cpp": {
+      "git_blob_sha": "054537a3cdefa1efc8300b54fef3db15e82465c7",
+      "size": 55584,
+      "mode": "100644"
+    },
+    "src/sal/offeranswer.h": {
+      "git_blob_sha": "bcee5602ebf18c9cffe2a6c7a43a5df18abd66a3",
+      "size": 6449,
+      "mode": "100644"
+    },
+    "src/sal/op.cpp": {
+      "git_blob_sha": "d0f6f45589715ac24ef0367f95fa5101f289e89d",
+      "size": 51875,
+      "mode": "100644"
+    },
+    "src/sal/op.h": {
+      "git_blob_sha": "fce2fe058e93beb8cbeb932be8212b1b88f1dd5f",
+      "size": 13596,
+      "mode": "100644"
+    },
+    "src/sal/params/sal_media_description_params.cpp": {
+      "git_blob_sha": "a3f6eabb52541dbd87429c9ddca53cd6a90596bb",
+      "size": 2611,
+      "mode": "100644"
+    },
+    "src/sal/params/sal_media_description_params.h": {
+      "git_blob_sha": "0475cc8daf6e5c8f42067a2ee18bdf17456fd5de",
+      "size": 1801,
+      "mode": "100644"
+    },
+    "src/sal/potential_config_graph.cpp": {
+      "git_blob_sha": "0b83fc7bda8c0942651934cfca7bf8d2d5d570bf",
+      "size": 35120,
+      "mode": "100644"
+    },
+    "src/sal/potential_config_graph.h": {
+      "git_blob_sha": "5c512840a954986fe9053a74bedfcc8e31c44b85",
+      "size": 12861,
+      "mode": "100644"
+    },
+    "src/sal/presence-op.cpp": {
+      "git_blob_sha": "38e6c5e9d5709d1b9e6b6f7503707b46e7488def",
+      "size": 18917,
+      "mode": "100644"
+    },
+    "src/sal/presence-op.h": {
+      "git_blob_sha": "a87d78f8825ce111157a4037bcb5f38b7962eacf",
+      "size": 2720,
+      "mode": "100644"
+    },
+    "src/sal/refer-op.cpp": {
+      "git_blob_sha": "11e090c6e2df4799c4e74dd4fef4fe83401ee973",
+      "size": 6605,
+      "mode": "100644"
+    },
+    "src/sal/refer-op.h": {
+      "git_blob_sha": "e024d965c8d318a2fa3b3321a43e78c9b10ae885",
+      "size": 1677,
+      "mode": "100644"
+    },
+    "src/sal/register-op.cpp": {
+      "git_blob_sha": "b03f8359ffcec4e12d9b0bdf1dc9d54e410a868d",
+      "size": 6082,
+      "mode": "100644"
+    },
+    "src/sal/register-op.h": {
+      "git_blob_sha": "beb8907952e06f0539046c37ce8d4298779df9d2",
+      "size": 1953,
+      "mode": "100644"
+    },
+    "src/sal/sal.cpp": {
+      "git_blob_sha": "0b321498b4db909ad2efe05391a51957957af27e",
+      "size": 46688,
+      "mode": "100644"
+    },
+    "src/sal/sal.h": {
+      "git_blob_sha": "5a9310ba1a94ce99895d082e0cba4f5949b248b1",
+      "size": 20345,
+      "mode": "100644"
+    },
+    "src/sal/sal_media_description.cpp": {
+      "git_blob_sha": "7055236db5a215a631b032a1f8c16a5c5e119d47",
+      "size": 44615,
+      "mode": "100644"
+    },
+    "src/sal/sal_media_description.h": {
+      "git_blob_sha": "77a607a144ffdb7f79e14d8995bc573a5a2bffc1",
+      "size": 10018,
+      "mode": "100644"
+    },
+    "src/sal/sal_stream_bundle.cpp": {
+      "git_blob_sha": "213036124a0fdf2c037f478c4fed8555fad19dda",
+      "size": 3217,
+      "mode": "100644"
+    },
+    "src/sal/sal_stream_bundle.h": {
+      "git_blob_sha": "f44b82fac2600195c56ba7bca78f8d2383f8105e",
+      "size": 1843,
+      "mode": "100644"
+    },
+    "src/sal/sal_stream_configuration.cpp": {
+      "git_blob_sha": "5027f9ac748eab9d687bf047c3ce4b30048c2889",
+      "size": 16460,
+      "mode": "100644"
+    },
+    "src/sal/sal_stream_configuration.h": {
+      "git_blob_sha": "ff135f39944e586dd9a93709e822bf6c662c2be8",
+      "size": 6194,
+      "mode": "100644"
+    },
+    "src/sal/sal_stream_description.cpp": {
+      "git_blob_sha": "7a90d4a2929c8604ba7083b439a9c8f6a35d6a8f",
+      "size": 71387,
+      "mode": "100644"
+    },
+    "src/sal/sal_stream_description.h": {
+      "git_blob_sha": "c3739e7b9a3d8d57432f24ab3846b45fb88c72ac",
+      "size": 13498,
+      "mode": "100644"
+    },
+    "src/search/magic-search-plugin.h": {
+      "git_blob_sha": "3f918dcb277b8cf499abf210277a0e721a6cd7f6",
+      "size": 4007,
+      "mode": "100644"
+    },
+    "src/search/magic-search.cpp": {
+      "git_blob_sha": "08a13fc19eaeae9593a975ae829602d009d29d91",
+      "size": 40197,
+      "mode": "100644"
+    },
+    "src/search/magic-search.h": {
+      "git_blob_sha": "590f0e5f5912530c976f8e1402939cfcfd0a93d3",
+      "size": 17044,
+      "mode": "100644"
+    },
+    "src/search/remote-contact-directory.cpp": {
+      "git_blob_sha": "cabee64c7c5217d9ad0dd1209b2d99899057c3d4",
+      "size": 8751,
+      "mode": "100644"
+    },
+    "src/search/remote-contact-directory.h": {
+      "git_blob_sha": "b942dbf51878583866f8d5442816cfd45662f5f7",
+      "size": 3617,
+      "mode": "100644"
+    },
+    "src/search/search-async-data.cpp": {
+      "git_blob_sha": "e8b561103db5215d5050239e0ef7ed6f1f6ba8f4",
+      "size": 2543,
+      "mode": "100644"
+    },
+    "src/search/search-async-data.h": {
+      "git_blob_sha": "016e4a714604aa8a710347c8e27907ea975b4273",
+      "size": 4027,
+      "mode": "100644"
+    },
+    "src/search/search-normalizer.cpp": {
+      "git_blob_sha": "dfed32b08f6c3dc64c3717a85ef073dfa511d372",
+      "size": 8084,
+      "mode": "100644"
+    },
+    "src/search/search-normalizer.h": {
+      "git_blob_sha": "3b3dd24b1a0a0255445e2b6a5a7ce366770b7715",
+      "size": 1869,
+      "mode": "100644"
+    },
+    "src/search/search-request.cpp": {
+      "git_blob_sha": "c1c5d065e9a2e5b04eb314090eadc09608671268",
+      "size": 2343,
+      "mode": "100644"
+    },
+    "src/search/search-request.h": {
+      "git_blob_sha": "724ffeff433526f810569dbee535dde165f9fd94",
+      "size": 2502,
+      "mode": "100644"
+    },
+    "src/search/search-result.cpp": {
+      "git_blob_sha": "45957db00ea9a3b769e9467d95c7ecc2c13e5b91",
+      "size": 5580,
+      "mode": "100644"
+    },
+    "src/search/search-result.h": {
+      "git_blob_sha": "91b491737a29ad984e2d8ca62bda1a138f8e3e11",
+      "size": 4210,
+      "mode": "100644"
+    },
+    "src/signal-information/signal-information.cpp": {
+      "git_blob_sha": "fb808eaa6368d42516a348e2b4596ca21eb286f2",
+      "size": 2269,
+      "mode": "100644"
+    },
+    "src/signal-information/signal-information.h": {
+      "git_blob_sha": "4c20176bbb547bbca424a1708f978e39167eb9c1",
+      "size": 2104,
+      "mode": "100644"
+    },
+    "src/sip-tools/sip-headers.h": {
+      "git_blob_sha": "f2a2a1f2386d7e0c247b07f8e590f88b291d53fc",
+      "size": 1610,
+      "mode": "100644"
+    },
+    "src/utils/background-task.cpp": {
+      "git_blob_sha": "8040496d1d668eaccaed141da3d8d29e0ddae2e0",
+      "size": 4231,
+      "mode": "100644"
+    },
+    "src/utils/background-task.h": {
+      "git_blob_sha": "2300f17296aaf695a19ba3c3866962ceda704c02",
+      "size": 3177,
+      "mode": "100644"
+    },
+    "src/utils/custom-params.cpp": {
+      "git_blob_sha": "bc179f6b8c8d0d6404d90cb3742463b3cc70e54d",
+      "size": 2819,
+      "mode": "100644"
+    },
+    "src/utils/custom-params.h": {
+      "git_blob_sha": "158e32af6bd6fbc588e628fdf9200124254ed5e3",
+      "size": 1711,
+      "mode": "100644"
+    },
+    "src/utils/enum.c": {
+      "git_blob_sha": "528e1c1961596df04173aad8a21b000ce7862981",
+      "size": 4220,
+      "mode": "100644"
+    },
+    "src/utils/enum.h": {
+      "git_blob_sha": "e334cdf0a42a152e983d06a0135fca27ee997448",
+      "size": 1224,
+      "mode": "100644"
+    },
+    "src/utils/fs.cpp": {
+      "git_blob_sha": "dfba80187afa3b0374ec92d736224351a8e31ad8",
+      "size": 1255,
+      "mode": "100644"
+    },
+    "src/utils/fsm-integrity-checker.h": {
+      "git_blob_sha": "ef1a4dbcbb780cb349bf15c3b5f7c42e9c45abcb",
+      "size": 2286,
+      "mode": "100644"
+    },
+    "src/utils/general-internal.h": {
+      "git_blob_sha": "a509a3d606f3d05c5b05babba95946b906bd18c7",
+      "size": 1606,
+      "mode": "100644"
+    },
+    "src/utils/general.cpp": {
+      "git_blob_sha": "69de7a5cdd3048d4838b88a835b83a6f1459c6b5",
+      "size": 1183,
+      "mode": "100644"
+    },
+    "src/utils/if-addrs.cpp": {
+      "git_blob_sha": "8ca94a6538967d9b02aa6c2be2c743afe89da089",
+      "size": 9670,
+      "mode": "100644"
+    },
+    "src/utils/if-addrs.h": {
+      "git_blob_sha": "ada969218a3a4b3ca50b2e3ea75aad2b3b07258c",
+      "size": 1194,
+      "mode": "100644"
+    },
+    "src/utils/payload-type-handler.cpp": {
+      "git_blob_sha": "1a26841a45304e138a2df6a8fd15e13d239c0ecc",
+      "size": 14367,
+      "mode": "100644"
+    },
+    "src/utils/payload-type-handler.h": {
+      "git_blob_sha": "19c42b4c5482f6f28ff5aa5801f0a0261b4c7851",
+      "size": 4187,
+      "mode": "100644"
+    },
+    "src/utils/time-utils.h": {
+      "git_blob_sha": "20b23fba1edb367f3e2db434cffa01158e6d7e35",
+      "size": 1191,
+      "mode": "100644"
+    },
+    "src/utils/utils.cpp": {
+      "git_blob_sha": "d5940e408d7633ae67a0a161c49eab9798cc5177",
+      "size": 28696,
+      "mode": "100644"
+    },
+    "src/utils/version.cpp": {
+      "git_blob_sha": "f2c15c48f6f0010db724f8805691bc7ff70444d4",
+      "size": 3263,
+      "mode": "100644"
+    },
+    "src/utils/xml-utils.cpp": {
+      "git_blob_sha": "2f3b82acd0392ec7bd8e1d0234acc07d37c339d3",
+      "size": 3179,
+      "mode": "100644"
+    },
+    "src/utils/xml-utils.h": {
+      "git_blob_sha": "5be455310425d0dec589408cb864f3789c9b1167",
+      "size": 1840,
+      "mode": "100644"
+    },
+    "src/variant/variant-impl.h": {
+      "git_blob_sha": "b8d76a0e8b2e8a0ffdf9a5663a292d833690b85f",
+      "size": 1844,
+      "mode": "100644"
+    },
+    "src/variant/variant.h": {
+      "git_blob_sha": "f8fd04448a0f579a58e33da1cb75789dd2951da2",
+      "size": 2345,
+      "mode": "100644"
+    },
+    "src/vcard/carddav-context.cpp": {
+      "git_blob_sha": "a372b5c96c221de4313a9758742b7c9f7c8794b7",
+      "size": 36594,
+      "mode": "100644"
+    },
+    "src/vcard/carddav-context.h": {
+      "git_blob_sha": "f68a23080f035397f69769424532485a2bea4075",
+      "size": 4568,
+      "mode": "100644"
+    },
+    "src/vcard/carddav-magic-search-plugin.cpp": {
+      "git_blob_sha": "6076592cfe6d3ff0714fe6948076a8bb3458c04b",
+      "size": 5267,
+      "mode": "100644"
+    },
+    "src/vcard/carddav-magic-search-plugin.h": {
+      "git_blob_sha": "ceac544bff7368bed1af926b2d3cb66eafbd09d2",
+      "size": 2368,
+      "mode": "100644"
+    },
+    "src/vcard/carddav-params.cpp": {
+      "git_blob_sha": "2d72fb043f68ab466e11228f14cf6cf7a0d21879",
+      "size": 5211,
+      "mode": "100644"
+    },
+    "src/vcard/carddav-params.h": {
+      "git_blob_sha": "b5842de653277bc06eb51524396c92839337a833",
+      "size": 3561,
+      "mode": "100644"
+    },
+    "src/vcard/carddav-query.cpp": {
+      "git_blob_sha": "26c17761d83707514f011da4c1554e60b6138b36",
+      "size": 8078,
+      "mode": "100644"
+    },
+    "src/vcard/carddav-query.h": {
+      "git_blob_sha": "b6fa74bd72bc7f711a90a3a08946deb5c78d8ddd",
+      "size": 3501,
+      "mode": "100644"
+    },
+    "src/vcard/carddav-response.h": {
+      "git_blob_sha": "428e12415f659cd64264bbd4fcb64feacb37752f",
+      "size": 1401,
+      "mode": "100644"
+    },
+    "src/vcard/vcard-context.cpp": {
+      "git_blob_sha": "1fcf7e8fd74fba6a63f79dbbd33e6347fc38bbd8",
+      "size": 3853,
+      "mode": "100644"
+    },
+    "src/vcard/vcard-context.h": {
+      "git_blob_sha": "a177fcfff346d55181e63d5fda0b426489e90506",
+      "size": 2042,
+      "mode": "100644"
+    },
+    "src/vcard/vcard.cpp": {
+      "git_blob_sha": "1689994d049b3eac522c2fe6efc11f5b8f298972",
+      "size": 20330,
+      "mode": "100644"
+    },
+    "src/vcard/vcard.h": {
+      "git_blob_sha": "59e7391be224e8ffa35bd876ce2c8983f2938b5a",
+      "size": 4257,
+      "mode": "100644"
+    },
+    "src/xml/conference-info-linphone-extension.cpp": {
+      "git_blob_sha": "2cda5a1cd1e45c1660bc88a481ab5c94bb23c005",
+      "size": 135466,
+      "mode": "100644"
+    },
+    "src/xml/conference-info-linphone-extension.h": {
+      "git_blob_sha": "dd0cc525da3a7e931b00a55e99839a4ce2640630",
+      "size": 70011,
+      "mode": "100644"
+    },
+    "src/xml/conference-info-linphone-extension.xsd": {
+      "git_blob_sha": "905dbd15f8cec7c353de5aba158d5169056befde",
+      "size": 2524,
+      "mode": "100644"
+    },
+    "src/xml/conference-info.cpp": {
+      "git_blob_sha": "dbf2a8bc15d6a316d87e7d4d8d2ca271100ff61d",
+      "size": 259693,
+      "mode": "100644"
+    },
+    "src/xml/conference-info.h": {
+      "git_blob_sha": "d713c8eb85edb39d33db0fcfd9faacae580377f5",
+      "size": 98774,
+      "mode": "100644"
+    },
+    "src/xml/conference-info.xsd": {
+      "git_blob_sha": "8f7b332acaaf7fdc096476e1ed49fd54fc43f659",
+      "size": 13871,
+      "mode": "100644"
+    },
+    "src/xml/ekt-linphone-extension.cpp": {
+      "git_blob_sha": "01eae755688e71d3884186d126342c99cccabd92",
+      "size": 38682,
+      "mode": "100644"
+    },
+    "src/xml/ekt-linphone-extension.h": {
+      "git_blob_sha": "af82c2ead08d593a0be1de36344a830694c4cc0f",
+      "size": 24772,
+      "mode": "100644"
+    },
+    "src/xml/ekt-linphone-extension.xsd": {
+      "git_blob_sha": "9be9330bbff4be3b6a867792f7f12608484b79be",
+      "size": 1585,
+      "mode": "100644"
+    },
+    "src/xml/epilogue.txt": {
+      "git_blob_sha": "faa93c2e53547ab381cca3b6549faffe42ef90ec",
+      "size": 213,
+      "mode": "100644"
+    },
+    "src/xml/generate.py": {
+      "git_blob_sha": "711a154ddddf2654b80472b4d20a719041db11c0",
+      "size": 7117,
+      "mode": "100755"
+    },
+    "src/xml/imdn.cpp": {
+      "git_blob_sha": "1ff4c7c4a3003653145d07aadef492d5c8081244",
+      "size": 324675,
+      "mode": "100644"
+    },
+    "src/xml/imdn.h": {
+      "git_blob_sha": "0b41a73d0662ed43176e1d13960ea40ba2b8b175",
+      "size": 170702,
+      "mode": "100644"
+    },
+    "src/xml/imdn.xsd": {
+      "git_blob_sha": "f69675f604a6fe70b8c451513d55ded36af27ab4",
+      "size": 5018,
+      "mode": "100644"
+    },
+    "src/xml/is-composing.cpp": {
+      "git_blob_sha": "54973f8ce8545d7d06df97045378d6aac35fe447",
+      "size": 29847,
+      "mode": "100644"
+    },
+    "src/xml/is-composing.h": {
+      "git_blob_sha": "f481be407afbed274fbe887883eeef3a6701a466",
+      "size": 21597,
+      "mode": "100644"
+    },
+    "src/xml/is-composing.xsd": {
+      "git_blob_sha": "7cf4a8b705afc552f81efb356163c9ef451994a0",
+      "size": 756,
+      "mode": "100644"
+    },
+    "src/xml/linphone-copyright.txt": {
+      "git_blob_sha": "f95049cc432e4c635153dcef2ebcd8b5d1e07222",
+      "size": 834,
+      "mode": "100644"
+    },
+    "src/xml/linphone-imdn.cpp": {
+      "git_blob_sha": "e759e4dba14d640e7fcfa3c98ee9b8e7edd7b8b6",
+      "size": 24007,
+      "mode": "100644"
+    },
+    "src/xml/linphone-imdn.h": {
+      "git_blob_sha": "013eab5701126a91f498cfd47a17ecd39e41c156",
+      "size": 19544,
+      "mode": "100644"
+    },
+    "src/xml/linphone-imdn.xsd": {
+      "git_blob_sha": "6a6136a0d655609ee4c311f8607e3564d7109d10",
+      "size": 530,
+      "mode": "100644"
+    },
+    "src/xml/patch-ops.cpp": {
+      "git_blob_sha": "6e66722cbfcd4b5385fce1d2732398a250de5503",
+      "size": 30563,
+      "mode": "100644"
+    },
+    "src/xml/patch-ops.h": {
+      "git_blob_sha": "105404f1c7aacfcf7ee76d7a3b8008be9a7a7a3e",
+      "size": 22514,
+      "mode": "100644"
+    },
+    "src/xml/patch-ops.xsd": {
+      "git_blob_sha": "4754f0dc0c212162f6d5354f86492a26ad884502",
+      "size": 2940,
+      "mode": "100644"
+    },
+    "src/xml/prologue.txt": {
+      "git_blob_sha": "2349b5d945f0da0fff0d6bbe008536beb2e5d714",
+      "size": 472,
+      "mode": "100644"
+    },
+    "src/xml/resource-lists.cpp": {
+      "git_blob_sha": "c8467c281f5605d1b57406e7356ee569c31ca746",
+      "size": 67072,
+      "mode": "100644"
+    },
+    "src/xml/resource-lists.h": {
+      "git_blob_sha": "20a16a73ed7f4717652fab1734510f9585e93f04",
+      "size": 36499,
+      "mode": "100644"
+    },
+    "src/xml/resource-lists.xsd": {
+      "git_blob_sha": "c4884db559be92b66b7da7afe1def2f1e8cf3e9e",
+      "size": 3147,
+      "mode": "100644"
+    },
+    "src/xml/rlmi.cpp": {
+      "git_blob_sha": "e5b0fd8889bc467baf034491fd741babecd83678",
+      "size": 92251,
+      "mode": "100644"
+    },
+    "src/xml/rlmi.h": {
+      "git_blob_sha": "1d348adf7ea9edcbd5a5c918836d509b4eaaa48c",
+      "size": 54838,
+      "mode": "100644"
+    },
+    "src/xml/rlmi.xsd": {
+      "git_blob_sha": "a903802fbf6e140d464e96e1183011772a472075",
+      "size": 2766,
+      "mode": "100644"
+    },
+    "src/xml/xcon-ccmp.cpp": {
+      "git_blob_sha": "ea050998219b5fbc2dcf3cce89121886a981968e",
+      "size": 905762,
+      "mode": "100644"
+    },
+    "src/xml/xcon-ccmp.h": {
+      "git_blob_sha": "d39493ba1e66916476df550b4e27f1d8789904af",
+      "size": 380441,
+      "mode": "100644"
+    },
+    "src/xml/xcon-ccmp.xsd": {
+      "git_blob_sha": "aaec191ecd5cd34b670c6aa310a109e4f8b41125",
+      "size": 23886,
+      "mode": "100644"
+    },
+    "src/xml/xcon-conference-info.cpp": {
+      "git_blob_sha": "5662e6241c8657e037b017830513e2e0555a2505",
+      "size": 645360,
+      "mode": "100644"
+    },
+    "src/xml/xcon-conference-info.h": {
+      "git_blob_sha": "93e2454630fd75f06bc288bfaf68044e0127ea28",
+      "size": 302579,
+      "mode": "100644"
+    },
+    "src/xml/xcon-conference-info.xsd": {
+      "git_blob_sha": "ebd0f5724a71e39bb7e803851bb6ac502d80f055",
+      "size": 15039,
+      "mode": "100644"
+    },
+    "src/xml/xml-parsing-context.cpp": {
+      "git_blob_sha": "408f393ae82dc0e5382f7de9071f72b364b6a3f4",
+      "size": 4773,
+      "mode": "100644"
+    },
+    "src/xml/xml-parsing-context.h": {
+      "git_blob_sha": "2d6a74ccff151820f5f469c469cde47c3b83d88f",
+      "size": 2341,
+      "mode": "100644"
+    },
+    "src/xml/xml.cpp": {
+      "git_blob_sha": "d0323af750596ffca15b5c42e60efc3b16698758",
+      "size": 10904,
+      "mode": "100644"
+    },
+    "src/xml/xml.h": {
+      "git_blob_sha": "e74eb91194e0c16dcb6870e2d419234b34d13694",
+      "size": 14225,
+      "mode": "100644"
+    },
+    "src/xml/xml.xsd": {
+      "git_blob_sha": "aea7d0db0a423b962247aa2b4d3d48fc73cda659",
+      "size": 8836,
+      "mode": "100644"
+    },
+    "tools/CMakeLists.txt": {
+      "git_blob_sha": "2f3b5d8012011a7bc8b8c06ef599d89b0f0d74b1",
+      "size": 3798,
+      "mode": "100644"
+    },
+    "tools/abstractapi.py": {
+      "git_blob_sha": "c12d03a8c2376fbd26c540d902a0408324b3c843",
+      "size": 51061,
+      "mode": "100644"
+    },
+    "tools/genapixml.py": {
+      "git_blob_sha": "f852f1cb5aa9086be577102866d753fedea3da81",
+      "size": 31239,
+      "mode": "100755"
+    },
+    "tools/lpc2xml_jni.cc": {
+      "git_blob_sha": "f6cb3b2ec3e3c9e11f464db26012b46dfc547db6",
+      "size": 4362,
+      "mode": "100644"
+    },
+    "tools/lpconfig_items.py": {
+      "git_blob_sha": "cd2a2cebd030e97135265749847d162f92e1cfb7",
+      "size": 2130,
+      "mode": "100755"
+    },
+    "tools/metadoc.py": {
+      "git_blob_sha": "fc8e92c9a8b36bb3346a06c87d1d7b4d8e9b8ea0",
+      "size": 30975,
+      "mode": "100644"
+    },
+    "tools/metaname.py": {
+      "git_blob_sha": "f229ac7cb3a191cbc95ecd544581f8500c8f69ed",
+      "size": 13578,
+      "mode": "100644"
+    },
+    "tools/my_jni.h": {
+      "git_blob_sha": "a06e157823240c98d1e379302188528ebab93577",
+      "size": 7550,
+      "mode": "100644"
+    },
+    "tools/xml2lpc_jni.cc": {
+      "git_blob_sha": "b12c57902179a8b7adb8f1e81bfeba331f23ae00",
+      "size": 5468,
+      "mode": "100644"
+    },
+    "wrappers/cpp/CMakeLists.txt": {
+      "git_blob_sha": "02c1441a8360c44e8513e147a0c0a068718204da",
+      "size": 7858,
+      "mode": "100644"
+    },
+    "wrappers/cpp/Doxyfile.in": {
+      "git_blob_sha": "d0a0a815e390b8c6f72b3ab64c33b2bded21c098",
+      "size": 105637,
+      "mode": "100644"
+    },
+    "wrappers/cpp/LinphoneCxxConfig.cmake.in": {
+      "git_blob_sha": "15204140c1336424c982bb26165707cbf25e05ee",
+      "size": 1880,
+      "mode": "100644"
+    },
+    "wrappers/cpp/class_header.mustache": {
+      "git_blob_sha": "2b8350f0df2de99b5631d16c059e088b105c978d",
+      "size": 3866,
+      "mode": "100644"
+    },
+    "wrappers/cpp/class_impl.mustache": {
+      "git_blob_sha": "2c136fdb5bc441795fe9ae49aa607a8bb43d8630",
+      "size": 3764,
+      "mode": "100644"
+    },
+    "wrappers/cpp/doxygen.dox.in": {
+      "git_blob_sha": "8a26367b3fbad221bd621e7076e7f56d510afe3a",
+      "size": 5567,
+      "mode": "100644"
+    },
+    "wrappers/cpp/enums_header.mustache": {
+      "git_blob_sha": "94a556ca0f17a8bd439629c6eb3d74d973235789",
+      "size": 1291,
+      "mode": "100644"
+    },
+    "wrappers/cpp/genwrapper.py": {
+      "git_blob_sha": "ae11a5e15023d0691a2250fb596b56d8edbe8726",
+      "size": 22710,
+      "mode": "100755"
+    },
+    "wrappers/cpp/main_header.mustache": {
+      "git_blob_sha": "1da33de0034f0ef8b7c1af24ebfeb1c41c8c57c1",
+      "size": 1149,
+      "mode": "100644"
+    },
+    "wrappers/cpp/object.cc": {
+      "git_blob_sha": "53444aab96ce59c445afcee00373011fbebe4537",
+      "size": 5255,
+      "mode": "100644"
+    },
+    "wrappers/cpp/object.hh": {
+      "git_blob_sha": "140ba42ed6aab33b1d81c86fd6aefe1eb9ab783d",
+      "size": 4368,
+      "mode": "100644"
+    },
+    "wrappers/cpp/tools.cc": {
+      "git_blob_sha": "78c0dab825bffc9ccade9d2f6ea03730998f66e0",
+      "size": 2479,
+      "mode": "100644"
+    },
+    "wrappers/cpp/tools.hh": {
+      "git_blob_sha": "ba4b4069f704cc73e9d9afb351d95c334b7afbd0",
+      "size": 5561,
+      "mode": "100644"
+    },
+    "wrappers/java/CMakeLists.txt": {
+      "git_blob_sha": "724d87e7f94a584af65c2ae93fabda8d0f05893e",
+      "size": 7670,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/com/android/server/os/LinphoneTombstoneProtos.java": {
+      "git_blob_sha": "61617b1c42ed21bf75e80ce8e168da985ee354e7",
+      "size": 398258,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/CoreException.java": {
+      "git_blob_sha": "cd09968b01583e3c0e9588864ecf0f48578b64f7",
+      "size": 1230,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/Utils.java": {
+      "git_blob_sha": "45e71383e9d62b1e1e7426ac35447ed9a5251844",
+      "size": 1350,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/AndroidPlatformHelper.java": {
+      "git_blob_sha": "cdb9cc181a821312490d2f68b7a00b3b738bb056",
+      "size": 91523,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/Log.java": {
+      "git_blob_sha": "23ff0317a75cefe9f9f37765593f29da970cfe93",
+      "size": 2421,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/PushNotificationUtils.java": {
+      "git_blob_sha": "4f5af61cd8dcc41f6dee4886e6781aa1f02d3723",
+      "size": 4615,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/audio/AudioHelper.java": {
+      "git_blob_sha": "c9695323f247810df8223acc05fd44e0ed4d1540",
+      "size": 20095,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/audio/BluetoothHelper.java": {
+      "git_blob_sha": "4d83068340d8c0d2ee2c445b57bf21ef5557a789",
+      "size": 3043,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/compatibility/DeviceUtils.java": {
+      "git_blob_sha": "11d4b850545cc1c1058c1989f2820fbd5f94da9c",
+      "size": 11183,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/compatibility/DeviceUtils23.java": {
+      "git_blob_sha": "19ba27809ebf5643a4cdfeb04529bbed3deec9be",
+      "size": 2549,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/compatibility/DeviceUtils24.java": {
+      "git_blob_sha": "6473af114b4f67453860a622323115b09263cb92",
+      "size": 1095,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/compatibility/DeviceUtils26.java": {
+      "git_blob_sha": "722a94d2698126fcc2af2cb59c36bf52f1f8425c",
+      "size": 1879,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/compatibility/DeviceUtils28.java": {
+      "git_blob_sha": "d9a0a55b4f7f888042768b39850eebf55b0a81d4",
+      "size": 2292,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/compatibility/DeviceUtils30.java": {
+      "git_blob_sha": "92d01058f6f8c5f03a468891114b1e5607a87fc1",
+      "size": 6501,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/compatibility/DeviceUtils31.java": {
+      "git_blob_sha": "d8c3078eb481a46281da3317db8e5cca7fc50f30",
+      "size": 4752,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/compatibility/DeviceUtils33.java": {
+      "git_blob_sha": "8c93af2319bac8606247de45e4c83cc5ddeba61a",
+      "size": 2255,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/compatibility/DeviceUtils34.java": {
+      "git_blob_sha": "561eb7e1ed74ba2159ffd856113bc0f1deed8d58",
+      "size": 2067,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/firebase/FirebaseMessaging.java": {
+      "git_blob_sha": "953c0bd9390f78eee6e95f59cfad59ad13f2111c",
+      "size": 8268,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/firebase/FirebasePushHelper.java": {
+      "git_blob_sha": "a50292e9c5906b050ec3ecdbf0bec623302ff36d",
+      "size": 3760,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/java/JavaPlatformHelper.java": {
+      "git_blob_sha": "a25157f91b928021b8133d63b07679132a4f3ed5",
+      "size": 7721,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/java/LibraryLoader.java": {
+      "git_blob_sha": "1ef227e1d963e4b92645bcecc02bf3d81c5c61ec",
+      "size": 2230,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/network/NetworkManager.java": {
+      "git_blob_sha": "07f45a742276fb801af75caef7fdfc3e5d2c60af",
+      "size": 4176,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/network/NetworkManagerAbove21.java": {
+      "git_blob_sha": "c24acda7e0cef5bd48129b2d738067269d9959a6",
+      "size": 11831,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/network/NetworkManagerAbove23.java": {
+      "git_blob_sha": "ba3f9130476a9858514fcd8fea72f9610e7173e0",
+      "size": 12867,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/network/NetworkManagerAbove24.java": {
+      "git_blob_sha": "7554a30dbf03342072cd1bda3f3fe6b0f5f2ef4b",
+      "size": 15462,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/network/NetworkManagerAbove26.java": {
+      "git_blob_sha": "0a7e611c3eae2ef2b41a3cf80338437cc4559031",
+      "size": 18206,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/network/NetworkManagerInterface.java": {
+      "git_blob_sha": "c2c36378a73ff8c472b286f4f02b929097b444ac",
+      "size": 1456,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/network/NetworkSignalMonitor.java": {
+      "git_blob_sha": "47de897d6e8baf32392844bd6bba43fca4662819",
+      "size": 7460,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/receiver/BluetoothReceiver.java": {
+      "git_blob_sha": "59f1de78678d8288d0ddf2e6648aa448a7df772d",
+      "size": 4509,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/receiver/DozeReceiver.java": {
+      "git_blob_sha": "9f2c94b916361fe7703e242f7d6121b5cc5caa84",
+      "size": 1601,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/receiver/HdmiAudioReceiver.java": {
+      "git_blob_sha": "0a8e4a0332eb6de4f8004267825255a3aadb003a",
+      "size": 2116,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/receiver/HeadsetReceiver.java": {
+      "git_blob_sha": "dacaac6bd962d0fcd8123df47a42cf870216f8bd",
+      "size": 2350,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/receiver/InteractivityReceiver.java": {
+      "git_blob_sha": "3b3bce9ff83920fac9384328d8bb5958f2727761",
+      "size": 1896,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/receiver/ShutdownReceiver.java": {
+      "git_blob_sha": "e7ad1bdd9c5fcd00c4b3823a47f8f0dc189fa0c6",
+      "size": 1456,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/service/ActivityMonitor.java": {
+      "git_blob_sha": "4fae5b2d3df6b6daebd6f8333eb012c281330de9",
+      "size": 5043,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/service/AndroidDispatcher.java": {
+      "git_blob_sha": "ccad8fac4f8ce405b522f3b7e4ca600121a22fd5",
+      "size": 1484,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/service/CoreService.java": {
+      "git_blob_sha": "625404cf72370be3a70b494d546ecd4d166459b7",
+      "size": 15228,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/service/FileTransferService.java": {
+      "git_blob_sha": "cd9cca58f37cd5997a59c6d8641bed854bf81bc1",
+      "size": 6514,
+      "mode": "100644"
+    },
+    "wrappers/java/classes/org/linphone/core/tools/service/PushService.java": {
+      "git_blob_sha": "4398af6f514753baefa785a448d41afa0e345070",
+      "size": 6954,
+      "mode": "100644"
+    },
+    "wrappers/java/genwrapper.py": {
+      "git_blob_sha": "22cd5a5bbef62176473f1f59225552617b97f8d5",
+      "size": 49875,
+      "mode": "100755"
+    },
+    "wrappers/java/java_class.mustache": {
+      "git_blob_sha": "c7c1b259e2b5586114fa04981963875564e5c24e",
+      "size": 12726,
+      "mode": "100644"
+    },
+    "wrappers/java/java_enum.mustache": {
+      "git_blob_sha": "ba5cc79f65f68119ebaec3db1a0e63a2e4161a8e",
+      "size": 2547,
+      "mode": "100644"
+    },
+    "wrappers/java/java_enum_old.mustache": {
+      "git_blob_sha": "6a97a7f73e628f4ec39a4ca2cb770ad14302a743",
+      "size": 2056,
+      "mode": "100644"
+    },
+    "wrappers/java/java_interface.mustache": {
+      "git_blob_sha": "c7d3d011cf611f0d167e4cb7c79a5eebfd9d13d9",
+      "size": 1513,
+      "mode": "100644"
+    },
+    "wrappers/java/java_interface_stub.mustache": {
+      "git_blob_sha": "efae8150ab0d9156402582debc9639a61ad21e86",
+      "size": 1284,
+      "mode": "100644"
+    },
+    "wrappers/java/jni.mustache": {
+      "git_blob_sha": "61ddf96a0977adc2fa2a3473474a16a304f40c42",
+      "size": 28777,
+      "mode": "100644"
+    },
+    "wrappers/java/migration.sh": {
+      "git_blob_sha": "0b4dbfad850cc11e0290f6e5797cb0c40ac6143e",
+      "size": 20394,
+      "mode": "100755"
+    },
+    "wrappers/java/overview.mustache.in": {
+      "git_blob_sha": "7f39a8f512674b2b732071e4d7f18a7ba0bfdf35",
+      "size": 8929,
+      "mode": "100644"
+    },
+    "wrappers/java/proguard.mustache": {
+      "git_blob_sha": "b04d8c5e3bee38041008c0279cbeb27b844dc77f",
+      "size": 1533,
+      "mode": "100644"
+    },
+    "wrappers/java/tombstone.proto": {
+      "git_blob_sha": "f9ba7c5a76bb066d2f012c36b6651b62d6adf973",
+      "size": 4389,
+      "mode": "100644"
+    },
+    "wrappers/swift/Modules/module.modulemap": {
+      "git_blob_sha": "63f5ce335c96692fa35f9e6b180b5bdc1fe43bd9",
+      "size": 793,
+      "mode": "100644"
+    },
+    "wrappers/swift/Modules/swift-umbrella.h": {
+      "git_blob_sha": "cf7c3e6f6a04ab78db2ca4f2607294c33407fc8e",
+      "size": 1252,
+      "mode": "100644"
+    }
+  },
+  "identity_grammar_input": {
+    "path": "belr/tools/identitygrammar.txt",
+    "git_blob_sha": "eb4a0a1e5558a5750150c66dfd10de608c563415",
+    "size": 456,
+    "mode": "100644",
+    "previous_verified_sha256": "2a31e273074f57d49b1570c7e9a4178525a590d3cf82c0a8bafaed7664004d00"
+  },
+  "grammar_source_inputs": {
+    "cpim_grammar.belr": "src/chat/cpim/parser/cpim-rules",
+    "ics_grammar.belr": "src/chat/ics/parser/ics-rules",
+    "mwi_grammar.belr": "src/account/mwi/parser/mwi-rules",
+    "identity_grammar.belr": "belr/tools/identitygrammar.txt"
+  },
+  "excluded_generated_grammars": [
+    {
+      "path": "liblinphone/share/cpim_grammar.belr",
+      "sha": "c89e4f87f05c19ac615b1ef4b24bc4a8957230ce",
+      "size": 5437,
+      "mode": "100644"
+    },
+    {
+      "path": "liblinphone/share/ics_grammar.belr",
+      "sha": "d005f9ed243fd05697615521de6d47cf5d6fad47",
+      "size": 20296,
+      "mode": "100644"
+    },
+    {
+      "path": "liblinphone/share/identity_grammar.belr",
+      "sha": "1cb16fb383000346866c7b5d3c5eeca5f5a6809f",
+      "size": 843,
+      "mode": "100644"
+    },
+    {
+      "path": "liblinphone/share/mwi_grammar.belr",
+      "sha": "9539560cfed20f7fda066a1b5ea20d76bd5edb8c",
+      "size": 1480,
+      "mode": "100644"
+    }
+  ],
+  "required_disabled_options": [
+    "ENABLE_ASSETS=OFF",
+    "ENABLE_VIDEO=OFF",
+    "ENABLE_DAEMON=OFF",
+    "ENABLE_TOOLS=OFF",
+    "ENABLE_CONSOLE_UI=OFF",
+    "ENABLE_TUTORIALS=OFF",
+    "ENABLE_UNIT_TESTS=OFF",
+    "ENABLE_JAVA_WRAPPER_TESTER=OFF",
+    "ENABLE_LDAP=OFF",
+    "ENABLE_TUNNEL=OFF",
+    "ENABLE_EXAMPLE_PLUGIN=OFF",
+    "ENABLE_EKT_SERVER_PLUGIN=OFF",
+    "ENABLE_PACKAGE_SOURCE=OFF",
+    "ENABLE_CSHARP_WRAPPER=OFF",
+    "ENABLE_PYTHON_WRAPPER=OFF",
+    "ENABLE_SWIFT_WRAPPER=OFF",
+    "ENABLE_DOC=OFF"
+  ],
+  "materialized": true,
+  "android_build_verified": false,
+  "complete_corresponding_source_verified": false,
+  "materialized_provenance": "liblinphone-native-source-provenance.json",
+  "materialized_includes_identity_files": 1069,
+  "materialized_includes_identity_bytes": 16408880
+}

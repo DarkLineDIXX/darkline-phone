@@ -1,0 +1,410 @@
+{
+  "schema": "darkline-sdk-component-source-v1",
+  "components": [
+    "belr",
+    "bzrtp"
+  ],
+  "source_git_url": "https://gitlab.linphone.org/BC/public/linphone-sdk.git",
+  "mirror_tree_api": "https://api.github.com/repos/BelledonneCommunications/linphone-sdk/git/trees/40a0da77344ad3a25e2d71dd72154239ba4cb4fe?recursive=1",
+  "commit": "40a0da77344ad3a25e2d71dd72154239ba4cb4fe",
+  "tree_entries": 6633,
+  "files": [
+    {
+      "path": "belr/BelrConfig.cmake.in",
+      "git_blob_sha": "8d8397e398094bec8cf319a1ffc300552dd0221a",
+      "size": 1682,
+      "mode": "100644",
+      "scope": "CMake or license/notice",
+      "sha256": "42d0b3732ca0a99b8332921daa9d94e5afa64294292d37ac785208a949d4b538"
+    },
+    {
+      "path": "belr/CMakeLists.txt",
+      "git_blob_sha": "eaf3b521f24507510091e59f5aca71e469b1c81f",
+      "size": 3749,
+      "mode": "100644",
+      "scope": "CMake or license/notice",
+      "sha256": "d6052b504d6ddcd18edcfc439b3981f2302986f554ac793d03d69bf14896b2b2"
+    },
+    {
+      "path": "belr/LICENSE.txt",
+      "git_blob_sha": "810fce6e9bf2aa10265b85614db5ac65941ecf81",
+      "size": 32473,
+      "mode": "100644",
+      "scope": "CMake or license/notice",
+      "sha256": "1b3782ccad7b8614100cda30d3faf42fc39f2e97932908c543005053b654ca68"
+    },
+    {
+      "path": "belr/README.md",
+      "git_blob_sha": "7dc053ad24ec6d60de87140bb69e535eee39242f",
+      "size": 6961,
+      "mode": "100644",
+      "scope": "CMake or license/notice",
+      "sha256": "16c4b5ea460f468fc50e9b854200f6ffb1bf526439efb1b0b52433451e41139d"
+    },
+    {
+      "path": "belr/belr.pc.in",
+      "git_blob_sha": "cc2270aadb83a4cc6d465b4f902af06a593d6621",
+      "size": 291,
+      "mode": "100644",
+      "scope": "CMake or license/notice",
+      "sha256": "2820a9e0dd3e60f8939ff63df6f825e0902f8be5758b466f1a90f0b70543d872"
+    },
+    {
+      "path": "belr/config.h.cmake",
+      "git_blob_sha": "a465c0e594ddf57264f7188ebd4d5cb481a7be7d",
+      "size": 1036,
+      "mode": "100644",
+      "scope": "CMake or license/notice",
+      "sha256": "90495cce1fe705cf5bbc2881588eabcd397537988f8d94bd6f94c9f64e75be8b"
+    },
+    {
+      "path": "belr/include/CMakeLists.txt",
+      "git_blob_sha": "dfd01aff3d8256d154f5f1b45059d725cc009b63",
+      "size": 1474,
+      "mode": "100644",
+      "scope": "CMake or license/notice",
+      "sha256": "670dfee5a8a24f2a35c15d035cf9eb2abcdfce5adf4c325d4224ecf9a4b14bb5"
+    },
+    {
+      "path": "belr/include/belr/abnf.h",
+      "git_blob_sha": "24e56c4826fd0865901c778110dbd5191d7a1f6f",
+      "size": 1982,
+      "mode": "100644",
+      "scope": "production source or header",
+      "sha256": "ec0a86221cf520baff5b170b1fd0d0c3b9b9310952c73470da724a3ad9f19c5b"
+    },
+    {
+      "path": "belr/include/belr/belr.h",
+      "git_blob_sha": "753d073624615d1f10c8282a5055908292f1fccb",
+      "size": 11573,
+      "mode": "100644",
+      "scope": "production source or header",
+      "sha256": "05881b1f32eafcbdd49cf533240fa101e77d2c50f77497bc4ee769922b50f9a7"
+    },
+    {
+      "path": "belr/include/belr/grammarbuilder.h",
+      "git_blob_sha": "28667c637d61a3f4289c0813e97fc8490d137a20",
+      "size": 9204,
+      "mode": "100644",
+      "scope": "production source or header",
+      "sha256": "c2928166caa66cb8193723f99755577facf425128e39ae28b8ba9183431e003d"
+    },
+    {
+      "path": "belr/include/belr/parser.h",
+      "git_blob_sha": "049c45b3f2af17332e598216fbc356da2a82242b",
+      "size": 30379,
+      "mode": "100644",
+      "scope": "production source or header",
+      "sha256": "186f63d24f746ead0a8d95668d58079fbdcc4aa0b3d6ca05ece625c7163fb7f4"
+    },
+    {
+      "path": "belr/src/CMakeLists.txt",
+      "git_blob_sha": "868c75ad2591e387ebe2cd3f5fc4716dd325deb5",
+      "size": 3568,
+      "mode": "100644",
+      "scope": "CMake or license/notice",
+      "sha256": "b5855be1ac055286abf73da58c166cb5effdca0b0d5e3046f85c62d8b1af196c"
+    },
+    {
+      "path": "belr/src/abnf.cpp",
+      "git_blob_sha": "5fd309ded6f4823311800b99159a7d672fa596a7",
+      "size": 16230,
+      "mode": "100644",
+      "scope": "production source or header",
+      "sha256": "958ec9696b4de3899c0755ab56cf2139add81d6a143151be8294a9c681ddffee"
+    },
+    {
+      "path": "belr/src/belr.cpp",
+      "git_blob_sha": "c83de352419f39e5e7657221a5156567a76dad3a",
+      "size": 23241,
+      "mode": "100644",
+      "scope": "production source or header",
+      "sha256": "181b26348658b34e0e213cfcb3947cf5f11521f2cbf88ccec36f72fd1eaee738"
+    },
+    {
+      "path": "belr/src/binarystream.cpp",
+      "git_blob_sha": "79a4531bdafba4ad9ab7afb620333a6b64568053",
+      "size": 2025,
+      "mode": "100644",
+      "scope": "production source or header",
+      "sha256": "7f88a5fc3fd8e8ac8cf9ab54c3461871f9c9e04711869f75e992bb638c88a1ca"
+    },
+    {
+      "path": "belr/src/binarystream.h",
+      "git_blob_sha": "2774bb081bac44a734b18334399d5743cbb5afb2",
+      "size": 2781,
+      "mode": "100644",
+      "scope": "production source or header",
+      "sha256": "ff70f5812837b5a1f481fdd3b3c5bcda4abf006879ce6bde612a962337fb4ad4"
+    },
+    {
+      "path": "belr/src/common.h",
+      "git_blob_sha": "f56c546f9c23a3eab499a428d6c79f401e28745a",
+      "size": 891,
+      "mode": "100644",
+      "scope": "production source or header",
+      "sha256": "7c4fee1756a9be4aa3c43e27fabfde23c42e32e17ab57191398de334bbd7a606"
+    },
+    {
+      "path": "belr/src/grammarbuilder.cpp",
+      "git_blob_sha": "f7a2d2ba65c53a4bf81d46e3812e98259b7c125c",
+      "size": 15666,
+      "mode": "100644",
+      "scope": "production source or header",
+      "sha256": "50e9f6c214dfd6e00c698f458e96c8c67fd1a46e90bbb785239c0e08148618bf"
+    },
+    {
+      "path": "belr/src/parser.cpp",
+      "git_blob_sha": "26b0e2e4a1f213b8f63c234355739356bbb55fcd",
+      "size": 3085,
+      "mode": "100644",
+      "scope": "production source or header",
+      "sha256": "541e5143db507284a4d5dcb3dbdf88089b9d7ab38c870e3e49bb88e4d87a6d84"
+    },
+    {
+      "path": "belr/tools/CMakeLists.txt",
+      "git_blob_sha": "18222aa011454990906d3ec2db3f36c9d9f3ee1f",
+      "size": 1796,
+      "mode": "100644",
+      "scope": "CMake or license/notice",
+      "sha256": "05a70637f7fe38e8b3f9b945b513c57d359e86700e31f1a5824581c387e476db"
+    },
+    {
+      "path": "belr/tools/belr-compiler.cc",
+      "git_blob_sha": "b725aa5888405fe91e6e92e366d092b018a76ae8",
+      "size": 1504,
+      "mode": "100644",
+      "scope": "production source or header",
+      "sha256": "68514fcf19cd6bbddf13db425795c6e7ea5e4e1e847f844bb48c13d2d56076e3"
+    },
+    {
+      "path": "belr/tools/belr-demo.cc",
+      "git_blob_sha": "e50d2516075c24eb531f0c04957fd2f50b487798",
+      "size": 6100,
+      "mode": "100644",
+      "scope": "production source or header",
+      "sha256": "93a15b359605ff1efafc26f2247419a140177588926bb5778f2c88fe91e67805"
+    },
+    {
+      "path": "belr/tools/belr-parse.cc",
+      "git_blob_sha": "61ccfe82e7670637e67ffd4d403fcd42792cff66",
+      "size": 3968,
+      "mode": "100644",
+      "scope": "production source or header",
+      "sha256": "2069cb678b7d1b0e99f380d435dbaf2f6964d9b1b254eaa6b595d485dc0d4a14"
+    },
+    {
+      "path": "bzrtp/CMakeLists.txt",
+      "git_blob_sha": "ec48d8832fef4831ee4d838d9f602458ebf06324",
+      "size": 5014,
+      "mode": "100644",
+      "scope": "CMake or license/notice",
+      "sha256": "e3bf4a50baaae5201eba000c616897f9992447f695f2fb11b626a3f67511100f"
+    },
+    {
+      "path": "bzrtp/LICENSE.txt",
+      "git_blob_sha": "810fce6e9bf2aa10265b85614db5ac65941ecf81",
+      "size": 32473,
+      "mode": "100644",
+      "scope": "CMake or license/notice",
+      "sha256": "1b3782ccad7b8614100cda30d3faf42fc39f2e97932908c543005053b654ca68"
+    },
+    {
+      "path": "bzrtp/README.md",
+      "git_blob_sha": "cdded00435b63b8e90ba08e15030d35d1c88fbf6",
+      "size": 4662,
+      "mode": "100644",
+      "scope": "CMake or license/notice",
+      "sha256": "9516500ed7e09ca510b4ee0b254f7c2d28a8a08a714216e178e8851498601f9f"
+    },
+    {
+      "path": "bzrtp/cmake/BZRTPConfig.cmake.in",
+      "git_blob_sha": "3d74b745cf01317b7698d97a95bff6732bd4f890",
+      "size": 2048,
+      "mode": "100644",
+      "scope": "CMake or license/notice",
+      "sha256": "5c2784b5f940de8830d943633bd37469d1e9a4845cef2526803a7ab99c288447"
+    },
+    {
+      "path": "bzrtp/cmake/FindPostQuantumCryptoEngine.cmake",
+      "git_blob_sha": "9a7f3b7ce4ccde380f7a7b13ccf6e79e0e11dc30",
+      "size": 2472,
+      "mode": "100644",
+      "scope": "CMake or license/notice",
+      "sha256": "efa93248ef729b4fa541db36f3e6edf56928f7f6909304b18891bcb742bfd92a"
+    },
+    {
+      "path": "bzrtp/config.h.cmake",
+      "git_blob_sha": "2a4de8f08f8ea3f7dcd2e4e9c081660a871d284d",
+      "size": 1177,
+      "mode": "100644",
+      "scope": "CMake or license/notice",
+      "sha256": "0382db627844b9aa365a447c955af0ec41d4a5fcbd2e54df3138619cfd5b15ac"
+    },
+    {
+      "path": "bzrtp/include/CMakeLists.txt",
+      "git_blob_sha": "c0bb73208a33435081a107a8562a5ed288194bda",
+      "size": 1161,
+      "mode": "100644",
+      "scope": "CMake or license/notice",
+      "sha256": "5d9f0b4ca5497b5772bb88c00f5c8ec923964e7ba14a22121ead6c846ca610d4"
+    },
+    {
+      "path": "bzrtp/include/bzrtp/bzrtp.h",
+      "git_blob_sha": "881f8413cca34613c5eba5873ed589f4722d7582",
+      "size": 37677,
+      "mode": "100644",
+      "scope": "production source or header",
+      "sha256": "0108bd8708d867c460d899f037c95afe7838da850deaf3a7413e91c30a187ddc"
+    },
+    {
+      "path": "bzrtp/include/cryptoUtils.h",
+      "git_blob_sha": "e72d5ee1cdd96415f45ed7b597f7b296e207cff6",
+      "size": 14084,
+      "mode": "100644",
+      "scope": "production source or header",
+      "sha256": "67116cd68ab3550d7d2d08350f960b64bf3b47ad3cc60ea62f60bc789a4776e4"
+    },
+    {
+      "path": "bzrtp/include/packetParser.h",
+      "git_blob_sha": "42c3f053423efbded4972e36de25ab380b78f185",
+      "size": 24372,
+      "mode": "100644",
+      "scope": "production source or header",
+      "sha256": "3f37bca799217bdee91148bfb5b99a1b0013913aef24d259b0f302fff1d80469"
+    },
+    {
+      "path": "bzrtp/include/stateMachine.h",
+      "git_blob_sha": "0394c451f874cdfff293b8c0d29f9f71cf4c422f",
+      "size": 8216,
+      "mode": "100644",
+      "scope": "production source or header",
+      "sha256": "34152a8c4d42627a22a5ae1c1d28c470f49909eb9c94fc2c448a41638eaf1a1b"
+    },
+    {
+      "path": "bzrtp/include/typedef.h",
+      "git_blob_sha": "0b7e01fd122f78f1cd9c2a7545b545e162fbe307",
+      "size": 17877,
+      "mode": "100644",
+      "scope": "production source or header",
+      "sha256": "2fd1a137a7def309669c7a57fc2d8bf911ed94bbf6c6697ccda59a0142532238"
+    },
+    {
+      "path": "bzrtp/include/zidCache.h",
+      "git_blob_sha": "942845dd1ec5b481f78e6803f244766ba08c33fc",
+      "size": 4543,
+      "mode": "100644",
+      "scope": "production source or header",
+      "sha256": "dcc7172634f17508f3e735382a392be791758df792621f91328ecf7997f730de"
+    },
+    {
+      "path": "bzrtp/libbzrtp.pc.in",
+      "git_blob_sha": "5e69963adb01bda3ca5b021e0557865fe47c4baa",
+      "size": 287,
+      "mode": "100644",
+      "scope": "CMake or license/notice",
+      "sha256": "0d21ea107ddbc50c633932603bd72eebafacc6c805da9bbd163d17e376597f2b"
+    },
+    {
+      "path": "bzrtp/src/CMakeLists.txt",
+      "git_blob_sha": "d68a6a438340a343644df60904dd45fbb93ce4d3",
+      "size": 2669,
+      "mode": "100644",
+      "scope": "CMake or license/notice",
+      "sha256": "2e57c02117dd8f19e38d7ee395c8071822a92678a81831d8656d5513d15808b6"
+    },
+    {
+      "path": "bzrtp/src/bzrtp.c",
+      "git_blob_sha": "037bf7674d414c95439223543c8ffe8b014b70af",
+      "size": 58397,
+      "mode": "100644",
+      "scope": "production source or header",
+      "sha256": "c93be3add6702d3c48fde0c7b4469944f18b96f869bfc1c4d4084fb08afed897"
+    },
+    {
+      "path": "bzrtp/src/cryptoUtils.cc",
+      "git_blob_sha": "1465b1308a58bf271fbadec134fbb0b2a47d6680",
+      "size": 59951,
+      "mode": "100644",
+      "scope": "production source or header",
+      "sha256": "8cbc60f195e3e556516a9adde8e655c21ffb35cb328a4bd4fc64da240b4e90f6"
+    },
+    {
+      "path": "bzrtp/src/packetParser.c",
+      "git_blob_sha": "bf18cfb2328d626d05b2a9775a0949e97d5501f2",
+      "size": 89173,
+      "mode": "100644",
+      "scope": "production source or header",
+      "sha256": "8f0334ff62d4bfd65d06092d168152506d8e35c9d8379b0c99fe4afa89226d79"
+    },
+    {
+      "path": "bzrtp/src/pgpwords.c",
+      "git_blob_sha": "c378ddfbe3e53093c181d6ea962d46b57b44db9b",
+      "size": 7533,
+      "mode": "100644",
+      "scope": "production source or header",
+      "sha256": "3155c85ff51e1d7cc153fb548588034aa00a411c55e85c2d3e08616def240bb8"
+    },
+    {
+      "path": "bzrtp/src/stateMachine.c",
+      "git_blob_sha": "d467327875b91c05c735894b65f82640bdd3ad85",
+      "size": 133962,
+      "mode": "100644",
+      "scope": "production source or header",
+      "sha256": "68036b6754ad51ba118c4740158ef73529f3c36986bb1dfc777e4bb5976a9e83"
+    },
+    {
+      "path": "bzrtp/src/zidCache.c",
+      "git_blob_sha": "43da1911c83bfe2e0538c2b1c394331bdd1ac67e",
+      "size": 43536,
+      "mode": "100644",
+      "scope": "production source or header",
+      "sha256": "13f6bf43247a1f5eca854117459efa6c5d0b0442bbfd3345c28fb8caa7c74d30"
+    }
+  ],
+  "verified_git_objects": 43,
+  "materialized_bytes": 732943,
+  "source_package_complete": false,
+  "android_build_verified": false,
+  "fetch_protocol": "Git protocol v2, blob:none filter, isolated exact object set",
+  "license_notes": "GPL v3 component LICENSE.txt; production source headers GPL v3-or-later; vendor CMake GPL v2-or-later. Preserve all notices. Complete SDK distribution review pending.",
+  "license_sha256": "1b3782ccad7b8614100cda30d3faf42fc39f2e97932908c543005053b654ca68",
+  "proof_reconstruction": "Source identity re-verified against live exact official tree and exact fetched objects after cloud reset. Historical host build outputs and logs lost; observed SHA256s and result statements retained from prior run, not newly rerun.",
+  "host_build": {
+    "belr": {
+      "verified_historical": true,
+      "rerun_after_reset": false,
+      "architecture": "Linux x86_64",
+      "cmake": "4.5.1",
+      "cc": "GCC 14.2.0",
+      "configuration": "Release static, original CMake ENABLE_TOOLS=ON, ENABLE_UNIT_TESTS=OFF, ENABLE_PACKAGE_SOURCE=OFF; derived BCToolbox static OpenSSL host prefix with reviewed config patch.",
+      "installed_host_tools": [
+        "belr-compiler",
+        "belr-parse"
+      ],
+      "smoke": "Historical PASS: valid full token, invalid token, trailing bytes not fully consumed.",
+      "sha256": {
+        "libbelr.a": "090c8f291a39567608dd0273c38269983be93f6f9f80a5c0336cb692e7933e7f",
+        "belr-compiler": "f7e19e6773dbdb1beab46ec62b374bd39e25e4c8795ae36f788fbab08e98036e",
+        "belr-host-smoke": "087de896927847fb3b6149498bfc4e88912adf56235e32a115dc3555cdfcc31b"
+      }
+    },
+    "bzrtp": {
+      "verified_historical_diagnostic": true,
+      "rerun_after_reset": false,
+      "strict_release_build_verified": false,
+      "architecture": "Linux x86_64",
+      "cmake": "4.5.1",
+      "cc": "GCC 14.2.0",
+      "configuration": "Host diagnostic Release static CMake ZIDCACHE=ON, PQ=OFF, tests/docs/packaging OFF, derived BCToolbox OpenSSL and pinned SQLite3 3.46.0. One specific GCC warning demoted, retained: -DCMAKE_C_FLAGS=-Wno-error=stringop-overflow.",
+      "strict_build_blocker": "GCC14 -Werror=stringop-overflow in packetParser.c lines 396/400/404/408/412 around 7-entry algorithm arrays. Counts clamped <=7, message length checked, loop i<count; likely optimizer diagnostic but actual runtime boundary/sanitizer not verified, no release override.",
+      "smoke": "Historical PASS: in-memory SQLite ZID cache initialized, .invalid URI context initialized, local hash in memory, hash count and MTU, clean close. No handshake/network/security proof.",
+      "sha256": {
+        "libbzrtp.a": "fb60ae6a6e79ddc09805b420f1ff378fc2b5b106e5af1f9bae71b16ead39cafc",
+        "libsqlite3.a": "4bbc3ec61da6bd5f4b7e13cea33788ab2b405f867894af6701fd8d564ebaaa7b",
+        "bzrtp-host-smoke": "841f7723e5ea03d201c739c1d0f2fc7dfd918b95ea459f1e39f16bf2e7ad5fcc"
+      }
+    },
+    "grammar_note": "Separate screening agent reported matching generated Belle-SIP grammar hashes using the actual Belr compiler; exact generated file hashes/logs not retained in this agent context after reset. No generated binary downloaded or materialized here."
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "commit": "40a0da77344ad3a25e2d71dd72154239ba4cb4fe",
+  "source_git_url": "https://github.com/BelledonneCommunications/linphone-sdk.git",
+  "files": [
+    {
+      "path": "scripts/gas-preprocessor.pl",
+      "git_blob_sha": "c5a71fb29dba9d400441166001a5c555e8d6ac7b",
+      "sha256": "3b38e1c8dc5fb36808b5278c67e90c51bc912d290114fce28b53f8c9d7adccba",
+      "size": 35255
+    }
+  ],
+  "source_package_complete": false,
+  "public_release_approved": false,
+  "evidence": "Exact regular text blob was previously fetched, Git SHA1/size/SHA256 verified; temporary local cache was lost. Reacquisition uses exact approved blob lock."
+}

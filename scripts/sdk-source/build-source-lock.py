@@ -25,11 +25,11 @@ MORE=[
  ("sdk-control-extra","sdk-control-extra-provenance.json","",SDK,COMMIT),
  ("bctoolbox","bctoolbox-source-provenance.json","bctoolbox",SDK,COMMIT),
  ("belle-sip","belle-sip-source-provenance.json","belle-sip",SDK,COMMIT),
- ("belr","belr-source-provenance.json","belr",SDK,COMMIT),
- ("bzrtp","bzrtp-source-provenance.json","bzrtp",SDK,COMMIT),
+ ("belr","belr-bzrtp-pilot-provenance.json","belr",SDK,COMMIT),
+ ("bzrtp","belr-bzrtp-pilot-provenance.json","bzrtp",SDK,COMMIT),
  ("ortp","ortp-source-provenance.json","ortp",SDK,COMMIT),
  ("mediastreamer2","mediastreamer2-source-provenance.json","mediastreamer2",SDK,COMMIT),
- ("liblinphone","liblinphone-native-provenance.json","liblinphone",SDK,COMMIT),
+ ("liblinphone","liblinphone-native-source-provenance.json","liblinphone",SDK,COMMIT),
  ("msaaudio","msaudio-aaudio-provenance.json","msaaudio",SDK,COMMIT),
  ("mswebrtc","msaudio-webrtc-provenance.json","mswebrtc",SDK,COMMIT)
 ]
@@ -44,6 +44,8 @@ def normalize(component,proof,prefix,remote,commit,submodules):
  rows=[]
  for x in m["files"]:
   path=x["path"]
+  if component in ("belr","bzrtp") and not path.startswith(prefix+"/"): continue
+  if component=="liblinphone" and path.startswith("source/"): path=path[len("source/"):]
   if prefix and path.startswith(prefix+"/"): path=path[len(prefix)+1:]
   pure=pathlib.PurePosixPath(path)
   if pure.is_absolute() or ".." in pure.parts or str(pure)!=path or pure.suffix.lower() in FORBIDDEN:

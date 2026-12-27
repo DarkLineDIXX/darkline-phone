@@ -1,0 +1,143 @@
+--- a/cmake/Android/GenerateSDK.cmake
++++ b/cmake/Android/GenerateSDK.cmake
+@@ -20,36 +20,18 @@
+ #
+ ############################################################################
+ 
+-set(_ASSEMBLE_TARGET "assemble")
+-set(_PUBLISH_TARGET "publish")
+-if(IS_RELEASE)
+-	set(_ASSEMBLE_TARGET "assembleRelease")
+-	set(_PUBLISH_TARGET "publishReleasePublicationToMavenRepository")
+-elseif(IS_DEBUG)
+-	set(_ASSEMBLE_TARGET "assembleDebug")
+-	set(_PUBLISH_TARGET "publishDebugPublicationToMavenRepository")
++# DarkLine: assemble a local library AAR only. No wrapper, publication, or SDK ZIP.
++set(_DARKLINE_GRADLE "$ENV{DARKLINE_VERIFIED_GRADLE_EXECUTABLE}")
++if(NOT IS_ABSOLUTE "${_DARKLINE_GRADLE}" OR NOT EXISTS "${_DARKLINE_GRADLE}")
++	message(FATAL_ERROR "Provide a verified absolute Gradle executable via DARKLINE_VERIFIED_GRADLE_EXECUTABLE")
+ endif()
+-
++if(NOT IS_RELEASE)
++	message(FATAL_ERROR "DarkLine local SDK assembly requires CMAKE_BUILD_TYPE=Release")
++endif()
+ execute_process(
+-	COMMAND "${LINPHONESDK_DIR}/cmake/Android/gradlew" "--stacktrace" "${_ASSEMBLE_TARGET}"
++	COMMAND "${_DARKLINE_GRADLE}" "--offline" "--no-daemon" "--stacktrace" "assembleRelease"
+ 	RESULT_VARIABLE _gradle_assemble_result
+ )
+ if(_gradle_assemble_result)
+-	message(FATAL_ERROR "Gradle assemble failed")
++	message(FATAL_ERROR "Offline local Gradle assembleRelease failed")
+ endif()
+-
+-execute_process(
+-	COMMAND "${LINPHONESDK_DIR}/cmake/Android/gradlew" "--stacktrace" "-b" "upload.gradle" "${_PUBLISH_TARGET}"
+-	RESULT_VARIABLE _gradle_publish_result
+-)
+-if(_gradle_publish_result)
+-	message(FATAL_ERROR "Gradle publish failed")
+-endif()
+-
+-execute_process(
+-	COMMAND "${LINPHONESDK_DIR}/cmake/Android/gradlew" "--stacktrace" "-q" "sdkZip"
+-	RESULT_VARIABLE _gradle_sdkzip_result
+-)
+-if(_gradle_sdkzip_result)
+-	message(FATAL_ERROR "Gradle sdkZip failed")
+-endif()
+--- a/cmake/Android/GradleClean.cmake
++++ b/cmake/Android/GradleClean.cmake
+@@ -21,7 +21,6 @@
+ ############################################################################
+ 
+ configure_file("${LINPHONESDK_DIR}/cmake/Android/gradle/build.gradle.cmake" "build.gradle" @ONLY)
+-configure_file("${LINPHONESDK_DIR}/cmake/Android/gradle/upload.gradle.cmake" "upload.gradle" @ONLY)
+ configure_file("${LINPHONESDK_DIR}/cmake/Android/gradle/gradle.properties.cmake" "gradle.properties" @ONLY)
+ 
+ if(ENABLE_VIDEO)
+@@ -32,8 +31,13 @@
+ 	configure_file("${LINPHONESDK_DIR}/cmake/Android/gradle/LinphoneSdkManifestNoVideo.xml.cmake" "LinphoneSdkManifest.xml" @ONLY)
+ endif()
+ 
++# DarkLine: use an explicit verified local Gradle installation, never a wrapper JAR.
++set(_DARKLINE_GRADLE "$ENV{DARKLINE_VERIFIED_GRADLE_EXECUTABLE}")
++if(NOT IS_ABSOLUTE "${_DARKLINE_GRADLE}" OR NOT EXISTS "${_DARKLINE_GRADLE}")
++	message(FATAL_ERROR "Provide a verified absolute Gradle executable via DARKLINE_VERIFIED_GRADLE_EXECUTABLE")
++endif()
+ execute_process(
+-	COMMAND "${LINPHONESDK_DIR}/cmake/Android/gradlew" "clean"
++	COMMAND "${_DARKLINE_GRADLE}" "--offline" "--no-daemon" "clean"
+ 	RESULT_VARIABLE _GRADLE_CLEAN_RESULT
+ )
+ if(_GRADLE_CLEAN_RESULT)
+--- a/cmake/Android/gradle/build.gradle.cmake
++++ b/cmake/Android/gradle/build.gradle.cmake
+@@ -82,15 +82,6 @@
+         consumerProguardFiles "${buildDir}/proguard.txt"
+     }
+ 
+-    signingConfigs {
+-        release {
+-            storeFile file(RELEASE_STORE_FILE)
+-            storePassword RELEASE_STORE_PASSWORD
+-            keyAlias RELEASE_KEY_ALIAS
+-            keyPassword RELEASE_KEY_PASSWORD
+-        }
+-    }
+-
+     buildTypes {
+         debug {
+             minifyEnabled false
+@@ -101,7 +92,6 @@
+             buildConfigField "String[]", "PLUGINS_ARRAY", "{" + pluginsList +  "}"
+         }
+         release {
+-            signingConfig signingConfigs.release
+             minifyEnabled false
+             resValue "string", "linphone_sdk_version", "@LINPHONESDK_VERSION@"
+             resValue "string", "linphone_sdk_branch", "@LINPHONESDK_BRANCH@"
+@@ -172,21 +162,7 @@
+     finalizedBy androidJavadocsJar
+ }
+ 
+-task sdkZip(type: Zip) {
+-    from('linphone-sdk/bin/libs',
+-         'linphone-sdk/bin/outputs/aar')
+-    include '*'
+-    archiveFileName = "linphone-sdk-android-@LINPHONESDK_VERSION@.zip"
+-}
+-
+-task debugLibsZip(type: Zip) {
+-    from 'libs-debug'
+-    into 'libs-debug'
+-    include '**/*.so'
+-    archiveFileName = "linphone-sdk-android-libs-debug.zip"
+-}
+-
+-task copyProguard(type: Copy, dependsOn: sourcesJar) {
++task copyProguard(type: Copy) {
+     from rootSdk + '/share/linphonej/'
+     into "${buildDir}"
+     include 'proguard.txt'
+@@ -196,11 +172,8 @@
+     from rootSdk
+     into "${buildDir}/sdk-assets/assets/org.linphone.core"
+     exclude '**/doc/*'
+-    include '**/*.png'
++    // Asset-free native install: only reviewed CA PEM and locally regenerated grammar files.
+     include '**/*.pem'
+-    include '**/*.mkv'
+-    include '**/*.wav'
+-    include '**/*.jpg'
+     include '**/*_grammar.belr'
+ 
+     //rename '(.*)', '$1'.toLowerCase()
+@@ -217,7 +190,6 @@
+ 
+ project.tasks['preBuild'].dependsOn 'copyAssets'
+ project.tasks['preBuild'].dependsOn 'copyProguard'
+-project.tasks['preBuild'].dependsOn 'debugLibsZip'
+ 
+ afterEvaluate {
+     def debugFile = file("$buildDir/outputs/aar/linphone-sdk-android.aar")
