@@ -47,6 +47,11 @@ jobs:
             unzip -q -o "$RUNNER_TEMP/buildtools36.zip" -d "$ANDROID_HOME/build-tools"
             mv "$ANDROID_HOME/build-tools/android-16" "$ANDROID_HOME/build-tools/36.0.0"
           fi
+      - name: Install isolated SIP test fixture dependency
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends asterisk
+          sudo systemctl stop asterisk || true
       - name: Smoke and instrumentation (synthetic emulator only)
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -57,10 +62,13 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           ram-size: 3072M
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
           script: |
             ./gradlew --no-daemon :app:assembleDebug :app:connectedDebugAndroidTest
             bash scripts/emulator-smoke.sh
+            mkdir -p app/build/sip-test/baseline
+            cp -a app/build/outputs/androidTest-results app/build/sip-test/baseline/
+            bash scripts/sip-test/run.sh
       - name: Upload reports only
         if: always()
         uses: actions/upload-artifact@v4
@@ -69,4 +77,5 @@ jobs:
           path: |
             app/build/reports/androidTests/
             app/build/outputs/androidTest-results/
+            app/build/sip-test/
           if-no-files-found: warn
