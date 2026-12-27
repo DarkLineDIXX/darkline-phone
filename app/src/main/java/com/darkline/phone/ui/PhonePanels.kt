@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.darkline.phone.ui
 
+import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.view.View
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -17,12 +24,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -406,8 +412,7 @@ internal fun DialPad(
                             PinnedCallAction(callLabel, callLabel, valid) { onDial(basic.singleOrNull(), false) }
                         }
                         if (accounts.size > 2) {
-                            GlyphButton(PhoneGlyph.More, stringResource(R.string.ui_choose_sim),
-                                { onDial(null, false) }, enabled = valid)
+                            PinnedSimChooser(valid) { onDial(null, false) }
                         }
                     }
                 }
@@ -428,24 +433,86 @@ private fun RowScope.PinnedCallAction(
     val colors = MaterialTheme.colorScheme
     val background = if (enabled) colors.primary else colors.onSurface.copy(alpha = 0.12f)
     val foreground = if (enabled) colors.onPrimary else colors.onSurface.copy(alpha = 0.38f)
-    Row(
+    Box(
         modifier = Modifier.weight(1f).heightIn(min = 52.dp).clip(CircleShape)
-            .background(background)
-            .clearAndSetSemantics {
-                contentDescription = accessibleLabel
-                role = Role.Button
-                if (enabled) onClick(label = accessibleLabel) { onCall(); true }
-                else disabled()
-            }
-            .clickable(enabled = enabled, role = Role.Button, onClick = onCall)
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
+            .background(background),
     ) {
-        Glyph(PhoneGlyph.Call, Modifier.size(20.dp), tint = foreground)
-        Spacer(Modifier.width(5.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge, color = foreground,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                .clearAndSetSemantics { }
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Glyph(PhoneGlyph.Call, Modifier.size(20.dp), tint = foreground)
+            Spacer(Modifier.width(5.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge, color = foreground,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        // The native view is the single actionable accessibility target.
+        // Its real enabled state and click listener change with dial validity.
+        val ripple = foreground.copy(alpha = 0.16f).toArgb()
+        AndroidView(
+            factory = { context -> PinnedCallControl(context) },
+            modifier = Modifier.matchParentSize(),
+            update = { view -> view.bind(accessibleLabel, enabled, ripple, onCall) },
+        )
+    }
+}
+
+@Composable
+private fun PinnedSimChooser(enabled: Boolean, onChoose: () -> Unit) {
+    val label = stringResource(R.string.ui_choose_sim)
+    val colors = MaterialTheme.colorScheme
+    val tint = if (enabled) colors.onSurfaceVariant else colors.onSurface.copy(alpha = 0.38f)
+    Box(Modifier.size(48.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
+        Glyph(PhoneGlyph.More, Modifier.size(24.dp).clearAndSetSemantics { }, tint = tint)
+        AndroidView(
+            factory = { context -> PinnedCallControl(context) },
+            modifier = Modifier.matchParentSize(),
+            update = { view -> view.bind(label, enabled, tint.copy(alpha = 0.16f).toArgb(), onChoose) },
+        )
+    }
+}
+
+// A real disabled View has no click action, including if Android briefly
+// retains an older accessibility node. The app's dial callback separately
+// revalidates the current number before ever invoking Telecom.
+private class PinnedCallControl(context: Context) : View(context) {
+    init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+        isEnabled = false
+        val mask = GradientDrawable().apply {
+            setColor(android.graphics.Color.WHITE)
+            cornerRadius = 10000f
+        }
+        background = RippleDrawable(ColorStateList.valueOf(android.graphics.Color.TRANSPARENT), null, mask)
+    }
+
+    fun bind(label: String, available: Boolean, rippleColor: Int, onCall: () -> Unit) {
+        val changed = contentDescription?.toString() != label ||
+            isEnabled != available || isClickable != available
+        contentDescription = label
+        // Disable before replacing the listener, so all input routes fail closed.
+        isEnabled = available
+        if (available) setOnClickListener { if (isEnabled && isClickable) onCall() }
+        else setOnClickListener(null)
+        isClickable = available
+        isFocusable = available
+        (background as RippleDrawable).setColor(ColorStateList.valueOf(rippleColor))
+        if (changed && isAttachedToWindow) sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+    }
+
+    override fun getAccessibilityClassName(): CharSequence = "android.widget.Button"
+
+    override fun performClick(): Boolean =
+        if (isEnabled && isClickable) super.performClick() else false
+
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        info.isEnabled = isEnabled
+        info.isClickable = isEnabled && isClickable
+        if (!info.isClickable) info.removeAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
     }
 }
 

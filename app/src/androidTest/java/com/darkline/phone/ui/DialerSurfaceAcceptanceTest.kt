@@ -161,10 +161,7 @@ class DialerSurfaceAcceptanceTest {
                 // Verify call targets, including last keypad row, fit the actual viewport.
                 // Never perform the call action: only inspect its accessible enabled state.
                 val callTitle = context.getString(R.string.ui_call)
-                val callAction = awaitNode("enabled pinned call action") {
-                    it.isVisibleToUser && it.isEnabled && it.isClickable &&
-                        it.contentDescription?.toString()?.startsWith(callTitle) == true
-                }
+                val callAction = awaitCallState(callTitle, enabled = true)
                 val lastKey = awaitNode("fully visible last keypad row") {
                     it.isVisibleToUser && it.isClickable && nodeText(it).trim() == "#"
                 }
@@ -203,14 +200,33 @@ class DialerSurfaceAcceptanceTest {
                 awaitText(R.string.ui_number_hint)
                 evidence += "erase_and_clear=true"
 
-                awaitNode("call action disabled on empty keypad") {
-                    !it.isEnabled && it.contentDescription?.toString()?.startsWith(callTitle) == true
-                }
+                awaitCallState(callTitle, enabled = false)
                 evidence += "empty_call_action_disabled=true"
+                // Long-press 0 inserts only "+", not a complete dial string.
+                // Never click Call, even when its native button is enabled.
+                val prefix = awaitNode("insert only international prefix") { node ->
+                    node.isClickable && node.actionList.any {
+                        it.id == AccessibilityNodeInfo.ACTION_LONG_CLICK &&
+                            it.label?.toString() == context.getString(R.string.ui_insert_plus)
+                    }
+                }
+                assertTrue(prefix.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK))
+                awaitAbsent("empty number hint after inserting prefix") {
+                    it.text?.toString() == context.getString(R.string.ui_number_hint)
+                }
+                awaitCallState(callTitle, enabled = false)
+                evidence += "invalid_prefix_call_action_disabled=true"
+                val clearPrefix = awaitNode("erase invalid prefix") {
+                    it.isClickable && it.contentDescription?.toString() == context.getString(R.string.ui_delete_digit)
+                }
+                assertTrue(clearPrefix.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                awaitText(R.string.ui_number_hint)
                 val one = awaitNode("digit one") { it.isClickable && nodeText(it).trim() == "1" }
                 assertTrue(one.performAction(AccessibilityNodeInfo.ACTION_CLICK))
                 awaitExact("1")
+                awaitCallState(callTitle, enabled = true)
                 evidence += "keypad_digit=true"
+                evidence += "digit_reenables_call_action=true"
 
                 clickText(R.string.ui_contacts)
                 awaitNavState(R.string.ui_contacts, selected = true)
@@ -356,6 +372,26 @@ class DialerSurfaceAcceptanceTest {
     }
 
     private fun awaitText(id: Int) = awaitExact(context.getString(id))
+
+    private fun awaitCallState(callTitle: String, enabled: Boolean): AccessibilityNodeInfo {
+        fun isCall(node: AccessibilityNodeInfo): Boolean {
+            val label = node.contentDescription?.toString() ?: return false
+            return label == callTitle || label.startsWith("$callTitle • ")
+        }
+        fun correct(node: AccessibilityNodeInfo): Boolean =
+            node.refresh() && node.isVisibleToUser && isCall(node) &&
+                node.className?.toString() == "android.widget.Button" &&
+                node.isEnabled == enabled && node.isClickable == enabled &&
+                node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK } == enabled
+        val target = awaitNode("native call action enabled=$enabled") { isCall(it) && correct(it) }
+        val controls = visibleNodes().filter(::isCall)
+        assertTrue("One or two distinct native primary call actions", controls.size in 1..2)
+        assertTrue("Every primary call action has the correct native enabled/action state",
+            controls.all(::correct))
+        val bounds = controls.map { Rect().apply { it.getBoundsInScreen(this) } }
+        assertEquals("Distinct call targets", controls.size, bounds.distinct().size)
+        return target
+    }
 
     private fun awaitNavState(id: Int, selected: Boolean): AccessibilityNodeInfo {
         val label = context.getString(id)
