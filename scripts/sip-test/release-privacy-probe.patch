@@ -123,8 +123,8 @@
 +            assertEquals("Ongoing SIP notification required", 1, active.size)
 +            val notification = active.single().notification
 +            assertEquals(Notification.VISIBILITY_PRIVATE, notification.visibility)
-+            val title = notification.extras.getCharSequence(Notification.EXTRA_TITLE).orEmpty().toString()
-+            val content = notification.extras.getCharSequence(Notification.EXTRA_TEXT).orEmpty().toString()
++            val title = notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
++            val content = notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
 +            assertTrue("Positive SIP notification content", title.contains("SIP") && content.isNotBlank())
 +            assertFalse("Synthetic peer/account leaked in notification",
 +                forbidden.any { title.contains(it, true) || content.contains(it, true) })

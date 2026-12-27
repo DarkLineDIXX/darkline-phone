@@ -10,7 +10,7 @@ sha_source=dfc568f69dd6a2a2261558453c9dbe0f492287b0
 [[ "${GITHUB_ACTIONS:-}" == true || "${DARKLINE_DISPOSABLE_EMULATOR:-}" == 1 ]] || { echo 'Refusing non-disposable runner.' >&2; exit 2; }
 root="$PWD"; patch="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/release-privacy-probe.patch"
 test -s "$patch"
-echo "992ca2933848f7d3237f043aa3f9076feb501ae2275e0d47846fd4405b0cdcee  $patch" | sha256sum -c -
+echo "c439b1af819dc5862204fe461e805a68de17065386fa579eaf61ab9f3b77a1aa  $patch" | sha256sum -c -
 mapfile -t devices < <(adb devices | awk '$2=="device"{print $1}')
 [[ "${#devices[@]}" == 1 && "${devices[0]}" =~ ^emulator-[0-9]+$ ]] || { echo 'Exactly one disposable emulator required.' >&2; exit 2; }
 serial="${devices[0]}"; [[ -z "${ANDROID_SERIAL:-}" || "$ANDROID_SERIAL" == "$serial" ]] || exit 2

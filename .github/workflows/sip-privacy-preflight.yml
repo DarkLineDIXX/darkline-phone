@@ -1,0 +1,96 @@
+name: SIP privacy fixture preflight (baseline SDK only)
+# This is a rapid diagnostic gate, not a replacement for the exact reviewed
+# source SDK and signed APK acceptance workflow.
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/sip-privacy-preflight.yml
+      - scripts/sip-test/release-privacy-probe.patch
+      - scripts/sip-test/preflight-release-privacy-probe.sh
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: darkline-sip-privacy-fixture-preflight
+  cancel-in-progress: false
+jobs:
+  devices:
+    if: github.ref == 'refs/heads/main' && github.repository == 'DarkLineDIXX/darkline-phone'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ['29', '37.2']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dfc568f69dd6a2a2261558453c9dbe0f492287b0
+          path: source
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: controls
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/wrapper-validation@v4
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Enable hardware acceleration on hosted runner
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install verified SDK platform
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          if [ ! -f "$ANDROID_HOME/platforms/android-37.2/android.jar" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/platform-37.2_r02.zip -o "$RUNNER_TEMP/platform37.zip"
+            echo "d52b3062af96f7c4dfdca5a479cd1db33ae83762  $RUNNER_TEMP/platform37.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/platform37.zip" -d "$ANDROID_HOME/platforms"
+          fi
+          if [ ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/build-tools_r36_linux.zip -o "$RUNNER_TEMP/buildtools36.zip"
+            echo "b0b6376977657e8ad9b969bacf4093601da2c6fb  $RUNNER_TEMP/buildtools36.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/buildtools36.zip" -d "$ANDROID_HOME/build-tools"
+            mv "$ANDROID_HOME/build-tools/android-16" "$ANDROID_HOME/build-tools/36.0.0"
+          fi
+      - name: Install isolated SIP test fixture dependency
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends asterisk
+          sudo systemctl stop asterisk || true
+      - name: Original baseline then actual extra SIP privacy probe (synthetic emulator only)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: '37.2'
+          system-image-api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-boot-timeout: 900
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: cd source && bash "$GITHUB_WORKSPACE/controls/scripts/sip-test/preflight-release-privacy-probe.sh" ${{ matrix.api }}
+      - name: Upload text-only synthetic fixture evidence (not a release)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sip-privacy-fixture-preflight-api-${{ matrix.api }}
+          path: |
+            source/preflight-reports/**/*.json
+            source/preflight-reports/**/*.xml
+            source/preflight-reports/**/*.txt
+            source/preflight-reports/**/*.log
+            source/app/build/acceptance/status.txt
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Delete engineering APK and fixture build files
+        if: always()
+        run: rm -rf -- source/app/build
