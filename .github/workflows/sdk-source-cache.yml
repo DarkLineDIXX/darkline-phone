@@ -9,6 +9,7 @@ on:
       - gradle.properties
       - gradle/**
       - scripts/emulator-acceptance.sh
+      - scripts/test_emulator_acceptance.py
       - scripts/sdk-source/baseline-privacy-evidence.py
       - scripts/sdk-source/sdk-build-input-lock.json
       - scripts/sdk-source/materialize-reviewed-lock.py
