@@ -36,4 +36,7 @@ dependencies {
     implementation 'com.google.protobuf:protobuf-javalite:4.37.1'
     // SDK push integration is explicitly optional; DarkLine disables SIP push.
     compileOnly 'com.google.firebase:firebase-messaging:26.0.1'
+    // Firebase Messaging alone does not expose GoogleApiAvailability on this compile classpath.
+    // Keep the exact upstream optional helper; never ship GMS or initialize push.
+    compileOnly 'com.google.android.gms:play-services-base:18.11.1'
 }

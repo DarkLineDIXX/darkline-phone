@@ -99,11 +99,33 @@ Runtime dependency review: upstream uses AndroidX media/core directly in
 AudioHelper/CoreService, annotation, commons-compress and optional tombstone
 protobuf / Firebase push. This candidate includes media, core, annotation,
 commons-compress and protobuf in the local runtime POM: app has SIP push
-disabled, Firebase remains compileOnly. Pinned stable upstream versions as reviewed on 2026-12-27 are Commons Compress
+disabled, Firebase and Google Play services base remain compileOnly. Pinned stable upstream versions as reviewed on 2026-12-27 are Commons Compress
 1.28.0, AndroidX annotation 1.11.0, core 1.20.0 and media 1.8.0,
-protobuf-javalite 4.37.1, and compile-only Firebase Messaging 26.0.1. Verify the
-resolved dependency graph, licenses and byte checksums; test absence of Firebase
-linkage failures before release. AndroidX media is superseded by Media3, but
+protobuf-javalite 4.37.1, and compile-only Firebase Messaging 26.0.1 plus Google
+Play services base 18.11.1. Verify the
+resolved dependency graph, licenses and byte checksums; test absence of Firebase linkage failures before release. The observed full four-ABI
+engineering run 52099008311 reached verified real native AAR staging, then the
+Java compiler reported only three errors, all the missing GoogleApiAvailability
+class in FirebasePushHelper. This direct official compileOnly dependency resolves
+that missing API without shipping Google services or removing upstream code.
+The actual official Google Maven artifact was verified against its published
+SHA-1 29b1e08811bde7ecd13e351800918a9193df07c6, observed SHA-256
+07f3a7cc24ecaed8b59b5f9ee909a7d7ced547984554ef31e84ac6efeb26b3ad,
+630,345 bytes. Its actual class-file method descriptors contain the required
+public static getInstance() and public isGooglePlayServicesAvailable(Context).
+No Java compiler was installed on the local review machine, so the actual Gradle
+probe and SDK compilation must be confirmed in CI, not inferred from class metadata.
+The exact upstream PushNotificationUtils uses Class.forName on FirebaseApp and
+FirebaseMessaging first; if absent it catches ClassNotFoundException and returns
+before FirebaseApp.initializeApp or instantiating the optional helper. Google API
+presence and gcm_defaultSenderId resource are additional checks. The Android SDK
+platform helper may call PushNotificationUtils.init even before application SIP
+settings are applied; absence of the compile-only runtime classes is therefore
+important. DarkLine disables core/account/remote SIP push. The AAR verifier now
+rejects embedded Firebase/GMS implementation classes, local Maven POM excludes
+both compileOnly dependencies, and engineering CI checks the actual application's
+releaseRuntimeClasspath for Firebase/GMS absence. Device startup/incoming SIP
+runtime verification remains required. AndroidX media is superseded by Media3, but
 upstream wrapper still uses the old MediaMetadataCompat API; migration requires
 source changes and testing. Protobuf Java runtime 4.x supports 3.x generated code
 under its major-version compatibility window, but actual tombstone linkage and
@@ -142,6 +164,7 @@ claimed successful until its CI logs confirm it.
 - AndroidX annotation/core/media: https://developer.android.com/jetpack/androidx/releases/annotation ; https://developer.android.com/jetpack/androidx/releases/core ; https://developer.android.com/jetpack/androidx/releases/media
 - Protobuf v37.1 stable and Java 4.x runtime: https://github.com/protocolbuffers/protobuf/releases/tag/v37.1 ; https://protobuf.dev/support/version-support/ ; https://protobuf.dev/support/cross-version-runtime-guarantee/
 - Firebase Android release notes: https://firebase.google.com/support/release-notes/android
+- Google Play services base 18.11.1 and GoogleApiAvailability: https://developers.google.com/android/guides/setup ; https://developers.google.com/android/reference/com/google/android/gms/common/GoogleApiAvailability
 - Pinned CMake presets, JNI templates, no-video manifest and installation source: https://github.com/BelledonneCommunications/linphone-sdk/tree/40a0da77344ad3a25e2d71dd72154239ba4cb4fe
 
 Exact repository-source review confirmed: native cache assembly receipt stores

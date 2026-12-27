@@ -374,6 +374,15 @@ jobs:
           sha=$(python3 -c 'import json; p=json.load(open("engineering-reports/sdk-build-provenance.json")); assert p["complete_abi_set"] and not p["public_release_approved"]; print(p["aar_sha256"])')
           ./gradlew --no-daemon -PdarklineSdkRepo="$PWD/sdk-matrix/local-maven" -PdarklineSdkAarSha256="$sha" -PdarklineRequireSourceSdk=true \
             :app:compileReleaseKotlin :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
+          # Verify the explicit compile-only GMS/Firebase APIs never become app runtime deps.
+          ./gradlew --no-daemon -PdarklineSdkRepo="$PWD/sdk-matrix/local-maven" -PdarklineSdkAarSha256="$sha" -PdarklineRequireSourceSdk=true \
+            :app:dependencies --configuration releaseRuntimeClasspath --console=plain | tee engineering-reports/app-release-runtime-dependencies.txt
+          python3 -B - <<'PY'
+          import pathlib,re
+          graph=pathlib.Path("engineering-reports/app-release-runtime-dependencies.txt").read_text()
+          assert "releaseRuntimeClasspath" in graph,"Missing runtime dependency report"
+          assert not re.search(r"com\.google\.(?:firebase|android\.gms):",graph),"Unexpected runtime Firebase/GMS dependency"
+          PY
           # The unsigned engineering APK is never uploaded. Record only inventory.
           python3 -B - <<'PY'
           import pathlib,zipfile,json,hashlib
@@ -388,7 +397,7 @@ jobs:
               for abi,libs in p["native"].items():
                   assert {"lib/"+abi+"/"+n for n in libs}<=actual,"App SDK native closure absent "+abi
               assert {n.split("/")[1] for n in actual}=={"arm64-v8a","armeabi-v7a","x86","x86_64"}
-          r={"scope":"unsigned engineering APK inventory only","native_entries":sorted(actual),"apk_sha256":hashlib.sha256(apk.read_bytes()).hexdigest(),"sdk_aar_sha256":p["aar_sha256"],"android_runtime_verified":False,"source_package_complete":False,"public_release_approved":False}
+          r={"scope":"unsigned engineering APK inventory only","native_entries":sorted(actual),"apk_sha256":hashlib.sha256(apk.read_bytes()).hexdigest(),"sdk_aar_sha256":p["aar_sha256"],"firebase_gms_runtime_dependencies_absent":True,"android_runtime_verified":False,"source_package_complete":False,"public_release_approved":False}
           pathlib.Path("engineering-reports/app-source-sdk-proof.json").write_text(json.dumps(r,indent=2)+"\n")
           PY
       - name: Retain text receipts/test reports only (no APK, AAR, JNI, native archive)
@@ -398,6 +407,7 @@ jobs:
           name: reviewed-four-abi-engineering-reports-${{ needs.gate.outputs.source_sha }}
           path: |
             engineering-reports/*.json
+            engineering-reports/app-release-runtime-dependencies.txt
             engineering-reports/source-receipts/*.json
             engineering-reports/native/*/configure.log
             engineering-reports/native/*/native-build.log

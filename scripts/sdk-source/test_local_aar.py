@@ -66,7 +66,10 @@ class LocalAarTests(unittest.TestCase):
         text=(HERE/"local-aar-build.gradle").read_text()
         for coords in verify.RUNTIME:
             self.assertIn("implementation '"+":".join(coords)+"'",text)
-        self.assertIn("compileOnly 'com.google.firebase:firebase-messaging:26.0.1'",text)
+        for coords in verify.OPTIONAL_COMPILE_ONLY:
+            self.assertIn("compileOnly '"+coords+"'",text)
+            self.assertNotIn("implementation '"+coords+"'",text)
+            self.assertNotIn(coords,[":".join(x) for x in verify.RUNTIME])
         self.assertNotIn("commons-compress:1.16.1",text)
         self.assertIn("version '9.5.3'",text)
     def synthetic_aar(self, root, *, mutate=None):
@@ -110,6 +113,25 @@ class LocalAarTests(unittest.TestCase):
             def wrong(proof,_rows):proof["native"]["arm64-v8a"]["liblinphone.so"]["sha256"]="0"*64
             aar,receipt=self.synthetic_aar(pathlib.Path(d),mutate=wrong)
             with self.assertRaisesRegex(ValueError,"native receipt and stage hash differ"):verify.verify(aar,receipt)
+    def test_compile_only_push_implementation_not_bundled(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d)
+            for cls in ("com/google/firebase/FirebaseApp.class","com/google/android/gms/common/GoogleApiAvailability.class"):
+                def injected(_proof,rows):
+                    jar=io.BytesIO(rows["classes.jar"])
+                    with zipfile.ZipFile(jar,"a") as z:z.writestr(cls,b"synthetic class placeholder")
+                    rows["classes.jar"]=jar.getvalue()
+                aar,receipt=self.synthetic_aar(root,mutate=injected)
+                with self.assertRaisesRegex(ValueError,"compile-only Google/Firebase"):verify.verify(aar,receipt)
+    def test_local_maven_pom_excludes_compile_only_push_dependencies(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=pathlib.Path(d);aar=root/"fixture.aar";b=b"synthetic POM contract fixture";aar.write_bytes(b)
+            proof={"complete_abi_set":True,"aar_sha256":hashlib.sha256(b).hexdigest(),"aar_size":len(b)}
+            repo=root/"maven";verify.local_maven(aar,repo,proof)
+            pom=next(repo.rglob("*.pom")).read_text()
+            self.assertNotIn("com.google.firebase",pom)
+            self.assertNotIn("com.google.android.gms",pom)
+            self.assertIn("commons-compress",pom)
     def test_local_maven_rehashes_copy(self):
         with tempfile.TemporaryDirectory() as d:
             root=pathlib.Path(d);aar=root/"fake";aar.write_bytes(b"changed")

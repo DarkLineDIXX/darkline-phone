@@ -10,6 +10,8 @@ REQUIRED_CLASSES={"org/linphone/core/"+x+".class" for x in ("Factory","FactoryIm
 GRAMMARS={"sip","sdp","cpim","ics","identity","mwi"}
 REQUIRED_ASSETS={"assets/org.linphone.core/share/linphone/rootca.pem"}|{"assets/org.linphone.core/share/belr/grammars/"+x+"_grammar.belr" for x in GRAMMARS}
 RUNTIME=[("org.apache.commons","commons-compress","1.28.0"),("androidx.annotation","annotation","1.11.0"),("androidx.core","core","1.20.0"),("androidx.media","media","1.8.0"),("com.google.protobuf","protobuf-javalite","4.37.1")]
+OPTIONAL_COMPILE_ONLY=["com.google.firebase:firebase-messaging:26.0.1","com.google.android.gms:play-services-base:18.11.1"]
+FORBIDDEN_PUSH_PACKAGES=("com/google/firebase/","com/google/android/gms/")
 def require(ok,msg):
     if not ok:raise ValueError(msg)
 def sha(b):return hashlib.sha256(b).hexdigest()
@@ -71,6 +73,7 @@ def verify(aar,stageproof):
         with zipfile.ZipFile(io.BytesIO(z.read("classes.jar"))) as jc:
             c=entries(jc,max_total=512*1024**2)
             seen={n for n,x in c.items() if not x.is_dir()}
+            require(not any(n.startswith(FORBIDDEN_PUSH_PACKAGES) for n in seen),"compile-only Google/Firebase implementation bundled in SDK JAR")
             require(REQUIRED_CLASSES<=seen,"required generated Java/JNI classes missing: "+str(sorted(REQUIRED_CLASSES-seen)))
             for n in seen:
                 if n.endswith(".class") or n=="META-INF/MANIFEST.MF":continue
@@ -87,7 +90,7 @@ def verify(aar,stageproof):
     with aar.open("rb") as f:
         digest=hashlib.sha256()
         for chunk in iter(lambda:f.read(1024*1024),b""):digest.update(chunk)
-    return {"schema":1,"origin":"verified local source-built AAR against exact staged installed outputs","upstream_version":"5.5.52","coordinate":"com.darkline.thirdparty:linphone-sdk-android:5.5.52-dlp.1","aar_sha256":digest.hexdigest(),"aar_size":aar.stat().st_size,"stage_provenance_sha256":sha(stageproof.read_bytes()),"abis":sorted(expected),"complete_abi_set":expected==FULL,"runtime_dependencies":[":".join(x) for x in RUNTIME],"optional_compile_only":["com.google.firebase:firebase-messaging:26.0.1"],"assets":expected_assets,"native":proof["native"],"native_build_flags":proof["native_build_flags"],"android_runtime_verified":False,"source_package_complete":False,"public_release_approved":False}
+    return {"schema":1,"origin":"verified local source-built AAR against exact staged installed outputs","upstream_version":"5.5.52","coordinate":"com.darkline.thirdparty:linphone-sdk-android:5.5.52-dlp.1","aar_sha256":digest.hexdigest(),"aar_size":aar.stat().st_size,"stage_provenance_sha256":sha(stageproof.read_bytes()),"abis":sorted(expected),"complete_abi_set":expected==FULL,"runtime_dependencies":[":".join(x) for x in RUNTIME],"optional_compile_only":OPTIONAL_COMPILE_ONLY,"assets":expected_assets,"native":proof["native"],"native_build_flags":proof["native_build_flags"],"android_runtime_verified":False,"source_package_complete":False,"public_release_approved":False}
 def local_maven(aar,out,proof):
     require(proof["complete_abi_set"],"one-ABI engineering AAR cannot occupy full-ABI Maven coordinate")
     require(not out.exists() and out.parent.is_dir(),"fresh local Maven output required")

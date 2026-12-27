@@ -83,6 +83,9 @@ jobs:
               android.support.v4.media.MediaMetadataCompat media;
               androidx.core.app.NotificationCompat.Builder notification;
               com.google.firebase.messaging.RemoteMessage optionalPush;
+              int playServicesAvailability(android.content.Context context) {
+                  return com.google.android.gms.common.GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context);
+              }
               int plugins() { return BuildConfig.PLUGINS_ARRAY.length; }
               @androidx.annotation.NonNull String label() { return "synthetic"; }
           }

@@ -16,6 +16,13 @@ on:
       - scripts/sdk-source/build-host-grammars.sh
       - scripts/sdk-source/configure-arm64-pilot.sh
       - scripts/sdk-source/assemble-locked-native.py
+      - scripts/sdk-source/local-aar-*
+      - scripts/sdk-source/prepare-local-aar.py
+      - scripts/sdk-source/verify-local-aar.py
+      - scripts/sdk-source/test_local_aar.py
+      - scripts/sdk-source/attest-native-install.py
+      - .github/workflows/sdk-four-abi-engineering.yml
+      - .github/workflows/sdk-local-aar-tests.yml
       - scripts/sdk-source/*.patch
       - .github/workflows/sdk-arm64-pilot.yml
       - .github/workflows/sdk-source-cache.yml
