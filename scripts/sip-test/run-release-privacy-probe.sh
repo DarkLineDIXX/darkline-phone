@@ -92,7 +92,19 @@ diff_expected="$(printf '%s\n' "${touched[@]}" | sort)"
 [[ "$(git diff --name-only -- | sort)" == "$diff_expected" ]] || { echo 'Overlay unexpectedly changes production paths.' >&2; exit 1; }
 export SIP_TEST_LOG_DIR="$out/pbx"
 start="$(date +%s)"
-bash scripts/sip-test/run.sh
+if bash scripts/sip-test/run.sh; then
+  :
+else
+  failed_rc=$?
+  # Capture only bounded, synthetic named-test failure metadata before EXIT
+  # rollback and the outer runner's deletion of build outputs. Never pass this
+  # failed test or upload raw XML, logcat, packages, credentials or audio.
+  collector="$(dirname "$patch")/collect-release-probe-failure.py"
+  python3 -B "$collector" --root app/build/outputs/androidTest-results \
+    --start "$start" --api "$api" --exit-status "$failed_rc" \
+    --output "$out/privacy-probe-failure.json" || echo 'Failure diagnostic unavailable; overlay still failed.' >&2
+  exit "$failed_rc"
+fi
 overlay_test_sha="$(digest "$test_apk")"
 [[ "$overlay_test_sha" != "$test_before" ]] || { echo 'Overlay test APK did not change.' >&2; exit 1; }
 [[ "$(digest "$apk")" == "$debug_before" && "$(digest "$release")" == "$release_before" ]]

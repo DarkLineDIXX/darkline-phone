@@ -803,6 +803,16 @@ jobs:
             verification-evidence/signed-smoke-37.2.json
           if-no-files-found: error
           retention-days: 30
+      - name: Retain sanitized failed synthetic overlay diagnosis only
+        if: ${{ failure() && hashFiles('engineering-reports/release-sip-probe/29/privacy-probe-failure.json', 'engineering-reports/release-sip-probe/37.2/privacy-probe-failure.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: non-publishing-overlay-failure-diagnostics
+          path: |
+            engineering-reports/release-sip-probe/29/privacy-probe-failure.json
+            engineering-reports/release-sip-probe/37.2/privacy-probe-failure.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Remove all disposable build/signing outputs
         if: always()
         shell: bash
