@@ -1,0 +1,87 @@
+{
+  "schema": "darkline-sqlite-upstream-amalgamation-lock-v1",
+  "sqlite_version": "3.55.0",
+  "release_date": "2026-12-07",
+  "sqlite_source_id": "2026-12-07 14:18:39 c63252be05c68d554991a6c822b67595ea358916c16f2c27d1c611000e56a985",
+  "archive_url": "https://sqlite.org/2026/sqlite-amalgamation-3550000.zip",
+  "archive_size": 3076745,
+  "archive_sha3_256": "d1ae05ff834bde94ce8d795034d3727ea12fae09711b96703539ba580b824214",
+  "source_origin": "Official SQLite source-only amalgamation release, not vendor Git tree",
+  "license": "SQLite public domain (https://sqlite.org/copyright.html)",
+  "files": [
+    {
+      "path": "sqlite3.c",
+      "size": 9796105,
+      "sha256": "d16663a4682aed21b2e595c68d94758b94c1efba655636093cf18f12b4c1df5a",
+      "sha3_256": "0ec0baba5c3f7d2a1b50193495f90d4336bf218d7d10ee29af0c7dedf16d3156",
+      "git_blob_sha": "597f0ffb9e9a207698dd88515a0deabb4d486cfd"
+    },
+    {
+      "path": "sqlite3.h",
+      "size": 699967,
+      "sha256": "40f64c4288bb9ec835d5f8926bfcbb610e715af625d4041a4d82beaaa3945ed6",
+      "sha3_256": "f821ac60994e722952dafe717d3a6c46cb10092e4d2ae426f96b5012408dcbf2",
+      "git_blob_sha": "3d4fb7d88075ad8a619b1d42be28a5b9d8d01328"
+    },
+    {
+      "path": "sqlite3ext.h",
+      "size": 39547,
+      "sha256": "48963abfefb41ac329ef9d706acb5eadba952a99a748285c9ded6b5e0942721b",
+      "sha3_256": "5e113c4c0442f2f1b3345d44cbe4b82fad45f2fc0c35f0ed4eef27fb8f1cb394",
+      "git_blob_sha": "d3777780d5905b798d0c4f602615b592af4691bc"
+    }
+  ],
+  "excluded": [
+    "shell.c"
+  ],
+  "vendor_wrapper": {
+    "commit": "ceb88c26e1bde0ab02b09d09cbb481d9baeeefc4",
+    "path": "CMakeLists.txt",
+    "size": 2637,
+    "sha256": "696243f072f2ddb7e6601792c1d9eb28c1692f8f8ce6c0f4885dd001b1ce8839",
+    "git_blob_sha": "7a20add2e1947f6ef89d2049d24f854c6a2d4f5a",
+    "license": "GPL-2.0-or-later"
+  },
+  "host_smoke": {
+    "compiler": "cc (Debian 14.2.0-19) 14.2.0",
+    "target": "x86_64 Linux host only",
+    "flags": [
+      "-std=gnu11",
+      "-O0",
+      "-fPIC"
+    ],
+    "link": [
+      "-ldl",
+      "-pthread",
+      "-lm"
+    ],
+    "result": "PASS",
+    "assertions": [
+      "header/runtime version and source ID parity",
+      "in-memory open",
+      "prepared statement bound value",
+      "commit and rollback",
+      "exact query result",
+      "unique constraint",
+      "close"
+    ],
+    "archive_sha256": "caefb8807e72870908293662834967e7dea73277f6357bb492945f51cfdff4c6",
+    "smoke_executable_sha256": "2e3d2cf9efd34bc27f1d747df49ae97e17e8c4c60846ec7c1446fe7a4981a975",
+    "temporary_artifacts_removed": true
+  },
+  "source_package_complete": false,
+  "android_build_verified": false,
+  "public_release_approved": false,
+  "materializer_smoke": {
+    "result": "PASS",
+    "mode": "--download",
+    "source_file_inventory": [
+      "CMakeLists.txt",
+      "sqlite3.c",
+      "sqlite3.h",
+      "sqlite3ext.h"
+    ],
+    "materialized_bytes": 10538256,
+    "temporary_directory_removed": true
+  }
+}

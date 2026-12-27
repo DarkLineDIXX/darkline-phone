@@ -9,7 +9,7 @@ LAYOUT={
  "jsoncpp":"external/jsoncpp","libxml2-batch":"external/libxml2",
  "speex":"external/speex","opus":"external/opus","opus-android-extension":"external/opus",
  "srtp":"external/srtp","srtp-mbedtls-extension":"external/srtp",
- "sqlite3":"external/sqlite3","decaf":"external/decaf","mbedtls-full":"external/mbedtls",
+ "sqlite3-upstream":"external/sqlite3","decaf":"external/decaf","mbedtls-full":"external/mbedtls",
  "bctoolbox":"bctoolbox","belle-sip":"belle-sip","belr":"belr","bzrtp":"bzrtp",
  "ortp":"ortp","mediastreamer2":"mediastreamer2","liblinphone":"liblinphone"}
 FORBIDDEN={".wav",".mp3",".ogg",".flac",".mkv",".mp4",".webm",".png",".jpg",".zip",".aar",".apk",".jar",".so",".a",".o",".belr",".blr"}

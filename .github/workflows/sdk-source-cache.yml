@@ -8,6 +8,8 @@ on:
       - scripts/sdk-source/build-source-lock.py
       - scripts/sdk-source/mbedtls-full-reviewed.json
       - scripts/sdk-source/opus-android-extension-reviewed.json
+      - scripts/sdk-source/sqlite3-upstream-3550000.py
+      - scripts/sdk-source/sqlite3-upstream-3550000-lock.json
       - scripts/sdk-source/build-host-grammars.sh
       - scripts/sdk-source/configure-arm64-pilot.sh
       - scripts/sdk-source/assemble-locked-native.py
@@ -45,6 +47,8 @@ jobs:
           if [[ -f scripts/sdk-source/opus-android-extension-acquire.py ]]; then
             python3 -B scripts/sdk-source/opus-android-extension-acquire.py --retrieve reviewed-source-cache/opus-android-extension
           fi
+      - name: Materialize official SQLite 3.55.0 production source
+        run: python3 -B scripts/sdk-source/sqlite3-upstream-3550000.py --download --vendor-cache reviewed-source-cache/sqlite3 --output reviewed-source-cache/sqlite3-upstream
       - name: Recover exact model C sources and upstream WebRTC legal notices
         shell: bash
         run: |
