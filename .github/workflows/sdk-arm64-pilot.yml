@@ -75,13 +75,13 @@ jobs:
         run: |
           set -euo pipefail
           for patch in sdk-source-only-configure.patch liblinphone-asset-free-ringback.patch liblinphone-local-aar-packaging.patch mediastreamer-ortp-no-video.patch; do
-            git -C sdk-pilot-source apply --check "$PWD/scripts/sdk-source/$patch"
-            git -C sdk-pilot-source apply "$PWD/scripts/sdk-source/$patch"
+            patch --batch --forward --fuzz=0 --dry-run -p1 -d sdk-pilot-source -i "$PWD/scripts/sdk-source/$patch"
+            patch --batch --forward --fuzz=0 -p1 -d sdk-pilot-source -i "$PWD/scripts/sdk-source/$patch"
           done
-          git -C sdk-pilot-source/external/srtp apply --check "$PWD/scripts/sdk-source/srtp-mbedtls-in-tree.patch"
-          git -C sdk-pilot-source/external/srtp apply "$PWD/scripts/sdk-source/srtp-mbedtls-in-tree.patch"
-          git -C sdk-pilot-source/external/decaf apply --check "$PWD/scripts/sdk-source/decaf-clang21-zero-length-sentinel.patch"
-          git -C sdk-pilot-source/external/decaf apply "$PWD/scripts/sdk-source/decaf-clang21-zero-length-sentinel.patch"
+          patch --batch --forward --fuzz=0 --dry-run -p1 -d sdk-pilot-source/external/srtp -i "$PWD/scripts/sdk-source/srtp-mbedtls-in-tree.patch"
+          patch --batch --forward --fuzz=0 -p1 -d sdk-pilot-source/external/srtp -i "$PWD/scripts/sdk-source/srtp-mbedtls-in-tree.patch"
+          patch --batch --forward --fuzz=0 --dry-run -p1 -d sdk-pilot-source/external/decaf -i "$PWD/scripts/sdk-source/decaf-clang21-zero-length-sentinel.patch"
+          patch --batch --forward --fuzz=0 -p1 -d sdk-pilot-source/external/decaf -i "$PWD/scripts/sdk-source/decaf-clang21-zero-length-sentinel.patch"
       - name: Configure and compile native ARM64 pilot (offline)
         if: steps.ready.outputs.ready == 'true'
         shell: bash

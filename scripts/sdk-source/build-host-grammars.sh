@@ -33,8 +33,8 @@ import pathlib,sys,json,subprocess,hashlib
 stage=pathlib.Path(sys.argv[1]);cc=pathlib.Path(sys.argv[2])
 lp=json.load(open(sys.argv[3]));bs=json.load(open(sys.argv[4]))
 proof={}
-for row in bs["required_generated_grammar_metadata"]:
- name=row["path"]; src="src/sip/sip.txt" if "/sip/" in name else "src/sdp/sdp.txt"
+for row in bs["generated_grammars"]:
+ name=row["path"]; src=row["input"]
  out=stage/"belle-sip"/name
  subprocess.run([str(cc),str(stage/"belle-sip"/src),str(out)],check=True,timeout=60)
  b=out.read_bytes();oid=hashlib.sha1(f"blob {len(b)}\0".encode()+b).hexdigest()

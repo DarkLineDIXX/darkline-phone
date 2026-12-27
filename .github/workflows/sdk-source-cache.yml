@@ -8,6 +8,11 @@ on:
       - scripts/sdk-source/build-source-lock.py
       - scripts/sdk-source/mbedtls-full-reviewed.json
       - scripts/sdk-source/opus-android-extension-reviewed.json
+      - scripts/sdk-source/build-host-grammars.sh
+      - scripts/sdk-source/configure-arm64-pilot.sh
+      - scripts/sdk-source/assemble-locked-native.py
+      - scripts/sdk-source/*.patch
+      - .github/workflows/sdk-arm64-pilot.yml
       - .github/workflows/sdk-source-cache.yml
   workflow_dispatch:
 permissions:
