@@ -1,7 +1,7 @@
 {
   "schema": "darkline-reviewed-blob-lock-index-v1",
   "sdk_commit": "40a0da77344ad3a25e2d71dd72154239ba4cb4fe",
-  "compiled_lock_sha256": "d7d723c599ce32e7b531c9f0f9248239828f835b12017b911a1367f7ae1894c1",
+  "compiled_lock_sha256": "48dad1a5fb46bae1e4f08af27e5f9fd027b35d2fe138dda877fe457a2334986f",
   "components": [
     {
       "component": "sdk-controls",
@@ -120,7 +120,7 @@
       "commit": "40a0da77344ad3a25e2d71dd72154239ba4cb4fe",
       "proof": "ortp-ms2-source-provenance.json",
       "prefix": "mediastreamer2",
-      "file_count": 253
+      "file_count": 257
     },
     {
       "component": "liblinphone",

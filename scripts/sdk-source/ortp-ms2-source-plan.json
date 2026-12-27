@@ -1489,6 +1489,34 @@
       "scope": "explicit pinned Android voice candidate"
     },
     {
+      "path": "mediastreamer2/src/videofilters/av1/obu/obu-key-frame-indicator.h",
+      "git_blob_sha": "08944d46d243d56e6d59e2b690afce517b111386",
+      "size": 1332,
+      "mode": "100644",
+      "scope": "explicit pinned header required by unconditionally compiled SMFF audio/video shared source; AV1 implementation stays disabled in voice-only build"
+    },
+    {
+      "path": "mediastreamer2/src/videofilters/av1/obu/obu-packer.h",
+      "git_blob_sha": "d3edd4f699495c84af7a50d964d2a21166246515",
+      "size": 2527,
+      "mode": "100644",
+      "scope": "explicit pinned header required by unconditionally compiled SMFF audio/video shared source; AV1 implementation stays disabled in voice-only build"
+    },
+    {
+      "path": "mediastreamer2/src/videofilters/av1/obu/obu-unpacker.h",
+      "git_blob_sha": "8d014dd6def6b89c3a7173073e1e0c8c36ec9b3b",
+      "size": 1339,
+      "mode": "100644",
+      "scope": "explicit pinned header required by unconditionally compiled SMFF audio/video shared source; AV1 implementation stays disabled in voice-only build"
+    },
+    {
+      "path": "mediastreamer2/src/videofilters/av1/obu/obuparse.h",
+      "git_blob_sha": "3ca6db8f577fa05f53b58cde6594eda39f8830b9",
+      "size": 20442,
+      "mode": "100644",
+      "scope": "explicit pinned header required by unconditionally compiled SMFF audio/video shared source; AV1 implementation stays disabled in voice-only build"
+    },
+    {
       "path": "mediastreamer2/src/videofilters/multimedia-container-interface.h",
       "git_blob_sha": "0ab1ec9112421c6ca5cd683d965edf60db8043ea",
       "size": 5217,

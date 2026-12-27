@@ -1700,6 +1700,38 @@
       "sha256": "e16dc7f7a72cba7d7347acd09c68dce85e26ad39d53c4db7c728897ef369106e"
     },
     {
+      "path": "mediastreamer2/src/videofilters/av1/obu/obu-key-frame-indicator.h",
+      "git_blob_sha": "08944d46d243d56e6d59e2b690afce517b111386",
+      "size": 1332,
+      "mode": "100644",
+      "scope": "explicit pinned header required by unconditionally compiled SMFF audio/video shared source; AV1 implementation stays disabled in voice-only build",
+      "sha256": "f63b8b9afbc9f07a624dead8901396bdfe1de3a226b8eff2534fd3c0d4dc4d21"
+    },
+    {
+      "path": "mediastreamer2/src/videofilters/av1/obu/obu-packer.h",
+      "git_blob_sha": "d3edd4f699495c84af7a50d964d2a21166246515",
+      "size": 2527,
+      "mode": "100644",
+      "scope": "explicit pinned header required by unconditionally compiled SMFF audio/video shared source; AV1 implementation stays disabled in voice-only build",
+      "sha256": "434f495e63552f2d5d12d714a8b750911bc162671d76f50a8a9bbb468829eade"
+    },
+    {
+      "path": "mediastreamer2/src/videofilters/av1/obu/obu-unpacker.h",
+      "git_blob_sha": "8d014dd6def6b89c3a7173073e1e0c8c36ec9b3b",
+      "size": 1339,
+      "mode": "100644",
+      "scope": "explicit pinned header required by unconditionally compiled SMFF audio/video shared source; AV1 implementation stays disabled in voice-only build",
+      "sha256": "7155e4cded0b1e72bdd303e13a23399d08f984f13e2bbb9fac52381464fb59b1"
+    },
+    {
+      "path": "mediastreamer2/src/videofilters/av1/obu/obuparse.h",
+      "git_blob_sha": "3ca6db8f577fa05f53b58cde6594eda39f8830b9",
+      "size": 20442,
+      "mode": "100644",
+      "scope": "explicit pinned header required by unconditionally compiled SMFF audio/video shared source; AV1 implementation stays disabled in voice-only build",
+      "sha256": "ac0d7205d88da3558a5fcda61bb8a7d2708b196640a233094c51338e5441df1a"
+    },
+    {
       "path": "mediastreamer2/src/videofilters/multimedia-container-interface.h",
       "git_blob_sha": "0ab1ec9112421c6ca5cd683d965edf60db8043ea",
       "size": 5217,
@@ -2708,13 +2740,14 @@
       "sha256": "3d42c32254a087014631283d6e57de15286cb88d682f3bc8fde58709ca1ca5a8"
     }
   ],
-  "verified_git_objects": 336,
-  "materialized_bytes": 3601439,
+  "verified_git_objects": 340,
+  "materialized_bytes": 3627079,
   "source_package_complete": false,
   "android_build_verified": false,
   "host_build_verified_in_this_reconstruction": false,
   "fetch_protocol": "Git protocol v2, blob:none filter, isolated exact requested object database",
   "license_sha256": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
   "license_notes": "Both component LICENSE.txt files contain AGPL v3, identical pinned root LICENSE blob be3f7b28e564e7dd05eaf59d64adba1a4065ac0e; source files may have additional per-file notices and third-party algorithm notices. Preserve exact notices. No SDK license closure claim.",
-  "issuer_note_xxd": "Exact pinned tree 100644, 2551 bytes; SHA256 and Git SHA1 recomputed from retrieved regular source-only text. Required by generate_yuv2rgb_header.cmake for Android shader header target; not media or binary generated data."
+  "issuer_note_xxd": "Exact pinned tree 100644, 2551 bytes; SHA256 and Git SHA1 recomputed from retrieved regular source-only text. Required by generate_yuv2rgb_header.cmake for Android shader header target; not media or binary generated data.",
+  "issuer_note_smff_obu": "Four exact pinned regular header blobs (25,640 bytes) verified against pinned complete tree and SHA256; unconditionally compiled SMFF recorder/player source includes declarations even with VIDEO_ENABLED/AV1_ENABLED off. CMake OBU implementation remains gated by ENABLE_VIDEO and Dav1d_FOUND||Aom_FOUND; no AV1 source translation units or feature changes added. Three OBU declaration headers are AGPL v3-or-later; obuparse.h carries ISC-style notice by Derek Buitenhuis; preserve exact file notices."
 }
