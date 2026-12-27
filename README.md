@@ -18,7 +18,7 @@
 > [!IMPORTANT]
 > **Проект в разработке. Стабильный APK ещё не опубликован.**  
 > **Development in progress. No stable APK has been published.**  
-> A public release requires verified native dependencies, corresponding source, signing and hardware acceptance.
+> A public release requires verified native dependencies, corresponding source, signing and Android acceptance. Physical-device support is documented separately.
 
 ---
 
@@ -57,7 +57,7 @@ DarkLine Phone — независимая звонилка Android с откры
 | Android 10 и API 37.2 | [Оба запуска эмуляторной приёмки](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52101850335) прошли. [Отдельный прогон](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52097319717) подтверждает UI, SIP-стенд и восстановление резервной копии; это базовая сборка с SDK поставщика. |
 | SDK из проверенных исходников, ARM64 | [Успешная нативная компиляция, установка в staging и аттестация](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52102199110). Не проверка звонков на физическом телефоне. |
 | Четыре ABI | [Сборка и staging](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52099008311) прошли для arm64-v8a, armeabi-v7a, x86 и x86_64; последующая упаковка AAR не прошла. Интеграционная проверка SDK продолжается. |
-| Публичный релиз | Не готов: финальный AAR, тесты единого APK с ним, физические устройства, лицензии/соответствующие исходники и приёмка ещё требуют завершения. |
+| Публичный релиз | Не готов: финальный AAR, тесты единого APK с ним, лицензии/соответствующие исходники и приёмка ещё требуют завершения. Совместимость с физическими устройствами проверяется отдельно. |
 
 Результаты относятся к конкретным прогонам, а не гарантируют работоспособность более поздних изменений. Актуальный ход проверок — [GitHub Actions](https://github.com/DarkLineDIXX/darkline-phone/actions); журнал и стоп-условия — [VERIFICATION](docs/VERIFICATION.md), [RELEASE-READINESS](docs/RELEASE-READINESS.md).
 
@@ -128,7 +128,7 @@ This describes the product direction and current code, not a promise that every 
 | Android 10 and API 37.2 | [Both emulator jobs passed](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52101850335). [A separate run](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52097319717) confirms UI, isolated SIP and backup recovery using the supplier SDK baseline. |
 | Reviewed source-built SDK, ARM64 | [Native compilation, staging install and attestation passed](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52102199110). Not physical-handset call testing. |
 | Four native ABIs | [Native build and staging](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52099008311) passed for arm64-v8a, armeabi-v7a, x86 and x86_64; subsequent AAR packaging failed. SDK integration verification is ongoing. |
-| Public release | Not ready: final AAR, integrated single-APK testing, physical devices, license/corresponding-source obligations and acceptance remain to be completed. |
+| Public release | Not ready: final AAR, integrated single-APK testing, license/corresponding-source obligations and acceptance remain to be completed. Physical-device compatibility is verified separately. |
 
 Results apply to specific runs, not all later changes. Follow [GitHub Actions](https://github.com/DarkLineDIXX/darkline-phone/actions) for current checks; see [VERIFICATION](docs/VERIFICATION.md) and [RELEASE-READINESS](docs/RELEASE-READINESS.md) for evidence and release gates.
 
