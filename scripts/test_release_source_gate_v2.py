@@ -32,9 +32,9 @@ class GateTests(unittest.TestCase):
             with self.assertRaises(ValueError):g.safe(n)
     def test_approval_missing_false_wrong_commit_and_notice_hash(self):
         with self.assertRaises(ValueError):g.approval(self.review,self.commit,self.run)
-        for n in ("RELEASE-APPROVAL.md","RELEASE-NOTES-1.0.md","RELEASE-RUNTIME-SIGNATURE.json"):(self.review/n).write_text("SYNTHETIC test only")
+        for n in ("RELEASE-APPROVAL.md","RELEASE-NOTES-1.0.md","RELEASE-RUNTIME-SIGNATURE.json","RELEASE-SOURCE-SUPPLEMENT-LOCK.json"):(self.review/n).write_text("SYNTHETIC test only")
         a={"schema":"darkline-release-source-approval-v2","app_commit":self.commit,"source_cache_run_id":self.run,"sdk_coordinate":g.COORD,**dict.fromkeys(g.FLAGS,True),"source_bundle_sha256":"2"*64,"signing_certificate_sha256":"3"*64}
-        for field,n in (("inventory_sha256","RELEASE-SOURCE-INVENTORY.json"),("runtime_signature_sha256","RELEASE-RUNTIME-SIGNATURE.json"),("notices_sha256","THIRD_PARTY_NOTICES.txt"),("approval_text_sha256","RELEASE-APPROVAL.md"),("release_notes_sha256","RELEASE-NOTES-1.0.md")):a[field]=g.digest(self.review/n)
+        for field,n in (("inventory_sha256","RELEASE-SOURCE-INVENTORY.json"),("runtime_signature_sha256","RELEASE-RUNTIME-SIGNATURE.json"),("source_supplement_lock_sha256","RELEASE-SOURCE-SUPPLEMENT-LOCK.json"),("notices_sha256","THIRD_PARTY_NOTICES.txt"),("approval_text_sha256","RELEASE-APPROVAL.md"),("release_notes_sha256","RELEASE-NOTES-1.0.md")):a[field]=g.digest(self.review/n)
         self.write("RELEASE-SOURCE-APPROVAL.json",a); self.assertEqual(g.approval(self.review,self.commit,self.run),a)
         with self.assertRaises(ValueError):g.approval(self.review,"4"*40,self.run)
         a["codec_rights_reviewed"]=False;self.write("RELEASE-SOURCE-APPROVAL.json",a)
@@ -87,6 +87,13 @@ class GateTests(unittest.TestCase):
         with self.assertRaises(ValueError):actual("5"*64,"3"*64,"6"*64,[a],invalid_count=True)
         with self.assertRaises(ValueError):g.observed_variants({"variant":"wrong","attributes":{},"variant_observations":[a],"resolution_occurrence_count":1})
         with self.assertRaises(ValueError):g.observed_variants({"variant":"release","attributes":{}})
+    def test_only_exact_official_public_ca_paths_and_bytes(self):
+        for path in g.PUBLIC_CA_PATHS:
+            self.assertEqual(g.safe(path).as_posix(),path)
+            with self.assertRaises(ValueError):g.public_ca_payload(path,b"-----BEGIN PRIVATE KEY-----\nnot a certificate\n")
+        for path in ("cache/other/rootca.pem","supplement/rootca.pem","app/key.pem","native-cache/liblinphone/source/share/private.pem"):
+            with self.assertRaises(ValueError):g.safe(path)
+        with self.assertRaises(ValueError):g.public_ca_payload(next(iter(g.PUBLIC_CA_PATHS)),b"X"*g.PUBLIC_CA_SIZE)
     def test_signed_payload_binding(self):
         a=self.p/"unsigned.zip";b=self.p/"signed.zip"
         for p in (a,b):

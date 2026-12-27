@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Release-only source package gate. No downloads, signing, or publication."""
-import argparse,gzip,hashlib,json,os,pathlib,re,stat,subprocess,tarfile,tempfile,zipfile
+import argparse,gzip,hashlib,json,os,pathlib,re,ssl,stat,subprocess,tarfile,tempfile,zipfile
 from pathlib import Path,PurePosixPath
 
 SHA=re.compile(r"[0-9a-f]{64}\Z")
@@ -12,6 +12,33 @@ STEM="com/darkline/thirdparty/linphone-sdk-android/5.5.52-dlp.1/linphone-sdk-and
 BUNDLE="DarkLine-Phone-1.0.0-corresponding-source.tar.gz"
 FLAGS=("source_package_complete","notices_complete","codec_rights_reviewed","rebuild_inputs_verified","sdk_runtime_bound_to_build","public_release_approved","security_acceptance_confirmed","hardware_support_unverified_acknowledged")
 FORBIDDEN={".amr",".wma",".mov",".avi",".mpg",".png",".jpg",".jpeg",".gif",".webp",".bmp",".ico",".onnx",".class",".belr",".blr",".pfx",".wav",".mp3",".ogg",".flac",".aac",".m4a",".mid",".midi",".mp4",".mkv",".webm",".so",".a",".o",".aar",".apk",".p12",".jks",".keystore",".pem",".key",".zip",".gz",".xz",".7z",".bin",".pth",".pt"}
+# Exact two aliases of the same reviewed public Mozilla CA certificate bundle.
+# Any version change requires a new explicit source review; never permit arbitrary PEM.
+PUBLIC_CA_PATHS={
+    "native-cache/liblinphone/source/share/rootca.pem",
+    "native-cache/sdk-controls/source/liblinphone/share/rootca.pem",
+    "cache/liblinphone/source/share/rootca.pem",
+    "cache/sdk-controls/source/liblinphone/share/rootca.pem",
+}
+PUBLIC_CA_SHA256="9ba805fb1a23b19c1ac490fa55aaa2f5e96a36c2275d8ca4cd48b082b6dacabe"
+PUBLIC_CA_SIZE=200090
+PUBLIC_CA_CERTS=118
+
+def public_ca_payload(path,data):
+    require(path in PUBLIC_CA_PATHS and len(data)==PUBLIC_CA_SIZE and hashlib.sha256(data).hexdigest()==PUBLIC_CA_SHA256,"unreviewed public CA bytes "+path)
+    require(b"PRIVATE KEY" not in data.upper() and b"\0" not in data,"private key or binary payload in CA bundle")
+    text=data.decode("utf-8")
+    markers=re.findall(r"(?m)^-----[^\r\n]+-----\r?$",text)
+    require([x.rstrip("\r") for x in markers]==["-----BEGIN CERTIFICATE-----","-----END CERTIFICATE-----"]*PUBLIC_CA_CERTS,"unexpected PEM block type/order")
+    certs=re.findall(r"-----BEGIN CERTIFICATE-----\r?\n[A-Za-z0-9+/=\r\n]+?-----END CERTIFICATE-----",text)
+    require(len(certs)==PUBLIC_CA_CERTS,"public CA certificate grammar/count differs")
+    # OpenSSL through the platform's TLS library validates X.509 structure, not
+    # merely Base64 delimiters. There is no private material or trust-store write.
+    ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.load_verify_locations(cadata="\n".join(certs)+"\n")
+    require(ctx.cert_store_stats()["crl"]==0,"unexpected noncertificate trust material")
+    return PUBLIC_CA_SHA256
+
 def require(ok,msg):
     if not ok: raise ValueError(msg)
 def digest(path):
@@ -31,7 +58,7 @@ def safe(rel):
     require(isinstance(rel,str) and "\\" not in rel and "\0" not in rel,"unsafe path")
     p=PurePosixPath(rel)
     require(p.parts and not p.is_absolute() and p.as_posix()==rel and not any(x in ("..",".git") for x in p.parts),"unsafe path "+rel)
-    require(p.suffix.lower() not in FORBIDDEN,"forbidden release source path "+rel)
+    require(p.suffix.lower() not in FORBIDDEN or rel in PUBLIC_CA_PATHS,"forbidden release source path "+rel)
     require(p.suffix.lower()!=".jar","binary wrapper is excluded and independently regenerated: "+rel)
     require(not any(n.lower() in {".env","local.properties","key.properties","keystore.properties","google-services.json"} for n in p.parts),"secret configuration path "+rel)
     return p
@@ -47,9 +74,9 @@ def approval(folder,commit,run):
     require(COMMIT.fullmatch(commit) and a.get("app_commit")==commit,"approval applies to different app commit")
     require(RUN.fullmatch(run) and a.get("source_cache_run_id")==run,"approval applies to different source-cache run")
     for f in FLAGS:require(a.get(f) is True,"explicit approval missing: "+f)
-    for f in ("source_bundle_sha256","notices_sha256","inventory_sha256","runtime_signature_sha256","approval_text_sha256","release_notes_sha256","signing_certificate_sha256"):
+    for f in ("source_bundle_sha256","notices_sha256","inventory_sha256","runtime_signature_sha256","source_supplement_lock_sha256","approval_text_sha256","release_notes_sha256","signing_certificate_sha256"):
         require(isinstance(a.get(f),str) and SHA.fullmatch(a[f]),"invalid approval digest "+f)
-    for field,name in (("notices_sha256","THIRD_PARTY_NOTICES.txt"),("inventory_sha256","RELEASE-SOURCE-INVENTORY.json"),("runtime_signature_sha256","RELEASE-RUNTIME-SIGNATURE.json"),("approval_text_sha256","RELEASE-APPROVAL.md"),("release_notes_sha256","RELEASE-NOTES-1.0.md")):
+    for field,name in (("notices_sha256","THIRD_PARTY_NOTICES.txt"),("inventory_sha256","RELEASE-SOURCE-INVENTORY.json"),("runtime_signature_sha256","RELEASE-RUNTIME-SIGNATURE.json"),("source_supplement_lock_sha256","RELEASE-SOURCE-SUPPLEMENT-LOCK.json"),("approval_text_sha256","RELEASE-APPROVAL.md"),("release_notes_sha256","RELEASE-NOTES-1.0.md")):
         require(digest(folder/name)==a[field],"approval file changed "+name)
     require(a.get("sdk_coordinate")==COORD,"unapproved SDK coordinate")
     return a
@@ -84,7 +111,11 @@ def source_candidate(folder,commit):
             if n==mpath.name:
                 require(member.size==mpath.stat().st_size and hashlib.file_digest(f,"sha256").hexdigest()==s[mpath.name],"archived engineering manifest differs")
             else:
-                e=files[n];require(member.size==e["size"] and SHA.fullmatch(e["sha256"]) and hashlib.file_digest(f,"sha256").hexdigest()==e["sha256"] and member.mode==int(e["mode"],8),"engineering archive source/evidence bytes differ "+n)
+                e=files[n];require(member.size==e["size"] and SHA.fullmatch(e["sha256"]) and member.mode==int(e["mode"],8),"engineering archive source/evidence metadata differs "+n)
+                if n in PUBLIC_CA_PATHS:
+                    require(member.size==PUBLIC_CA_SIZE,"unreviewed CA size");actual_digest=public_ca_payload(n,f.read(PUBLIC_CA_SIZE+1))
+                else:actual_digest=hashlib.file_digest(f,"sha256").hexdigest()
+                require(actual_digest==e["sha256"],"engineering archive source/evidence bytes differ "+n)
                 if n.startswith(("app-src/","native-cache/")):
                     rel=n.replace("app-src/","app/",1) if n.startswith("app-src/") else n.replace("native-cache/","cache/",1)
                     rows[rel]={"path":rel,"size":e["size"],"sha256":e["sha256"],"mode":int(e["mode"],8)}
@@ -176,6 +207,7 @@ def entries(app,cache,manifest,commit,run,supplement=None,engineering=None):
         require(f.stat().st_size==e["size"] and digest(f)==e["sha256"],"source bytes differ "+e["path"])
         require(f.stat().st_size<=100_000_000,"source file too large")
         b=f.read_bytes();require(b"\0" not in b and not b.startswith(b"version https://git-lfs.github.com/spec/") and not re.search(br"(?m)^-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----\r?$",b),"non-text or key material in source "+e["path"]);b.decode("utf-8")
+        if e["path"] in PUBLIC_CA_PATHS:public_ca_payload(e["path"],b)
         require(e.get("mode") in (420,493),"unreviewed file mode")
         rows[e["path"]]=(f,e)
     excluded=manifest.get("excluded_app_paths",{})
@@ -195,7 +227,7 @@ def entries(app,cache,manifest,commit,run,supplement=None,engineering=None):
     require(set(excluded)<=tracked(app),"unknown excluded app path")
     require(sum(e["size"] for _,e in rows.values())<=350_000_000,"source inventory too large")
     return rows
-def make_bundle(out,rows,inventory,notices,runtime_sig=None):
+def make_bundle(out,rows,inventory,notices,runtime_sig=None,supplement_lock=None):
     require(not out.exists(),"fresh source bundle required")
     with out.open("xb") as raw,gzip.GzipFile(fileobj=raw,filename="",mode="wb",mtime=0,compresslevel=9) as gz,tarfile.open(fileobj=gz,mode="w|",format=tarfile.PAX_FORMAT) as t:
         def add(name,f,mode):
@@ -206,6 +238,7 @@ def make_bundle(out,rows,inventory,notices,runtime_sig=None):
         add("RELEASE-SOURCE-INVENTORY.json",inventory,420)
         add("THIRD_PARTY_NOTICES.txt",notices,420)
         if runtime_sig is not None:add("RELEASE-RUNTIME-SIGNATURE.json",runtime_sig,420)
+        if supplement_lock is not None:add("RELEASE-SOURCE-SUPPLEMENT-LOCK.json",supplement_lock,420)
 def bind(reports,repo,apk,commit,run):
     p=jsonfile(reports/"sdk-build-provenance.json")
     chain=jsonfile(reports/"sdk-derived-chain.json")
@@ -281,7 +314,9 @@ def main():
         require(engineering[2]["engineering_candidate_aar_sha256"]==sdk["aar_sha256"]==app_runtime["sdk_aar_sha256"],"candidate SDK proof differs")
         runtime_meta=check_reviewed_runtime(a.approval,a.reports,a.commit,sdk["aar_sha256"],app_runtime["apk_sha256"])
         rows=entries(a.app.resolve(),a.cache.resolve(),jsonfile(inventory),a.commit,a.source_run,a.approval/"source-supplement",engineering)
-        a.out.mkdir(mode=0o700);make_bundle(a.out/BUNDLE,rows,inventory,notices,a.approval/"RELEASE-RUNTIME-SIGNATURE.json")
+        a.out.mkdir(mode=0o700)
+        lock=a.approval/"RELEASE-SOURCE-SUPPLEMENT-LOCK.json"
+        make_bundle(a.out/BUNDLE,rows,inventory,notices,a.approval/"RELEASE-RUNTIME-SIGNATURE.json",lock if lock.is_file() else None)
         print(json.dumps({"source_bundle_sha256":digest(a.out/BUNDLE),"notices_sha256":digest(notices),"inventory_sha256":digest(inventory),"runtime_signature_sha256":runtime_meta["runtime_signature_sha256"],"source_package_complete":False,"public_release_approved":False}))
         return
     app=approval(a.approval,a.commit,a.source_run)
@@ -299,10 +334,10 @@ def main():
         require(not a.out.exists(),"fresh release source directory required")
         rows=entries(a.app.resolve(),a.cache.resolve(),manifest,a.commit,a.source_run,a.approval/"source-supplement",engineering)
         a.out.mkdir(mode=0o700)
-        make_bundle(a.out/BUNDLE,rows,inventory,notices,a.approval/"RELEASE-RUNTIME-SIGNATURE.json")
+        make_bundle(a.out/BUNDLE,rows,inventory,notices,a.approval/"RELEASE-RUNTIME-SIGNATURE.json",a.approval/"RELEASE-SOURCE-SUPPLEMENT-LOCK.json")
         require(digest(a.out/BUNDLE)==app["source_bundle_sha256"],"generated source bundle differs from reviewed approval")
         (a.out/"THIRD_PARTY_NOTICES.txt").write_bytes(notices.read_bytes())
-        result={"schema":"darkline-sdk-build-provenance-v2","app_commit":a.commit,"approval_commit":a.approval_commit,"source_cache_run_id":a.source_run,**report,"source_bundle_sha256":app["source_bundle_sha256"],"notices_sha256":app["notices_sha256"],"inventory_sha256":app["inventory_sha256"],"source_package_complete":True,"public_release_approved":True,"android_emulator_runtime_verified":True,"physical_device_runtime_verified":False,"signed_release_runtime_verified":False,"evidence":{n:jsonfile(a.reports/n) for n in ("sdk-build-provenance.json","sdk-derived-chain.json","source-sdk-emulator-acceptance.json","app-source-sdk-proof.json","prerequisite-runs.json","resolved-runtime-inventory.json","runtime-notices-index.json","apk-library-inventory.json")},"release_runtime_graph":(a.reports/"app-release-runtime-dependencies.txt").read_text()}
+        result={"schema":"darkline-sdk-build-provenance-v2","app_commit":a.commit,"approval_commit":a.approval_commit,"source_cache_run_id":a.source_run,**report,"source_bundle_sha256":app["source_bundle_sha256"],"notices_sha256":app["notices_sha256"],"inventory_sha256":app["inventory_sha256"],"source_supplement_lock_sha256":app["source_supplement_lock_sha256"],"source_package_complete":True,"public_release_approved":True,"android_emulator_runtime_verified":True,"physical_device_runtime_verified":False,"signed_release_runtime_verified":False,"evidence":{n:jsonfile(a.reports/n) for n in ("sdk-build-provenance.json","sdk-derived-chain.json","source-sdk-emulator-acceptance.json","app-source-sdk-proof.json","prerequisite-runs.json","resolved-runtime-inventory.json","runtime-notices-index.json","apk-library-inventory.json")},"release_runtime_graph":(a.reports/"app-release-runtime-dependencies.txt").read_text()}
         (a.out/"sdk-build-provenance.json").write_text(json.dumps(result,indent=2)+"\n")
     else:
         require(a.signed and a.certificate==app["signing_certificate_sha256"],"APK signing certificate not approved")

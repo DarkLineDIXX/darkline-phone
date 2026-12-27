@@ -16,9 +16,9 @@ approval revision and derives the actual output hashes from the same runner.
 2. From an exact clean checkout, verified source cache, **actual same-source engineering candidate archive**, and matching engineering-reports, prepare a candidate
    source inventory and independent resolved-runtime signature. This is **not** legal or runtime approval. No arbitrary exclusions: the final source rows must match the verified engineering archive (app-src/native-cache), which omits the standard Gradle wrapper binary with an exact Git blob ID and a documented regeneration method, and excludes two superseded native component copies. Dynamic engineering evidence remains separate from deterministic source bytes. The reviewer must verify that no Corresponding Source has been omitted. Optional independently reviewed
    supplemental source files (e.g. exact JVM dependency source/notice files)
-   belong in `docs/source-supplement/`. Do not add sample music/media,
+   belong in `docs/source-supplement/` during review/materialization; the stable workflow creates them fresh from independently reviewed pinned official source inputs rather than requiring a large committed directory. See [RELEASE-SUPPLEMENT-LOCK.md](RELEASE-SUPPLEMENT-LOCK.md). Do not add sample music/media,
    private keys, binary SDKs, test fixtures of unknown provenance, or archives.
-   No binary wrapper JAR is included in the source archive; regenerate it from the pinned official distribution.
+   No binary wrapper JAR is included in the source archive; regenerate it from the pinned official distribution. The only PEM exception is the exact two reviewed native-cache aliases of the upstream public Mozilla root CA certificate bundle (Git blob 23176df6b548f070a2c9fccf3d105226009519b6, SHA256 9ba805fb1a23b19c1ac490fa55aaa2f5e96a36c2275d8ca4cd48b082b6dacabe, 200090 bytes, 118 public X.509 certs). The gate independently checks exact path, hash, no private-key marker, certificate-only PEM grammar and TLS parser acceptance. All other PEMs remain forbidden; this is public trust data, not a signing secret.
    
        python3 scripts/release-source-gate-v2.py --mode inventory \
          --app /path/to/exact-checkout --cache /path/to/exact-reviewed-source-cache \
@@ -53,7 +53,7 @@ approval revision and derives the actual output hashes from the same runner.
    - source_cache_run_id: numeric string, SDK coordinate
      `com.darkline.thirdparty:linphone-sdk-android:5.5.52-dlp.1`.
    - source_bundle_sha256, notices_sha256, inventory_sha256,
-     runtime_signature_sha256, approval_text_sha256, release_notes_sha256: reviewed exact bytes.
+     runtime_signature_sha256, source_supplement_lock_sha256, approval_text_sha256, release_notes_sha256: reviewed exact bytes.
    - signing_certificate_sha256: SHA-256 public certificate fingerprint from
      the owner's durable release signing key, **not the private key**.
    - independent review booleans: source_package_complete, notices_complete,
@@ -97,7 +97,7 @@ approval revision and derives the actual output hashes from the same runner.
    asset and application runtime proof checks stay active. Actual API29 and
    API37.2 x86_64 synthetic suite, role/UI, backup and local SIP calls/recording
    rerun against this exact source/AAR (no genuine external calls).
-   The exact new engineering stages independently capture actual offline resolved release artifacts/notice metadata and build/re-open the verified source-only candidate archive; the release workflow repeats both on the same runner without uploading the intermediate engineering archive. The final inventory must match actual source rows and approved external runtime signature; changing an external artifact or its notices, leaving a native library unmapped, or substituting a different local AAR fails closed. The gate checks original unsigned release APK hash and exact AAR/ELF/
+   The separately approved supplement lock is checked before network use and actual same-run verified external runtime signature is rechecked before materializing its exact official source-only inputs. The resulting source-supplement is validated against final approved per-file inventory; the source lock itself accompanies the final tarball. The exact new engineering stages independently capture actual offline resolved release artifacts/notice metadata and build/re-open the verified source-only candidate archive; the release workflow repeats both on the same runner without uploading the intermediate engineering archive. The final inventory must match actual source rows and approved external runtime signature; changing an external artifact or its notices, leaving a native library unmapped, or substituting a different local AAR fails closed. The gate checks original unsigned release APK hash and exact AAR/ELF/
    asset binding, source bundle, notices and full linked runtime evidence
    before exposing secrets. It rejects vendor SDK or Firebase/GMS runtime
    resolution and unresolved dependencies. Sign with APK v2/v3, min29;

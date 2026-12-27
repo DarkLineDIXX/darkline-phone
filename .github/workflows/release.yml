@@ -179,6 +179,8 @@ jobs:
           [[ "$(git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/main | cut -f1)" == "$APPROVAL_SHA" ]]
           test -s release-approval/docs/LICENSE-RELEASE.md
           python3 -B release-approval/scripts/release-source-gate-v2.py --mode check --approval release-approval/docs --commit "$SOURCE_SHA" --source-run "$SOURCE_RUN_ID"
+          python3 -B release-approval/scripts/materialize-release-supplement.py --check-lock \
+            --lock release-approval/docs/RELEASE-SOURCE-SUPPLEMENT-LOCK.json --signature release-approval/docs/RELEASE-RUNTIME-SIGNATURE.json --commit "$SOURCE_SHA"
           for workflow in android.yml emulator.yml; do
             count=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?head_sha=$SOURCE_SHA&status=success" --jq '.total_count')
             [[ "$count" -ge 1 ]] || { echo "Acceptance missing on source revision: $workflow"; exit 1; }
@@ -222,6 +224,8 @@ jobs:
           done
           [[ "$(git -C release-approval rev-parse HEAD)" == "$APPROVAL_SHA" ]]
           python3 -B release-approval/scripts/release-source-gate-v2.py --mode check --approval release-approval/docs --commit "$SOURCE_SHA" --source-run "$SOURCE_RUN_ID"
+          python3 -B release-approval/scripts/materialize-release-supplement.py --check-lock \
+            --lock release-approval/docs/RELEASE-SOURCE-SUPPLEMENT-LOCK.json --signature release-approval/docs/RELEASE-RUNTIME-SIGNATURE.json --commit "$SOURCE_SHA"
           mkdir -p engineering-reports
           # Release and approved engineering must execute identical native/app/runtime steps.
           python3 -B - <<'PY'
@@ -566,6 +570,10 @@ jobs:
         run: |
           set -euo pipefail
           unsigned=app/build/outputs/apk/release/app-release-unsigned.apk
+          # Exact independently approved external source-only supplement; no repository/URL fallback.
+          python3 -B release-approval/scripts/materialize-release-supplement.py \
+            --lock release-approval/docs/RELEASE-SOURCE-SUPPLEMENT-LOCK.json --signature release-approval/docs/RELEASE-RUNTIME-SIGNATURE.json \
+            --commit "$SOURCE_SHA" --reports engineering-reports --output release-approval/docs/source-supplement
           python3 -B release-approval/scripts/release-source-gate-v2.py --mode prepare \
             --approval release-approval/docs --commit "$SOURCE_SHA" --source-run "$SOURCE_RUN_ID" \
             --approval-commit "$APPROVAL_SHA" --app "$PWD" --cache reviewed-source-cache \
