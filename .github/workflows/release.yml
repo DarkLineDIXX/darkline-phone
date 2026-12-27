@@ -28,7 +28,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   gate:
-    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.acceptance_confirmed)) }}
+    # Intentional publication hold. A separate post-verification approval must bind actual verified exact bytes before this can be restored.
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:

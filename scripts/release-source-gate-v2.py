@@ -68,12 +68,24 @@ def exact(root,rel):
     for parent in p.relative_to(root).parents:
         require(not (root/parent).is_symlink(),"symlink source parent")
     regular(p);return p
-def approval(folder,commit,run):
-    a=jsonfile(folder/"RELEASE-SOURCE-APPROVAL.json")
-    require(a.get("schema")=="darkline-release-source-approval-v2","independent source approval v2 missing")
-    require(COMMIT.fullmatch(commit) and a.get("app_commit")==commit,"approval applies to different app commit")
-    require(RUN.fullmatch(run) and a.get("source_cache_run_id")==run,"approval applies to different source-cache run")
-    for f in FLAGS:require(a.get(f) is True,"explicit approval missing: "+f)
+def approval(folder,commit,run,verification_only=False):
+    name="RELEASE-VERIFICATION-REQUEST.json" if verification_only else "RELEASE-SOURCE-APPROVAL.json"
+    a=jsonfile(folder/name)
+    if verification_only:
+        require(a.get("schema")=="darkline-release-verification-request-v1","verification-only request missing")
+        require(a.get("verification_only") is True and a.get("preflight_reviewed") is True,"explicit verification-only request missing")
+        require(a.get("public_release_approved") is False and a.get("launch_stable_release") is False,"verification must not authorize publication")
+        require(a.get("security_acceptance_confirmed") is False and a.get("sdk_runtime_bound_to_build") is False,"verification request cannot assert unrun same-run outcomes")
+        require(a.get("hardware_support_unverified_acknowledged") is True,"physical device limitation missing")
+        require(a.get("source_package_complete") is False and a.get("notices_complete") is False,"verification cannot assert final distribution completeness")
+        for f in ("source_inventory_reviewed","source_notice_bytes_reviewed","codec_rights_reviewed","rebuild_inputs_verified"):
+            require(a.get(f) is True,"reviewed source preflight input missing: "+f)
+    else:
+        require(a.get("schema")=="darkline-release-source-approval-v2","independent source approval v2 missing")
+        require(a.get("verification_only") is not True,"verification request cannot approve release")
+        for f in FLAGS:require(a.get(f) is True,"explicit approval missing: "+f)
+    require(COMMIT.fullmatch(commit) and a.get("app_commit")==commit,"record applies to different app commit")
+    require(RUN.fullmatch(run) and a.get("source_cache_run_id")==run,"record applies to different source-cache run")
     for f in ("source_bundle_sha256","notices_sha256","inventory_sha256","runtime_signature_sha256","source_supplement_lock_sha256","approval_text_sha256","release_notes_sha256","signing_certificate_sha256"):
         require(isinstance(a.get(f),str) and SHA.fullmatch(a[f]),"invalid approval digest "+f)
     for field,name in (("notices_sha256","THIRD_PARTY_NOTICES.txt"),("inventory_sha256","RELEASE-SOURCE-INVENTORY.json"),("runtime_signature_sha256","RELEASE-RUNTIME-SIGNATURE.json"),("source_supplement_lock_sha256","RELEASE-SOURCE-SUPPLEMENT-LOCK.json"),("approval_text_sha256","RELEASE-APPROVAL.md"),("release_notes_sha256","RELEASE-NOTES-1.0.md")):
@@ -326,7 +338,9 @@ def main():
     p.add_argument("--approval",type=Path,required=True);p.add_argument("--commit",required=True);p.add_argument("--source-run",required=True)
     p.add_argument("--mode",choices=("check","inventory","preview","prepare","signed"),required=True)
     p.add_argument("--app",type=Path);p.add_argument("--cache",type=Path);p.add_argument("--repo",type=Path);p.add_argument("--reports",type=Path);p.add_argument("--unsigned",type=Path);p.add_argument("--signed",type=Path);p.add_argument("--certificate");p.add_argument("--out",type=Path);p.add_argument("--approval-commit");p.add_argument("--exclusions",type=Path);p.add_argument("--candidate",type=Path)
+    p.add_argument("--verification-only",action="store_true",help="Non-publishing verification scope only")
     a=p.parse_args()
+    require(not a.verification_only or a.mode in ("check","prepare","signed"),"verification scope requires actual gate mode")
     if a.mode=="inventory":
         require(a.app and a.cache and a.out and a.candidate and a.reports and COMMIT.fullmatch(a.commit) and RUN.fullmatch(a.source_run),"inventory requires exact source inputs and actual engineering candidate/reports")
         require(not a.out.exists(),"fresh inventory destination required")
@@ -367,8 +381,8 @@ def main():
         make_bundle(a.out/BUNDLE,rows,inventory,notices,a.approval/"RELEASE-RUNTIME-SIGNATURE.json",lock if lock.is_file() else None)
         print(json.dumps({"source_bundle_sha256":digest(a.out/BUNDLE),"notices_sha256":digest(notices),"inventory_sha256":digest(inventory),"runtime_signature_sha256":runtime_meta["runtime_signature_sha256"],"source_package_complete":False,"public_release_approved":False}))
         return
-    app=approval(a.approval,a.commit,a.source_run)
-    if a.mode=="check":print("Independent approval record and exact source revision verified");return
+    app=approval(a.approval,a.commit,a.source_run,a.verification_only)
+    if a.mode=="check":print("Independent verification request and exact source revision verified" if a.verification_only else "Independent approval record and exact source revision verified");return
     require(all((a.app,a.cache,a.repo,a.reports,a.candidate,a.unsigned,a.out,a.approval_commit)),"release binding inputs incomplete")
     require(COMMIT.fullmatch(a.approval_commit) and a.approval_commit!=a.commit,"approval must be separate immutable commit")
     require(subprocess.check_output(["git","-C",str(a.app),"rev-parse","HEAD"],text=True).strip()==a.commit,"source checkout differs")
@@ -396,11 +410,20 @@ def main():
         make_bundle(a.out/BUNDLE,rows,inventory,notices,a.approval/"RELEASE-RUNTIME-SIGNATURE.json",a.approval/"RELEASE-SOURCE-SUPPLEMENT-LOCK.json")
         require(digest(a.out/BUNDLE)==app["source_bundle_sha256"],"generated source bundle differs from reviewed approval")
         (a.out/"THIRD_PARTY_NOTICES.txt").write_bytes(notices.read_bytes())
-        result={"schema":"darkline-sdk-build-provenance-v2","app_commit":a.commit,"approval_commit":a.approval_commit,"source_cache_run_id":a.source_run,**report,"source_bundle_sha256":app["source_bundle_sha256"],"notices_sha256":app["notices_sha256"],"inventory_sha256":app["inventory_sha256"],"source_supplement_lock_sha256":app["source_supplement_lock_sha256"],"source_package_complete":True,"public_release_approved":True,"android_emulator_runtime_verified":True,"physical_device_runtime_verified":False,"signed_release_runtime_verified":False,"evidence":{n:jsonfile(a.reports/n) for n in ("sdk-build-provenance.json","sdk-derived-chain.json","source-sdk-emulator-acceptance.json","app-source-sdk-proof.json","prerequisite-runs.json","resolved-runtime-inventory.json","runtime-notices-index.json","apk-library-inventory.json","installed-ndk-notices-proof.json","alias-class-source-correlation.json","release-sip-probe/29/release-sip-privacy-proof.json","release-sip-probe/37.2/release-sip-privacy-proof.json")},"release_runtime_graph":(a.reports/"app-release-runtime-dependencies.txt").read_text()}
+        result={"schema":"darkline-sdk-build-provenance-v2","app_commit":a.commit,"approval_commit":a.approval_commit,"source_cache_run_id":a.source_run,**report,"source_bundle_sha256":app["source_bundle_sha256"],"notices_sha256":app["notices_sha256"],"inventory_sha256":app["inventory_sha256"],"source_supplement_lock_sha256":app["source_supplement_lock_sha256"],"source_package_complete":not a.verification_only,"public_release_approved":not a.verification_only,"android_emulator_runtime_verified":True,"physical_device_runtime_verified":False,"signed_release_runtime_verified":False,"evidence":{n:jsonfile(a.reports/n) for n in ("sdk-build-provenance.json","sdk-derived-chain.json","source-sdk-emulator-acceptance.json","app-source-sdk-proof.json","prerequisite-runs.json","resolved-runtime-inventory.json","runtime-notices-index.json","apk-library-inventory.json","installed-ndk-notices-proof.json","alias-class-source-correlation.json","release-sip-probe/29/release-sip-privacy-proof.json","release-sip-probe/37.2/release-sip-privacy-proof.json")},"release_runtime_graph":(a.reports/"app-release-runtime-dependencies.txt").read_text()}
+        if a.verification_only:
+            result["schema"]="darkline-sdk-verification-provenance-v1"
+            result["verification_only"]=True
+            result["source_bundle_digest_verified"]=True
+            result["publication_authorized"]=False
         (a.out/"sdk-build-provenance.json").write_text(json.dumps(result,indent=2)+"\n")
     else:
         require(a.signed and a.certificate==app["signing_certificate_sha256"],"APK signing certificate not approved")
         old=jsonfile(a.out/"sdk-build-provenance.json")
+        if a.verification_only:
+            require(old.get("schema")=="darkline-sdk-verification-provenance-v1" and old.get("verification_only") is True and old.get("publication_authorized") is False and old.get("public_release_approved") is False,"signed verification proof scope changed")
+        else:
+            require(old.get("schema")=="darkline-sdk-build-provenance-v2" and old.get("public_release_approved") is True,"stable proof scope changed")
         require(all(old.get(k)==v for k,v in report.items()) and old["app_commit"]==a.commit and old["approval_commit"]==a.approval_commit,"release proof changed between gate and signing")
         require(digest(a.out/BUNDLE)==app["source_bundle_sha256"] and digest(a.out/"THIRD_PARTY_NOTICES.txt")==app["notices_sha256"],"corresponding source package changed")
         same_apk(a.unsigned,a.signed)

@@ -1,0 +1,809 @@
+name: Non-publishing signed acceptance
+# Explicit verification request only. No release/tag writes or binary artifact upload.
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/RELEASE-VERIFICATION-REQUEST.json
+  workflow_dispatch:
+    inputs:
+      acceptance_confirmed:
+        description: 'Authorize non-publishing verification only; never publish'
+        type: boolean
+        required: true
+        default: false
+      source_cache_run_id:
+        description: 'Exact approved reviewed source-cache run ID'
+        type: string
+        required: true
+      arm64_pilot_run_id:
+        description: 'Successful exact full-audio ARM64 native pilot run ID'
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: darkline-stable-release
+  cancel-in-progress: false
+jobs:
+  gate:
+    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.acceptance_confirmed)) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      eligible: ${{ steps.arm.outputs.eligible }}
+      native_run_id: ${{ steps.arm.outputs.native_run_id }}
+      native_attempt: ${{ steps.arm.outputs.native_attempt }}
+      native_trigger_head: ${{ steps.arm.outputs.native_trigger_head }}
+      source_sha: ${{ steps.source.outputs.source_sha }}
+      source_run_id: ${{ steps.source.outputs.source_run_id }}
+      attestation_sha256: ${{ steps.source.outputs.attestation_sha256 }}
+      clean_rebuild_proof_sha256: ${{ steps.launch.outputs.clean_rebuild_proof_sha256 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: release-approval
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Validate verification-only request and exact successful clean rebuild evidence
+        id: launch
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVAL_SHA: ${{ github.sha }}
+          MANUAL_ACCEPTED: ${{ inputs.acceptance_confirmed }}
+          MANUAL_SOURCE: ${{ inputs.source_cache_run_id }}
+          MANUAL_ARM: ${{ inputs.arm64_pilot_run_id }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == DarkLineDIXX/darkline-phone && "$GITHUB_REF" == refs/heads/main ]]
+          [[ "$(git -C release-approval rev-parse HEAD)" == "$APPROVAL_SHA" ]]
+          [[ "$(git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/main | cut -f1)" == "$APPROVAL_SHA" ]]
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            # A normal push/code change may not reuse an existing approval. The final commit
+            # must deliberately add or change the independent approval file, not remove it.
+            git -C release-approval diff --diff-filter=AM --name-only HEAD^ HEAD -- docs/RELEASE-VERIFICATION-REQUEST.json | grep -Fxq "docs/RELEASE-VERIFICATION-REQUEST.json"
+          fi
+          controls=release-approval/scripts/verify-stable-release-launch.py
+          args=(--verification-only --approval release-approval/docs --event "$GITHUB_EVENT_NAME" --ref "$GITHUB_REF" --accepted "$MANUAL_ACCEPTED" --manual-source "$MANUAL_SOURCE" --manual-arm "$MANUAL_ARM")
+          line=$(python3 -B "$controls" --mode launch "${args[@]}")
+          IFS=$'\t' read -r source cache arm clean artifact engineering engineering_artifact zip_sha proof_sha engineering_zip_sha <<< "$line"
+          [[ "$source" != "$APPROVAL_SHA" ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/compare/$source...$APPROVAL_SHA" --jq .status)" == ahead ]]
+          clean_dir=$(mktemp -d "$RUNNER_TEMP/darkline-clean-launch.XXXXXX")
+          trap 'rm -rf -- "$clean_dir"' EXIT
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$clean" > "$clean_dir/run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact" > "$clean_dir/artifact.json"
+          python3 -B "$controls" --mode metadata "${args[@]}" --repo "$GITHUB_REPOSITORY" --run-json "$clean_dir/run.json" --artifact-json "$clean_dir/artifact.json"
+          clean_head=$(python3 -B -c 'import json,sys;print(json.load(open(sys.argv[1]))["head_sha"])' "$clean_dir/run.json")
+          ancestry=$(gh api "repos/$GITHUB_REPOSITORY/compare/$clean_head...$APPROVAL_SHA" --jq .status)
+          [[ "$ancestry" == ahead || "$ancestry" == identical ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" > "$clean_dir/evidence.zip"
+          python3 -B "$controls" --mode evidence "${args[@]}" --archive "$clean_dir/evidence.zip"
+          printf 'source_sha=%s\nsource_cache_run_id=%s\narm64_pilot_run_id=%s\nclean_rebuild_proof_sha256=%s\n' "$source" "$cache" "$arm" "$proof_sha" >> "$GITHUB_OUTPUT"
+          echo "Actual clean archive rebuild evidence and non-publishing verification request verified."
+      - name: Verify trusted native run and inspect success-only attestation availability
+        id: arm
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_ARM_RUN: ${{ steps.launch.outputs.arm64_pilot_run_id }}
+        run: |
+          set -euo pipefail
+          arm="$APPROVED_ARM_RUN"
+          [[ "$arm" =~ ^[1-9][0-9]*$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$arm" > "$RUNNER_TEMP/native-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$arm/artifacts?per_page=100" > "$RUNNER_TEMP/native-artifacts.json"
+          python3 -B - "$arm" <<'PY'
+          import json,os,pathlib,re,sys
+          p=pathlib.Path(os.environ["RUNNER_TEMP"]);repo=os.environ["GITHUB_REPOSITORY"];run=sys.argv[1]
+          j=json.loads((p/"native-run.json").read_text())
+          assert str(j["id"])==run and j["head_branch"]=="main"
+          assert j["repository"]["full_name"]==repo and j["head_repository"]["full_name"]==repo
+          assert j["status"]=="completed" and j["conclusion"]=="success"
+          assert j["path"].split("@")[0]==".github/workflows/sdk-arm64-pilot.yml"
+          assert j["event"]=="workflow_run"
+          assert re.fullmatch("[0-9a-f]{40}",j["head_sha"])
+          assert int(j["run_attempt"])>=1
+          artifacts=json.loads((p/"native-artifacts.json").read_text())
+          assert artifacts["total_count"]<=100
+          matches=[x for x in artifacts["artifacts"] if x["name"]=="reviewed-arm64-install-attestation" and not x["expired"]]
+          if not matches:
+              raise ValueError("Approved native pilot has no maintained-source install attestation")
+          else:
+              assert len(matches)==1 and matches[0]["size_in_bytes"]>0
+              with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+                  f.write(f"eligible=true\nnative_run_id={run}\nnative_attempt={j['run_attempt']}\nnative_trigger_head={j['head_sha']}\n")
+          PY
+      - uses: actions/download-artifact@v4
+        if: steps.arm.outputs.eligible == 'true'
+        with:
+          name: reviewed-arm64-install-attestation
+          run-id: ${{ steps.arm.outputs.native_run_id }}
+          github-token: ${{ github.token }}
+          path: native-attestation
+      - name: Validate actual install receipts and original source-cache run
+        if: steps.arm.outputs.eligible == 'true'
+        id: source
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARM_RUN: ${{ steps.arm.outputs.native_run_id }}
+          ARM_ATTEMPT: ${{ steps.arm.outputs.native_attempt }}
+          APPROVED_SOURCE_RUN: ${{ steps.launch.outputs.source_cache_run_id }}
+          APPROVED_SOURCE_SHA: ${{ steps.launch.outputs.source_sha }}
+        run: |
+          set -euo pipefail
+          python3 -B - <<'PY'
+          import hashlib,json,os,pathlib,re,sys
+          p=pathlib.Path("native-attestation");r=pathlib.Path(os.environ["RUNNER_TEMP"])
+          names={"darkline-assembly-provenance.json","darkline-grammar-provenance.json","darkline-optional-audio-provenance.json","optional-audio-native-attestation.json","darkline-aar-stage-provenance.json","CMakeCache.txt","install_manifest.txt","native-build.log"}
+          marker=p/"native-install-attestation.json"
+          assert marker.is_file() and not marker.is_symlink() and 0<marker.stat().st_size<=65536
+          m=json.loads(marker.read_text())
+          if m.get("schema")!=2 or m.get("optional_audio_profile")!="all":
+              raise ValueError("Approved pilot predates exact optional-audio attestation")
+          assert {x.name for x in p.iterdir()}==names|{marker.name}
+          assert m["scope"]=="actual ARM64 native install and staging checks; engineering only"
+          assert m["native_run_id"]==os.environ["ARM_RUN"] and m["native_run_attempt"]==os.environ["ARM_ATTEMPT"],"stale attestation from different run/attempt"
+          sha=m["source_sha"];source_run=m["source_cache_run_id"]
+          assert re.fullmatch("[0-9a-f]{40}",sha) and re.fullmatch("[1-9][0-9]*",source_run)
+          assert os.environ["APPROVED_SOURCE_RUN"]==source_run and os.environ["APPROVED_SOURCE_SHA"]==sha,"reviewed source run/commit does not match attestation"
+          assert m["abi"]=="arm64-v8a" and m["maintained_opus_component"]=="opus-1.6.1"
+          assert m["install_completed"] is True and m["engineering_arm64_stage_verified"] is True
+          assert m["source_package_complete"] is False and m["public_release_approved"] is False and m["android_runtime_verified"] is False
+          assert set(m["files"])==names
+          for n in names:
+              f=p/n;e=m["files"][n]
+              assert f.is_file() and not f.is_symlink() and 0<f.stat().st_size==e["size"]<=64*1024*1024
+              with f.open("rb") as a:assert hashlib.file_digest(a,"sha256").hexdigest()==e["sha256"],n
+          source=json.loads((p/"darkline-assembly-provenance.json").read_text())
+          assert {e["component"] for n,e in source["files"].items() if n.startswith("external/opus/")}=={"opus-1.6.1"}
+          assert "liblinphone/coreapi/help/doc/doxygen/provisioning_configuration_key.dox.in" in source["files"]
+          proof=json.loads((p/"darkline-aar-stage-provenance.json").read_text())
+          assert proof["schema"]==1 and proof["upstream_version"]=="5.5.52"
+          assert proof["abis"]==["arm64-v8a"] and proof["complete_abi_set"] is False and proof["public_release_approved"] is False
+          lib=proof["native"]["arm64-v8a"]["liblinphone.so"]
+          assert lib["machine"]=="AArch64" and lib["class"]=="ELF64" and lib["sha256"]==m["liblinphone_sha256"]
+          audio=json.loads((p/"optional-audio-native-attestation.json").read_text())
+          assert audio["abi"]=="arm64-v8a" and audio["profile"]=="all" and audio["native_compile_verified"] is True
+          assert audio["source_cache_sha"]==sha and audio["source_cache_run_id"]==source_run
+          assert audio["stage_provenance_sha256"]==m["files"]["darkline-optional-audio-provenance.json"]["sha256"]
+          assert proof["optional_audio_profile"]=="all" and proof["optional_audio_stage_sha256"]==audio["stage_provenance_sha256"]
+          for name,e in audio["installed_libraries"].items():assert proof["native"]["arm64-v8a"][name]["sha256"]==e["sha256"],name
+          flags=proof["native_build_flags"]["arm64-v8a"]
+          assert flags["cmake_cache_sha256"]==m["files"]["CMakeCache.txt"]["sha256"]
+          assert flags["install_manifest_sha256"]==m["files"]["install_manifest.txt"]["sha256"]
+          assert "/lib/liblinphone.so" in (p/"install_manifest.txt").read_text()
+          log=(p/"native-build.log").read_text(errors="replace")
+          assert "-- Installing:" in log or "-- Up-to-date:" in log
+          (r/"source-sha").write_text(sha)
+          (r/"source-id").write_text(source_run)
+          (r/"attestation-sha256").write_text(hashlib.sha256(marker.read_bytes()).hexdigest())
+          PY
+          [[ -f "$RUNNER_TEMP/source-sha" ]] || exit 0 # older baseline-only attestation
+          source_sha=$(cat "$RUNNER_TEMP/source-sha"); source_run=$(cat "$RUNNER_TEMP/source-id")
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$source_run" > "$RUNNER_TEMP/source-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/compare/$source_sha...main" --jq .status > "$RUNNER_TEMP/main-ancestry"
+          python3 -B - <<'PY'
+          import json,os,pathlib
+          p=pathlib.Path(os.environ["RUNNER_TEMP"]);repo=os.environ["GITHUB_REPOSITORY"]
+          sha=(p/"source-sha").read_text();run=(p/"source-id").read_text()
+          j=json.loads((p/"source-run.json").read_text())
+          assert str(j["id"])==run and j["head_sha"]==sha and j["head_branch"]=="main"
+          assert j["repository"]["full_name"]==repo and j["head_repository"]["full_name"]==repo
+          assert j["status"]=="completed" and j["conclusion"]=="success"
+          assert j["path"].split("@")[0]==".github/workflows/sdk-source-cache.yml"
+          assert (p/"main-ancestry").read_text().strip() in ("ahead","identical"),"source commit is not trusted main history"
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+              f.write(f"source_sha={sha}\nsource_run_id={run}\nattestation_sha256={(p/'attestation-sha256').read_text()}\n")
+          PY
+      - name: Verify independent approval and exact source revision before allocating build runner
+        if: steps.source.outputs.source_sha != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVAL_SHA: ${{ github.sha }}
+          SOURCE_SHA: ${{ steps.source.outputs.source_sha }}
+          SOURCE_RUN_ID: ${{ steps.source.outputs.source_run_id }}
+        run: |
+          set -euo pipefail
+          [[ "$APPROVAL_SHA" != "$SOURCE_SHA" ]]
+          [[ "$(git -C release-approval rev-parse HEAD)" == "$APPROVAL_SHA" ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/compare/$SOURCE_SHA...$APPROVAL_SHA" --jq .status)" == ahead ]]
+          [[ "$(git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/main | cut -f1)" == "$APPROVAL_SHA" ]]
+          test -s release-approval/docs/LICENSE-RELEASE.md
+          python3 -B release-approval/scripts/release-source-gate-v2.py --verification-only --mode check --approval release-approval/docs --commit "$SOURCE_SHA" --source-run "$SOURCE_RUN_ID"
+          python3 -B release-approval/scripts/materialize-release-supplement.py --check-lock \
+            --lock release-approval/docs/RELEASE-SOURCE-SUPPLEMENT-LOCK.json --signature release-approval/docs/RELEASE-RUNTIME-SIGNATURE.json --commit "$SOURCE_SHA"
+          # workflow_run head_sha is the control ref, not the triggering checkout.
+          # Require exact reviewed trusted job/artifact IDs, source checkout logs and actual receipts.
+          python3 -B release-approval/scripts/verify-reviewed-baseline.py \
+            --approval release-approval/docs/RELEASE-VERIFICATION-REQUEST.json --repo "$GITHUB_REPOSITORY" \
+            --source "$SOURCE_SHA" --cache "$SOURCE_RUN_ID" --approval-commit "$APPROVAL_SHA"
+          if gh release view v1.0.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Release already exists; refusing replacement.' >&2; exit 1
+          fi
+  assemble:
+    needs: gate
+    if: needs.gate.outputs.eligible == 'true' && needs.gate.outputs.source_sha != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 300
+    env:
+      APPROVAL_SHA: ${{ github.sha }}
+      SOURCE_SHA: ${{ needs.gate.outputs.source_sha }}
+      SOURCE_RUN_ID: ${{ needs.gate.outputs.source_run_id }}
+      ARM_RUN_ID: ${{ needs.gate.outputs.native_run_id }}
+      ARM_ATTEMPT: ${{ needs.gate.outputs.native_attempt }}
+      ARM_TRIGGER_HEAD: ${{ needs.gate.outputs.native_trigger_head }}
+      ATTESTATION_SHA256: ${{ needs.gate.outputs.attestation_sha256 }}
+      CLEAN_REBUILD_PROOF_SHA256: ${{ needs.gate.outputs.clean_rebuild_proof_sha256 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.gate.outputs.source_sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: release-approval
+          persist-credentials: false
+      - name: Verify exact attested checkout and prerequisite build controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$SOURCE_SHA" ]]
+          for p in opus-1.6.1-reviewed.json opus-1.6.1-no-dnn-arm.patch opus-1.6.1-sdk-integration.patch liblinphone-java-no-provisioning-doc.patch configure-android-abi.sh apply-maintained-sdk-patches.sh native-source-inventory.py stage-optional-audio.py attest-optional-audio.py; do
+            test -f "scripts/sdk-source/$p"
+          done
+          [[ "$(git -C release-approval rev-parse HEAD)" == "$APPROVAL_SHA" ]]
+          python3 -B release-approval/scripts/release-source-gate-v2.py --verification-only --mode check --approval release-approval/docs --commit "$SOURCE_SHA" --source-run "$SOURCE_RUN_ID"
+          python3 -B release-approval/scripts/materialize-release-supplement.py --check-lock \
+            --lock release-approval/docs/RELEASE-SOURCE-SUPPLEMENT-LOCK.json --signature release-approval/docs/RELEASE-RUNTIME-SIGNATURE.json --commit "$SOURCE_SHA"
+          mkdir -p engineering-reports
+          # Release and approved engineering must execute identical native/app/runtime steps.
+          python3 -B - <<'PY'
+          import pathlib
+          start="      - uses: actions/setup-java@v4\n"
+          s=pathlib.Path(".github/workflows/sdk-four-abi-engineering.yml").read_text()
+          r=pathlib.Path("release-approval/.github/workflows/release-verification.yml").read_text()
+          engineering=s[s.index(start):s.index("      - name: Retain only verified engineering source candidate")]
+          stable=r[r.index(start):r.index("      - name: Bind full audited corresponding-source package BEFORE signing",r.index(start))]
+          # Exactly two additive, test-only overlays run after the actual baseline on its live disposable AVD.
+          # The overlay verifies all production and original debug/test bytes are restored before return.
+          for api in ("29","37.2"):
+              old=f"script: bash scripts/sdk-source/source-sdk-emulator-acceptance.sh {api}\n"
+              extra=f"script: bash scripts/sdk-source/source-sdk-emulator-acceptance.sh {api} && bash release-approval/scripts/sip-test/run-release-privacy-probe.sh {api}\n"
+              assert stable.count(extra)==1
+              stable=stable.replace(extra,old)
+          assert engineering==stable,"Engineering/release build step drift outside exact test-only overlay"
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          name: reviewed-sdk-source-cache-${{ needs.gate.outputs.source_sha }}
+          run-id: ${{ needs.gate.outputs.source_run_id }}
+          github-token: ${{ github.token }}
+          path: reviewed-source-cache
+      - uses: actions/download-artifact@v4
+        with:
+          name: reviewed-arm64-install-attestation
+          run-id: ${{ needs.gate.outputs.native_run_id }}
+          github-token: ${{ github.token }}
+          path: arm64-prior-report
+      - name: Bind prior native marker to gate outputs again
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "$ATTESTATION_SHA256  arm64-prior-report/native-install-attestation.json" | sha256sum -c -
+          python3 -B - <<'PY'
+          import hashlib,json,os,pathlib
+          p=pathlib.Path("arm64-prior-report");m=json.loads((p/"native-install-attestation.json").read_text())
+          assert m["source_sha"]==os.environ["SOURCE_SHA"] and m["source_cache_run_id"]==os.environ["SOURCE_RUN_ID"]
+          assert m["native_run_id"]==os.environ["ARM_RUN_ID"] and m["native_run_attempt"]==os.environ["ARM_ATTEMPT"]
+          for n,e in m["files"].items():
+              f=p/n
+              assert f.is_file() and not f.is_symlink() and f.stat().st_size==e["size"]
+              with f.open("rb") as a:assert hashlib.file_digest(a,"sha256").hexdigest()==e["sha256"]
+          result={"source_cache_run_id":m["source_cache_run_id"],"source_sha":m["source_sha"],"native_run_id":m["native_run_id"],"native_run_attempt":m["native_run_attempt"],"native_workflow_head_sha":os.environ["ARM_TRIGGER_HEAD"],"attestation_sha256":os.environ["ATTESTATION_SHA256"],"actual_native_install_attested":True}
+          pathlib.Path("engineering-reports/prerequisite-runs.json").write_text(json.dumps(result,indent=2)+"\n")
+          pathlib.Path("engineering-reports/native-install-attestation.json").write_bytes((p/"native-install-attestation.json").read_bytes())
+          PY
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install verified native toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check cmake==4.5.1 ninja==1.13.2 pystache==0.6.8 six==1.17.0
+          pkg-config --exists openssl
+          mkdir -p "$RUNNER_TEMP/darkline-tools"
+          cd "$RUNNER_TEMP/darkline-tools"
+          curl --fail --location --retry 2 --max-time 600 https://dl.google.com/android/repository/android-ndk-r30-linux.zip -o ndk.zip
+          echo "5107f898313790e449e87eee2183d9a20602dee9  ndk.zip" | sha1sum -c -
+          unzip -q ndk.zip
+          rm ndk.zip
+          grep -F 'Pkg.Revision = 30.0.16248370' android-ndk-r30/source.properties
+          echo "ANDROID_NDK_HOME=$PWD/android-ndk-r30" >> "$GITHUB_ENV"
+          curl --fail --location --retry 2 --max-time 180 https://www.doxygen.nl/files/doxygen-1.18.0.linux.bin.tar.gz -o doxygen.tar.gz
+          echo "14fa81bdc34171edb5f1f02b1d60e74802f0439b77fa44e592565d517d72df90  doxygen.tar.gz" | sha256sum -c -
+          tar -xzf doxygen.tar.gz
+          rm doxygen.tar.gz
+          echo "$PWD/doxygen-1.18.0/bin" >> "$GITHUB_PATH"
+      - name: Install verified Android SDK platform and build tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${ANDROID_HOME:-}"
+          mkdir -p "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          if [ ! -f "$ANDROID_HOME/platforms/android-37.2/android.jar" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/platform-37.2_r02.zip -o "$RUNNER_TEMP/platform37.zip"
+            echo "d52b3062af96f7c4dfdca5a479cd1db33ae83762  $RUNNER_TEMP/platform37.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/platform37.zip" -d "$ANDROID_HOME/platforms"
+          fi
+          if [ ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/build-tools_r36_linux.zip -o "$RUNNER_TEMP/buildtools36.zip"
+            echo "b0b6376977657e8ad9b969bacf4093601da2c6fb  $RUNNER_TEMP/buildtools36.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/buildtools36.zip" -d "$ANDROID_HOME/build-tools"
+            mv "$ANDROID_HOME/build-tools/android-16" "$ANDROID_HOME/build-tools/36.0.0"
+          fi
+          test -s "$ANDROID_HOME/platforms/android-37.2/android.jar"
+      - uses: gradle/actions/wrapper-validation@v4
+      - name: Assemble exact reviewed source and compare actual ARM64 receipts
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          test -f reviewed-source-cache/opus-1.6.1/provenance.json
+          python3 -B scripts/sdk-source/assemble-locked-native.py --cache reviewed-source-cache --stage sdk-matrix-source
+          python3 -B scripts/sdk-source/stage-optional-audio.py --cache reviewed-source-cache --features aaudio webrtc rnnoise --stage sdk-matrix-source
+          python3 -B - <<'PY'
+          import json,pathlib
+          s=pathlib.Path("sdk-matrix-source");p=json.loads((s/"darkline-assembly-provenance.json").read_text())
+          opus={f:e for f,e in p["files"].items() if f.startswith("external/opus/")}
+          assert opus and {v["component"] for v in opus.values()}=={"opus-1.6.1"},"Old/mixed Opus source selected"
+          assert "liblinphone/coreapi/help/doc/doxygen/provisioning_configuration_key.dox.in" in p["files"],"Missing reviewed provisioning input"
+          # Actual host compiler receipt is source-only; verify prior run really reached install.
+          old=pathlib.Path("arm64-prior-report")
+          for name in ("darkline-assembly-provenance.json","darkline-grammar-provenance.json","darkline-optional-audio-provenance.json","optional-audio-native-attestation.json","native-build.log","CMakeCache.txt"):
+              match=list(old.rglob(name));assert len(match)==1 and match[0].is_file() and match[0].stat().st_size>0,"Missing actual ARM64 report "+name
+          log=next(old.rglob("native-build.log")).read_text(errors="replace")
+          assert "-- Installing:" in log or "-- Up-to-date:" in log,"Prior ARM64 install not observed"
+          cache=next(old.rglob("CMakeCache.txt")).read_text()
+          assert "LINPHONESDK_VERSION:" in cache and "5.5.52" in cache
+          assert (src_receipt:=s/"darkline-assembly-provenance.json").read_bytes()==(old/src_receipt.name).read_bytes(),"Exact source receipt mismatch with ARM64 pilot"
+          assert (s/"darkline-optional-audio-provenance.json").read_bytes()==(old/"darkline-optional-audio-provenance.json").read_bytes(),"Exact optional audio stage differs from ARM64 proof"
+          reports=pathlib.Path("engineering-reports"); receipts=reports/"source-receipts";receipts.mkdir()
+          for component in sorted(pathlib.Path("reviewed-source-cache").iterdir()):
+              f=component/"provenance.json"
+              if f.is_file():
+                  obj=json.loads(f.read_text())
+                  (receipts/(component.name+".json")).write_text(json.dumps(obj,indent=2)+"\n")
+          PY
+          bash scripts/sdk-source/build-host-grammars.sh sdk-matrix-source "$RUNNER_TEMP/darkline-host-grammar"
+          python3 -B - <<'PY'
+          import json,pathlib,shutil
+          src=pathlib.Path("sdk-matrix-source");rep=pathlib.Path("engineering-reports")
+          name="darkline-grammar-provenance.json"
+          assert (src/name).read_bytes()==(pathlib.Path("arm64-prior-report")/name).read_bytes(),"Exact generated grammar proof differs"
+          for n in ("darkline-assembly-provenance.json","darkline-optional-audio-provenance.json",name):shutil.copyfile(src/n,rep/n)
+          shutil.copyfile("reviewed-source-cache/source-only-reuse-provenance.json",rep/"source-only-reuse-provenance.json")
+          PY
+      - name: Apply reviewed native build controls and record immutable source stage
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/sdk-source/apply-maintained-sdk-patches.sh sdk-matrix-source
+          python3 -B scripts/sdk-source/native-source-inventory.py --source sdk-matrix-source --record engineering-reports/patched-source-inventory.json
+          python3 -B - <<'PY'
+          import hashlib,json,pathlib
+          root=pathlib.Path("scripts/sdk-source")
+          names=["sdk-source-only-configure.patch","liblinphone-asset-free-ringback.patch","liblinphone-local-aar-packaging.patch","mediastreamer-ortp-no-video.patch","mediastreamer-android-stdbool.patch","liblinphone-java-no-provisioning-doc.patch","apply-libxml2-sdk-target.py","srtp-mbedtls-in-tree.patch","decaf-clang21-zero-length-sentinel.patch","opus-1.6.1-no-dnn-arm.patch","opus-1.6.1-sdk-integration.patch","configure-android-abi.sh","apply-maintained-sdk-patches.sh","stage-optional-audio.py","attest-optional-audio.py","rnnoise-offline-model.patch"]
+          result={n:hashlib.sha256((root/n).read_bytes()).hexdigest() for n in names}
+          pathlib.Path("engineering-reports/build-control-hashes.json").write_text(json.dumps(result,indent=2)+"\n")
+          PY
+      - name: Build all four Android ABI installs offline (same source, separate outputs)
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          export HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 ALL_PROXY=http://127.0.0.1:9
+          export http_proxy="$HTTP_PROXY" https_proxy="$HTTPS_PROXY" all_proxy="$ALL_PROXY" NO_PROXY= no_proxy=
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=protocol.allow GIT_CONFIG_VALUE_0=never
+          python3 -B - <<'PY'
+          import json,pathlib,os
+          n=pathlib.Path(os.environ["ANDROID_NDK_HOME"]);abis=json.loads((n/"meta/abis.json").read_text())
+          wanted={"arm64-v8a","armeabi-v7a","x86","x86_64"}
+          assert wanted<=set(abis),"Verified NDK lacks a required ABI"
+          print("Verified NDK supports",sorted(wanted))
+          PY
+          mkdir -p sdk-matrix/build sdk-matrix/install engineering-reports/native
+          # One runner deliberately: avoids publishing cross-job native artifacts
+          # on this public repository. Build serially to avoid source-tree write races.
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            bash scripts/sdk-source/configure-android-abi.sh "$abi" sdk-matrix-source "sdk-matrix/build/$abi" "sdk-matrix/install/$abi"
+            cmake --build "sdk-matrix/build/$abi" --parallel 4 --target install 2>&1 | tee "sdk-matrix/build/$abi/native-build.log"
+            test -s "sdk-matrix/build/$abi/install_manifest.txt"
+            python3 -B scripts/sdk-source/native-source-inventory.py --source sdk-matrix-source --check engineering-reports/patched-source-inventory.json
+            # Keep exact text manifests/cache and install prefix, discard bulky object tree.
+            reports="engineering-reports/native/$abi"; mkdir "$reports"
+            python3 -B scripts/sdk-source/attest-optional-audio.py --profile all --abi "$abi" \
+              --source sdk-matrix-source --build "sdk-matrix/build/$abi" --install "sdk-matrix/install/$abi" \
+              --ndk "$ANDROID_NDK_HOME" --source-sha "$SOURCE_SHA" --source-run-id "$SOURCE_RUN_ID" \
+              --output "$reports/optional-audio-native-attestation.json"
+            cp "sdk-matrix/build/$abi/"{CMakeCache.txt,install_manifest.txt,configure.log,native-build.log} "$reports/"
+            if test -f "sdk-matrix/build/$abi/CMakeFiles/CMakeConfigureLog.yaml"; then cp "sdk-matrix/build/$abi/CMakeFiles/CMakeConfigureLog.yaml" "$reports/"; fi
+            rm -rf -- "sdk-matrix/build/$abi"
+          done
+      - name: Stage exact local AAR with all four ABI/JNI checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=()
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            args+=(--install "$abi=sdk-matrix/install/$abi")
+            args+=(--install-manifest "$abi=engineering-reports/native/$abi/install_manifest.txt")
+            args+=(--build-cache "$abi=engineering-reports/native/$abi/CMakeCache.txt")
+          done
+          python3 -B scripts/sdk-source/prepare-local-aar.py --source sdk-matrix-source --ndk "$ANDROID_NDK_HOME" --output sdk-matrix/local-aar-stage "${args[@]}"
+          cp sdk-matrix/local-aar-stage/darkline-aar-stage-provenance.json engineering-reports/
+          python3 -B - <<'PY'
+          import json,pathlib,hashlib
+          root=pathlib.Path("engineering-reports");stage=json.loads((root/"darkline-aar-stage-provenance.json").read_text())
+          assert stage["optional_audio_profile"]=="all"
+          assert stage["optional_audio_stage_sha256"]==hashlib.sha256((root/"darkline-optional-audio-provenance.json").read_bytes()).hexdigest()
+          for abi,libs in stage["native"].items():
+              proof=json.loads((root/"native"/abi/"optional-audio-native-attestation.json").read_text())
+              assert proof["abi"]==abi and proof["profile"]=="all" and proof["native_compile_verified"] is True
+              assert proof["stage_provenance_sha256"]==stage["optional_audio_stage_sha256"]
+              for name,e in proof["installed_libraries"].items():assert libs[name]["sha256"]==e["sha256"],(abi,name)
+          PY
+      - name: Assemble real source-built AAR and verify exact binary/asset hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage="$PWD/sdk-matrix/local-aar-stage"
+          # Resolve only official Gradle Android/Java dependencies in isolated
+          # standalone project, then repeat offline to check build completeness.
+          ./gradlew --no-daemon -p "$stage" assembleRelease
+          ./gradlew --offline --no-daemon -p "$stage" --rerun-tasks assembleRelease
+          aar="$stage/build/outputs/aar/linphone-sdk-android-dlp-release.aar"
+          test -s "$aar"
+          python3 -B scripts/sdk-source/verify-local-aar.py --aar "$aar" \
+            --stage-provenance "$stage/darkline-aar-stage-provenance.json" \
+            --proof engineering-reports/sdk-build-provenance.json --local-maven sdk-matrix/local-maven
+      - name: Bind full AAR proof to exact source/build receipts
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B - <<'PY'
+          import hashlib,json,pathlib,os
+          p=pathlib.Path("engineering-reports")
+          names=["prerequisite-runs.json","darkline-assembly-provenance.json","darkline-grammar-provenance.json","darkline-optional-audio-provenance.json","source-only-reuse-provenance.json","patched-source-inventory.json","build-control-hashes.json","darkline-aar-stage-provenance.json","sdk-build-provenance.json"]+[f"native/{abi}/optional-audio-native-attestation.json" for abi in ("arm64-v8a","armeabi-v7a","x86","x86_64")]
+          sdk=json.loads((p/"sdk-build-provenance.json").read_text())
+          assert sdk["complete_abi_set"] and not sdk["public_release_approved"]
+          assert sdk["optional_audio_profile"]=="all" and sdk["optional_audio_stage_sha256"]==hashlib.sha256((p/"darkline-optional-audio-provenance.json").read_bytes()).hexdigest()
+          def h(n):return hashlib.sha256((p/n).read_bytes()).hexdigest()
+          assert sdk["stage_provenance_sha256"]==h("darkline-aar-stage-provenance.json")
+          receipt={"app_commit":os.environ["SOURCE_SHA"],"scope":"local engineering builds only","files":{n:h(n) for n in names},"aar_sha256":sdk["aar_sha256"],"abis":sdk["abis"],"source_package_complete":False,"android_runtime_verified":False,"public_release_approved":False}
+          (p/"sdk-derived-chain.json").write_text(json.dumps(receipt,indent=2)+"\n")
+          PY
+      - name: Compile and test app against exact local SDK (no vendor repository)
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha=$(python3 -c 'import json; p=json.load(open("engineering-reports/sdk-build-provenance.json")); assert p["complete_abi_set"] and not p["public_release_approved"]; print(p["aar_sha256"])')
+          ./gradlew --no-daemon -PdarklineSdkRepo="$PWD/sdk-matrix/local-maven" -PdarklineSdkAarSha256="$sha" -PdarklineRequireSourceSdk=true \
+            :app:compileReleaseKotlin :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
+          # Verify the explicit compile-only GMS/Firebase APIs never become app runtime deps.
+          ./gradlew --no-daemon -PdarklineSdkRepo="$PWD/sdk-matrix/local-maven" -PdarklineSdkAarSha256="$sha" -PdarklineRequireSourceSdk=true \
+            :app:dependencies --configuration releaseRuntimeClasspath --console=plain | tee engineering-reports/app-release-runtime-dependencies.txt
+          python3 -B - <<'PY'
+          import pathlib,re
+          graph=pathlib.Path("engineering-reports/app-release-runtime-dependencies.txt").read_text()
+          assert "releaseRuntimeClasspath" in graph,"Missing runtime dependency report"
+          assert not re.search(r"com\.google\.(?:firebase|android\.gms):",graph),"Unexpected runtime Firebase/GMS dependency"
+          PY
+          # The unsigned engineering APK is never uploaded. Record only inventory.
+          python3 -B - <<'PY'
+          import pathlib,zipfile,json,hashlib
+          apk=pathlib.Path("app/build/outputs/apk/release/app-release-unsigned.apk")
+          assert apk.is_file() and apk.stat().st_size>0
+          p=json.loads(pathlib.Path("engineering-reports/sdk-build-provenance.json").read_text())
+          with zipfile.ZipFile(apk) as z:
+              names=z.namelist();assert len(names)==len(set(names))
+              media={".mkv",".mp3",".wav",".ogg",".m4a",".flac",".aac",".webm",".mp4"}
+              assert not any(pathlib.PurePosixPath(n).suffix.lower() in media for n in names)
+              actual={n for n in names if n.startswith("lib/") and n.endswith(".so")}
+              for abi,libs in p["native"].items():
+                  assert {"lib/"+abi+"/"+n for n in libs}<=actual,"App SDK native closure absent "+abi
+              assert {n.split("/")[1] for n in actual}=={"arm64-v8a","armeabi-v7a","x86","x86_64"}
+          r={"scope":"unsigned engineering APK inventory only","native_entries":sorted(actual),"apk_sha256":hashlib.sha256(apk.read_bytes()).hexdigest(),"sdk_aar_sha256":p["aar_sha256"],"firebase_gms_runtime_dependencies_absent":True,"android_runtime_verified":False,"source_package_complete":False,"public_release_approved":False}
+          pathlib.Path("engineering-reports/app-source-sdk-proof.json").write_text(json.dumps(r,indent=2)+"\n")
+          PY
+      - name: Install isolated emulator acceptance dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends asterisk
+          sudo systemctl stop asterisk || true
+      - name: Actual source-built SDK emulator API29 acceptance
+        id: runtime29
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: '37.2'
+          system-image-api-level: '29'
+          arch: x86_64
+          target: google_apis
+          avd-name: darkline-source-sdk-api29
+          force-avd-creation: true
+          disable-animations: true
+          emulator-boot-timeout: 900
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: bash scripts/sdk-source/source-sdk-emulator-acceptance.sh 29 && bash release-approval/scripts/sip-test/run-release-privacy-probe.sh 29
+      - name: Actual source-built SDK emulator API37.2 acceptance
+        id: runtime37
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: '37.2'
+          system-image-api-level: '37.2'
+          arch: x86_64
+          target: google_apis
+          avd-name: darkline-source-sdk-api37-2
+          force-avd-creation: true
+          disable-animations: true
+          emulator-boot-timeout: 900
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: bash scripts/sdk-source/source-sdk-emulator-acceptance.sh 37.2 && bash release-approval/scripts/sip-test/run-release-privacy-probe.sh 37.2
+      - name: Require both exact source SDK emulator results
+        shell: bash
+        env:
+          ACCEPTANCE_29: ${{ steps.runtime29.outcome }}
+          ACCEPTANCE_37: ${{ steps.runtime37.outcome }}
+        run: |
+          set -euo pipefail
+          [[ "$ACCEPTANCE_29" == success && "$ACCEPTANCE_37" == success ]] || { echo "Source SDK emulator failed: API29=$ACCEPTANCE_29 API37.2=$ACCEPTANCE_37"; exit 1; }
+          python3 -B scripts/sdk-source/source-sdk-runtime-proof.py --mode combine \
+            --repo sdk-matrix/local-maven --reports engineering-reports --commit "$SOURCE_SHA"
+      - name: Capture actual resolved release runtime artifacts and unsigned APK library inventory (offline)
+        shell: bash
+        run: |
+          set -euo pipefail
+          rawdir=$(mktemp -d "$RUNNER_TEMP/darkline-runtime-inventory.XXXXXX")
+          trap 'rm -rf -- "$rawdir"' EXIT
+          sha=$(python3 -B -c 'import json; p=json.load(open("engineering-reports/sdk-build-provenance.json")); assert p["complete_abi_set"] and not p["public_release_approved"]; print(p["aar_sha256"])')
+          # Use existing selected normal Gradle artifacts only. Paths in this
+          # temporary raw inventory never become an Actions artifact.
+          ./gradlew --offline --no-daemon --no-configuration-cache \
+            -I scripts/sdk-source/runtime-inventory.init.gradle \
+            -PdarklineSdkRepo="$PWD/sdk-matrix/local-maven" -PdarklineSdkAarSha256="$sha" \
+            -PdarklineRequireSourceSdk=true -PdarklineRuntimeInventoryFile="$rawdir/selected.json" \
+            :app:darklineResolvedRuntimeInventory
+          python3 -B scripts/sdk-source/inspect-resolved-runtime.py --private-gradle-inventory "$rawdir/selected.json" \
+            --apk app/build/outputs/apk/release/app-release-unsigned.apk --reports engineering-reports --app-commit "$SOURCE_SHA"
+      - name: Construct and re-open verified source-only engineering candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B scripts/sdk-source/build-corresponding-source-candidate.py \
+            --checkout "$PWD" --app-commit "$SOURCE_SHA" \
+            --cache reviewed-source-cache --reports engineering-reports \
+            --output source-candidate --require-app-runtime-evidence
+          python3 -B - <<'PY'
+          import json,pathlib
+          p=pathlib.Path("source-candidate");m=json.loads((p/"SOURCE-CANDIDATE-MANIFEST.json").read_text())
+          assert m["schema"]=="darkline-corresponding-source-candidate-v1"
+          assert m["archived_source_only_stage_reproduced"] and m["same_source_debug_emulator_evidence_included"]
+          assert m["actual_resolved_runtime_metadata_and_notice_texts_included"]
+          assert not m["source_package_complete"] and not m["notices_complete"] and not m["public_release_approved"]
+          assert not m["signed_release_runtime_verified"] and not m["physical_device_runtime_verified"]
+          PY
+          (cd source-candidate && sha256sum -c SOURCE-CANDIDATE-SHA256SUMS)
+      - name: Bind full audited corresponding-source package BEFORE signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          unsigned=app/build/outputs/apk/release/app-release-unsigned.apk
+          # Exact independently approved external source-only supplement; no repository/URL fallback.
+          python3 -B release-approval/scripts/materialize-release-supplement.py \
+            --lock release-approval/docs/RELEASE-SOURCE-SUPPLEMENT-LOCK.json --signature release-approval/docs/RELEASE-RUNTIME-SIGNATURE.json \
+            --commit "$SOURCE_SHA" --reports engineering-reports --output release-approval/docs/source-supplement
+          python3 -B release-approval/scripts/verify-installed-ndk-notices.py \
+            --ndk "$ANDROID_NDK_HOME" --supplement release-approval/docs/source-supplement \
+            --lock release-approval/docs/RELEASE-SOURCE-SUPPLEMENT-LOCK.json --commit "$SOURCE_SHA" --output engineering-reports/installed-ndk-notices-proof.json
+          # The preceding shared engineering capture deletes private Gradle paths.
+          # Resolve the exact already-cached artifacts again offline; never upload paths or binaries.
+          aliasraw=$(mktemp -d "$RUNNER_TEMP/darkline-alias-inventory.XXXXXX")
+          trap 'rm -rf -- "$aliasraw"' EXIT
+          sha=$(python3 -B -c 'import json; p=json.load(open("engineering-reports/sdk-build-provenance.json")); assert p["complete_abi_set"] and not p["public_release_approved"]; print(p["aar_sha256"])')
+          ./gradlew --offline --no-daemon --no-configuration-cache \
+            -I scripts/sdk-source/runtime-inventory.init.gradle \
+            -PdarklineSdkRepo="$PWD/sdk-matrix/local-maven" -PdarklineSdkAarSha256="$sha" \
+            -PdarklineRequireSourceSdk=true -PdarklineRuntimeInventoryFile="$aliasraw/selected.json" \
+            :app:darklineResolvedRuntimeInventory
+          python3 -B release-approval/scripts/sdk-source/verify-runtime-aliases.py \
+            --private-gradle-inventory "$aliasraw/selected.json" --reports engineering-reports \
+            --lock release-approval/docs/RELEASE-SOURCE-SUPPLEMENT-LOCK.json \
+            --supplement release-approval/docs/source-supplement \
+            --output engineering-reports/alias-class-source-correlation.json --commit "$SOURCE_SHA"
+          rm -rf -- "$aliasraw"
+          trap - EXIT
+          python3 -B release-approval/scripts/release-source-gate-v2.py --verification-only --mode prepare \
+            --approval release-approval/docs --commit "$SOURCE_SHA" --source-run "$SOURCE_RUN_ID" \
+            --approval-commit "$APPROVAL_SHA" --app "$PWD" --cache reviewed-source-cache \
+            --repo sdk-matrix/local-maven --reports engineering-reports --candidate source-candidate --unsigned "$unsigned" --out release-source
+          # Reuse the exact AAR/JNI/asset binding checker for the real unsigned RELEASE APK.
+          python3 -B - <<'PY'
+          import importlib.util,os,pathlib
+          p=pathlib.Path("scripts/sdk-source/source-sdk-runtime-proof.py")
+          spec=importlib.util.spec_from_file_location("bound",p);m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+          aar,proof,meta=m.repository(pathlib.Path("sdk-matrix/local-maven"),pathlib.Path("engineering-reports"),os.environ["SOURCE_SHA"])
+          m.apk_inventory(aar,proof,pathlib.Path("app/build/outputs/apk/release/app-release-unsigned.apk"),pathlib.Path(os.environ["ANDROID_NDK_HOME"])/"toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf")
+          PY
+      - name: Sign disposable verification APK with reviewed certificate (never publish)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${RELEASE_KEYSTORE_B64:?Missing release keystore}"
+          : "${RELEASE_KEYSTORE_PASSWORD:?Missing password}"
+          [[ "$(git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/main | cut -f1)" == "$APPROVAL_SHA" ]]
+          if gh release view v1.0.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 1; fi
+          scratch="$RUNNER_TEMP/dlp-final-release"
+          mkdir -m 700 "$scratch"
+          trap 'rm -f -- "$scratch/key.p12"' EXIT
+          printf '%s' "$RELEASE_KEYSTORE_B64" | base64 --decode > "$scratch/key.p12"
+          chmod 600 "$scratch/key.p12"
+          unset RELEASE_KEYSTORE_B64
+          tool="$ANDROID_HOME/build-tools/36.0.0"
+          input=app/build/outputs/apk/release/app-release-unsigned.apk
+          test -s "$input"
+          "$tool/zipalign" -P 16 -f 4 "$input" "$scratch/aligned.apk"
+          "$tool/apksigner" sign --ks "$scratch/key.p12" --ks-key-alias darkline-phone --ks-pass env:RELEASE_KEYSTORE_PASSWORD --key-pass env:RELEASE_KEYSTORE_PASSWORD --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false --out "$scratch/DarkLine-Phone.apk" "$scratch/aligned.apk"
+          rm -f "$scratch/key.p12"
+          unset RELEASE_KEYSTORE_PASSWORD
+          "$tool/apksigner" verify --verbose --print-certs "$scratch/DarkLine-Phone.apk" | tee "$scratch/cert.txt"
+          "$tool/zipalign" -c -P 16 4 "$scratch/DarkLine-Phone.apk"
+          "$tool/aapt2" dump badging "$scratch/DarkLine-Phone.apk" | grep -F "versionName='1.0.0'"
+          "$tool/aapt2" dump badging "$scratch/DarkLine-Phone.apk" | grep -F "sdkVersion:'29'"
+          certificate=$(python3 -B - "$scratch/cert.txt" <<'PY'
+          import pathlib,re,sys
+          text=pathlib.Path(sys.argv[1]).read_text()
+          matches=re.findall(r"^Signer #1 certificate SHA-256 digest: ([a-fA-F0-9]{64})$",text,re.M)
+          assert len(matches)==1 and "Number of signers: 1" in text
+          assert "Verified using v2 scheme (APK Signature Scheme v2): true" in text
+          print(matches[0].lower())
+          PY
+          )
+          python3 -B release-approval/scripts/release-source-gate-v2.py --verification-only --mode signed \
+            --approval release-approval/docs --commit "$SOURCE_SHA" --source-run "$SOURCE_RUN_ID" \
+            --approval-commit "$APPROVAL_SHA" --app "$PWD" --cache reviewed-source-cache \
+            --repo sdk-matrix/local-maven --reports engineering-reports --candidate source-candidate --unsigned "$input" \
+            --signed "$scratch/DarkLine-Phone.apk" --certificate "$certificate" --out release-source
+      - name: Signed APK install and role smoke API29
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: '37.2'
+          system-image-api-level: '29'
+          arch: x86_64
+          target: google_apis
+          avd-name: darkline-signed-release-api29
+          force-avd-creation: true
+          disable-animations: true
+          emulator-boot-timeout: 900
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: bash release-approval/scripts/signed-apk-emulator-smoke.sh 29
+      - name: Signed APK install and role smoke API37.2
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: '37.2'
+          system-image-api-level: '37.2'
+          arch: x86_64
+          target: google_apis
+          avd-name: darkline-signed-release-api37-2
+          force-avd-creation: true
+          disable-animations: true
+          emulator-boot-timeout: 900
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: bash release-approval/scripts/signed-apk-emulator-smoke.sh 37.2
+      - name: Record actual completed signed verification (text only)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          scratch="$RUNNER_TEMP/dlp-final-release"
+          python3 -B - <<'PY'
+          import hashlib,json,pathlib,os
+          out=pathlib.Path("release-source/sdk-build-provenance.json")
+          p=json.loads(out.read_text());scratch=pathlib.Path(os.environ["RUNNER_TEMP"])/"dlp-final-release"
+          h=hashlib.sha256((scratch/"DarkLine-Phone.apk").read_bytes()).hexdigest()
+          assert p["signed_apk_sha256"]==h and p["signed_apk_payload_verified"] is True
+          approval=json.loads(pathlib.Path("release-approval/docs/RELEASE-VERIFICATION-REQUEST.json").read_text())
+          assert approval["clean_rebuild_proof_sha256"]==os.environ["CLEAN_REBUILD_PROOF_SHA256"] and approval["launch_stable_release"] is False
+          assert approval["verification_only"] is True and approval["public_release_approved"] is False
+          assert p["verification_only"] is True and p["public_release_approved"] is False and p["publication_authorized"] is False
+          p["clean_archive_rebuild_preflight_verified"]=True
+          p["clean_archive_rebuild_reference"]={k:approval[k] for k in ("clean_rebuild_run_id","clean_rebuild_artifact_id","clean_rebuild_artifact_sha256","clean_rebuild_proof_sha256","reviewed_engineering_run_id","reviewed_engineering_source_artifact_id","reviewed_engineering_source_archive_sha256")}
+          # Mandatory actual pre-sign privacy tests, not an approval assertion.
+          for api in ("29","37.2"):
+              n="release-sip-probe/"+api+"/release-sip-privacy-proof.json"
+              proof=p["evidence"][n]
+              assert proof["actual_stale_dtmf_record_and_active_keyguard_test_passed"] and proof["production_and_debug_apk_bytes_unchanged"] and proof["test_overlay_restored"]
+              path=pathlib.Path("engineering-reports")/n
+              assert p["debug_sip_privacy_probe_proofs"][api]["report_sha256"]==hashlib.sha256(path.read_bytes()).hexdigest()
+              assert p["debug_sip_privacy_probe_proofs"][api]["test_xml_sha256"]==hashlib.sha256(path.with_name("privacy-probe-result.xml").read_bytes()).hexdigest()
+          assert p["alias_class_source_correlation_proof_sha256"]==hashlib.sha256(pathlib.Path("engineering-reports/alias-class-source-correlation.json").read_bytes()).hexdigest()
+          results={}
+          for api in ("29","37.2"):
+              f=scratch/("signed-smoke-"+api+".json");r=json.loads(f.read_text())
+              assert {k:v for k,v in r.items() if k!="extra"}=={"api":api,"source_commit":p["app_commit"],"signed_apk_sha256":h,"role_install_smoke_passed":True,"physical_device_runtime_verified":False}
+              e=r["extra"];assert e["api"]==api and e["source_commit"]==p["app_commit"] and e["signed_apk_sha256"]==h
+              for field in ("role_revoke_reacquire_verified","launcher_without_roles_verified","same_version_signed_reinstall_setting_persisted","wrong_signature_same_version_rejected","installed_signed_apk_hash_verified"):assert e[field] is True
+              assert all(e[field] is False for field in ("in_call_lock_screen_redaction_verified","higher_version_update_verified","physical_device_runtime_verified"))
+              assert type(e["synthetic_ordinary_dial_keyguard_hidden"]) is bool
+              marker=e["vibration_setting_marker"];assert marker["before"] in ("true","false") and marker["changed"] in ("true","false") and marker["before"]!=marker["changed"] and marker["changed"]==marker["after_same_version_reinstall"]==marker["after_wrong_signature_attempt"] and marker["restored"]==marker["before"]
+              results[api]=r
+          p["signed_release_runtime_verified"]=True
+          p["signed_release_runtime_scope"]="fresh signed install and visible UI, actual role revoke/reacquire, same-version signed reinstall real setting marker retention, wrong-signature same-version rejection and installed APK byte check on disposable x86_64 API29 and API37.2; full suite and isolated stale DTMF/RECORD/active keyguard privacy overlay use same-source debug APK. Signed ordinary synthetic keyguard diagnostic only; no signed in-call redaction or higher-version update claim"
+          p["signed_smoke_results"]=results
+          out.write_text(json.dumps(p,indent=2)+"\n")
+          PY
+          # No public intermediate APK/AAR or source archive. Bind verified bytes by hash
+          # and retain only JSON evidence, with no release authorization.
+          python3 -B - <<'PY'
+          import hashlib,json,os,pathlib,shutil
+          scratch=pathlib.Path(os.environ["RUNNER_TEMP"])/"dlp-final-release"
+          src=pathlib.Path("release-source")
+          out=pathlib.Path("verification-evidence");out.mkdir(mode=0o700)
+          f=src/"sdk-build-provenance.json";p=json.loads(f.read_text())
+          assert p["schema"]=="darkline-sdk-verification-provenance-v1"
+          assert p["signed_release_runtime_verified"] is True and p["publication_authorized"] is False and p["public_release_approved"] is False
+          assert p["verification_only"] is True and p["physical_device_runtime_verified"] is False
+          def row(path):
+              with path.open("rb") as a:return {"size":path.stat().st_size,"sha256":hashlib.file_digest(a,"sha256").hexdigest()}
+          assets={"DarkLine-Phone.apk":row(scratch/"DarkLine-Phone.apk"),"DarkLine-Phone-1.0.0-corresponding-source.tar.gz":row(src/"DarkLine-Phone-1.0.0-corresponding-source.tar.gz"),"THIRD_PARTY_NOTICES.txt":row(src/"THIRD_PARTY_NOTICES.txt"),"sdk-build-provenance.json":row(f)}
+          assert assets["DarkLine-Phone.apk"]["sha256"]==p["signed_apk_sha256"]
+          assert assets["DarkLine-Phone-1.0.0-corresponding-source.tar.gz"]["sha256"]==p["source_bundle_sha256"]
+          assert assets["THIRD_PARTY_NOTICES.txt"]["sha256"]==p["notices_sha256"]
+          shutil.copyfile(f,out/"sdk-verification-provenance.json")
+          for api in ("29","37.2"):
+              shutil.copyfile(scratch/("signed-smoke-"+api+".json"),out/("signed-smoke-"+api+".json"))
+          receipt={"schema":"darkline-non-publishing-signed-verification-v1","source_commit":os.environ["SOURCE_SHA"],"verification_control_commit":os.environ["APPROVAL_SHA"],"source_cache_run_id":os.environ["SOURCE_RUN_ID"],"verification_run_id":os.environ["GITHUB_RUN_ID"],"verification_run_attempt":os.environ["GITHUB_RUN_ATTEMPT"],"signed_emulator_verification_passed":True,"source_bundle_digest_verified":True,"signing_certificate_sha256":p["signing_certificate_sha256"],"verified_exact_bytes":assets,"retained_files":{q.name:row(q) for q in sorted(out.iterdir())},"verification_only":True,"public_release_approved":False,"launch_stable_release":False,"publication_authorized":False,"signed_apk_retained":False,"physical_device_runtime_verified":False}
+          (out/"signed-verification-receipt.json").write_text(json.dumps(receipt,indent=2)+"\n")
+          PY
+          [[ "$(git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/main | cut -f1)" == "$APPROVAL_SHA" ]]
+      - name: Retain completed verification evidence only (no binary assets)
+        uses: actions/upload-artifact@v4
+        with:
+          name: non-publishing-signed-verification-text
+          path: |
+            verification-evidence/signed-verification-receipt.json
+            verification-evidence/sdk-verification-provenance.json
+            verification-evidence/signed-smoke-29.json
+            verification-evidence/signed-smoke-37.2.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Remove all disposable build/signing outputs
+        if: always()
+        shell: bash
+        run: rm -rf -- sdk-matrix app/build/outputs source-candidate release-source release-approval verification-evidence "$RUNNER_TEMP/dlp-final-release"

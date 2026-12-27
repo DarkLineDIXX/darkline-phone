@@ -11,11 +11,12 @@ WORKFLOW=".github/workflows/clean-source-rebuild.yml"
 ARTIFACT="clean-source-rebuild-text-evidence"
 IDS=("source_cache_run_id","arm64_pilot_run_id","clean_rebuild_run_id","clean_rebuild_artifact_id","reviewed_engineering_run_id","reviewed_engineering_source_artifact_id")
 DIGESTS=("clean_rebuild_artifact_sha256","clean_rebuild_proof_sha256","reviewed_engineering_source_archive_sha256")
-def launch(folder,event,ref,accepted,manual_source,manual_arm):
+def launch(folder,event,ref,accepted,manual_source,manual_arm,verification_only=False):
     require(ref=="refs/heads/main" and event in ("push","workflow_dispatch"),"untrusted release event/ref")
-    raw=gate.jsonfile(folder/"RELEASE-SOURCE-APPROVAL.json")
-    a=gate.approval(folder,raw["app_commit"],raw["source_cache_run_id"])
-    require(a.get("launch_stable_release") is True,"explicit independent stable launch missing")
+    name="RELEASE-VERIFICATION-REQUEST.json" if verification_only else "RELEASE-SOURCE-APPROVAL.json"
+    raw=gate.jsonfile(folder/name)
+    a=gate.approval(folder,raw["app_commit"],raw["source_cache_run_id"],verification_only)
+    require(a.get("launch_stable_release") is (not verification_only),"wrong launch scope")
     for k in IDS:require(type(a.get(k)) is str and RUN.fullmatch(a[k]),"invalid reviewed run/artifact ID: "+k)
     for k in DIGESTS:require(type(a.get(k)) is str and SHA.fullmatch(a[k]),"invalid reviewed evidence SHA: "+k)
     if event=="workflow_dispatch":
@@ -60,8 +61,9 @@ def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("--mode",choices=("launch","metadata","evidence"),required=True);p.add_argument("--approval",type=pathlib.Path,required=True)
     for x in ("event","ref","accepted","manual-source","manual-arm","repo"):p.add_argument("--"+x,default="")
     for x in ("run-json","artifact-json","archive"):p.add_argument("--"+x,type=pathlib.Path)
+    p.add_argument("--verification-only",action="store_true")
     a=p.parse_args()
-    b=launch(a.approval,a.event,a.ref,a.accepted,a.manual_source,a.manual_arm)
+    b=launch(a.approval,a.event,a.ref,a.accepted,a.manual_source,a.manual_arm,a.verification_only)
     if a.mode=="launch":
         print("\t".join(b[k] for k in ("app_commit",*IDS,*DIGESTS)))
     elif a.mode=="metadata":metadata(b,gate.jsonfile(a.run_json),gate.jsonfile(a.artifact_json),a.repo)
