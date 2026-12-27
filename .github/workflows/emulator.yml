@@ -68,6 +68,7 @@ jobs:
             bash scripts/emulator-smoke.sh
             mkdir -p app/build/sip-test/baseline
             cp -a app/build/outputs/androidTest-results app/build/sip-test/baseline/
+            DARKLINE_SYNTHETIC_BACKUP_RESTART=1 bash scripts/backup-test/run.sh
             bash scripts/sip-test/run.sh
       - name: Upload reports only
         if: always()
@@ -78,4 +79,5 @@ jobs:
             app/build/reports/androidTests/
             app/build/outputs/androidTest-results/
             app/build/sip-test/
+            app/build/backup-test/
           if-no-files-found: warn
