@@ -482,6 +482,52 @@ jobs:
           [[ "$ACCEPTANCE_29" == success && "$ACCEPTANCE_37" == success ]] || { echo "Source SDK emulator failed: API29=$ACCEPTANCE_29 API37.2=$ACCEPTANCE_37"; exit 1; }
           python3 -B scripts/sdk-source/source-sdk-runtime-proof.py --mode combine \
             --repo sdk-matrix/local-maven --reports engineering-reports --commit "$SOURCE_SHA"
+      - name: Capture actual resolved release runtime artifacts and unsigned APK library inventory (offline)
+        shell: bash
+        run: |
+          set -euo pipefail
+          rawdir=$(mktemp -d "$RUNNER_TEMP/darkline-runtime-inventory.XXXXXX")
+          trap 'rm -rf -- "$rawdir"' EXIT
+          sha=$(python3 -B -c 'import json; p=json.load(open("engineering-reports/sdk-build-provenance.json")); assert p["complete_abi_set"] and not p["public_release_approved"]; print(p["aar_sha256"])')
+          # Use existing selected normal Gradle artifacts only. Paths in this
+          # temporary raw inventory never become an Actions artifact.
+          ./gradlew --offline --no-daemon --no-configuration-cache \
+            -I scripts/sdk-source/runtime-inventory.init.gradle \
+            -PdarklineSdkRepo="$PWD/sdk-matrix/local-maven" -PdarklineSdkAarSha256="$sha" \
+            -PdarklineRequireSourceSdk=true -PdarklineRuntimeInventoryFile="$rawdir/selected.json" \
+            :app:darklineResolvedRuntimeInventory
+          python3 -B scripts/sdk-source/inspect-resolved-runtime.py --private-gradle-inventory "$rawdir/selected.json" \
+            --apk app/build/outputs/apk/release/app-release-unsigned.apk --reports engineering-reports --app-commit "$SOURCE_SHA"
+      - name: Construct and re-open verified source-only engineering candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B scripts/sdk-source/build-corresponding-source-candidate.py \
+            --checkout "$PWD" --app-commit "$SOURCE_SHA" \
+            --cache reviewed-source-cache --reports engineering-reports \
+            --output source-candidate --require-app-runtime-evidence
+          python3 -B - <<'PY'
+          import json,pathlib
+          p=pathlib.Path("source-candidate");m=json.loads((p/"SOURCE-CANDIDATE-MANIFEST.json").read_text())
+          assert m["schema"]=="darkline-corresponding-source-candidate-v1"
+          assert m["archived_source_only_stage_reproduced"] and m["same_source_debug_emulator_evidence_included"]
+          assert m["actual_resolved_runtime_metadata_and_notice_texts_included"]
+          assert not m["source_package_complete"] and not m["notices_complete"] and not m["public_release_approved"]
+          assert not m["signed_release_runtime_verified"] and not m["physical_device_runtime_verified"]
+          PY
+          (cd source-candidate && sha256sum -c SOURCE-CANDIDATE-SHA256SUMS)
+      - name: Retain only verified engineering source candidate (not a release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: source-only-engineering-candidate-${{ needs.gate.outputs.source_sha }}
+          path: |
+            source-candidate/DarkLine-Phone-1.0.0-engineering-source.tar.gz
+            source-candidate/SOURCE-CANDIDATE-MANIFEST.json
+            source-candidate/THIRD_PARTY_NOTICES-CANDIDATE.txt
+            source-candidate/SOURCE-CANDIDATE-SHA256SUMS
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
       - name: Retain text receipts/test reports only (no APK, AAR, JNI, native archive)
         if: always()
         uses: actions/upload-artifact@v4
@@ -490,6 +536,7 @@ jobs:
           path: |
             engineering-reports/*.json
             engineering-reports/app-release-runtime-dependencies.txt
+            engineering-reports/dependency-notices/*.txt
             engineering-reports/runtime/**/*.json
             engineering-reports/runtime/**/*.txt
             engineering-reports/runtime/**/*.xml

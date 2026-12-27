@@ -247,6 +247,50 @@ def report_receipts(reports,commit,pack):
         app_proof=True
     return sdk["aar_sha256"],app_proof
 
+def runtime_review_inputs(reports,commit,expected_aar,pack):
+    runtime=json_file(reports,"source-sdk-emulator-acceptance.json")
+    app=json_file(reports,"app-source-sdk-proof.json")
+    require(runtime["source_commit"]==commit and runtime["aar_sha256"]==expected_aar and runtime["android_emulator_runtime_verified"] is True and
+            runtime["physical_device_runtime_verified"] is False and runtime["signed_release_runtime_verified"] is False and runtime["public_release_approved"] is False,
+            "missing exact same-source debug emulator acceptance")
+    require(runtime["sdk_proof_sha256"]==sha(regular(reports,"sdk-build-provenance.json").read_bytes()) and
+            runtime["sdk_derived_chain_sha256"]==sha(regular(reports,"sdk-derived-chain.json").read_bytes()),"runtime proof differs from actual SDK source chain")
+    require(set(runtime["api_results"])=={"29","37.2"},"both exact API acceptances required")
+    for api,r in runtime["api_results"].items():
+        rel=f"runtime/{api}/runtime-acceptance.json"
+        require(r["path"]==rel and sha(regular(reports,rel).read_bytes())==r["sha256"],"runtime API receipt changed")
+        api_proof=json_file(reports,rel)
+        require(api_proof["source_commit"]==commit and api_proof["aar_sha256"]==expected_aar and api_proof["status"]=="passed" and api_proof["suite_status"]=={"ui":0,"backup":0,"sip":0},"incomplete passing emulator suites")
+        require(api_proof["app_release_proof_sha256"]==sha(regular(reports,"app-source-sdk-proof.json").read_bytes()),"runtime not bound to exact prior release build")
+        apk_proof=f"runtime/{api}/apk-proof.json";execution=f"runtime/{api}/execution-status.json"
+        require(sha(regular(reports,apk_proof).read_bytes())==api_proof["apk_proof_sha256"] and json_file(reports,execution)["exit_status"]==0,"changed emulator evidence")
+        for n in (rel,apk_proof,execution):pack.copy(reports,n,"evidence/"+n,"same-source debug emulator acceptance proof")
+    graph=json_file(reports,"resolved-runtime-inventory.json")
+    apk=json_file(reports,"apk-library-inventory.json")
+    index=json_file(reports,"runtime-notices-index.json")
+    require(graph["app_commit"]==apk["app_commit"]==index["app_commit"]==commit and graph["source_sdk_aar_sha256"]==apk["sdk_aar_sha256"]==expected_aar,
+            "actual resolved runtime metadata differs from source SDK")
+    require(graph["app_apk_sha256"]==apk["apk_sha256"]==app["apk_sha256"] and graph["graph_artifact_inventory_verified"] is True,
+            "actual APK/library inventory differs from same-source app")
+    require(graph["actual_runtime_corresponding_source_and_notices_verified"] is False and index["embedded_source_and_notice_audit_complete"] is False and apk["public_release_approved"] is False,
+            "unexpected claim of complete legal review")
+    require(set(index["artifact_notices"])==set(graph["artifacts"]),"actual resolved artifact/notice identity differs")
+    expected=set();notices=[]
+    for artifact,entries in index["artifact_notices"].items():
+        require(HEX64.fullmatch(graph["artifacts"][artifact]["sha256"]),"invalid resolved artifact hash")
+        for item in entries:
+            if item["status"]!="original_text_copied":continue
+            rel=item["notice_file"]
+            require(re.fullmatch(r"dependency-notices/[0-9a-f]{64}-[0-9]+\.txt",rel) and rel not in expected,"unexpected/duplicate notice path")
+            expected.add(rel)
+            b=regular(reports,rel).read_bytes()
+            require(len(b)==item["size"] and sha(b)==item["sha256"],"copied original runtime notice changed")
+            target="evidence/"+rel;pack.add(target,b,"existing resolved artifact notice "+artifact+" "+item["entry"]);notices.append(target)
+    require({str("dependency-notices/"+n) for n in inventory(reports/"dependency-notices")}==expected,"unexpected copied runtime notice inventory")
+    for n in ("source-sdk-emulator-acceptance.json","resolved-runtime-inventory.json","apk-library-inventory.json","runtime-notices-index.json"):
+        pack.copy(reports,n,"evidence/"+n,"same-source actual runtime/artifact/license review evidence")
+    return sorted(notices)
+
 def verify_reassembly(payload,work,reports):
     tools=payload/"app-src/scripts/sdk-source"; stage=work/"reassembled"
     args=["--cache",str(payload/"native-cache"),"--stage",str(stage)]
@@ -279,7 +323,9 @@ def create_archive(root,output,files):
 def main():
     a=argparse.ArgumentParser(description=__doc__)
     for k in ("checkout","cache","reports","output"):a.add_argument("--"+k,type=pathlib.Path,required=True)
-    a.add_argument("--app-commit",required=True);x=a.parse_args()
+    a.add_argument("--app-commit",required=True)
+    a.add_argument("--require-app-runtime-evidence",action="store_true",help="require both same-source debug emulator probes and actual release runtime dependency/APK metadata")
+    x=a.parse_args()
     output=x.output.absolute();require(not output.exists(),"output directory must be fresh")
     with tempfile.TemporaryDirectory(prefix=".source-candidate-",dir=output.parent) as work:
         root=pathlib.Path(work);payload=root/"payload";payload.mkdir();p=Pack(payload)
@@ -291,6 +337,9 @@ def main():
         wrapper_license_evidence(payload,p)
         aar,app_proof=report_receipts(x.reports.resolve(),x.app_commit,p)
         require(verify_reassembly(payload,root,x.reports.resolve()),"archived source-only reassembly failed")
+        if x.require_app_runtime_evidence:
+            require(app_proof,"actual app proof and release runtime dependency graph required")
+            notices+=runtime_review_inputs(x.reports.resolve(),x.app_commit,aar,p)
         # Reproducible original license texts: preserve every notice in cache and
         # concatenate copies into distinct engineering candidate notice document.
         notice_text=["DARKLINE PHONE ENGINEERING NOTICE CANDIDATE — NOT COMPLETE OR RELEASE-APPROVED",
@@ -300,7 +349,7 @@ def main():
             notice_text.extend(["\n===== "+n+" =====\n",regular(payload,n).read_text()])
         p.add("THIRD_PARTY_NOTICES-CANDIDATE.txt",("\n".join(notice_text)+"\n").encode(),"exact original app/native notice texts; incomplete candidate")
         manifest={"schema":"darkline-corresponding-source-candidate-v1","app_commit":x.app_commit,"sdk_aar_sha256":aar,"native_4abi_aar_chain_verified":True,
-                  "app_same_source_graph_present":app_proof,"excluded_superseded_components":sorted(SKIP_COMPONENTS),"omitted_general_purpose_binary_tools":skipped,
+                  "app_same_source_graph_present":app_proof,"same_source_debug_emulator_evidence_included":bool(x.require_app_runtime_evidence),"actual_resolved_runtime_metadata_and_notice_texts_included":bool(x.require_app_runtime_evidence),"signed_release_runtime_verified":False,"physical_device_runtime_verified":False,"excluded_superseded_components":sorted(SKIP_COMPONENTS),"omitted_general_purpose_binary_tools":skipped,
                   "generated_grammar_inputs_and_host_generator_included":True,"generated_grammar_binaries_included":False,"exact_generated_model_c_h_included":True,
                   "jvm_transitive_corresponding_source_and_notices_verified":False,"legal_codec_model_rights_reviewed":False,"archived_source_only_stage_reproduced":True,"clean_archive_rebuild_verified":False,
                   "source_package_complete":False,"notices_complete":False,"public_release_approved":False,"files":p.files.copy()}
