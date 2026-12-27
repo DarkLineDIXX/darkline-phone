@@ -133,14 +133,30 @@ def artifacts(raw,notice_root):
         require(d["from"] in comps or d["from"] in root_projects,"unknown dependency origin")
         require(d["to"] in comps or d["to"] in root_projects,"unknown resolved dependency")
         dep.append({k:clean(d[k]) for k in ("from","requested","to")}|{"constraint":bool(d["constraint"])})
-    out={};native={};notice_index={}
+    out={};native={};notice_index={};named_identity={}
     for a in raw["artifacts"]:
         c=gav(a);require(c in comps,"artifact without selected component")
         p=pathlib.Path(a["path"]).resolve();require(p.is_file() and (p.is_relative_to(home) or p.is_relative_to(repo)),"artifact outside exact resolved local cache/repo")
         require(p.name==a["filename"] and p.suffix.lower() in {".jar",".aar"},"unexpected selected runtime artifact type")
         require(p.stat().st_size==a["size"] and digest(p)==a["sha256"],"resolved runtime bytes changed "+c)
         aid=c+"/"+a["filename"]+"/"+a["sha256"]
-        require(aid not in out,"duplicate selected artifact")
+        # Gradle can report the same physical byte artifact multiple times
+        # from distinct selected variants. Verify every observation's file
+        # and SHA first; preserve all variant/attribute observations while
+        # inspecting each identical byte identity exactly once.
+        name_key=(c,a["filename"])
+        byte_identity=(a["size"],a["sha256"])
+        require(named_identity.setdefault(name_key,byte_identity)==byte_identity,
+                "inconsistent selected artifact bytes for "+c+"/"+a["filename"])
+        observation={"variant":clean(a["variant"]),
+                     "attributes":{clean(k):clean(v) for k,v in a["attributes"].items()}}
+        if aid in out:
+            e=out[aid]
+            require((e["coordinate"],e["filename"],e["size"],e["sha256"])==(c,a["filename"],a["size"],a["sha256"]),
+                    "inconsistent duplicate artifact identity "+aid)
+            e["variant_observations"].append(observation)
+            e["resolution_occurrence_count"]+=1
+            continue
         comps[c]["artifact_ids"].append(aid)
         entries=[];artifact_native={}
         with zipfile.ZipFile(p) as z:
@@ -169,7 +185,7 @@ def artifacts(raw,notice_root):
                         native.setdefault(key,[]).append({"artifact_id":aid,**val});artifact_native[key]=val
         notice_index[aid]=entries
         out[aid]={"coordinate":c,"filename":a["filename"],"size":a["size"],"sha256":a["sha256"],"variant":clean(a["variant"]),
-                  "attributes":{clean(k):clean(v) for k,v in a["attributes"].items()},"native_entries":artifact_native,
+                  "attributes":observation["attributes"],"variant_observations":[observation],"resolution_occurrence_count":1,"native_entries":artifact_native,
                   "embedded_legal_entries":len(entries),"license_review_complete":False}
     local=[a for a in out.values() if a["coordinate"]=="com.darkline.thirdparty:linphone-sdk-android:5.5.52-dlp.1"]
     require(len(local)==1 and local[0]["filename"].endswith(".aar"),"exact source-built local AAR missing")
@@ -231,5 +247,5 @@ def main():
         "embedded_source_and_notice_audit_complete":False,"public_release_approved":False})
     apk=apk_inventory(x.apk,app,sdk,origin);apk["app_commit"]=x.app_commit
     json_write(base/"apk-library-inventory.json",apk)
-    print("Resolved runtime artifact inventory:",len(comps),"components,",len(arts),"binary artifacts;",len(apk["native_libraries"]),"actual APK native libraries. License/source review remains false.")
+    print("Resolved runtime artifact inventory:",len(comps),"components,",len(arts),"unique binary byte artifacts,",sum(a["resolution_occurrence_count"] for a in arts.values()),"Gradle artifact observations;",len(apk["native_libraries"]),"actual APK native libraries. License/source review remains false.")
 if __name__=="__main__":main()

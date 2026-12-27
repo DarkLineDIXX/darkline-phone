@@ -63,6 +63,45 @@ class Tests(unittest.TestCase):
             self.assertEqual(len(arts),1);self.assertEqual(len(native),4);self.assertEqual(len(list(notices.iterdir())),1)
             self.assertEqual(comps[coord]["pom_metadata"]["candidates"][0]["licenses"][0]["name"],"Synthetic")
             self.assertEqual(len(edges),1)
+    def test_duplicate_selected_byte_artifacts_preserve_all_variant_observations(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=pathlib.Path(d);home=p/"gradle";home.mkdir();repo=p/"repo";repo.mkdir();notices=p/"notices";notices.mkdir()
+            g,n,v="com.darkline.thirdparty","linphone-sdk-android","5.5.52-dlp.1";coord=":".join((g,n,v))
+            base=repo/pathlib.PurePosixPath(g.replace(".","/"))/n/v;base.mkdir(parents=True)
+            a=base/(n+"-"+v+".aar")
+            with zipfile.ZipFile(a,"w") as z:
+                z.writestr("META-INF/LICENSE","Synthetic notice")
+                for abi in m.ABIS:z.writestr("jni/"+abi+"/liblinphone.so",header(abi))
+            duplicate=home/a.name;duplicate.write_bytes(a.read_bytes())
+            module={"type":"module","group":g,"name":n,"version":v,"coordinate":coord}
+            first={**module,"filename":a.name,"path":str(a),"size":a.stat().st_size,"sha256":m.digest(a),"variant":"runtime","attributes":{"usage":"java-runtime"}}
+            second={**first,"path":str(duplicate),"variant":"androidRuntime","attributes":{"usage":"java-runtime","platform":"android"}}
+            raw={"configuration":"releaseRuntimeClasspath","gradleHome":str(home),"localSdkRepo":str(repo),
+                 "components":[{"type":"project","coordinate":":app"},{**module,"selectionReasons":["requested"]}],
+                 "dependencies":[{"from":":app","to":coord,"requested":coord,"constraint":False}],
+                 "artifacts":[first,second,second]}
+            comps,edges,arts,native,index,aar=m.artifacts(raw,notices)
+            self.assertEqual(len(arts),1)
+            self.assertEqual(len(comps[coord]["artifact_ids"]),1)
+            e=next(iter(arts.values()))
+            self.assertEqual(e["resolution_occurrence_count"],3)
+            self.assertEqual(e["variant_observations"],[
+                {"variant":"runtime","attributes":{"usage":"java-runtime"}},
+                {"variant":"androidRuntime","attributes":{"usage":"java-runtime","platform":"android"}},
+                {"variant":"androidRuntime","attributes":{"usage":"java-runtime","platform":"android"}}])
+            self.assertEqual(len(list(notices.iterdir())),1)
+            self.assertTrue(all(len(v)==1 for v in native.values()))
+            # Same GAV/name with different actual rehashed bytes is ambiguous,
+            # never silently collapsed into the first variant or accepted as equal.
+            with zipfile.ZipFile(duplicate,"w") as z:z.writestr("META-INF/LICENSE","Changed synthetic notice")
+            other=p/"other-notices";other.mkdir()
+            raw["artifacts"]=[first,{**second,"size":duplicate.stat().st_size,"sha256":m.digest(duplicate)}]
+            with self.assertRaisesRegex(ValueError,"inconsistent selected artifact bytes"):
+                m.artifacts(raw,other)
+            bad=p/"bad-notices";bad.mkdir()
+            raw["artifacts"]=[first,second]
+            with self.assertRaisesRegex(ValueError,"resolved runtime bytes changed"):
+                m.artifacts(raw,bad)
     def test_reject_vendor_runtime_coordinate(self):
         with tempfile.TemporaryDirectory() as d:
             p=pathlib.Path(d)
