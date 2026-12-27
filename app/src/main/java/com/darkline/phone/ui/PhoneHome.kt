@@ -9,7 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -30,7 +30,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -589,18 +591,30 @@ private fun RowScope.DialerNavTab(
         Column(
             modifier = Modifier.weight(1f).heightIn(min = 72.dp)
                 .clip(RoundedCornerShape(12.dp))
-                // Native selectable owns selection, role and pointer/semantic action.
-                // Do not duplicate them with clearAndSetSemantics on this control.
-                .selectable(selected = isSelected, role = Role.Tab, onClick = onNavigate)
-                .semantics(mergeDescendants = true) { contentDescription = accessibleName }
+                // The outer clearing node is the sole accessibility authority:
+                // name, role, selection and real action are on the same target.
+                // Clearing also removes the inner pointer modifier and child
+                // visual semantics from the Android accessibility projection.
+                .clearAndSetSemantics {
+                    contentDescription = accessibleName
+                    role = Role.Tab
+                    selected = isSelected
+                    if (!isSelected) onClick(label = accessibleName) {
+                        onNavigate()
+                        true
+                    }
+                }
+                // Keep the ordinary touch/keyboard interaction on this same
+                // surface. Tapping the selected tab is a harmless no-op;
+                // its accessibility node stays enabled and selected.
+                .clickable { if (!isSelected) onNavigate() }
                 .padding(horizontal = 2.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
                 modifier = Modifier.widthIn(max = 64.dp).fillMaxWidth().height(32.dp)
-                    .background(if (isSelected) colors.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent, CircleShape)
-                    .clearAndSetSemantics { },
+                    .background(if (isSelected) colors.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Glyph(glyph, Modifier.size(24.dp), tint = iconTint)
@@ -608,7 +622,6 @@ private fun RowScope.DialerNavTab(
             Spacer(Modifier.height(4.dp))
             Text(
                 stringResource(visibleTitle),
-                modifier = Modifier.clearAndSetSemantics { },
                 style = MaterialTheme.typography.labelSmall,
                 color = labelTint,
                 maxLines = 1,
