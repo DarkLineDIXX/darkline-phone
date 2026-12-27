@@ -2,7 +2,7 @@
 """Materialize independently reviewed source-only supplement into a fresh tree.
 No release approval, no credentials, and no unpinned download or fallback.
 """
-import argparse,base64,hashlib,importlib.util,json,os,pathlib,re,shutil,stat,tempfile,urllib.error,urllib.parse,urllib.request,zipfile
+import argparse,base64,hashlib,importlib.util,json,os,pathlib,re,shutil,stat,tempfile,time,urllib.error,urllib.parse,urllib.request,zipfile
 
 Path=pathlib.Path;Pure=pathlib.PurePosixPath
 HEX=re.compile(r"[0-9a-f]{64}\Z");COMMIT=re.compile(r"[0-9a-f]{40}\Z")
@@ -75,7 +75,7 @@ def check_transport(row,p):
     n=p.stat().st_size;require(0<n<=transport_limit(row),"source transport size exceeds reviewed bound")
     if "transport_size" in row:require(n==row["transport_size"] and digest(p)==row["transport_sha256"],"source transport bytes differ "+row["id"])
 
-def download(row,destination):
+def download_once(row,destination):
     url=approved_url(row["url"],row["kind"])
     opener=urllib.request.build_opener(NoRedirect())
     req=urllib.request.Request(url,headers={"User-Agent":"DarkLine-Phone-reviewed-source/1","Accept-Encoding":"identity"})
@@ -87,6 +87,23 @@ def download(row,destination):
             h.update(chunk);out.write(chunk)
     if "transport_size" in row:require(count==row["transport_size"] and h.hexdigest()==row["transport_sha256"],"source transport bytes differ "+row["id"])
     else:require(count>0,"empty source transport")
+
+def download(row,destination):
+    """Bounded retry for transient transport failure only; never retry/relax identity failures."""
+    require(not destination.exists(),"fresh source transport destination required")
+    for attempt in range(6):
+        try:
+            download_once(row,destination)
+            return
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (408,425,429,500,502,503,504) or attempt==5:raise
+        except (urllib.error.URLError,TimeoutError,ConnectionResetError) as exc:
+            if attempt==5:raise
+        # The original attempt may have written an incomplete transport only.
+        destination.unlink(missing_ok=True)
+        # The URL, source lock, exact byte limits and all downstream hashes
+        # stay unchanged. No redirects, media or fallback URL are permitted.
+        time.sleep(min(30,2*(2**attempt)))
 
 def lock_rows(lock,signature,commit):
     require(lock["schema"]=="darkline-release-source-supplement-lock-v1" and lock["app_commit"]==commit and COMMIT.fullmatch(commit),"supplement revision differs")

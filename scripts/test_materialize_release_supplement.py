@@ -1,5 +1,7 @@
 """Synthetic source transport tests. No external downloads or signing."""
 import importlib.util,io,json,pathlib,stat,tempfile,unittest,zipfile
+from unittest import mock
+import urllib.error
 P=pathlib.Path(__file__).with_name("materialize-release-supplement.py")
 S=importlib.util.spec_from_file_location("supp",P);m=importlib.util.module_from_spec(S);S.loader.exec_module(m)
 class MaterializerTests(unittest.TestCase):
@@ -60,4 +62,24 @@ class MaterializerTests(unittest.TestCase):
         out=self.root/"gitiles"
         m.materialize({"source":row},{"LICENSE":{"size":len(source),"sha256":m.sha(source),"mode":420}},out,lambda r,p:p.write_bytes(self.wire))
         self.assertEqual((out/"LICENSE").read_bytes(),source)
+    def test_transient_retry_same_pinned_row_and_partial_reset(self):
+        row={"id":"synthetic","url":"https://repo.maven.apache.org/maven2/synthetic/synthetic/1/synthetic-1-sources.jar"}
+        destination=self.root/"transport";calls=[]
+        def attempt(r,p):
+            self.assertIs(r,row);self.assertFalse(p.exists())
+            calls.append(1)
+            if len(calls)==1:
+                p.write_bytes(b"partial")
+                raise urllib.error.HTTPError(row["url"],503,"synthetic overload",{},None)
+            p.write_bytes(b"reviewed")
+        with mock.patch.object(m,"download_once",side_effect=attempt),mock.patch.object(m.time,"sleep") as sleep:
+            m.download(row,destination)
+        self.assertEqual(destination.read_bytes(),b"reviewed")
+        self.assertEqual(len(calls),2);sleep.assert_called_once_with(2)
+    def test_no_retry_identity_redirect_or_404(self):
+        row={"id":"synthetic","url":"https://repo.maven.apache.org/maven2/synthetic/synthetic/1/synthetic-1-sources.jar"}
+        for exc in (ValueError("source transport bytes differ"),ValueError("source URL redirected"),urllib.error.HTTPError(row["url"],404,"not found",{},None)):
+            with mock.patch.object(m,"download_once",side_effect=exc) as call,mock.patch.object(m.time,"sleep") as sleep:
+                with self.assertRaises(type(exc)):m.download(row,self.root/"transport")
+                call.assert_called_once();sleep.assert_not_called()
 if __name__=="__main__":unittest.main()

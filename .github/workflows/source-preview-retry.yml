@@ -1,0 +1,127 @@
+name: Exact cd900 source-only review preview retry
+# No native/app build, signing, release approval or public binary artifact.
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/source-preview-retry.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: cd900-source-preview-retry
+  cancel-in-progress: false
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: controls
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: cd900d80b9c6eaa7dfa5d683993578109c1f4867
+          path: reference
+          persist-credentials: false
+      - name: Verify trusted exact engineering and successful clean artifact identities
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == DarkLineDIXX/darkline-phone ]]
+          mkdir -p "$RUNNER_TEMP/source-review-retry/historical"
+          d="$RUNNER_TEMP/source-review-retry"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52152618876" > "$d/engineering-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52161650669" > "$d/clean-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17996003864" > "$d/source-art.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17999036496" > "$d/clean-art.json"
+          python3 -B - "$d" <<'PY'
+          import json,os,pathlib,sys
+          p=pathlib.Path(sys.argv[1]);repo=os.environ["GITHUB_REPOSITORY"];sha="cd900d80b9c6eaa7dfa5d683993578109c1f4867"
+          expected=[
+            ("engineering","source",52152618876,17996003864,".github/workflows/sdk-four-abi-engineering.yml","source-only-engineering-candidate-"+sha,"6d10aa7f9732c9da044c86f5da422f316d830d3fe6073fdb6bcbc983eaa3724e",47230149),
+            ("clean","clean",52161650669,17999036496,".github/workflows/clean-source-rebuild.yml","clean-source-rebuild-text-evidence","231100bf0b7c416a4fba5ee97de00280bb98b8cf9d2b6dbd7c33d62b558d223b",1363046)
+          ]
+          for run_name,art_name,rid,aid,workflow,name,dig,size in expected:
+              r=json.loads((p/(run_name+"-run.json")).read_text());a=json.loads((p/(art_name+"-art.json")).read_text())
+              assert r["id"]==rid and r["head_branch"]=="main" and r["repository"]["full_name"]==repo and r["head_repository"]["full_name"]==repo
+              assert r["status"]=="completed" and r["conclusion"]=="success" and r["path"].split("@")[0]==workflow and r["event"]=="workflow_run"
+              assert a["id"]==aid and a["name"]==name and a["expired"] is False and a["size_in_bytes"]==size and a["digest"]=="sha256:"+dig
+              assert a["workflow_run"]["id"]==rid and a["workflow_run"]["head_sha"]==r["head_sha"]=="032a1e7dfe03f77dd1961854067747431797e45e"
+          PY
+          [[ "$(git -C reference rev-parse HEAD)" == cd900d80b9c6eaa7dfa5d683993578109c1f4867 ]]
+          [[ "$(git -C reference rev-parse HEAD^{tree})" == 60418253b6d11be1aeb172eddc35bb8fa4cd3a11 ]]
+          cmp <(git -C reference rev-parse HEAD) <(printf '%s\n' cd900d80b9c6eaa7dfa5d683993578109c1f4867)
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17996003864/zip" > "$d/source.zip"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17999036496/zip" > "$d/clean.zip"
+          echo "6d10aa7f9732c9da044c86f5da422f316d830d3fe6073fdb6bcbc983eaa3724e  $d/source.zip" | sha256sum -c -
+          echo "231100bf0b7c416a4fba5ee97de00280bb98b8cf9d2b6dbd7c33d62b558d223b  $d/clean.zip" | sha256sum -c -
+          gh api "repos/$GITHUB_REPOSITORY/git/blobs/b7e9f1805dc05866d76a086eff3f95332fcc6821" > "$d/historical/lock.json"
+          gh api "repos/$GITHUB_REPOSITORY/git/blobs/1c9d3da094b8911a12b1ec192b4a421b8eb0277d" > "$d/historical/signature.json"
+          gh api "repos/$GITHUB_REPOSITORY/git/blobs/8d3880f76a2f5e4f82c9d83da3a0c416f2674eba" > "$d/historical/notice.json"
+      - name: Recheck exact archive tree and actual successful clean proof (no rebuild)
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/source-review-retry"
+          python3 -B - "$d" <<'PY'
+          import pathlib,zipfile,hashlib,json,stat,sys,importlib.util,xml.etree.ElementTree as ET
+          d=pathlib.Path(sys.argv[1]);path=pathlib.Path("controls/scripts/sdk-source/verify-clean-source-archive.py")
+          spec=importlib.util.spec_from_file_location("v",path);m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+          m.SRC="cd900d80b9c6eaa7dfa5d683993578109c1f4867";m.OUTER="6d10aa7f9732c9da044c86f5da422f316d830d3fe6073fdb6bcbc983eaa3724e"
+          manifest,app,payload,inner,manifest_sha=m.unpack(d/"source.zip",d/"rebuilt",pathlib.Path("reference"))
+          assert inner=="1425fd37c91c8b26dfec4c57ba4a0a732b387126db0896e162176c8be617229c" and manifest_sha=="45548b323d771be966d728a65f2ef44e350213a96f723def92208fd417183221"
+          with zipfile.ZipFile(d/"clean.zip") as z:
+              names=z.namelist();assert len(names)==len(set(names)) and len(names)<=1000
+              for entry in z.infolist():
+                  p=pathlib.PurePosixPath(entry.filename);assert not p.is_absolute() and ".." not in p.parts and not stat.S_ISLNK(entry.external_attr>>16)
+              def b(n):return z.read("engineering-reports/"+n)
+              def j(n):return json.loads(b(n))
+              def h(n):return hashlib.sha256(b(n)).hexdigest()
+              proof=j("clean-archive-rebuild-proof.json");assert h("clean-archive-rebuild-proof.json")=="9b3c0411a77df8e309ca0fd6fb6a78dfe1ede50cc1b3165101e384eac72613a5"
+              assert proof["app_commit"]==m.SRC and proof["source_archive_run_id"]=="52152618876" and proof["source_artifact_id"]=="17996003864" and proof["archive_zip_sha256"]==m.OUTER
+              assert proof["archive_inner_sha256"]==inner and proof["archive_manifest_sha256"]==manifest_sha
+              assert all(proof[k] is True for k in ("clean_archive_rebuild_verified","all_four_abi_installs_verified","local_source_aar_verified","app_unsigned_build_verified","android_emulator_runtime_verified","exact_app_git_tree_verified"))
+              assert all(proof[k] is False for k in ("source_package_complete","notices_complete","public_release_approved","signed_release_runtime_verified","physical_device_runtime_verified"))
+              for n,x in proof["files"].items():assert h(n)==x,n
+              prior=j("prerequisite-runs.json");chain=j("sdk-derived-chain.json")
+              assert chain["files"]["prerequisite-runs.json"]==h("prerequisite-runs.json") and prior["source_sha"]==m.SRC and prior["source_cache_run_id"]=="52151960393" and prior["native_run_id"]==proof["arm64_original_run_id"]=="52152011127" and prior["actual_native_install_attested"] is True
+              r=j("source-sdk-emulator-acceptance.json");assert set(r["api_results"])=={"29","37.2"} and r["android_emulator_runtime_verified"] is True
+              for api,e in r["api_results"].items():
+                  a=j(e["path"]);assert h(e["path"])==e["sha256"] and a["suite_status"]=={"ui":0,"backup":0,"sip":0}
+                  p=f"runtime/{api}/baseline-privacy/";case=j(p+"baseline-privacy-proof.json")
+                  assert h(p+"baseline-privacy-proof.json")==a["baseline_privacy_proof_sha256"]==e["baseline_privacy_proof_sha256"]
+                  assert set(case["cases"])=={"archive-retention","carrier-notification"}
+                  for n,c in case["cases"].items():
+                      assert c["passed"] is True and h(p+c["xml"])==c["xml_sha256"]
+                      xml=ET.fromstring(b(p+c["xml"]));hits=[x for x in xml.iter("testcase") if x.get("classname")==c["classname"] and x.get("name")==c["method"]]
+                      assert len(hits)==1 and all(hits[0].find(k) is None for k in ("error","failure","skipped"))
+              (d/"clean-proof.json").write_bytes(b("clean-archive-rebuild-proof.json"))
+          PY
+      - name: Reproduce exact source preview twice using reviewed pinned text sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/source-review-retry"
+          python3 -B controls/scripts/sdk-source/prepare-source-review-preview.py \
+            --controls controls --reference reference --cache "$d/rebuilt/payload/app-src/reviewed-source-cache" \
+            --original-evidence "$d/rebuilt/payload/evidence" --source-zip "$d/source.zip" --clean-proof "$d/clean-proof.json" \
+            --historical "$d/historical" --work "$d/preview-work" --output source-review-preview \
+            --commit cd900d80b9c6eaa7dfa5d683993578109c1f4867 --cache-run 52151960393
+      - name: Retain unapproved source-only preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: source-review-preview-retry-cd900d80b9c6eaa7dfa5d683993578109c1f4867
+          path: source-review-preview/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Remove disposable source review work
+        if: always()
+        shell: bash
+        run: rm -rf -- source-review-preview "$RUNNER_TEMP/source-review-retry"
