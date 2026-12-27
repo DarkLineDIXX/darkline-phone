@@ -27,6 +27,9 @@ on:
       - scripts/sdk-source/prepare-local-aar.py
       - scripts/sdk-source/verify-local-aar.py
       - scripts/sdk-source/test_local_aar.py
+      - scripts/sdk-source/source-sdk-emulator-acceptance.sh
+      - scripts/sdk-source/source-sdk-runtime-proof.py
+      - scripts/sdk-source/test_source_sdk_runtime_proof.py
       - .github/workflows/sdk-local-aar-tests.yml
       - scripts/sdk-source/*.patch
       - .github/workflows/sdk-arm64-pilot.yml

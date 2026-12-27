@@ -1,0 +1,72 @@
+--- a/.github/workflows/sdk-four-abi-engineering.yml
++++ b/.github/workflows/sdk-four-abi-engineering.yml
+@@ -400,6 +400,58 @@
+           r={"scope":"unsigned engineering APK inventory only","native_entries":sorted(actual),"apk_sha256":hashlib.sha256(apk.read_bytes()).hexdigest(),"sdk_aar_sha256":p["aar_sha256"],"firebase_gms_runtime_dependencies_absent":True,"android_runtime_verified":False,"source_package_complete":False,"public_release_approved":False}
+           pathlib.Path("engineering-reports/app-source-sdk-proof.json").write_text(json.dumps(r,indent=2)+"\n")
+           PY
++      - name: Install isolated emulator acceptance dependencies
++        shell: bash
++        run: |
++          set -euo pipefail
++          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
++          sudo udevadm control --reload-rules
++          sudo udevadm trigger --name-match=kvm
++          sudo apt-get update
++          sudo apt-get install -y --no-install-recommends asterisk
++          sudo systemctl stop asterisk || true
++      - name: Actual source-built SDK emulator API29 acceptance
++        id: runtime29
++        continue-on-error: true
++        uses: reactivecircus/android-emulator-runner@v2
++        with:
++          api-level: '37.2'
++          system-image-api-level: '29'
++          arch: x86_64
++          target: google_apis
++          avd-name: darkline-source-sdk-api29
++          force-avd-creation: true
++          disable-animations: true
++          emulator-boot-timeout: 900
++          ram-size: 3072M
++          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
++          script: bash scripts/sdk-source/source-sdk-emulator-acceptance.sh 29
++      - name: Actual source-built SDK emulator API37.2 acceptance
++        id: runtime37
++        continue-on-error: true
++        uses: reactivecircus/android-emulator-runner@v2
++        with:
++          api-level: '37.2'
++          system-image-api-level: '37.2'
++          arch: x86_64
++          target: google_apis
++          avd-name: darkline-source-sdk-api37-2
++          force-avd-creation: true
++          disable-animations: true
++          emulator-boot-timeout: 900
++          ram-size: 3072M
++          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
++          script: bash scripts/sdk-source/source-sdk-emulator-acceptance.sh 37.2
++      - name: Require both exact source SDK emulator results
++        shell: bash
++        env:
++          ACCEPTANCE_29: ${{ steps.runtime29.outcome }}
++          ACCEPTANCE_37: ${{ steps.runtime37.outcome }}
++        run: |
++          set -euo pipefail
++          [[ "$ACCEPTANCE_29" == success && "$ACCEPTANCE_37" == success ]] || { echo "Source SDK emulator failed: API29=$ACCEPTANCE_29 API37.2=$ACCEPTANCE_37"; exit 1; }
++          python3 -B scripts/sdk-source/source-sdk-runtime-proof.py --mode combine \
++            --repo sdk-matrix/local-maven --reports engineering-reports --commit "$SOURCE_SHA"
+       - name: Retain text receipts/test reports only (no APK, AAR, JNI, native archive)
+         if: always()
+         uses: actions/upload-artifact@v4
+@@ -408,6 +460,10 @@
+           path: |
+             engineering-reports/*.json
+             engineering-reports/app-release-runtime-dependencies.txt
++            engineering-reports/runtime/**/*.json
++            engineering-reports/runtime/**/*.txt
++            engineering-reports/runtime/**/*.xml
++            engineering-reports/runtime/**/*.log
+             engineering-reports/source-receipts/*.json
+             engineering-reports/native/*/configure.log
+             engineering-reports/native/*/native-build.log
