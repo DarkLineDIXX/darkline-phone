@@ -1,0 +1,527 @@
+{
+  "schema": "darkline-reviewed-native-voice-source-v1",
+  "component": "belle-sip",
+  "source_git_url": "https://github.com/BelledonneCommunications/linphone-sdk.git",
+  "commit": "40a0da77344ad3a25e2d71dd72154239ba4cb4fe",
+  "tag": "5.5.52",
+  "tree_entries": 6633,
+  "license": "GPLv3 text and per-file notices retained",
+  "files": [
+    {
+      "path": "AUTHORS.md",
+      "git_blob_sha": "eb0a3ffaa6ac308633eb55130eb5fd24f6e4530d",
+      "size": 72
+    },
+    {
+      "path": "CMakeLists.txt",
+      "git_blob_sha": "b4ba4982cc9576ce9e8578cbcf7cd8dcfd4d7784",
+      "size": 7640,
+      "sha256": "30aa527b360c475b2fe4fb9bebeb37107de2bdf4575ab029bf00b3810fe0a1e7"
+    },
+    {
+      "path": "LICENSE.txt",
+      "git_blob_sha": "810fce6e9bf2aa10265b85614db5ac65941ecf81",
+      "size": 32473,
+      "sha256": "1b3782ccad7b8614100cda30d3faf42fc39f2e97932908c543005053b654ca68"
+    },
+    {
+      "path": "belle-sip.pc.in",
+      "git_blob_sha": "ba239f66d67616ba9db3ccfc4a1b01f346886971",
+      "size": 351
+    },
+    {
+      "path": "cmake/BelleSIPConfig.cmake.in",
+      "git_blob_sha": "694263cd822cbce170b3a95f26b04dcb7ce56f31",
+      "size": 2327
+    },
+    {
+      "path": "config.h.cmake",
+      "git_blob_sha": "5338912d6391449e2464c931d410d2e32e6ac13d",
+      "size": 1789
+    },
+    {
+      "path": "include/CMakeLists.txt",
+      "git_blob_sha": "db6b7229a74fa4c7ae48709a14c74b5a2dc54f63",
+      "size": 2145
+    },
+    {
+      "path": "include/belle-sip/auth-helper.h",
+      "git_blob_sha": "61277e6eca1c87139dfa9a1da27d0c6ac7754815",
+      "size": 19418
+    },
+    {
+      "path": "include/belle-sip/bearer-token.h",
+      "git_blob_sha": "0fe91a2ff58e58f9dc7c1b66a5843be13d5d38ca",
+      "size": 2215
+    },
+    {
+      "path": "include/belle-sip/belle-sdp.h",
+      "git_blob_sha": "f236c3f69ef24c74be1c5b9ed37e5f882e115199",
+      "size": 46726
+    },
+    {
+      "path": "include/belle-sip/belle-sip.h",
+      "git_blob_sha": "0066ca0f409f9f6d59dd51848d5e293e6178f9a4",
+      "size": 1773
+    },
+    {
+      "path": "include/belle-sip/bodyhandler.h",
+      "git_blob_sha": "eeb729defe6edf485b4bd91cf60bfff9b16a24e5",
+      "size": 9414
+    },
+    {
+      "path": "include/belle-sip/defs.h",
+      "git_blob_sha": "1243c9c33c192c210232b30f4e736edfdb243683",
+      "size": 1668
+    },
+    {
+      "path": "include/belle-sip/dialog.h",
+      "git_blob_sha": "61d0ba26bbf7e91d757dd7a35760e7a77dc268e6",
+      "size": 6905
+    },
+    {
+      "path": "include/belle-sip/generic-uri.h",
+      "git_blob_sha": "3866db39ce4250078393716fd4a9fd205e664192",
+      "size": 4673
+    },
+    {
+      "path": "include/belle-sip/headers.h",
+      "git_blob_sha": "8b487bb1bfe4fd0e8c40f154a45ef73888b488df",
+      "size": 57550
+    },
+    {
+      "path": "include/belle-sip/http-listener.h",
+      "git_blob_sha": "4e0352de300f4083b87234cdc002a16defa652b7",
+      "size": 2658
+    },
+    {
+      "path": "include/belle-sip/http-message.h",
+      "git_blob_sha": "edbce047e0516fc8424f08ba226098bda2c01394",
+      "size": 2690
+    },
+    {
+      "path": "include/belle-sip/http-provider.h",
+      "git_blob_sha": "c01a12915946a8baabbbd8bc58a7024c003a3030",
+      "size": 2187
+    },
+    {
+      "path": "include/belle-sip/list.h",
+      "git_blob_sha": "6188ff5577e6e4800669e951d3c7146921de571e",
+      "size": 2388
+    },
+    {
+      "path": "include/belle-sip/listener.h",
+      "git_blob_sha": "3fdb4b8fe11b29b2abf43fbe36e4dc18bde88b9f",
+      "size": 10867
+    },
+    {
+      "path": "include/belle-sip/listeningpoint.h",
+      "git_blob_sha": "c50e26460b87ec3eb3d8176991ddb81f58b711d8",
+      "size": 4938
+    },
+    {
+      "path": "include/belle-sip/mainloop.h",
+      "git_blob_sha": "441ad651c377e086232b19ab27af089d3a98bec7",
+      "size": 13715
+    },
+    {
+      "path": "include/belle-sip/mdns_register.h",
+      "git_blob_sha": "e9cf0ce994480bc22b6635116fef6bbb3345286f",
+      "size": 3579
+    },
+    {
+      "path": "include/belle-sip/message.h",
+      "git_blob_sha": "e3d97c4288b2a212d9c299b8019fccb4e47c9c90",
+      "size": 9000
+    },
+    {
+      "path": "include/belle-sip/object++.hh",
+      "git_blob_sha": "2b1f7c2367446deba7a7a8bf8a6b3ecabbb63007",
+      "size": 13777
+    },
+    {
+      "path": "include/belle-sip/object.h",
+      "git_blob_sha": "f173ae1b594dcee77c1a336421d6f4a9f70b3f34",
+      "size": 30037
+    },
+    {
+      "path": "include/belle-sip/parameters.h",
+      "git_blob_sha": "ffeaad5effa159797ff445bcd2c2bd145890f02a",
+      "size": 3361
+    },
+    {
+      "path": "include/belle-sip/provider.h",
+      "git_blob_sha": "4669a21e2a01487add38ccc2141a3b47b249daac",
+      "size": 8822
+    },
+    {
+      "path": "include/belle-sip/refresher.h",
+      "git_blob_sha": "86eed2fc8ba9edc9188a984edaf4d36b2656152c",
+      "size": 5154
+    },
+    {
+      "path": "include/belle-sip/resolver.h",
+      "git_blob_sha": "1e0ce7822313c9471beb4f31cf48135d3301cb40",
+      "size": 7993
+    },
+    {
+      "path": "include/belle-sip/sip-uri.h",
+      "git_blob_sha": "1ab45a31ea4fb8d456f0eb700b406eb588e92e6b",
+      "size": 8945
+    },
+    {
+      "path": "include/belle-sip/sipstack.h",
+      "git_blob_sha": "875289c3c77dc16b1454404ed9d35676b93010b7",
+      "size": 19920
+    },
+    {
+      "path": "include/belle-sip/transaction.h",
+      "git_blob_sha": "1cc0834d533ece03a96a62cbd768a8ae2277a0a2",
+      "size": 5451
+    },
+    {
+      "path": "include/belle-sip/types.h",
+      "git_blob_sha": "e983716e9a2043d802f7adb4b7dda55a79e49557",
+      "size": 9645
+    },
+    {
+      "path": "include/belle-sip/utils.h",
+      "git_blob_sha": "f572068a9b21a139bd105c825e35d0689ffadec7",
+      "size": 4974
+    },
+    {
+      "path": "include/belle-sip/wakelock.h",
+      "git_blob_sha": "3c82be4c1d0d032a9c64337c8ea8b76ccdd7ddbb",
+      "size": 1407
+    },
+    {
+      "path": "src/CMakeLists.txt",
+      "git_blob_sha": "49ace7664e4a3f47ca4c548609d9bc13fb6b3947",
+      "size": 6771
+    },
+    {
+      "path": "src/auth_event.c",
+      "git_blob_sha": "75982fb64a698de6caf784609450601bb961ff07",
+      "size": 7930
+    },
+    {
+      "path": "src/auth_helper.c",
+      "git_blob_sha": "2340e7db08ddfc3f9dfc715ab39da3dcb50a7504",
+      "size": 15171
+    },
+    {
+      "path": "src/bearer_token.cc",
+      "git_blob_sha": "1ff9e2adcbb56fc0fbe13e2cff95068c485cb2aa",
+      "size": 1833
+    },
+    {
+      "path": "src/belle_sdp_impl.cc",
+      "git_blob_sha": "809ae9bd73eaf769e2ab41b884c309859bf3ac46",
+      "size": 99825
+    },
+    {
+      "path": "src/belle_sip_headers_impl.cc",
+      "git_blob_sha": "7a418f7f16a01620e45367e8ee4e3369bf46def0",
+      "size": 117163
+    },
+    {
+      "path": "src/belle_sip_internal.h",
+      "git_blob_sha": "7e1d408000625c8d4d61e4fec5759312443c6140",
+      "size": 74772
+    },
+    {
+      "path": "src/belle_sip_loop.c",
+      "git_blob_sha": "3f8cd91917b3d375c17e28669a8bb1b289b88a85",
+      "size": 26512
+    },
+    {
+      "path": "src/belle_sip_mdns_register.c",
+      "git_blob_sha": "3086590b1a809c166496dea6d4594bc9b70566ee",
+      "size": 6213
+    },
+    {
+      "path": "src/belle_sip_object.c",
+      "git_blob_sha": "a8cb52e1d489017e62ec1708e851a2c6d73761c7",
+      "size": 29191
+    },
+    {
+      "path": "src/belle_sip_parameters.c",
+      "git_blob_sha": "3e070cbc918b1fbea0a30dadb4fdd3f631ea2e63",
+      "size": 8144
+    },
+    {
+      "path": "src/belle_sip_resolver.c",
+      "git_blob_sha": "9ce709e66c27cdb9fc7dc739ea481a02db4b12ac",
+      "size": 83159
+    },
+    {
+      "path": "src/belle_sip_uri_impl.cc",
+      "git_blob_sha": "39213db43392b88cf26d39f66ebc104b56c4607d",
+      "size": 23014
+    },
+    {
+      "path": "src/belle_sip_utils.c",
+      "git_blob_sha": "8196a0c86706e4015f8684b34b371cd88e13f8a9",
+      "size": 15167
+    },
+    {
+      "path": "src/bodyhandler.c",
+      "git_blob_sha": "7c05c3687c8b4629f2dfa402100e78d341794664",
+      "size": 51100
+    },
+    {
+      "path": "src/channel.c",
+      "git_blob_sha": "f838bd67c32c8b4be9630c20fae1ad16ac4f5611",
+      "size": 75240
+    },
+    {
+      "path": "src/channel.h",
+      "git_blob_sha": "96be40bf806846a97e7bbeb066954049b83eb751",
+      "size": 13590
+    },
+    {
+      "path": "src/channel_bank.cc",
+      "git_blob_sha": "8f0b8191f5ccff60158de9334ab1492c1945b75b",
+      "size": 6947
+    },
+    {
+      "path": "src/channel_bank.hh",
+      "git_blob_sha": "5ce765c8ca11fd7518d0964040ed2944dbb5f219",
+      "size": 4259
+    },
+    {
+      "path": "src/cpp_utils.cc",
+      "git_blob_sha": "01aa0900b6704332c22ac0132a9d8108c2e2d720",
+      "size": 4706
+    },
+    {
+      "path": "src/custom_dns_entries.cc",
+      "git_blob_sha": "8b5a1bd7e72193f71043577137a29f28e3cf3428",
+      "size": 6598
+    },
+    {
+      "path": "src/custom_dns_entries.hh",
+      "git_blob_sha": "5c3a9045ee78cdae4b8e84b13038b1684a2654b6",
+      "size": 3577
+    },
+    {
+      "path": "src/dialog.c",
+      "git_blob_sha": "b3e0d92c996487b1af4c041ec89072cac82160f8",
+      "size": 58832
+    },
+    {
+      "path": "src/dns/dns.c",
+      "git_blob_sha": "315101fa8f0e6fa2f88e62ced759dde179c18d5d",
+      "size": 238033
+    },
+    {
+      "path": "src/dns/dns.h",
+      "git_blob_sha": "4437d7b82a9de3cdb5ea86b5b05b44923e124a85",
+      "size": 36429
+    },
+    {
+      "path": "src/generic-uri.cc",
+      "git_blob_sha": "d7b319a0496616f2b6fe0fafc347dac315e08fd6",
+      "size": 4845
+    },
+    {
+      "path": "src/http-listener.c",
+      "git_blob_sha": "76a485f68b34fc8d2acc13c3e1ae4cd8eee62cac",
+      "size": 3366
+    },
+    {
+      "path": "src/http-message.cc",
+      "git_blob_sha": "5c1ccaee26679fa4b99b5848410932a864c87541",
+      "size": 6559
+    },
+    {
+      "path": "src/http-provider.c",
+      "git_blob_sha": "ba235ea2ebf53278684efeb9906289a98f025de8",
+      "size": 34167
+    },
+    {
+      "path": "src/ict.c",
+      "git_blob_sha": "7df42eddeed31b64199f59e4e918b957c28c423c",
+      "size": 9228
+    },
+    {
+      "path": "src/ist.c",
+      "git_blob_sha": "a05497c31c7e917080affb75b8518e15af53080a",
+      "size": 6899
+    },
+    {
+      "path": "src/listeningpoint.c",
+      "git_blob_sha": "0672260840b49e4a90e72639924a24851367a678",
+      "size": 10273
+    },
+    {
+      "path": "src/listeningpoint_internal.h",
+      "git_blob_sha": "0f30e9393abb452af11fa3b960ebf57f339416fe",
+      "size": 7266
+    },
+    {
+      "path": "src/md5.c",
+      "git_blob_sha": "5a2075e433f5bf40a58155bf44e3ad03d92c037d",
+      "size": 12704
+    },
+    {
+      "path": "src/md5.h",
+      "git_blob_sha": "418111b74ff52263f214f5fbaedf9b87b729f09d",
+      "size": 3425
+    },
+    {
+      "path": "src/message.cc",
+      "git_blob_sha": "f27bedaaa59bf9ecd9328d5355f8aad7fcdfc11e",
+      "size": 54186
+    },
+    {
+      "path": "src/nict.c",
+      "git_blob_sha": "e5ecd94596181fb5760d8c08bf4aca9a3c8a08e3",
+      "size": 6709
+    },
+    {
+      "path": "src/nist.c",
+      "git_blob_sha": "2e6ad075836ae154fa0fb65089c1bb49aa94591e",
+      "size": 4373
+    },
+    {
+      "path": "src/object++.cc",
+      "git_blob_sha": "caa16ac3002a64ea498b8ea2f93aa69d1483099e",
+      "size": 7079
+    },
+    {
+      "path": "src/parserutils.h",
+      "git_blob_sha": "74eee2cd762cbf8f176677a3242eb2bed92be171",
+      "size": 2344
+    },
+    {
+      "path": "src/port.c",
+      "git_blob_sha": "a2fde2f347ec21380be9e3404aa7370d4ad1e601",
+      "size": 6736
+    },
+    {
+      "path": "src/port.h",
+      "git_blob_sha": "d1dcbceb1756ba2d5e9484dc4163a65cf16e5b5f",
+      "size": 6142
+    },
+    {
+      "path": "src/provider.c",
+      "git_blob_sha": "03da2995025cf4885495a4e713f82fe8b95cf232",
+      "size": 68413
+    },
+    {
+      "path": "src/refresher.c",
+      "git_blob_sha": "afef03f1103c40af01265b3cc62759081987e755",
+      "size": 52089
+    },
+    {
+      "path": "src/sdp/parser.cc",
+      "git_blob_sha": "59db90368979f6a84d097823b139e6e9ed785dd2",
+      "size": 10825
+    },
+    {
+      "path": "src/sdp/parser.hh",
+      "git_blob_sha": "af64475671f893bd8120ec390a843b11ae9c7dfc",
+      "size": 1168
+    },
+    {
+      "path": "src/sdp/sdp.txt",
+      "git_blob_sha": "afdc60081581a9ecffac3327b2bde17d64b37a1c",
+      "size": 15982
+    },
+    {
+      "path": "src/sip/sip.txt",
+      "git_blob_sha": "0c1de555cc571900a99465552b6559628af213b0",
+      "size": 24861
+    },
+    {
+      "path": "src/sip/sip_parser.cc",
+      "git_blob_sha": "6c46e6676b0db9e21b200d30e5692f6c5b77163c",
+      "size": 32921
+    },
+    {
+      "path": "src/sip/sip_parser.hh",
+      "git_blob_sha": "d3909f7810344ee02117edd198eae1ea235f7ef3",
+      "size": 2313
+    },
+    {
+      "path": "src/siplistener.c",
+      "git_blob_sha": "463d3bb1f3810f595151757a90c984a3f3d15feb",
+      "size": 6418
+    },
+    {
+      "path": "src/sipstack.c",
+      "git_blob_sha": "48e2a6a781b35d3f904d69528520c4faa5918939",
+      "size": 22232
+    },
+    {
+      "path": "src/transaction.c",
+      "git_blob_sha": "e9d609001e95024c83bfa08d9d5f454104cfd001",
+      "size": 35300
+    },
+    {
+      "path": "src/transports/stream_channel.c",
+      "git_blob_sha": "5e01d93cabd7438a968d2aaf8b940c4faa2c1c50",
+      "size": 14596
+    },
+    {
+      "path": "src/transports/stream_channel.h",
+      "git_blob_sha": "0483b30e4cf8f1bf3afecb54b4543fbd3b5a2a49",
+      "size": 3450
+    },
+    {
+      "path": "src/transports/stream_listeningpoint.c",
+      "git_blob_sha": "422852dde2c5de8c5685091320182dcb760255ef",
+      "size": 7823
+    },
+    {
+      "path": "src/transports/tls_channel.c",
+      "git_blob_sha": "d05e8e391f5cf23e23a69bfd70776f21d05a19d0",
+      "size": 37519
+    },
+    {
+      "path": "src/transports/tls_listeningpoint.c",
+      "git_blob_sha": "954ba06b9ac5a02c4c80ee0e8a15db6de06c1bca",
+      "size": 4227
+    },
+    {
+      "path": "src/transports/udp_channel.c",
+      "git_blob_sha": "a8544be8f348c6c0b6f6ba7ee43bfbd2b238f7e4",
+      "size": 7427
+    },
+    {
+      "path": "src/transports/udp_listeningpoint.c",
+      "git_blob_sha": "5be17b60c9fc501d007fde4e3860e86740b7f972",
+      "size": 9464
+    },
+    {
+      "path": "src/wakelock.c",
+      "git_blob_sha": "8ce604b0428529619577cbf6d936bb4bdc470dd4",
+      "size": 7614
+    },
+    {
+      "path": "src/wakelock_internal.h",
+      "git_blob_sha": "3d032dffff99ec8bdfa42a5059f5c8bd66e2732f",
+      "size": 1371
+    }
+  ],
+  "materialized_bytes": 1935137,
+  "source_package_complete": false,
+  "public_release_approved": false,
+  "generated_grammars": [
+    {
+      "path": "src/sdp/sdp_grammar.belr",
+      "input": "src/sdp/sdp.txt",
+      "git_blob_sha": "b0046a8508dbee25bb161444ff4c5bedd5c380e8",
+      "size": 11703,
+      "sha256": "626cd59553ef3c222236fd4d3143af41c77188245996eb5ec174d3631a322372"
+    },
+    {
+      "path": "src/sip/sip_grammar.belr",
+      "input": "src/sip/sip.txt",
+      "git_blob_sha": "3cae71bdf7344d1b9908c02a42974749d338df9e",
+      "size": 19897,
+      "sha256": "229d01b59d41b172109110a0530755acd3732576e7f5a487dd8a27bbe8621be3"
+    }
+  ]
+}

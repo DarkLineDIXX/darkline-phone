@@ -64,12 +64,13 @@ def main():
  components=[]; skipped=[]
  for row in BASE+(MORE if a.include_ready else []):
   if not (ROOT/row[1]).is_file(): skipped.append(row[0]);continue
-  if row[0]=="mbedtls-sha256" and a.include_ready and (ROOT/"mbedtls-full-provenance.json").is_file(): continue
+  if row[0] in ("mbedtls-full","opus-android-extension") and (ROOT / (row[0]+"-reviewed.json")).is_file():
+   continue
   try: components.append(normalize(*row,sub))
   except Exception as e:
    if row in BASE: raise
    skipped.append(f"{row[0]}: {e}")
- lock={"schema":"darkline-reviewed-blob-lock-v1","sdk_commit":COMMIT,"components":components,"missing_components":skipped,"source_package_complete":False,"public_release_approved":False}
+ lock={"schema":"darkline-reviewed-blob-lock-v1","sdk_commit":COMMIT,"components":components,"missing_components":skipped,"separately_acquired_reviewed_manifests":[n for n in ("mbedtls-full-reviewed.json","opus-android-extension-reviewed.json") if (ROOT/n).is_file()],"source_package_complete":False,"public_release_approved":False}
  a.output.write_text(json.dumps(lock,indent=2)+"\n")
  print("locked",len(components),"components",sum(len(x["files"]) for x in components),"file paths; missing",skipped)
 if __name__=="__main__": main()

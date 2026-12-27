@@ -1,0 +1,122 @@
+{
+  "schema": 1,
+  "historical_only": true,
+  "recovered_after_workspace_loss": true,
+  "current_source_cache_available": false,
+  "current_artifacts_available": false,
+  "component": "mbedtls-3.6.8",
+  "source_commit": "bd38a8932dd6ffb12d5916e6303115456f3346f1",
+  "framework_commit": "ced31491c5ec907a6be533512f19dc1779230ac1",
+  "reviewed_manifest": "mbedtls-full-reviewed.json",
+  "reviewed_manifest_sha256": "972c6db881b3c20e061d1a721777650f4459fead86bad1a82ac279a05dd3df59",
+  "historical_verified_source_files": 324,
+  "historical_verified_source_bytes": 8070543,
+  "historical_source_content_manifest_sha256": "2d8e3f7facb2dae64b9c66a7f3d2dd0adb0542c834366bdfbe057fae82853f51",
+  "source_package_complete": false,
+  "public_release_approved": false,
+  "missing_after_loss": [
+    "actual source bytes",
+    "per-file SHA256/size provenance and notice hashes not printed outside lost workspace",
+    "raw build logs and binaries",
+    "original synthetic smoke exact digest"
+  ],
+  "recovery_status": "reviewed path/sha1 manifest restored byte-for-byte from live vendor and framework metadata; regenerated equivalent synthetic test; acquisition scripts produce fresh verified per-file SHA256/size on next CI run",
+  "android_build": {
+    "historical_configure_exit_code": 0,
+    "historical_build_exit_code": 0,
+    "historical_install_exit_code": 0,
+    "historical_ninja_steps": 118,
+    "ndk": "r30 30.0.16248370",
+    "clang": "21.0.0 (16134705, r574158c)",
+    "cmake": "4.5.1",
+    "ninja": "1.13.2.git.kitware.jobserver-pipe-1",
+    "ndk_metadata_and_toolchain_sha256": "lost in storage reset; regenerate in CI",
+    "target": "aarch64-none-linux-android21",
+    "flags": {
+      "CMAKE_BUILD_TYPE": "Release",
+      "CMAKE_POSITION_INDEPENDENT_CODE": "ON",
+      "ENABLE_TESTING": "OFF",
+      "ENABLE_PROGRAMS": "OFF",
+      "GEN_FILES": "OFF",
+      "UNSAFE_BUILD": "OFF",
+      "USE_STATIC_MBEDTLS_LIBRARY": "ON",
+      "USE_SHARED_MBEDTLS_LIBRARY": "OFF",
+      "DISABLE_PACKAGE_CONFIG_AND_INSTALL": "OFF",
+      "ANDROID_ABI": "arm64-v8a",
+      "ANDROID_PLATFORM": "android-21",
+      "ANDROID_STL": "c++_shared"
+    },
+    "historical_static_libraries": [
+      {
+        "name": "libeverest.a",
+        "members": 3,
+        "machine": "AArch64",
+        "class": "ELF64",
+        "historical_sha256": "c64947142248b7fa6145ea4d787fea3ba1b7f6f682ffeecd8ed2bafa2a809b73"
+      },
+      {
+        "name": "libmbedcrypto.a",
+        "members": 81,
+        "machine": "AArch64",
+        "class": "ELF64",
+        "historical_sha256": "a97f8ce7565660ddb7c1490f5d711c046f5481a0ebc8e5f02153adece23d5252"
+      },
+      {
+        "name": "libmbedtls.a",
+        "members": 18,
+        "machine": "AArch64",
+        "class": "ELF64",
+        "historical_sha256": "f351d7bc219a7e2d473aea9488b7ed54bce46e77029465249e55583d18be6ecd"
+      },
+      {
+        "name": "libmbedx509.a",
+        "members": 9,
+        "machine": "AArch64",
+        "class": "ELF64",
+        "historical_sha256": "ee5c99439cf872ede19953e7f4c4aa9cdaf8eeaa388e4e7dd837603b5b878fba"
+      },
+      {
+        "name": "libp256m.a",
+        "members": 2,
+        "machine": "AArch64",
+        "class": "ELF64",
+        "historical_sha256": "3fe7f18418396d203e00bec774a0a0c7f30297a7bf30fbca043c4855047e0312"
+      }
+    ],
+    "historical_imported_cmake_files": [
+      {
+        "name": "MbedTLSConfig.cmake",
+        "historical_sha256": "0261cbddbf767ec5e14c09c4a7db4397b29fcfb99820f5cf30d85f8ec59967c5"
+      },
+      {
+        "name": "MbedTLSConfigVersion.cmake",
+        "historical_sha256": "29db9abedbff01bcc0635869cc73f04eb7fadcd25203afc3e9f16fc5b36b7664"
+      },
+      {
+        "name": "MbedTLSTargets-release.cmake",
+        "historical_sha256": "5f135c2f03a94eff6d192e9af3e2e777016442914070526db28d9a4cd1a02074"
+      },
+      {
+        "name": "MbedTLSTargets.cmake",
+        "historical_sha256": "2f544328400fc12d96c2b1bd84c7a223c6f472d8bbc8ad6e1d35a9fbcb4ebd6a"
+      }
+    ],
+    "historical_consumer": {
+      "configure_exit_code": 0,
+      "link_exit_code": 0,
+      "machine": "AArch64",
+      "class": "ELF64",
+      "interpreter": "/system/bin/linker64",
+      "needed": [
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ],
+      "load_alignment": "0x4000",
+      "sha256": "90efba495eb3633f6b324183835a1c427f5b4dfd98c75172c84dcf33092ab0a1",
+      "executed": false
+    }
+  },
+  "android_runtime_verified": false,
+  "sdk_integration_verified": false
+}

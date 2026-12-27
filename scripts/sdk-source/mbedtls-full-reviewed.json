@@ -1,0 +1,1974 @@
+{
+  "schema": 1,
+  "component": "mbedtls-full-host-production",
+  "commit": "bd38a8932dd6ffb12d5916e6303115456f3346f1",
+  "source_git_url": "https://gitlab.linphone.org/BC/public/external/mbedtls.git",
+  "license": "Apache-2.0 OR GPL-2.0-or-later",
+  "license_sha256": "9b405ef4c89342f5eae1dd828882f931747f71001cfba7d114801039b52ad09b",
+  "framework_commit": "ced31491c5ec907a6be533512f19dc1779230ac1",
+  "framework_git_url": "https://github.com/Mbed-TLS/mbedtls-framework.git",
+  "framework_tree_count": 1130,
+  "metadata_pages": {
+    "root": 39,
+    "include1": 100,
+    "include2": 1,
+    "library1": 100,
+    "library2": 77,
+    "thirdparty": 50,
+    "pkgconfig": 6,
+    "cmake": 1
+  },
+  "files": [
+    {
+      "path": ".gitmodules",
+      "git_blob_sha": "4fb26b555e7a63a941124d116f47fdad1a3aba9b",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/CMakeLists.txt",
+      "git_blob_sha": "fa149bdecf4e6de81547fe9b825ad816d5ef8151",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/everest/CMakeLists.txt",
+      "git_blob_sha": "68d203a72f3644f68d10f52c1584afe77c8242d5",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/everest/README.md",
+      "git_blob_sha": "bcf12c0c057263579de05465a996a569c85ca5b2",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/everest/include/everest/Hacl_Curve25519.h",
+      "git_blob_sha": "e3f5ba44b2e84dab865c3bf55835303fd5e96124",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/everest/include/everest/everest.h",
+      "git_blob_sha": "392e7924a92d270864b50c080f357afa6c997884",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/everest/include/everest/kremlib.h",
+      "git_blob_sha": "f06663f0958ea3ebe0f0b250561d94eb373d85a0",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/everest/include/everest/kremlib/FStar_UInt128.h",
+      "git_blob_sha": "d71c8820bc79b3b26f0dad4bac18460971f1b6a9",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/everest/include/everest/kremlib/FStar_UInt64_FStar_UInt32_FStar_UInt16_FStar_UInt8.h",
+      "git_blob_sha": "21560c4a5d1cfccdd391026f4e0bf51b6b3f09c1",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/everest/include/everest/kremlin/c_endianness.h",
+      "git_blob_sha": "1b0d0eb05b09156c7ecf447b6fa078c8f6b10d69",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/everest/include/everest/kremlin/internal/builtin.h",
+      "git_blob_sha": "219b2668621fba4f8b363715ede573cbc407d865",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/everest/include/everest/kremlin/internal/callconv.h",
+      "git_blob_sha": "8ff8ca5ae95c3e463573219d65ce8523bba22721",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/everest/include/everest/kremlin/internal/compat.h",
+      "git_blob_sha": "a5b8889da8545b9d84e7ea3db19701937c210dbb",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/everest/include/everest/kremlin/internal/debug.h",
+      "git_blob_sha": "44ac22cd6232a0ae29e56b5caf504378e95cabed",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/everest/include/everest/kremlin/internal/target.h",
+      "git_blob_sha": "b552f52b066bebf8f81e82a91fd0da3f40de10b4",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/everest/include/everest/kremlin/internal/types.h",
+      "git_blob_sha": "b936f00db5a2934f8f5379a224f7d8a065d7a061",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/everest/include/everest/kremlin/internal/wasmsupport.h",
+      "git_blob_sha": "b44fa3f75dd9a13b8b08c181aa654993aadcba6e",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/everest/include/everest/vs2013/Hacl_Curve25519.h",
+      "git_blob_sha": "27ebe07947c62557c0752c506e9355701e3d36e5",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/everest/include/everest/x25519.h",
+      "git_blob_sha": "ef314d2f3bd3826813d773faac350c7d72e3ca9c",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/everest/library/Hacl_Curve25519.c",
+      "git_blob_sha": "450b9f8ddf06011fdfd5b5c9f30015490fb978a0",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/everest/library/Hacl_Curve25519_joined.c",
+      "git_blob_sha": "a778160fffcc80418d77bac84b9fd703366b701e",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/everest/library/everest.c",
+      "git_blob_sha": "fefc6a2ce4df4ab702941546d2ee9a448a827fa5",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/everest/library/kremlib/FStar_UInt128_extracted.c",
+      "git_blob_sha": "1060515d927aa568c59a4f4f4c23177b78cbd5f5",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/everest/library/kremlib/FStar_UInt64_FStar_UInt32_FStar_UInt16_FStar_UInt8.c",
+      "git_blob_sha": "08265248f20c33423723b6fc727fb342c459c578",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/everest/library/legacy/Hacl_Curve25519.c",
+      "git_blob_sha": "babebe4f111c810fa48af0e0c929a2521abffc2d",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/everest/library/x25519.c",
+      "git_blob_sha": "526dc37954faeb5ca280c0803bc9212b3ceb09e5",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/p256-m/CMakeLists.txt",
+      "git_blob_sha": "440c2f139964c1fdebd827b6d8d6741d702a09f1",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/p256-m/README.md",
+      "git_blob_sha": "ec90f344620ff30eac213bda3959955e3de2c427",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/p256-m/p256-m/README.md",
+      "git_blob_sha": "af7fad09121fc2228414ca877ca4b0e3f68ca2c4",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/p256-m/p256-m/p256-m.c",
+      "git_blob_sha": "103ddee799dbee8de713b32843a207b567f607b2",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/p256-m/p256-m/p256-m.h",
+      "git_blob_sha": "c267800248d19fd589005328792dd3ef96ccd2c5",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/p256-m/p256-m_driver_entrypoints.c",
+      "git_blob_sha": "d272dcbb1e04898a0cc9fa64b26ebbba3208f3b8",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "3rdparty/p256-m/p256-m_driver_entrypoints.h",
+      "git_blob_sha": "c740c4522dab78e3cf316af4e4846d7fb2c26d77",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "CMakeLists.txt",
+      "git_blob_sha": "77626b7a0bf86c46acffe21af27bdd453370bf34",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "LICENSE",
+      "git_blob_sha": "776ac77eaf5a0da545f95ad7386b9954378fa8ae",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "cmake/MbedTLSConfig.cmake.in",
+      "git_blob_sha": "b65bbaba57f7f825fe680e69959423b5e8c53573",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "framework/CMakeLists.txt",
+      "git_blob_sha": "953f245ac6cce8e400e3cadb80afa9eed15ac9f9",
+      "mode": "100644",
+      "origin": "framework",
+      "tree_size": 59
+    },
+    {
+      "path": "framework/LICENSE",
+      "git_blob_sha": "75e3d54f39922255ebc6199aea111be094d28b5a",
+      "mode": "100644",
+      "origin": "framework",
+      "tree_size": 29861
+    },
+    {
+      "path": "framework/scripts/mbedtls_framework/__init__.py",
+      "git_blob_sha": "50147ce6299f88a8d7753a7d2c79f0e9d93156bf",
+      "mode": "100644",
+      "origin": "framework",
+      "tree_size": 152
+    },
+    {
+      "path": "framework/scripts/mbedtls_framework/build_tree.py",
+      "git_blob_sha": "5dfdab916b4afa1b020149141e1495754fb0939b",
+      "mode": "100644",
+      "origin": "framework",
+      "tree_size": 6238
+    },
+    {
+      "path": "framework/scripts/mbedtls_framework/config_common.py",
+      "git_blob_sha": "123785d4b96adbebd0b59e152f0f2442dc456b44",
+      "mode": "100644",
+      "origin": "framework",
+      "tree_size": 19249
+    },
+    {
+      "path": "framework/scripts/mbedtls_framework/config_macros.py",
+      "git_blob_sha": "0fe1ac7b5d74836405c834341099f95f5e4a4e46",
+      "mode": "100644",
+      "origin": "framework",
+      "tree_size": 6872
+    },
+    {
+      "path": "framework/scripts/mbedtls_framework/typing_util.py",
+      "git_blob_sha": "2ec448d004ab608424d6d74d344a84b6f5ebf442",
+      "mode": "100644",
+      "origin": "framework",
+      "tree_size": 1053
+    },
+    {
+      "path": "include/CMakeLists.txt",
+      "git_blob_sha": "d30b1bce0126874655d2ad233f7abe91fdf911e2",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/aes.h",
+      "git_blob_sha": "d5eb1fd5c2c141dceea437c56a08e909eabdfa06",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/aria.h",
+      "git_blob_sha": "c685fc314127b05d1bf2fafa4c1518966e0a4564",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/asn1.h",
+      "git_blob_sha": "ff019f432a3feb9e04a6540aead6ecbcde94d796",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/asn1write.h",
+      "git_blob_sha": "9a1062a5834879ace69dca71cc103a6f7df61770",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/base64.h",
+      "git_blob_sha": "8f459b74c5764347d6305aecde44d55f52e8f1da",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/bignum.h",
+      "git_blob_sha": "6187856713dceb1a16150566414b516e9557de47",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/block_cipher.h",
+      "git_blob_sha": "3f60f6f7dd4168e59e6b8d79d42687bf96465d1b",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/build_info.h",
+      "git_blob_sha": "61c75d1421f43c3e3cb5cf51598b4d1feb58826b",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/camellia.h",
+      "git_blob_sha": "557f4725310228eaa716f59b22c8829b956babdf",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/ccm.h",
+      "git_blob_sha": "1da57c921bf71996d26da7f44c0168e06e7a08ae",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/chacha20.h",
+      "git_blob_sha": "c2c1bff86b70e23ca1708a9d3b6e085a220fcd32",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/chachapoly.h",
+      "git_blob_sha": "7faf7cd4154e0e2b3d8c770656426aec2c3477c0",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/check_config.h",
+      "git_blob_sha": "aec5050b70a89f6a1fee34f383a446195c41e263",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/cipher.h",
+      "git_blob_sha": "e5471521556a9e8b3c924d55b5601151d8014201",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/cmac.h",
+      "git_blob_sha": "97b86fc42b169bb9ec26859c46520940617dd300",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/compat-2.x.h",
+      "git_blob_sha": "096341ba76cdd3fa434a8449109c50217e262b6b",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/config_adjust_legacy_crypto.h",
+      "git_blob_sha": "db684ad20d450a871f0140fd27bb22ae77f5d84a",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/config_adjust_legacy_from_psa.h",
+      "git_blob_sha": "48f1bab1ede96eb8e1af6f73d3a4b8d00b7cf6e0",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/config_adjust_psa_from_legacy.h",
+      "git_blob_sha": "14ca14696f7dd43380de9d9eed497d6118eb079d",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/config_adjust_psa_superset_legacy.h",
+      "git_blob_sha": "1a232cbb81eedee50414ff368625bb8c322f7904",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/config_adjust_ssl.h",
+      "git_blob_sha": "1f82d9c006c0fb3b46c8a649c619e34ebe78ab8e",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/config_adjust_x509.h",
+      "git_blob_sha": "cfb2d889164efc752f1951aeb0f32428db38650c",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/config_psa.h",
+      "git_blob_sha": "5f3d0f3d5d7f692afd02abda83f5057e4602f6b5",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/constant_time.h",
+      "git_blob_sha": "6ebcfbeb0b4f3e5f4e1dfc0bf6f233b41228709f",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/ctr_drbg.h",
+      "git_blob_sha": "c8d64830b5dc5b83862b2844cccbd5727304ec27",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/debug.h",
+      "git_blob_sha": "45bf390a04d123437f58400fb37fa60b6e825132",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/des.h",
+      "git_blob_sha": "2b097a13dd248c16d3384a98d41a5cf20f536248",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/dhm.h",
+      "git_blob_sha": "bbfe6ea8d5be212c5c034ebc4d0b66fd16b00d57",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/ecdh.h",
+      "git_blob_sha": "3c22264a96f4c21765ee95fa573e14f56fa35b89",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/ecdsa.h",
+      "git_blob_sha": "c1616615f7b5173f2e9560e865e6e1ca43fa4bdd",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/ecjpake.h",
+      "git_blob_sha": "7da8cb4e5b95b7205cadb8cae80978b3bc997e66",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/ecp.h",
+      "git_blob_sha": "c8d63d6038277187dad696cc748007e7addcf560",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/entropy.h",
+      "git_blob_sha": "6c64e3e4e150681735e2fbf49f4eb5c0c7b4026e",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/error.h",
+      "git_blob_sha": "635f7cd84294bf3514f80704d1079a00f9a2c38b",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/gcm.h",
+      "git_blob_sha": "390ed4c6d04fd18817efa207e98bf0e87b95082b",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/hkdf.h",
+      "git_blob_sha": "930e93f3251517a58f388c3c5ec89419b22147a1",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/hmac_drbg.h",
+      "git_blob_sha": "18b1b75a69f2234a54cec12cce4ee51b3553ca01",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/lms.h",
+      "git_blob_sha": "2f297914be296f485db84f31cbe4d21c58d7a51c",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/mbedtls_config.h",
+      "git_blob_sha": "8afe66c54751e889612b4c0ae5b7d9e588b06893",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/md.h",
+      "git_blob_sha": "478e9f7667010fcea4f3b77a78b06af269c34b45",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/md5.h",
+      "git_blob_sha": "6bf0754a4a688f528db192331c246c5b880f5993",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/memory_buffer_alloc.h",
+      "git_blob_sha": "b527d9b66503a5245db6efd39330db23e4402485",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/net_sockets.h",
+      "git_blob_sha": "8e69bc0fb37a50f6c5405aa1931f8ed9b64e85f1",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/nist_kw.h",
+      "git_blob_sha": "d353f3d1a8a60dfa2b774b7a88aa5ec3b6e26831",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/oid.h",
+      "git_blob_sha": "fdc25ebf8856c600b810625ad24e27720d9a4321",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/pem.h",
+      "git_blob_sha": "f593f312e8aeef2195a4cd37ce8a08a8fe0a19d6",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/pk.h",
+      "git_blob_sha": "e065e4166d78e7cb3634b4a258591d8b4e9cf1f3",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/pkcs12.h",
+      "git_blob_sha": "87f7681f29a7be05bee7ff7a9786faf692f987f4",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/pkcs5.h",
+      "git_blob_sha": "41ba46e425073831dafaa91796a28d5d52657990",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/pkcs7.h",
+      "git_blob_sha": "5e585804123a19728836b8a2815ec0a051bd0b3d",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/platform.h",
+      "git_blob_sha": "de78adbf72537c03cba980d5562fc14bd8c5c354",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/platform_time.h",
+      "git_blob_sha": "97f1963abaad236e74b5d5e55134b68e6e376015",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/platform_util.h",
+      "git_blob_sha": "adad6bc3f856707cc315b3b0d07089941d518a3e",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/poly1305.h",
+      "git_blob_sha": "61bcaa6b6465fd1aacaec03b65c0b88de573f6e0",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/private_access.h",
+      "git_blob_sha": "580f3eb44695c7b2e0c0ebe693dc4dcddb46ea14",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/psa_util.h",
+      "git_blob_sha": "1542ba3ea9b75b93d3dc937c39d3772b28b3b0be",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/ripemd160.h",
+      "git_blob_sha": "279f92b5121e66ebe404ffac59b03d38a2f85bdb",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/rsa.h",
+      "git_blob_sha": "ac3a0f2c2cd8dd733fb1c4f84fadc414dc88f016",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/sha1.h",
+      "git_blob_sha": "592ffd13f244947f85fa19a406db946f7b0aacdc",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/sha256.h",
+      "git_blob_sha": "ca568e291ea773825659a58600ee8a574277a06c",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/sha3.h",
+      "git_blob_sha": "107850acc3905c242a94433eef52e52a2f0bef70",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/sha512.h",
+      "git_blob_sha": "1c20e4c228d7c7f2e18abdb933e1d8c68a5c579c",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/ssl.h",
+      "git_blob_sha": "957869941624012fd991241ab20c03889bf80c02",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/ssl_cache.h",
+      "git_blob_sha": "a1307b450876236c7a7e10d53c895a002443d049",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/ssl_ciphersuites.h",
+      "git_blob_sha": "12d446200f3b61670994e638941cc3baf7905970",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/ssl_cookie.h",
+      "git_blob_sha": "0f211e632a83ed8fa6fa54a5b68a8b8f22b2ef44",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/ssl_ticket.h",
+      "git_blob_sha": "9f7e44029a566aecc7688c39a5beaaee0ed5f9f7",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/threading.h",
+      "git_blob_sha": "bba608e5906a88ef880d723adf578aec72708477",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/timing.h",
+      "git_blob_sha": "62ae1022d91d355edb71e5694e8e347d6059f07f",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/version.h",
+      "git_blob_sha": "637f9d38bf6df3ef5c45ca61f4c7a2c7e4d86675",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/x509.h",
+      "git_blob_sha": "a7eda0db7e6476d46997328438b8e1de0f5d220f",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/x509_crl.h",
+      "git_blob_sha": "83ff718adab0cf67f35d68f1fb2bce2bfb5d0fd3",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/x509_crt.h",
+      "git_blob_sha": "e768ff56529ffd21272b56e6363dd997760b037b",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/mbedtls/x509_csr.h",
+      "git_blob_sha": "c4bd7f1220929ae659925cf04fb967023b6f91b4",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/psa/build_info.h",
+      "git_blob_sha": "3ee6cd7b1bcaa200cc583498a86e0ddb237ea4d8",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/psa/crypto.h",
+      "git_blob_sha": "c100b6cb10b469a01bca0596042c2ce6a5066096",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/psa/crypto_adjust_auto_enabled.h",
+      "git_blob_sha": "3a2af151806957c5cf85db76410619bd3fff8b4e",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/psa/crypto_adjust_config_dependencies.h",
+      "git_blob_sha": "92e9c4de28798ee5e9b549d469cdc5fe1cbc16a9",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/psa/crypto_adjust_config_key_pair_types.h",
+      "git_blob_sha": "cec39e01ceda38da4409adc95a75aa1253a339d4",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/psa/crypto_adjust_config_synonyms.h",
+      "git_blob_sha": "54b116f434705fbb1f7a91302e605af5bf2bf74b",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/psa/crypto_builtin_composites.h",
+      "git_blob_sha": "c14f5dd110f5214d999ecd731b9396c6dc78468f",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/psa/crypto_builtin_key_derivation.h",
+      "git_blob_sha": "6b91ae73f1e2f4174a23715c06955a9fab57d40f",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/psa/crypto_builtin_primitives.h",
+      "git_blob_sha": "98ab4d333983599417202672de88184cb2bd4f8f",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/psa/crypto_compat.h",
+      "git_blob_sha": "2a226c01a890b3a1039980e2c565720738ad9cc7",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/psa/crypto_config.h",
+      "git_blob_sha": "e0a8d60606d8baae4253cb5f1ec5f8cb98c1d63b",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/psa/crypto_driver_common.h",
+      "git_blob_sha": "cc11d3b9a2d589fa5be80d794d52c2ce305bb35a",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/psa/crypto_driver_contexts_composites.h",
+      "git_blob_sha": "d717c519091abe81d0787312b79db473e8fd999f",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/psa/crypto_driver_contexts_key_derivation.h",
+      "git_blob_sha": "21190515cee78cd1ed09e664e3693e65fb86c4ee",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/psa/crypto_driver_contexts_primitives.h",
+      "git_blob_sha": "c90a5fbe742663c610712295795d4ad0d6039658",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/psa/crypto_extra.h",
+      "git_blob_sha": "8b7274ec0cfd6e1ac723518b61428943dd98549c",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/psa/crypto_legacy.h",
+      "git_blob_sha": "7df3614d6a7d5253fb8653ed79c8dd5596136a64",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/psa/crypto_platform.h",
+      "git_blob_sha": "a871ee12468c97fa0aaf67ef761c682b286a50fb",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/psa/crypto_se_driver.h",
+      "git_blob_sha": "9ce14bba621c80470c2e61e3046f0919722853a4",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/psa/crypto_sizes.h",
+      "git_blob_sha": "1bf84de8c4c58b410b3063d58b6ade8f5850069b",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/psa/crypto_struct.h",
+      "git_blob_sha": "362e921a36495e34322830280365f468cb426134",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/psa/crypto_types.h",
+      "git_blob_sha": "f831486f4e40ca7883d8ce9a79fb6b9d79891f53",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "include/psa/crypto_values.h",
+      "git_blob_sha": "e7155e5f030ee25e7350301c771ed34d9f088ff7",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/CMakeLists.txt",
+      "git_blob_sha": "842fd27bfc750df15595f2274db43bdb18388df9",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/aes.c",
+      "git_blob_sha": "ba9e5612a8f8b1e9cab42cdf4d9d78c1ecb2dece",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/aesce.c",
+      "git_blob_sha": "06a8bdc0ac1673d6fcc20722ce72eb0d5e4ad0d8",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/aesce.h",
+      "git_blob_sha": "83730b0fbd0e97fe792ecfed4c1ae0ea2e0abcc5",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/aesni.c",
+      "git_blob_sha": "2857068244df4033182654a2379625f4bb5510bc",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/aesni.h",
+      "git_blob_sha": "59e27afd3ec62586bd59524f0c9215159a4a1074",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/alignment.h",
+      "git_blob_sha": "534385355069a4a3c883b49ae1640a1df7a342c8",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/aria.c",
+      "git_blob_sha": "d9f84cc59d7811ab98e5c84bf09086cae20f162e",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/asn1parse.c",
+      "git_blob_sha": "e33fdf71da65e2733fd9c7e3ed2607e2bf91f2dc",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/asn1write.c",
+      "git_blob_sha": "97f9db039beb2e9cbe0f9ec1c6c46e3f8d785a74",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/base64.c",
+      "git_blob_sha": "25c960a8ce02d9088d6450b1e68872637a9dcb1f",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/base64_internal.h",
+      "git_blob_sha": "a09bd2377714a334ac8c411ee8404e6c2e4e1b8f",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/bignum.c",
+      "git_blob_sha": "f6b8f9998121996ac16e746a7c4952592ff26f41",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/bignum_core.c",
+      "git_blob_sha": "80916946152467931a6c93b15cc1b2ce192def8f",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/bignum_core.h",
+      "git_blob_sha": "9402659e6213845805e15aee3520e355c6f5218d",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/bignum_core_invasive.h",
+      "git_blob_sha": "a9d447f792b06bc033aae441dfaa1eb8f723bdd5",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/bignum_internal.h",
+      "git_blob_sha": "ba1c69d6b1a71331714551011f2e43172fa44570",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/bignum_mod.c",
+      "git_blob_sha": "dfd332a703413e45e9455a8b3f75289f1aa8d9aa",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/bignum_mod.h",
+      "git_blob_sha": "39db7d1efb5973cf50a1580cb4471e572e57affd",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/bignum_mod_raw.c",
+      "git_blob_sha": "5343bc650d1621d2f6fe4ace70ae69d5a9dc1145",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/bignum_mod_raw.h",
+      "git_blob_sha": "7bb4ca3cf528a0ac0ac4bbd5ae96bb47fb0d465f",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/bignum_mod_raw_invasive.h",
+      "git_blob_sha": "94a0d06cf0f86e799b72144b2db3d82278dd2c74",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/block_cipher.c",
+      "git_blob_sha": "51cdcdf46bc9b902adaa90d44cebcedc1554ed39",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/block_cipher_internal.h",
+      "git_blob_sha": "c57338b751e0ecc84653239669f8698f8680a287",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/bn_mul.h",
+      "git_blob_sha": "0738469db4f0a194d2444b3439ec7b7240619386",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/camellia.c",
+      "git_blob_sha": "b1c0a08ca23ab020e37e91c1c2f7cebf8dab0fda",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ccm.c",
+      "git_blob_sha": "6a4fbb0a0f30fec80568a34ac8a8378bb0f930db",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/chacha20.c",
+      "git_blob_sha": "41383c44b2e3c87c902289ee164790d0a125ec8b",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/chacha20_internal.h",
+      "git_blob_sha": "487d5360071d47b1fd489a049a725df0c3ce6892",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/chachapoly.c",
+      "git_blob_sha": "c43b930c0f1bf3dcaf9f0f5cc565cd9162a95fc4",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/check_crypto_config.h",
+      "git_blob_sha": "f1ed7f53ee28d24aad69c54673b562290de9d72a",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/cipher.c",
+      "git_blob_sha": "65b53a8833274d004ef58140ecb3547f7c1192a7",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/cipher_invasive.h",
+      "git_blob_sha": "e82a0a7f99514d5d53ea01d6fdaf14ffa08a4d75",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/cipher_wrap.c",
+      "git_blob_sha": "b4c21ee3954b086bd2c3fa129c535615904b9ef7",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/cipher_wrap.h",
+      "git_blob_sha": "9564c5efe1c0b92ed3be289f05d73a76471da2c4",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/cmac.c",
+      "git_blob_sha": "eda10d0b3dd1bcd9cc2189a6164ca6a6324dba8b",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/common.h",
+      "git_blob_sha": "1f59b32426b3ece9b10cb947de09c52f2d0ed065",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/constant_time.c",
+      "git_blob_sha": "afea99c7ec47c655dfc517f74d7c118ed675548c",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/constant_time_impl.h",
+      "git_blob_sha": "eb0aa47335033755eceac711cb238538fcc657b9",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/constant_time_internal.h",
+      "git_blob_sha": "dd3556d307f586d630613f1ff6f830fb70f9c693",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ctr.h",
+      "git_blob_sha": "aa48fb9e707adc4e2eb32a0cefd1d7d127a69946",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ctr_drbg.c",
+      "git_blob_sha": "bbbfdacf3da1a475466d01cf6699c591e681ddaf",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/debug.c",
+      "git_blob_sha": "24c6253c40d82e761d476ef6ff790cd22203380a",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/debug_internal.h",
+      "git_blob_sha": "2dd2599c1c2281c883a178887b1c487e82b97b7d",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/des.c",
+      "git_blob_sha": "f0032b3b5699789389b289901031779b4f7d0bd3",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/dhm.c",
+      "git_blob_sha": "941a89da80b31e7d990a2ca78a20496c7dcbee97",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ecdh.c",
+      "git_blob_sha": "d0ebe3f9c5591821e6a6c5fbd8363ec787a5f2a8",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ecdsa.c",
+      "git_blob_sha": "809b42b071072a0b5bbac4ea900e83a9d719d1f3",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ecjpake.c",
+      "git_blob_sha": "cdf5d7ea46e5dd2a3ac4ffd1ac677c49b852ec02",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ecp.c",
+      "git_blob_sha": "a26219620d06353c09178fe2d74c1d9a7eecc8eb",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ecp_curves.c",
+      "git_blob_sha": "3c38f3a3058fddc23cf887e7321c61cd3435e15d",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ecp_curves_new.c",
+      "git_blob_sha": "e80088e96164a1e6886f66c10c3d3cee3d734cb7",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ecp_internal_alt.h",
+      "git_blob_sha": "668edc74c9763c9e71cba3d6f769ef1b8af66203",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ecp_invasive.h",
+      "git_blob_sha": "6102d66d8b9141728802ff83a828458c2b4770bd",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/entropy.c",
+      "git_blob_sha": "7dcf067a526eaa75e2d1daccfd0fda303bc85c47",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/entropy_poll.c",
+      "git_blob_sha": "98ae0201c2b373f75950ae5b7424341d093d452b",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/entropy_poll.h",
+      "git_blob_sha": "6b4aec03e18b269653814c31cffefec13870a76e",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/error.c",
+      "git_blob_sha": "297eccd033087006919a86bcfe5dfca02b6b5ee5",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/gcm.c",
+      "git_blob_sha": "d3e4584681d61aacf75ba6fcba3f581aba3e0751",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/hkdf.c",
+      "git_blob_sha": "631ac24e53049bd21beea3147eabc72c4b0e7bab",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/hmac_drbg.c",
+      "git_blob_sha": "d51962832e3f3d6b6f576080678ffde839f9b593",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/lmots.c",
+      "git_blob_sha": "404aa80da63ad45c1d06d80627b5ce58e6f7486c",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/lmots.h",
+      "git_blob_sha": "cf92d326c987b5abe869176d8923f50b74683f4f",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/lms.c",
+      "git_blob_sha": "41d34bfe16a58ed9401a7aae764bc8c175a5db35",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/md.c",
+      "git_blob_sha": "c95846aa04270c7bf29a8532479a1152a249a782",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/md5.c",
+      "git_blob_sha": "088061930c9deabeef0e4986baffc544b12ee610",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/md_psa.h",
+      "git_blob_sha": "028ba2409cd516d30c2bfcc3f9c8c6e9d9e1b545",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/md_wrap.h",
+      "git_blob_sha": "dad123540a1d9497f47198383b9a6116ed1f95e5",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/memory_buffer_alloc.c",
+      "git_blob_sha": "4ec3535643d70bc99a1f332e3f843a444a91f234",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/mps_common.h",
+      "git_blob_sha": "f9fe099880427b0e62e16a0cd2b52a0d4c7a6c08",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/mps_error.h",
+      "git_blob_sha": "016a84ce49e02be109444d7f0628160fc4472989",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/mps_reader.c",
+      "git_blob_sha": "27d0c04c10806ffce3776824161405b3740d7040",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/mps_reader.h",
+      "git_blob_sha": "3193a5e334e329998680de0fddcd848beb1b5677",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/mps_trace.c",
+      "git_blob_sha": "69f6e5a0f95041b13bb0301981409a561f70a6d8",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/mps_trace.h",
+      "git_blob_sha": "b456b2ffddf51b1bad31df5f3835ea6ba215bd03",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/net_sockets.c",
+      "git_blob_sha": "c919f6f5748b70eb4274045b8cca6e4bf1a131ef",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/nist_kw.c",
+      "git_blob_sha": "8faafe43f1a030184d21dc33197952b3956dc33f",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/oid.c",
+      "git_blob_sha": "a58433c1010ecb78d83ac0be3f0f059930b51ab1",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/padlock.c",
+      "git_blob_sha": "1f006910c2e90d810a16b48807295817fab2597b",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/padlock.h",
+      "git_blob_sha": "92d72af516e7c1b851eb8f5d075ff0a808c5d15d",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/pem.c",
+      "git_blob_sha": "119fd59e129ba0e0cb1ad0f03322a0911d22bc86",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/pk.c",
+      "git_blob_sha": "b5d76dbd911e83575179f649677d7ad751eee7a5",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/pk_ecc.c",
+      "git_blob_sha": "20fe953d01b0656e0cc3de56cc8e9d03403e6bd6",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/pk_internal.h",
+      "git_blob_sha": "a57b5545bf0f3ea87c78921a571af903e2ae5c0e",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/pk_wrap.c",
+      "git_blob_sha": "b8e5160e57a62717fbef8181d3d30ec2e1676c4a",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/pk_wrap.h",
+      "git_blob_sha": "be096da53ac8cc4f88a230633684d06085ddb5d4",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/pkcs12.c",
+      "git_blob_sha": "a3467b98208926c19060cd9c8eb2a9f30ad7e893",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/pkcs5.c",
+      "git_blob_sha": "8a922357c1f3b5307845cab3d0ccc3d1625b77e4",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/pkcs7.c",
+      "git_blob_sha": "49ca7e9ec10165569db7c4876b574f2d0b5614e6",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/pkparse.c",
+      "git_blob_sha": "4f6ee139862d6f1d11d6ed6c5edbd1fd1da7b0f9",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/pkwrite.c",
+      "git_blob_sha": "d264abfbd9a4bef56e4a31f4522194bf713d49c3",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/pkwrite.h",
+      "git_blob_sha": "01dc3d2f0ffa71268a04b26187e69baf0c9865d7",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/platform.c",
+      "git_blob_sha": "890c4cbaba7fd5f8d8f9b8d3de3239a3c66d34ba",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/platform_util.c",
+      "git_blob_sha": "1cab42ffc05fd630cd32ccc6c6b79118147cee07",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/poly1305.c",
+      "git_blob_sha": "c9ebe9e1daa6835b20a5d36d8c89051b4d49390b",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto.c",
+      "git_blob_sha": "1a3c423765311ef37067224f695b825e34abf9f5",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_aead.c",
+      "git_blob_sha": "307bfe7840d765274798abdddc28e21488e35a3c",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_aead.h",
+      "git_blob_sha": "a3392199f61a8b9ef62fcfab063d936ee5a2ab0b",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_cipher.c",
+      "git_blob_sha": "7f691c1d95b9ef08a85f94d3964d801e9322d512",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_cipher.h",
+      "git_blob_sha": "cc565851cc8bf74066f40e8dda525904e6884bdb",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_client.c",
+      "git_blob_sha": "72f671d63d5a8da8d89a86f72b587f474709482c",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_core.h",
+      "git_blob_sha": "ac92ea2b370462a9dd8cd57020beb3e5ea6e904e",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_core_common.h",
+      "git_blob_sha": "98fce2cca4e44051921b6dcdb6786cb859ff8fc3",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_driver_wrappers.h",
+      "git_blob_sha": "0ed221b50186c40767315de210d9ea6f4fb9de60",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_driver_wrappers_no_static.c",
+      "git_blob_sha": "de8a5269b341d9efe547a163cc6f5d3116f9432a",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_driver_wrappers_no_static.h",
+      "git_blob_sha": "cd617f60ee6c958c4959b30e09544d444d31ecf8",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_ecp.c",
+      "git_blob_sha": "fe5e34fed6722cd50d1622dfcb6aa9d998156cd0",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_ecp.h",
+      "git_blob_sha": "a9f5d59de484d14b1f872215e2d549fd6cbc33e7",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_ffdh.c",
+      "git_blob_sha": "c759affb411e7159a1591625bd5dbccfa7e7a8d9",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_ffdh.h",
+      "git_blob_sha": "79accd15ac89aa3d53e8392691f37738f7da4925",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_hash.c",
+      "git_blob_sha": "eeb7666c1cb0b2fc37c2732ddd4299ce39d5ee4d",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_hash.h",
+      "git_blob_sha": "0a7be805520192845de777acaf3e4766f7c839b2",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_invasive.h",
+      "git_blob_sha": "51c90c64a4d3327257328abb80bc4b51697d422b",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_its.h",
+      "git_blob_sha": "b2d7336102928f173178aa46da59be2cb662c448",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_mac.c",
+      "git_blob_sha": "4464158f937f4a019b87e0f66e3fdf06160cd183",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_mac.h",
+      "git_blob_sha": "2f614bcc6e7ec4277ca919e1184e3bc7e800f500",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_pake.c",
+      "git_blob_sha": "9ac2e8c486e7d26dc44356195e67b105989c22c8",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_pake.h",
+      "git_blob_sha": "3d3ee0cc9af14fdb56d422284231beaaa8321789",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_random.c",
+      "git_blob_sha": "af6e5de4b297768a8a8bcc0f67c3b2810d75da0d",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_random.h",
+      "git_blob_sha": "167bb235b315b5f8868a467a69ca16f6d89515d0",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_random_impl.h",
+      "git_blob_sha": "68bb3a39f8f70069fb077db8f4123f16870910df",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_rsa.c",
+      "git_blob_sha": "7bc221aa8f9b2ce95a4f1de1d01c6a671712afca",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_rsa.h",
+      "git_blob_sha": "1a780006a904dd587f513100b852f2cc17610151",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_se.c",
+      "git_blob_sha": "7a36a4f3a5f5735603598b690b0253a5ca8e8952",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_se.h",
+      "git_blob_sha": "e0bd5acfb3abec75cda84591bf9e628f61536579",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_slot_management.c",
+      "git_blob_sha": "d514d1af04472787f48c9b4ee8f6b89f72b61e11",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_slot_management.h",
+      "git_blob_sha": "af1208e3ae49470d1331059d66b0d60ad5090560",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_storage.c",
+      "git_blob_sha": "7d1317b45a11d106272dd1a861cf0a4aea9095b6",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_crypto_storage.h",
+      "git_blob_sha": "433ecdca514d87868881fe8aa88b4af668427d33",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_its_file.c",
+      "git_blob_sha": "5bb9e4ef4c89d2e04b883c943902922cb0218616",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_util.c",
+      "git_blob_sha": "014e648ad11928dc9b70780598633f7d18670920",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/psa_util_internal.h",
+      "git_blob_sha": "9bb0d1979bdd4189eb8650845d09669170b8c04e",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ripemd160.c",
+      "git_blob_sha": "6a8f3123d39f3c487c37cc10845838958fd8b44d",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/rsa.c",
+      "git_blob_sha": "e2b8fdd26b21a6f05cb502709151a65fa4b38f72",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/rsa_alt_helpers.c",
+      "git_blob_sha": "8a09f93a3ec5529eccf9685e91a5a2191bb3485d",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/rsa_alt_helpers.h",
+      "git_blob_sha": "8ff74a02bf9c80fb75d13f0680ea311c379c3f55",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/rsa_internal.h",
+      "git_blob_sha": "9fe1eef811a4813e035aaceaa0a14771c8e2c565",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/sha1.c",
+      "git_blob_sha": "fe28022ae24ffe94a418780c98ade5e4dd3f2189",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/sha256.c",
+      "git_blob_sha": "06d2f53bc355098094aec83b76a9f7e7300fb3f8",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/sha3.c",
+      "git_blob_sha": "a34e742fef20b89091a881a9239dfce676c5c83f",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/sha512.c",
+      "git_blob_sha": "286cbdf9f0b8ca3024371c8019fa55ab8f3e7ea0",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ssl_cache.c",
+      "git_blob_sha": "772cb8fdfe6ddbbfe4f78f5b4b3ed69f6b1e33c7",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ssl_ciphersuites.c",
+      "git_blob_sha": "23619a26c88f6d9cf25144a7e1e5c63b63b86f42",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ssl_ciphersuites_internal.h",
+      "git_blob_sha": "27ff72106ef6b77c49ae6ba45c221ba287c66849",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ssl_client.c",
+      "git_blob_sha": "fb5fe571818b9fee6dcdc39db5df4fe9354854ff",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ssl_client.h",
+      "git_blob_sha": "05ee7e4cc31118165b74f33a6fd7d60b152de5a1",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ssl_cookie.c",
+      "git_blob_sha": "acc9e8c080bf25b5a7b3bfeea1bbf89e7909e31e",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ssl_debug_helpers.h",
+      "git_blob_sha": "38ef76376cbe3e5031a07cd488cfe34fa4ef36de",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ssl_debug_helpers_generated.c",
+      "git_blob_sha": "808fce73718aea301d52fa04e67e4728ff962612",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ssl_misc.h",
+      "git_blob_sha": "f059404beb4cf91869c67279f666f258ce17a6b0",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ssl_msg.c",
+      "git_blob_sha": "b4fa74ca9ed93b64888b74e03f59c9b909572dcf",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ssl_ticket.c",
+      "git_blob_sha": "bfb656cf62c9ac8ec21bcd75382ed72b3d052ab4",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ssl_tls.c",
+      "git_blob_sha": "5a0c829d49342d120504b4280d455635a4ca8c11",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ssl_tls12_client.c",
+      "git_blob_sha": "27adaa650a63e413b707677eb3d9e6e3d1500a12",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ssl_tls12_server.c",
+      "git_blob_sha": "a399b4eb4018caff3d50776727d8b07fa7b0f28a",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ssl_tls13_client.c",
+      "git_blob_sha": "31a26c206fbb45a73f3b97a5fa2485bb29c91114",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ssl_tls13_generic.c",
+      "git_blob_sha": "9ffea6db9abcc09443505780b6afec37225caf56",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ssl_tls13_invasive.h",
+      "git_blob_sha": "c3f17f67fc754c11d8c295e54fa54a998d2973ff",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ssl_tls13_keys.c",
+      "git_blob_sha": "de68966188cd817f5863e6949119a391ba5d6a35",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ssl_tls13_keys.h",
+      "git_blob_sha": "21ac078ede6f482b0058b996d411f9d8c46d0bfa",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/ssl_tls13_server.c",
+      "git_blob_sha": "e7dfc6754a9382e47db4e29a5da2135066f3484d",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/threading.c",
+      "git_blob_sha": "8764b3edceac2146d98bca4930903dc42a82e165",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/threading_internal.h",
+      "git_blob_sha": "21b57c97c868b481d1a7e31618a36ce504d0a044",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/timing.c",
+      "git_blob_sha": "e3e9da52ef2079d77a5df34856d55b408269add1",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/version.c",
+      "git_blob_sha": "04397332bbfe8a43a793de8210c86d8c1dd5d53a",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/version_features.c",
+      "git_blob_sha": "31d92ec6072f36ad642f2731e9fb2557fdccdcd2",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/x509.c",
+      "git_blob_sha": "3318dcdfa6bce224642d1f23e22283be50001881",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/x509_create.c",
+      "git_blob_sha": "fc23fb865f32062a1d75c62703a651bd7ce071d8",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/x509_crl.c",
+      "git_blob_sha": "fd13e5e8df87a61056b2602d79e7a8e61af25364",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/x509_crt.c",
+      "git_blob_sha": "578e7a7abcb10aca71b3361e20d75090e6ec35d4",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/x509_csr.c",
+      "git_blob_sha": "164bde69410eb16e6bfc366356e4ca4039b1c7f0",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/x509_internal.h",
+      "git_blob_sha": "0ebd3dc03885fa4f4b7b7dc574267959ed021383",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/x509write.c",
+      "git_blob_sha": "4704900d3868f685561ef22d5c7bf384eba4e2c1",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/x509write_crt.c",
+      "git_blob_sha": "d829ffe6027ae89bf3c80bc1543596868b69a4c6",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "library/x509write_csr.c",
+      "git_blob_sha": "75bd8f044e475f63ce43865e08901f066590a2cf",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "pkgconfig/CMakeLists.txt",
+      "git_blob_sha": "7dfc043ce10bbb1ac69b9ae35446e718d53ac786",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "pkgconfig/JoinPaths.cmake",
+      "git_blob_sha": "193caed76a1d9b289314fee983f849e55ea08137",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "pkgconfig/mbedcrypto.pc.in",
+      "git_blob_sha": "b35afc1b5bbee1902064e596654a3f1b08b586c2",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "pkgconfig/mbedtls.pc.in",
+      "git_blob_sha": "2bfce80b69abb44717e69031395a651f15f30868",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "pkgconfig/mbedx509.pc.in",
+      "git_blob_sha": "0ab2e31ea194771630af36c8f96d0ec487848559",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "scripts/config.py",
+      "git_blob_sha": "c266d8943f2c745f3855d4b2da2aa96467b931c7",
+      "mode": "100755",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "scripts/framework_scripts_path.py",
+      "git_blob_sha": "4d4a440c23bf59a7080fdd00385283cb2c61164f",
+      "mode": "100644",
+      "origin": "mbedtls"
+    },
+    {
+      "path": "scripts/project_name.txt",
+      "git_blob_sha": "a38cf263b61c0c0a3188f3b708f8e4ad22415cf0",
+      "mode": "100644",
+      "origin": "mbedtls"
+    }
+  ]
+}

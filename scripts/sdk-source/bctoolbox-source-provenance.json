@@ -1,0 +1,393 @@
+{
+  "schema": "darkline-reviewed-native-voice-source-v1",
+  "component": "bctoolbox",
+  "source_git_url": "https://github.com/BelledonneCommunications/linphone-sdk.git",
+  "commit": "40a0da77344ad3a25e2d71dd72154239ba4cb4fe",
+  "tag": "5.5.52",
+  "tree_entries": 6633,
+  "license": "GPLv3 text and per-file notices retained",
+  "files": [
+    {
+      "path": "CMakeLists.txt",
+      "git_blob_sha": "d6fc8b98e3b2082651bc9897c4b6cf3cbdd190f7",
+      "size": 6530,
+      "sha256": "99a6a3b3fc944dd62ed8a5d615a3f90976e5433d5ac390f944ad4e3d9813bdbe"
+    },
+    {
+      "path": "LICENSE.txt",
+      "git_blob_sha": "810fce6e9bf2aa10265b85614db5ac65941ecf81",
+      "size": 32473,
+      "sha256": "1b3782ccad7b8614100cda30d3faf42fc39f2e97932908c543005053b654ca68"
+    },
+    {
+      "path": "bctoolbox.pc.in",
+      "git_blob_sha": "79be55b5abc1bb6f8b99c8449c7a332ffdf2fdda",
+      "size": 329,
+      "sha256": "d2334149cfacc43d788ce6dd9a6ac91ad6efcc03084da10de1ca95a00fbd62b8"
+    },
+    {
+      "path": "cmake/BCGitVersion.cmake",
+      "git_blob_sha": "a2dff168e43541309c23cb25a97ea0bf76df743b",
+      "size": 2179,
+      "sha256": "d230d33b4ae3dceaeaa83ce33356ba50c60f3c7113ece5db135695ee3d629dfc"
+    },
+    {
+      "path": "cmake/BCToolboxCMakeUtils.cmake",
+      "git_blob_sha": "6707d5400f1d6e22895670bc1e811fdcdd69f6ec",
+      "size": 14424,
+      "sha256": "9a255bc07f79a17828fa517bb2aef82f3ac050826515839f6891a2d07da434be"
+    },
+    {
+      "path": "cmake/BCToolboxConfig.cmake.in",
+      "git_blob_sha": "febba5baf467b6d646dbf38c971a6da576cd9094",
+      "size": 2912,
+      "sha256": "cf7d5cdff52192006d274356abe74d3ba71b8481f3cd4e37b2d22ee0fefce8d2"
+    },
+    {
+      "path": "cmake/ConfigureSpecfile.cmake",
+      "git_blob_sha": "daa43ac14442ac81210e6f6bd320b42643eb3031",
+      "size": 1595,
+      "sha256": "39ffc2d53c0cf1945b26958ddb74d1e2fc2432873b383e19b77e110c172be7fb"
+    },
+    {
+      "path": "cmake/FindDecaf.cmake",
+      "git_blob_sha": "6b6c42a9aeaa0105cae6ad8be10624f7a3134b8c",
+      "size": 2168,
+      "sha256": "40cd660435c8a556cc5f4cbd5c8ffd20f7bad8b0c9cfe51ae722a33dd6952fc3"
+    },
+    {
+      "path": "cmake/FindMbedTLS.cmake",
+      "git_blob_sha": "98fa0959aba6f8cb275651bdc694e5becc5f6b93",
+      "size": 4712,
+      "sha256": "e5b7fed813fe216d2ecd93eb288ecbd46cc3e947949f6665b2c71503cc9f2394"
+    },
+    {
+      "path": "cmake/MakeArchive.cmake",
+      "git_blob_sha": "fe61e04fcc5a13e3cc8c321571df3520a59dc85b",
+      "size": 1508,
+      "sha256": "ee6e25f38777fc3dce81bbf3bf3de57839f384d673489781179ad7593b5c31db"
+    },
+    {
+      "path": "cmake/gitversion.h.in",
+      "git_blob_sha": "d90766473b9bbcad96580273948a24fb5a6479ab",
+      "size": 820,
+      "sha256": "679e6e1acf90484dce69080f56f55d805b37f0ea7acd7f07cf5018a9582edb76"
+    },
+    {
+      "path": "config.h.cmake",
+      "git_blob_sha": "7630fba4531a3bda09c52a6eb0982c645cbbc6b2",
+      "size": 1379,
+      "sha256": "3df98ecda5e63f3e8cf123809bf306c9814d13297936b9c880ca474efd00b522"
+    },
+    {
+      "path": "include/CMakeLists.txt",
+      "git_blob_sha": "e6b59ac3a13bde79fa37b9a601c6be67c4bd889f",
+      "size": 1874,
+      "sha256": "67593a2a6dbb7d842ccdab9a0ca50baea9b2383206568e3512638a776a36789e"
+    },
+    {
+      "path": "include/bctoolbox/charconv.h",
+      "git_blob_sha": "6d765ad4dbbcee0c00c9bcdb35be06408d7e420f",
+      "size": 4908,
+      "sha256": "f0a99122a11009199041fb9ecb66b80d143862ddfada67f6943da66990ff9cd0"
+    },
+    {
+      "path": "include/bctoolbox/compiler.h",
+      "git_blob_sha": "a370d9e14ba34461be1041d2737f466478b05c00",
+      "size": 1609,
+      "sha256": "6307dd88cdd231488e86940d5c285637a823cb23b25608b0ab19544b20aac6fe"
+    },
+    {
+      "path": "include/bctoolbox/crypto.h",
+      "git_blob_sha": "1cd547c35c3c2af05c2cd4a993d44c64dbbe6550",
+      "size": 60120,
+      "sha256": "84f05b2bdc4e35f3cfeda159b3a3551debc181c57b1f0f68610691184bcd3582"
+    },
+    {
+      "path": "include/bctoolbox/crypto.hh",
+      "git_blob_sha": "43fda288805bdd301706fc43398072924c4ba190",
+      "size": 13043,
+      "sha256": "5faa9df7b2ba6228e5e6f0b915af4f05ca31e053bf70901c4998fed770035317"
+    },
+    {
+      "path": "include/bctoolbox/defs.h",
+      "git_blob_sha": "1a0e44b247e2eef1a1b0580276095a94576f411d",
+      "size": 1385,
+      "sha256": "f0793ab3bbcde843116e6f953c8c38a1f3c94dac9f2491ff23e426576447033e"
+    },
+    {
+      "path": "include/bctoolbox/exception.hh",
+      "git_blob_sha": "7221b6d9f332d002a581dc8f69b545bc1699bd11",
+      "size": 2178,
+      "sha256": "f6010f39b389f5392f5cb88ed1040c434ab96aa7beaabe831d9a22b055d72e0c"
+    },
+    {
+      "path": "include/bctoolbox/list.h",
+      "git_blob_sha": "e58cb7866947a0680ce3b6f505e7cbbd9a11d4a2",
+      "size": 5638,
+      "sha256": "9b641156fa7346fb2a7c223d338ff123988187d579ad3f25fb8f5bb7cb78e4c1"
+    },
+    {
+      "path": "include/bctoolbox/logging.h",
+      "git_blob_sha": "aae00b1e6f87755547a00fb7ec085e831ffe39fa",
+      "size": 15198,
+      "sha256": "97a8d2f87baf0b654d0ae724c6d10285a657fd28eefb1c02bb965a6ca90df8ec"
+    },
+    {
+      "path": "include/bctoolbox/map.h",
+      "git_blob_sha": "203993fddb30b24ff593a5844698cf5a800a0229",
+      "size": 6250,
+      "sha256": "8c70569c2aeede61d66770704befa7aada950bc881dedf994f6082349cb1d90a"
+    },
+    {
+      "path": "include/bctoolbox/ownership.hh",
+      "git_blob_sha": "c36cef2037468c25587264b8c4f4076f70357f96",
+      "size": 3963,
+      "sha256": "2e5b62014edb1993eb8a7287abc224c35b13762d4f7667eb5722433be0e5f6bd"
+    },
+    {
+      "path": "include/bctoolbox/param_string.h",
+      "git_blob_sha": "8aed832a552e089cd38399ff15a0bbaa7b8ae026",
+      "size": 2271,
+      "sha256": "6bffa4487e1d0c8f60f702e26bb6da0f086649e621f6cdbf78b8248acac5e880"
+    },
+    {
+      "path": "include/bctoolbox/parser.h",
+      "git_blob_sha": "cf5542e7f16ac4077c373dbf57887aaf593f8246",
+      "size": 4052,
+      "sha256": "29fa3d2f4f7f1704e3f3db5ecb593530d7c35378f456bae32d4002a8b2e1c361"
+    },
+    {
+      "path": "include/bctoolbox/port.h",
+      "git_blob_sha": "0af1d4b47e5d05adb77ff4765942e10db58a17c1",
+      "size": 32168,
+      "sha256": "9b103d1e060c136e11b1e503a3e3a0a473a4d3a348cbfe1389286ecf4df810ef"
+    },
+    {
+      "path": "include/bctoolbox/regex.h",
+      "git_blob_sha": "ee211e82ad9ba627a2af46060886c332d6bca460",
+      "size": 1412,
+      "sha256": "2877de34cef231f16a82d043b72577b30a933988f007c335735b3e94d5505303"
+    },
+    {
+      "path": "include/bctoolbox/utils.hh",
+      "git_blob_sha": "d4e07f91737f34d6c65e496c873f1fde7fba9699",
+      "size": 2755,
+      "sha256": "712673f71d83f98903bcc0afd46668529400356c4ec3d4f97c5304ec46662fe4"
+    },
+    {
+      "path": "include/bctoolbox/vconnect.h",
+      "git_blob_sha": "c85f48474c8a8bbc4a70b113296d4f589baa7342",
+      "size": 7425,
+      "sha256": "bb16d590d09df93998f3098334bb48043429efefa4733a26c4be80e8923183f6"
+    },
+    {
+      "path": "include/bctoolbox/vfs.h",
+      "git_blob_sha": "9d98ada449566c34fe78e594e130a26b6164ad27",
+      "size": 10020,
+      "sha256": "136958b9a23e022b504e085bd77c3b46e9edd805e515a43e400e4ee44768cc1c"
+    },
+    {
+      "path": "include/bctoolbox/vfs_encrypted.hh",
+      "git_blob_sha": "0395644345ad7c64b92890504a2101cea32ef0d1",
+      "size": 8224,
+      "sha256": "35012863dc81b696c54a5d42b21f13568d420dfffbc632c7df45e8c7d33eadb1"
+    },
+    {
+      "path": "include/bctoolbox/vfs_standard.h",
+      "git_blob_sha": "56506efc96a4447b8a802ff4048e00b5ee4048ca",
+      "size": 1058,
+      "sha256": "27cf50d89440e0a3c543b52392a6895616531cd29c893b715ee9b50af23153a2"
+    },
+    {
+      "path": "src/CMakeLists.txt",
+      "git_blob_sha": "55f541b1accfea7d20fe3bcbf498b60298ce9778",
+      "size": 10298,
+      "sha256": "e8fc28fdac56c8e4fa391fee821f416acd764e04e35234dc00e7f7dd0ffdaac9"
+    },
+    {
+      "path": "src/containers/list.c",
+      "git_blob_sha": "653e0cefcb27774038e0f1947d75626f8b70a3ca",
+      "size": 10640,
+      "sha256": "8ef0a0f6c4674cb2bf7670a61c10cc090226a2d59c5ce98b516f11384c6f64e0"
+    },
+    {
+      "path": "src/containers/map.cc",
+      "git_blob_sha": "39a26872adf5fee2cdfcd17a6b821df8f7d88ca8",
+      "size": 11971,
+      "sha256": "08485063880ed7a7de946649515034726bf5d1b5b0bf12a9e886f1c681f34f77"
+    },
+    {
+      "path": "src/conversion/charconv.cc",
+      "git_blob_sha": "d3d68d5a12f46c3e38bddddeea71b03d3ed8fcf7",
+      "size": 3804,
+      "sha256": "28892eeff196fcd0855ac03725dff46dac9c6c2b65d65688fdbc41f9f0a69a7d"
+    },
+    {
+      "path": "src/conversion/charconv_android.cc",
+      "git_blob_sha": "0efa6403cb2ccb2330fd554039e1fd196f25e4aa",
+      "size": 1938,
+      "sha256": "c91df5676fcc112594a897b87b91089923e0ad41a239c7bbab7d7ab8f9a6ec79"
+    },
+    {
+      "path": "src/conversion/charconv_encoding.cc",
+      "git_blob_sha": "183866a8c6650c5f5e872e4000738b242928cad4",
+      "size": 2077,
+      "sha256": "7775ca4342d149a1f3d23e76b20dfbb1650f33615fcd20778811af66c3289d74"
+    },
+    {
+      "path": "src/crypto/crypto.c",
+      "git_blob_sha": "c30c498ae57252ff88dfe0f99e24432a9bc4cf59",
+      "size": 5538,
+      "sha256": "638399324d5573f35a480f4642e8eba311285c2d1301fb414d14e0d57a743eed"
+    },
+    {
+      "path": "src/crypto/crypto.cc",
+      "git_blob_sha": "48be6b1e35b23a164c8b43e4b9e0d99184d28261",
+      "size": 10051,
+      "sha256": "26abdbcb548fcbbacbddc20824aa282faf50275f19f233dd44ac63137989e07e"
+    },
+    {
+      "path": "src/crypto/ecc.cc",
+      "git_blob_sha": "9da0d854048effdc78e6f4a2206c6d8a113284e6",
+      "size": 25212,
+      "sha256": "fb0eb4dcdae972d748416ab867522145402d967ef5c90401d6903fa93a9c5a62"
+    },
+    {
+      "path": "src/crypto/mbedtls.c",
+      "git_blob_sha": "65a7eecaaf3ea76bb18cda548b60914ade8a402d",
+      "size": 78696,
+      "sha256": "5137a7a088b82b503bf4546f2ae98a3c4c07af6e1ac552e994cc87efaee8db69"
+    },
+    {
+      "path": "src/crypto/mbedtls.cc",
+      "git_blob_sha": "cf146fd9e0b3d4877614952c7f3635072449962a",
+      "size": 17364,
+      "sha256": "7e368bea41bd5afa659ba5557074ea0847acdc0cc2a32e1bd1fb680d5c4caa7b"
+    },
+    {
+      "path": "src/crypto/openssl.c",
+      "git_blob_sha": "89f3d8ac3480b060abf51a21961de439715b1ee6",
+      "size": 61994,
+      "sha256": "c44a6ce6452cb0455a881c604d6925bacab141e36957667717df276d4d8c947d"
+    },
+    {
+      "path": "src/crypto/openssl.cc",
+      "git_blob_sha": "3b64fc07e0c041735b5de0120aef2768c27ce84f",
+      "size": 11563,
+      "sha256": "1f57eb764e590b7e9f586dccf856984b60fd18a782a4b42a82cd11f48b8a2c2c"
+    },
+    {
+      "path": "src/logging/log-tags.cc",
+      "git_blob_sha": "c36755524ddb9f25efdc5d890855107d7f2f8d5d",
+      "size": 4370,
+      "sha256": "2fde355dc61d8ba66e8855c9372a6c9f56a82d824d684585ff66ed1ea2b9fbf7"
+    },
+    {
+      "path": "src/logging/logging.c",
+      "git_blob_sha": "b10789c7225cd0464f4897bf62e57eb2ad733ed5",
+      "size": 27949,
+      "sha256": "0db99097ff4c33492819e8c832d30219b4060a085e07f954d45a159211980d60"
+    },
+    {
+      "path": "src/param_string.c",
+      "git_blob_sha": "18df675d855af3c97cea04d4155a28e03e293f15",
+      "size": 2619,
+      "sha256": "b7fccae6dbcca9fc5b90f938723836a4a2a0048d721ea8a813be0e127c117622"
+    },
+    {
+      "path": "src/parser.c",
+      "git_blob_sha": "0d0a0b3f9ea7b1edba664d435bb749ab3c2472b5",
+      "size": 3644,
+      "sha256": "8cece85256b49e7e4812b405581231ff8224962eedf8535f7dca4d79a3ca14d2"
+    },
+    {
+      "path": "src/utils.h",
+      "git_blob_sha": "33aaa136a24af911242a9b5f5c8679f289f632d2",
+      "size": 780,
+      "sha256": "40fdafe97fa93438451d77fb8ec152fa796332422afef264cf03253a16a75098"
+    },
+    {
+      "path": "src/utils/exception.cc",
+      "git_blob_sha": "3a9103ed604f063818df2a247937f52fc2aca557",
+      "size": 3442,
+      "sha256": "d32702691d7c1f27b1cef7cea6d60c956d378c3ced1d22d368c9efd30cf39d76"
+    },
+    {
+      "path": "src/utils/port.c",
+      "git_blob_sha": "5d66a5ed1f9597dd9fbcc2d6ab6672647a2f52b3",
+      "size": 60908,
+      "sha256": "383485c64d3e5adfd19c3807b9990781a64dc6bbe59ed1c7489ff39bd1d3519a"
+    },
+    {
+      "path": "src/utils/regex.cc",
+      "git_blob_sha": "d01db8a26309e1e9dc2a0e707410e1bb829fbdc4",
+      "size": 3120,
+      "sha256": "04516e7ec013ed7af2adace6fdb50f75c254c0f649e48c756dd2e9eee4a119b5"
+    },
+    {
+      "path": "src/utils/utils.cc",
+      "git_blob_sha": "baba27310aade4d4fea8299aba9fc75cc05f2367",
+      "size": 5630,
+      "sha256": "e85644147625a43a7af0181da343523a7e48525983f0d1b2014db69a96d7ad15"
+    },
+    {
+      "path": "src/vconnect.c",
+      "git_blob_sha": "8855691ccafe0a9a1bb5e38d0ae5e49cb13cbc15",
+      "size": 5464,
+      "sha256": "d2a61b4555af1f1a383cf3b7e8e00a69c5299bae16841dc408883aefcac17228"
+    },
+    {
+      "path": "src/vfs/vfs.c",
+      "git_blob_sha": "92e0ff8f65dd5ce1645bff3d2f109c00a7c9b485",
+      "size": 15728,
+      "sha256": "598550cb9c647fd78d50f370b9b9420ecfa1ebdf2d8d1b821586d6ce06abe275"
+    },
+    {
+      "path": "src/vfs/vfs_encrypted.cc",
+      "git_blob_sha": "b82b8dbf6b3766a4e550e3c910ec66d54373fd31",
+      "size": 41982,
+      "sha256": "2a8e0f40166bcdb1ac2d6f114284076819279ff269cc52e79534ca6aa5132f3b"
+    },
+    {
+      "path": "src/vfs/vfs_encryption_module.hh",
+      "git_blob_sha": "3ecebf4813753f77b436be666704207dd19b3d3e",
+      "size": 3069,
+      "sha256": "bdc4e20296599f45b2ae102112a1e3901f594d1bda81d3ae93a9ed59e0444cb6"
+    },
+    {
+      "path": "src/vfs/vfs_encryption_module_aes256gcm_sha256.cc",
+      "git_blob_sha": "61b50bae54677c76aa2d2669c462e79aa53e49e3",
+      "size": 9914,
+      "sha256": "d0dbf7a22717c26f7985619fd4976e36b641d19ca1b290cc006af06de4c3cd89"
+    },
+    {
+      "path": "src/vfs/vfs_encryption_module_aes256gcm_sha256.hh",
+      "git_blob_sha": "f3d0c4148a64203b7fe3e84910caa6678f0ed8e5",
+      "size": 4595,
+      "sha256": "56406150c0406c2010f1f58b641b884c8ba86b00f4f38c4a2bdd6dab4bf2516e"
+    },
+    {
+      "path": "src/vfs/vfs_encryption_module_dummy.cc",
+      "git_blob_sha": "03fac2fed24a8a04f23a5dc4c819f6af89f53dc5",
+      "size": 13399,
+      "sha256": "6e43e95ed8bbc43bb2079baf358cf1cd5f32ce1c874ae8a8cbc1a2297df5cb9c"
+    },
+    {
+      "path": "src/vfs/vfs_encryption_module_dummy.hh",
+      "git_blob_sha": "bbabd2b15bacec3ab8ce032ee3873a63603ea999",
+      "size": 3508,
+      "sha256": "8733a67085eb58ccb2cd25b8464c3602ae920b8f5a059e8a68d5e0bfdccf60ff"
+    },
+    {
+      "path": "src/vfs/vfs_standard.c",
+      "git_blob_sha": "2310850a887cd922a83c192938dc88b0bc432a95",
+      "size": 7380,
+      "sha256": "6945b70af9f4b369a52a22b8195ed31229ae384b080c7e6a3b81f1f0561f4bf5"
+    }
+  ],
+  "materialized_bytes": 725227,
+  "source_package_complete": false,
+  "public_release_approved": false,
+  "all_objects_blob_and_exact_allowlist": true
+}

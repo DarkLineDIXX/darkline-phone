@@ -1,0 +1,10 @@
+# SRTP preferred MbedTLS target integration
+
+SRTP pinned vendor commit `930ec54bf0c5b63b7e319d8551028af897127f8c`, BSD-3-Clause; four additional production source/control inputs in `srtp-mbedtls-extension-provenance.json` (34,044 bytes). Acquire exact text blob IDs only using bc-voice-components-acquire.py; merge into a disposable copy of the 50-file base SRTP reviewed source tree. Preserve base and extension cache untouched. The exact four SHA1 and SHA256 values were retained from previous actual retrieval. 
+
+The upstream CMake unconditional find_package(MbedTLS REQUIRED) breaks the SDK's existing in-tree targets. Prefer the complete real namespaced target set; otherwise complete bare target set; otherwise actual package lookup first CONFIG then legacy. Do not invent fake targets or use host libraries. With target-based linking, clear legacy include directory variable rather than injecting stale host includes. Exact patch in this directory.
+
+Previous executed results (retained record; cloud reset removed build directories):
+- Host MbedTLS3.6.8 imported targets already loaded with CMAKE_DISABLE_FIND_PACKAGE_MbedTLS=TRUE, 17 C units compiled; synthetic AES-CM/HMAC and AES-GCM protect/auth tamper/replay PASS with actual BCToolbox startup. Host archive SHA256 `ad6fdff76e39496a0a35126faaecf50e50c7945fef4aa6afa43faef77def8cdc`; smoke executable SHA256 `897f80693be05e7b4d6f8f5d4cdc7f8b955d22953fa19ffb40eee4da410f895e`.
+- Android NDK r30 Clang21 API21 arm64-v8a external CONFIG fallback; 17/17 native archive objects AArch64, actual link-only ELF AArch64 exclusively linked Android target MbedTLS libraries mbedtls/mbedx509/mbedcrypto/everest/p256m, no host or OpenSSL. Archive SHA256 `0049d45b970ce4d4104583f892186af642c5a35b59e490e15c7cbacfc287e48a`, ELF `a6c969a0df058a79dd4986fe00e40688b34cc9e46d4b4ec0696e651405538925`.
+- All 54 original source/cache files reverified byte-exact, derived patch outside original source. No Android runtime test, no complete SDK, no release approval.

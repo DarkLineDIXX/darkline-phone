@@ -1,0 +1,252 @@
+{
+  "schema": 1,
+  "component": "opus-android-fixed-arm64-extension",
+  "commit": "f86ad14bbbe9644efee876ebb73a5931b25c4627",
+  "source_git_url": "https://gitlab.linphone.org/BC/public/external/opus.git",
+  "license": "BSD-3-Clause-style with IETF patent notices retained in existing exact Opus host batch",
+  "tree_evidence": {
+    "silk/fixed recursive": 36,
+    "silk/arm recursive": 14,
+    "celt/arm recursive": 18,
+    "celt nonrecursive": 56
+  },
+  "scope": "fixed-point SILK and ARM64/NEON production code and headers required by existing exact vendor CMake and source/header lists; exclude ARMv7 assembly, x86/MIPS, NE10 not selected, tests, music/audio/media and fixtures",
+  "base_manifest": "scripts/sdk-source/opus-provenance.json",
+  "files": [
+    {
+      "path": "celt/arm/arm_celt_map.c",
+      "git_blob_sha": "ca988b66f55d17c116f0b7a19db1c6a1bcb4b621",
+      "mode": "100644"
+    },
+    {
+      "path": "celt/arm/armcpu.c",
+      "git_blob_sha": "694a63b78e6874d1a80fe43a9a38fcba687e220e",
+      "mode": "100644"
+    },
+    {
+      "path": "celt/arm/armcpu.h",
+      "git_blob_sha": "820262ff5f803a796edf040763463c734777e7f4",
+      "mode": "100644"
+    },
+    {
+      "path": "celt/arm/celt_neon_intr.c",
+      "git_blob_sha": "08bcb5497207a410e3ee715e3bc415b3251fae58",
+      "mode": "100644"
+    },
+    {
+      "path": "celt/arm/fft_arm.h",
+      "git_blob_sha": "0b78175f3a9aa632045f13fafb20d4e91799d2b5",
+      "mode": "100644"
+    },
+    {
+      "path": "celt/arm/fixed_arm64.h",
+      "git_blob_sha": "c6fbd3db2c17dd6d1916158e1cb3db328bd2ece5",
+      "mode": "100644"
+    },
+    {
+      "path": "celt/arm/mdct_arm.h",
+      "git_blob_sha": "14200bac4b3463c6e722ecf2a21e98c9fda33d09",
+      "mode": "100644"
+    },
+    {
+      "path": "celt/arm/pitch_arm.h",
+      "git_blob_sha": "bed8b04eac11fc6ed779fca97d04b4d2d01e4b51",
+      "mode": "100644"
+    },
+    {
+      "path": "celt/arm/pitch_neon_intr.c",
+      "git_blob_sha": "1ac38c433a8a785535f95f93aefce1d43613fa80",
+      "mode": "100644"
+    },
+    {
+      "path": "celt/static_modes_fixed.h",
+      "git_blob_sha": "8717d626cbee5e194ec9f7d5a24118ee1dbc1302",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/arm/LPC_inv_pred_gain_arm.h",
+      "git_blob_sha": "9895b555c8870520d02906faadb52dcfbbfbc964",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/arm/LPC_inv_pred_gain_neon_intr.c",
+      "git_blob_sha": "ab426bcd66f8bd100317f2e2c19402dfc668e5d3",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/arm/NSQ_del_dec_arm.h",
+      "git_blob_sha": "9e76e1692799b42f3eb443abb47ad3722a51f2c4",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/arm/NSQ_del_dec_neon_intr.c",
+      "git_blob_sha": "212410f36292631d22de5eac272da068cfb8c159",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/arm/NSQ_neon.c",
+      "git_blob_sha": "964252997367eb3fbb33f680f658369ab2e71031",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/arm/NSQ_neon.h",
+      "git_blob_sha": "b31d9442d6991c49ad5202f29d9d02b8d1139506",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/arm/arm_silk_map.c",
+      "git_blob_sha": "0b9bfec2ca974768c59e09f448aca81ceb1d8f60",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/arm/biquad_alt_arm.h",
+      "git_blob_sha": "66ea9f43dd0b37b2d633087f1a25e9986fce2d6e",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/arm/biquad_alt_neon_intr.c",
+      "git_blob_sha": "97157331858ca8bf69ac5293cb68e23cd6d4f33b",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/arm/macros_arm64.h",
+      "git_blob_sha": "ed030413c5cdbc943ecb3207bd5b65b025afd29f",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/fixed/LTP_analysis_filter_FIX.c",
+      "git_blob_sha": "5574e7069fe8a3f0c62b6841c663f1c7793de627",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/fixed/LTP_scale_ctrl_FIX.c",
+      "git_blob_sha": "3dcedef89189c56267a932df46c82c921b6c4ec7",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/fixed/apply_sine_window_FIX.c",
+      "git_blob_sha": "03e088a6de998738112468af691cf2eebb81bd93",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/fixed/arm/warped_autocorrelation_FIX_arm.h",
+      "git_blob_sha": "1992e43288519f8adb5ff4d3c3824804cdfa44c5",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/fixed/arm/warped_autocorrelation_FIX_neon_intr.c",
+      "git_blob_sha": "00a70cb51ffbf39c37ea041ba66ed064f0d3084f",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/fixed/autocorr_FIX.c",
+      "git_blob_sha": "de95c9869360f7a6ae94f28b9422c4b2c5d49f97",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/fixed/burg_modified_FIX.c",
+      "git_blob_sha": "274d4b28e11259771c6da47f423b63ff90fea4dc",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/fixed/corrMatrix_FIX.c",
+      "git_blob_sha": "1b4a29c232bfeeaf8b6b7b532577e234c982f42f",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/fixed/encode_frame_FIX.c",
+      "git_blob_sha": "a02bf87dbb18466cff3c7f16f0adb04d9f906ebf",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/fixed/find_LPC_FIX.c",
+      "git_blob_sha": "c762a0f2a2ed4394a25f143b7f5e18668afd55cc",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/fixed/find_LTP_FIX.c",
+      "git_blob_sha": "62d4afb2507407267112ec43946aceeeedb25c23",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/fixed/find_pitch_lags_FIX.c",
+      "git_blob_sha": "6c3379f2bb0579c4020e295c3ee5aaaca311bb70",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/fixed/find_pred_coefs_FIX.c",
+      "git_blob_sha": "606d86334760c000145e8c322202165b869f161f",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/fixed/k2a_FIX.c",
+      "git_blob_sha": "549f6eadaa29de85bfd4c267c79259c6c114a9d9",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/fixed/k2a_Q16_FIX.c",
+      "git_blob_sha": "1595aa62126625750705b5d47b42bdc586f05942",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/fixed/main_FIX.h",
+      "git_blob_sha": "6d2112e511d0aef44582d52d6502dcb5c94ed068",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/fixed/noise_shape_analysis_FIX.c",
+      "git_blob_sha": "85fea0bf09600594628001d7410712c4ee8c2612",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/fixed/pitch_analysis_core_FIX.c",
+      "git_blob_sha": "14729046d29360c3e9937b61a088af79949a5501",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/fixed/process_gains_FIX.c",
+      "git_blob_sha": "05aba317889bd3a5766cb01bd18f9a4150a57d5c",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/fixed/regularize_correlations_FIX.c",
+      "git_blob_sha": "a2836b05f4f8eb230092a0cfd09bf47eaf12940c",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/fixed/residual_energy16_FIX.c",
+      "git_blob_sha": "7f130f3d3d4f2fa5e5c2cbaff4982c187965ace8",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/fixed/residual_energy_FIX.c",
+      "git_blob_sha": "6c7cade9a078dc69307e75a6de3c849af12ba361",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/fixed/schur64_FIX.c",
+      "git_blob_sha": "4b7e19ea596782e643d77f219eec34f94f55889d",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/fixed/schur_FIX.c",
+      "git_blob_sha": "2840f6b1aae3e214a12a8184028b272005fb674b",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/fixed/structs_FIX.h",
+      "git_blob_sha": "2774a97b24fe677b7d182a9a12028a7c1d87fa89",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/fixed/vector_ops_FIX.c",
+      "git_blob_sha": "d94980014f624202d4a7ee3b4dcec00feaa60d80",
+      "mode": "100644"
+    },
+    {
+      "path": "silk/fixed/warped_autocorrelation_FIX.c",
+      "git_blob_sha": "5c79553bc001b1a9cfdf8c8a95ec08860557ab0e",
+      "mode": "100644"
+    }
+  ]
+}

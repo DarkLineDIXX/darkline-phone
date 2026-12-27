@@ -1,0 +1,31 @@
+--- a/cmake/PlatformCommon.cmake
++++ b/cmake/PlatformCommon.cmake
+@@ -24,7 +24,7 @@
+ include("${PROJECT_SOURCE_DIR}/cmake/LinphoneSdkUtils.cmake")
+ linphone_sdk_check_git()
+ 
+-if(GIT_EXECUTABLE)
++if(GIT_EXECUTABLE AND EXISTS "${PROJECT_SOURCE_DIR}/.git")
+ 	# This will get .git/hooks if this is the base repository or .git/modules/linphone-sdk/hooks if not.
+ 	# https://stackoverflow.com/a/37293090
+ 	execute_process(
+@@ -35,7 +35,7 @@
+ 			WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+ 	)
+ 
+-	if(DEFINED LINPHONE_SDK_HOOKS_DIR AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${LINPHONE_SDK_HOOKS_DIR}")
++	if(DEFINED LINPHONE_SDK_HOOKS_DIR AND NOT "${LINPHONE_SDK_HOOKS_DIR}" STREQUAL "" AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${LINPHONE_SDK_HOOKS_DIR}")
+ 		file(COPY_FILE "${CMAKE_CURRENT_SOURCE_DIR}/cmake/hook/pre-commit" "${CMAKE_CURRENT_SOURCE_DIR}/${LINPHONE_SDK_HOOKS_DIR}/pre-commit" ONLY_IF_DIFFERENT)
+ 	endif()
+ endif()
+--- a/liblinphone/coreapi/help/CMakeLists.txt
++++ b/liblinphone/coreapi/help/CMakeLists.txt
+@@ -21,5 +21,7 @@
+ # along with this program. If not, see <http://www.gnu.org/licenses/>.
+ ############################################################################
+ 
+-add_subdirectory(examples/C)
++if(ENABLE_TUTORIALS)
++	add_subdirectory(examples/C)
++endif()
+ add_subdirectory(doc)

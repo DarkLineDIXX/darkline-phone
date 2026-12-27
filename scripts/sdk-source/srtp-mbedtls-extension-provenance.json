@@ -1,0 +1,37 @@
+{
+  "schema": "darkline-reviewed-native-voice-source-v1",
+  "component": "srtp-mbedtls-extension",
+  "source_git_url": "https://gitlab.linphone.org/BC/public/external/srtp.git",
+  "commit": "930ec54bf0c5b63b7e319d8551028af897127f8c",
+  "license": "BSD-3-Clause (see srtp-source-provenance.json)",
+  "materialized_bytes": 34044,
+  "files": [
+    {
+      "path": "crypto/cipher/aes_gcm_mbedtls.c",
+      "git_blob_sha": "05b83804b068faca8d46a5c061f0e0edd3af6582",
+      "sha256": "e366686a1a27ae4e2a401ea2cd4f77335c018a4eae5e99d8969aec3950812d3f",
+      "size": 12561
+    },
+    {
+      "path": "crypto/cipher/aes_icm_mbedtls.c",
+      "git_blob_sha": "bb5c4b79fb68e3156be24b90ab8d16f9efb70b3d",
+      "sha256": "aa14fe6b3b916462ae367cc34e84968031273c618cca6ceea18296aff3dcc265",
+      "size": 12403
+    },
+    {
+      "path": "crypto/hash/hmac_mbedtls.c",
+      "git_blob_sha": "d109791fad725164d10cb89ecf34bd3ba5dc68d5",
+      "sha256": "224a4a4a3cf593393853c90dc9e4dfc3bebc4c8b71d54ed6249da4de3e75363e",
+      "size": 7082
+    },
+    {
+      "path": "cmake/FindMbedTLS.cmake",
+      "git_blob_sha": "0be58b3d2f42cd0b67d46db24e8def3a864b20e7",
+      "sha256": "97d32525be69f130c0696dc9da0ffa45ed8a0eca1bb3ee65cee8479a21e7a870",
+      "size": 1998
+    }
+  ],
+  "source_package_complete": false,
+  "public_release_approved": false,
+  "all_objects_blob_and_exact_allowlist": true
+}

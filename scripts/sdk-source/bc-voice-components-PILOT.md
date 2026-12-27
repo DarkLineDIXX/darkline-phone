@@ -1,0 +1,26 @@
+# Native voice component source closure (pinned SDK 5.5.52)
+
+Reconstruction after cloud scratch reset. The exact pinned GitHub SDK tree, commit `40a0da77344ad3a25e2d71dd72154239ba4cb4fe`, was fetched as metadata again (6633 entries, not truncated). The two explicit allowlists reconcile to the previous reviewed exact production batches, BCToolbox 63 paths/725,227 bytes and Belle-SIP 99 paths/1,935,137 bytes. All listed objects are mode 100644 regular text. BCToolbox includes Android + preferred MbedTLS, Decaf and three source files enabling the separate host fallback. Belle-SIP includes parser, DNS, SIP/TLS/UDP stack and grammar text, not the optional tunnel, tests, assets or binaries. License file identical in both: Git blob `810fce6e9bf2aa10265b85614db5ac65941ecf81`, SHA256 `1b3782ccad7b8614100cda30d3faf42fc39f2e97932908c543005053b654ca68`; GPLv3 license and source-specific GPL2+ and third-party notices remain intact (Belle-SIP DNS MIT and MD5 Aladdin notice). No claim of complete corresponding source is made.
+
+Materialize into fresh scratch destinations:
+
+```sh
+mkdir -p .source-cache
+python scripts/sdk-source/bc-voice-components-acquire.py bctoolbox --retrieve .source-cache/bctoolbox
+python scripts/sdk-source/bc-voice-components-acquire.py belle-sip --retrieve .source-cache/belle-sip
+python scripts/sdk-source/bc-voice-components-acquire.py srtp-mbedtls-extension --retrieve .source-cache/srtp-mbedtls-extension
+python scripts/sdk-source/bc-voice-components-acquire.py bctoolbox --verify-cache .source-cache/bctoolbox
+```
+
+Each manifest is digest-pinned. Script requires protocol-v2 filter advertisement, requests approved blob IDs only, rejects extra objects, computes exact Git blob SHA1 and SHA256, prohibits NUL/LFS/non-UTF8 and writes per-file provenance. The restored manifests carry known prior SHA256 controls/notices; other SHA256 values are computed on reacquisition. Source cache and build output are deliberately separate. No ref/commit checkout, media, external test fixtures or arbitrary content.
+
+## Previous executed proof (retained execution record, not rerun after reset)
+
+* BCToolbox host alternate OpenSSL 3.5.10, Decaf off, static tests off configure/build/install and local list/parameter/SHA256 smoke PASS. Archive SHA256 `5f2710fd1df9be9cb221ef8d217b8719d1c4bdb20f34f6b11602770ba4bca01d`.
+* Preferred BCToolbox host actual MbedTLS 3.6.8 + Decaf, static tests off. Real MbedTLS imported targets mapped to upstream legacy names, actual DTLS-SRTP symbol check passed. The BCToolbox static constructor installs MbedTLS alternative mutex callbacks before PSA init. Original local smoke exercised RNG, SHA256 and two party matching nonzero X25519 shared secret. Archive SHA256 `cd5ade8464456b4e99320a0d71f1fd00752b5ebbe74cdbc6d0da3b2af8c9459e`; smoke executable `40eef4acd50d9673e01e6edda0f5e6f99dbcd497815db97481c099e888cd1c40`.
+* Upstream exported BCToolbox config unconditionally requests BCUnit even when tests off and static link dependency packages need correct discovery. Derived copies only: guard BCUnit dependency with actual built-tester flag, locate actual OpenSSL for alternative host backend / MbedTLS CONFIG imported targets for preferred. Do not fabricate BCUnit and do not cross-link a host library into Android.
+* Belle-SIP independent host static build tests/tunnel/mDNS off. CMake 4.5.1. Archive SHA256 `6dfb975286874141aed034335daa3deb8301dab0b819535805cfd8700072ae63`. Original synthetic SIP OPTIONS and SDP parse passed with both OpenSSL host and preferred MbedTLS + Decaf BCToolbox; preferred installed CMake consumer executable SHA256 `e6ea663cee9e5be4d3e35537436366be98f5e4738c67e86b374398653c1fdb44`. No network call or Android runtime asserted.
+* Belle-SIP grammar binary excluded from acquisition. Build pinned Belr host compiler; generate in a **derived source tree**: `belr-compiler src/sdp/sdp.txt src/sdp/sdp_grammar.belr` and `belr-compiler src/sip/sip.txt src/sip/sip_grammar.belr`, from the corresponding Belle-SIP tree. Previously generated exactly the upstream recorded Git blob IDs, sizes and SHA256 as listed under `generated_grammars` in the reviewed manifest. Validate before consuming. Do not fetch the upstream binary blobs. (Use compiler --help if its invocation differs for current tool build.)
+* Android target NDK r30, clang21, API21 arm64-v8a Release, CMake4.5.1 strict, tests off. Exact MbedTLS Android static target + Decaf. Decaf requires two zero-length sentinel initializations for Clang 21 diagnostics; retain warnings as errors. Actual build/install archive SHA256 `04d121e302f5954e88617e19b9e2cc127782d1776551983bb203561658b3a806`, 20/20 archive objects AArch64. BCToolbox actual target static build/install succeeded; 23/23 archive objects AArch64, Android-specific charconv compiled, DTLS-SRTP available. Link-only CMake consumer was not completed: its source directly includes PSA header but linked only BCToolbox; add actual `MbedTLS::mbedcrypto` as an explicit consumer dependency. Cloud reset stopped rerun. This does not invalidate the static library builds; no finished consumer ELF or Android runtime claimed.
+
+Full SDK source closure, final Android integration/runtime, packaging and release approval remain independent gates.

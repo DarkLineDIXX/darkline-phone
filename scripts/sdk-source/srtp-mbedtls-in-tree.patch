@@ -1,0 +1,29 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -108,7 +108,25 @@
+   if(ENABLE_OPENSSL OR ENABLE_NSS)
+     message(FATAL_ERROR "ssl conflict. can not enable mbedtls and openssl or nss simultaneously.")
+   endif()
+-  find_package(MbedTLS REQUIRED)
++  # The SDK builds MbedTLS in-tree, before SRTP. Use its actual targets
++  # rather than trying to discover a second (possibly host) installation.
++  if(NOT (TARGET MbedTLS::mbedtls AND TARGET MbedTLS::mbedx509 AND TARGET MbedTLS::mbedcrypto)
++     AND NOT (TARGET mbedtls AND TARGET mbedx509 AND TARGET mbedcrypto))
++    find_package(MbedTLS CONFIG QUIET)
++    if(NOT (TARGET MbedTLS::mbedtls AND TARGET MbedTLS::mbedx509 AND TARGET MbedTLS::mbedcrypto)
++       AND NOT (TARGET mbedtls AND TARGET mbedx509 AND TARGET mbedcrypto))
++      find_package(MbedTLS REQUIRED)
++    endif()
++  endif()
++  if(TARGET MbedTLS::mbedtls AND TARGET MbedTLS::mbedx509 AND TARGET MbedTLS::mbedcrypto)
++    set(MBEDTLS_LIBRARIES MbedTLS::mbedtls MbedTLS::mbedx509 MbedTLS::mbedcrypto)
++    set(MBEDTLS_INCLUDE_DIRS "")
++  elseif(TARGET mbedtls AND TARGET mbedx509 AND TARGET mbedcrypto)
++    set(MBEDTLS_LIBRARIES mbedtls mbedx509 mbedcrypto)
++    set(MBEDTLS_INCLUDE_DIRS "")
++  elseif(NOT MBEDTLS_LIBRARIES)
++    message(FATAL_ERROR "MbedTLS discovery provided neither complete targets nor legacy libraries")
++  endif()
+   set(MBEDTLS ${ENABLE_MBEDTLS} CACHE BOOL INTERNAL)
+   set(GCM ${ENABLE_MBEDTLS} CACHE BOOL INTERNAL)
+ endif()

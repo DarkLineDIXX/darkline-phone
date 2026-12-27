@@ -1,0 +1,20 @@
+--- a/src/spongerng.c
++++ b/src/spongerng.c
+@@ -122,7 +122,7 @@
+     decaf_sha3_update(prng->sponge,lenx,sizeof(lenx));
+     decaf_sha3_output(prng->sponge,out,len);
+     
+-    const uint8_t nope;
++    const uint8_t nope = 0;
+     decaf_spongerng_stir(prng,&nope,0);
+ }
+ 
+@@ -204,7 +204,7 @@
+ #if defined _MSC_VER
+     }
+ #endif /* _MSC_VER */
+-    const uint8_t nope;
++    const uint8_t nope = 0;
+     decaf_spongerng_stir(prng,&nope,0);
+     
+     return DECAF_SUCCESS;

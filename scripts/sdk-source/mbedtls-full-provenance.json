@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "historical_only": true,
+  "recovered_after_workspace_loss": true,
+  "current_source_cache_available": false,
+  "current_artifacts_available": false,
+  "component": "mbedtls-3.6.8",
+  "source_commit": "bd38a8932dd6ffb12d5916e6303115456f3346f1",
+  "framework_commit": "ced31491c5ec907a6be533512f19dc1779230ac1",
+  "reviewed_manifest": "mbedtls-full-reviewed.json",
+  "reviewed_manifest_sha256": "972c6db881b3c20e061d1a721777650f4459fead86bad1a82ac279a05dd3df59",
+  "historical_verified_source_files": 324,
+  "historical_verified_source_bytes": 8070543,
+  "historical_source_content_manifest_sha256": "2d8e3f7facb2dae64b9c66a7f3d2dd0adb0542c834366bdfbe057fae82853f51",
+  "source_package_complete": false,
+  "public_release_approved": false,
+  "missing_after_loss": [
+    "actual source bytes",
+    "per-file SHA256/size provenance and notice hashes not printed outside lost workspace",
+    "raw build logs and binaries",
+    "original synthetic smoke exact digest"
+  ],
+  "recovery_status": "reviewed path/sha1 manifest restored byte-for-byte from live vendor and framework metadata; regenerated equivalent synthetic test; acquisition scripts produce fresh verified per-file SHA256/size on next CI run",
+  "host_build": {
+    "historical_configure_exit_code": 0,
+    "historical_build_exit_code": 0,
+    "historical_install_exit_code": 0,
+    "architecture": "x86_64 Linux",
+    "compiler": "GCC 14.2.0",
+    "cmake": "4.5.1",
+    "flags": {
+      "CMAKE_BUILD_TYPE": "Release",
+      "CMAKE_POSITION_INDEPENDENT_CODE": "ON",
+      "ENABLE_TESTING": "OFF",
+      "ENABLE_PROGRAMS": "OFF",
+      "GEN_FILES": "OFF",
+      "UNSAFE_BUILD": "OFF",
+      "USE_STATIC_MBEDTLS_LIBRARY": "ON",
+      "USE_SHARED_MBEDTLS_LIBRARY": "OFF",
+      "DISABLE_PACKAGE_CONFIG_AND_INSTALL": "OFF"
+    },
+    "artifacts": [
+      {
+        "name": "libeverest.a",
+        "historical_sha256": "9849686cff004652ab8e9ee15a9c0748b59d23db78eac22bd4df50b383a2473c"
+      },
+      {
+        "name": "libp256m.a",
+        "historical_sha256": "47db63dae7d37403a7452952b53a609f507a4e609342bf48d5b98e821344f470"
+      },
+      {
+        "name": "libmbedcrypto.a",
+        "historical_sha256": "1f34b8912b29a132d4c1839d8ab9ff45bd04c7dcb1107749e07ab7e4322e84ce"
+      },
+      {
+        "name": "libmbedx509.a",
+        "historical_sha256": "32953d8fd1a357652027343041051c24ba06cce2cb8dfb7d277eb9c0b549e566"
+      },
+      {
+        "name": "libmbedtls.a",
+        "historical_sha256": "56cc0aae5a766f1f95a539d1454fd547a34527577560eb01e6c42bfabe5a8b1e"
+      }
+    ],
+    "historical_smoke_exit_code": 0,
+    "historical_smoke_output": "Mbed TLS 3.6.8 full static host smoke PASS",
+    "historical_smoke_binary_sha256": "1f8f3e718d0761065de43d075b332309a18b3f5d72901d82a0eb04e13682d60d",
+    "restored_smoke_source": "mbedtls-full-host-smoke.c",
+    "restored_smoke_source_sha256": "7880ebee5ee0296bc30b14fc049dfe995d25b9b8dd9f62ea37a91bd24d019dbb",
+    "vendor_threading_contract": "MBEDTLS_THREADING_ALT must initialize proper mutex callbacks before PSA crypto init; BCToolbox pinned src/crypto/mbedtls.cc provides callbacks. No vendor changes."
+  },
+  "license": {
+    "mbedtls": "Apache-2.0 OR GPL-2.0-or-later",
+    "mbedtls_license_sha256": "9b405ef4c89342f5eae1dd828882f931747f71001cfba7d114801039b52ad09b",
+    "framework": "Apache-2.0 OR GPL-2.0-or-later",
+    "everest": "Apache-2.0 vendor README",
+    "p256-m": "Apache-2.0 OR GPL-2.0-or-later vendor README"
+  }
+}

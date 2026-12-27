@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.16)
+project(mbedtls_host_smoke C)
+find_package(MbedTLS 3.6.8 EXACT CONFIG REQUIRED)
+find_package(Threads REQUIRED)
+add_executable(mbedtls_full_host_smoke mbedtls-full-host-smoke.c)
+target_link_libraries(mbedtls_full_host_smoke PRIVATE
+  MbedTLS::mbedtls MbedTLS::mbedx509 MbedTLS::mbedcrypto Threads::Threads)

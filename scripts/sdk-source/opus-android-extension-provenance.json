@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "component": "opus-android-fixed-arm64-extension",
+  "commit": "f86ad14bbbe9644efee876ebb73a5931b25c4627",
+  "reviewed_manifest": "opus-android-extension-reviewed.json",
+  "reviewed_manifest_sha256": "de86e887279e898bcaca02a7c46d913fcde983c2444eb784f82a349d35addebc",
+  "reviewed_paths": 47,
+  "materialized": false,
+  "source_package_complete": false,
+  "android_build_verified": false,
+  "public_release_approved": false,
+  "reason": "Cloud reset interrupted acquisition while network approval awaiting decision. Previous exact scoped tree metadata verified; manifest restored byte-for-byte. Must acquire and hash in a fresh CI run."
+}
