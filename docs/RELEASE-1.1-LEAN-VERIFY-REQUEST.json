@@ -1,0 +1,48 @@
+{
+  "schema": "darkline-1.1-lean-held-verification-request-v1",
+  "source_commit": "17da6a8f6dc13bb9c34f1d521cde1957ee716809",
+  "source_reviewed_after_actual_engineering": true,
+  "verification_only": true,
+  "verification_signing_authorized": true,
+  "public_release_approved": false,
+  "launch_stable_release": false,
+  "publication_authorized": false,
+  "engineering_workflow_path": ".github/workflows/release11-lean-engineering.yml",
+  "engineering_branch": "work/1.1-integration",
+  "engineering_run_id": "52248954405",
+  "engineering_attempt": "1",
+  "engineering_job_id": "161575466318",
+  "engineering_text_artifact_id": "18031117670",
+  "engineering_text_artifact_sha256": "ee9088148b40bc7195f55da2ad367e7aba3afd0d21f441519fd9dac894d67141",
+  "engineering_source_artifact_id": "18031552068",
+  "engineering_source_artifact_sha256": "5cfec598850ee3387d1454025c8950d0b45577724d1e07957e3796faf1398133",
+  "engineering_preview_sha256": "0b5c7017a36d7b250c27029a419f90b32047adb4ff4fed6c0140dc20f8efd893",
+  "engineering_clean_proof_sha256": "66132cb85c41e50d3f52b92bfba1cb5475abf56d0110591e843f1acaeea1262b",
+  "engineering_runtime_proof_sha256": {
+    "29": "2a93528901f2f7e9d58d7973432e4f0cf32316a2c81ffde2ceab28abd5364289",
+    "37.2": "4aac1cb9bbfd62c01224c296048352cdb5f3456505cb12b98a740bf962297301"
+  },
+  "source_archive": {
+    "sha256": "3303783e4bd04f36e1ae74a56305680fb839147a0fb7873a1ed495b17b648df5",
+    "size": 9705865
+  },
+  "metadata_sha256": {
+    "NOTICE-ORIGIN-INDEX.json": "a19840f76ac5bf52091466d12887ac05c5fd9092fd446490c46aea30716be637",
+    "RELEASE-RUNTIME-SIGNATURE.json": "19e66c0204d4a36463d28358a170ee251483d44a65c7683bd79f144d9c6b5f27",
+    "RELEASE-SOURCE-INVENTORY.json": "cb1e738117ff137ecd7edef8e06ae2e8625ecc23f71d8f244c740b59c6bf7fff",
+    "RELEASE-SOURCE-SUPPLEMENT-LOCK.json": "24d221bf5170b529f7610ac8a2cd1070789f8dc536045297e4f29b525bab0b50",
+    "THIRD_PARTY_NOTICES.txt": "997bf0f9d13f799f4eed62ae136016f2fcbb33c63e68c2b9ad56789bc4739a4f"
+  },
+  "release_notes_base_sha256": "46edded7eb93dc542d7e01074f5431b6dbf082934f1f13dc6b1180d78bf83906",
+  "control_paths": [
+    ".github/workflows/held-release11-lean-owner.yml",
+    ".github/workflows/held-release11-lean.yml",
+    "docs/RELEASE-1.1-LEAN-VERIFY-REQUEST.json",
+    "docs/RELEASE-NOTES-1.1-LEAN.md",
+    "scripts/release11/held11_lean_binding.py",
+    "scripts/release11/held11_lean_control.py",
+    "scripts/release11/held11_lean_evidence.py",
+    "scripts/release11/sign_lean11.sh",
+    "scripts/release11/test_held11_lean.py"
+  ]
+}
