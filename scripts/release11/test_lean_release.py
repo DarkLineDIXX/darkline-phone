@@ -2,6 +2,7 @@
 import unittest, hashlib, struct
 from lean_apk import badging, aligned_elf
 from lean_source import source_subset, allowed, coverage_precheck
+from lean_clean import payload_differences
 BASIC="package: name='com.darkline.phone' versionCode='2' versionName='1.1.0'\nminSdkVersion:'29'\nnative-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'\n"
 class LeanTests(unittest.TestCase):
     def test_universal_package(self):
@@ -24,6 +25,13 @@ class LeanTests(unittest.TestCase):
         self.assertEqual(r["unknown_selected_artifact_ids"],["x:y:2/y-2.jar/"+"a"*64])
         self.assertEqual(len(r["changed_component_artifact_sets"]),1)
         self.assertNotIn("/private/",str(r))
+    def test_exact_clean_payload_difference(self):
+        a={"classes.dex":{"size":1,"sha256":"a"*64},"AndroidManifest.xml":{"size":2,"sha256":"b"*64}}
+        z=dict(a);z["classes.dex"]={"size":1,"sha256":"c"*64};z["assets/new.bin"]={"size":3,"sha256":"d"*64}
+        diff=payload_differences(a,z)
+        self.assertEqual(diff["changed_entries_total"],2)
+        self.assertFalse(diff["same_dex"]);self.assertFalse(diff["same_runtime_assets"]);self.assertTrue(diff["same_manifest"])
+        self.assertEqual(payload_differences(a,a)["changed_entries_total"],0)
     def test_elf_alignment(self):
         r=bytearray(128);r[:7]=b"\x7fELF\x02\x01\x01";struct.pack_into("<H",r,18,183);struct.pack_into("<Q",r,32,64);struct.pack_into("<HH",r,54,56,1);struct.pack_into("<I",r,64,1);struct.pack_into("<Q",r,112,16384)
         aligned_elf(bytes(r),"arm64-v8a")

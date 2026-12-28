@@ -11,8 +11,8 @@
   "signing_authorized": false,
   "publication_authorized": false,
   "public_release_approved": false,
-  "attempt": 4,
-  "previous_source": "415758747773ef9ff667fb8178285ecf7e5cec49",
-  "previous_engineering_run_id": "52243398548",
-  "reason": "Both actual runtime APIs passed; source audit detected annotation-jvm 1.10.0 after retired dependency. Preserve exact previously reviewed annotation 1.11.0 pair and fail fast on complete actual source coverage before mandatory emulator tests."
+  "attempt": 5,
+  "previous_source": "b2d8d66d94603f297dec86ce2a36a2edfd9d2f8d",
+  "previous_engineering_run_id": "52246254909",
+  "reason": "Actual selected runtime/source/notice and native identity passed; clean offline archive-only build reproduced actual runtime graph but ZIP payload differed. Retain bounded exact entry mismatch evidence, no criterion relaxed."
 }

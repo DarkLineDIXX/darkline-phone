@@ -28,12 +28,12 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$(git rev-parse HEAD)" == "$SOURCE_SHA" ]]
-          [[ "$(git rev-parse HEAD^)" == aa88cbe4eb043bb229bccb90f7ea46f16e6696d9 ]]
+          [[ "$(git rev-parse HEAD^)" == b2d8d66d94603f297dec86ce2a36a2edfd9d2f8d ]]
           r=docs/RELEASE-1.1-LEAN-ENGINEERING-REQUEST.json
           [[ "$(git diff --diff-filter=M --name-only HEAD^ HEAD -- "$r")" == "$r" ]]
           python3 -B - "$r" <<'PY'
           import json,sys
-          assert json.load(open(sys.argv[1]))=={"schema":"darkline-1.1-lean-app-engineering-request-v1","version":"1.1.0","version_code":2,"universal_apk":True,"sip_removed":True,"google_meet_external_handoff_only":True,"native_sdk_rebuild_or_reuse":False,"verification_only":True,"app_build_authorized":True,"signing_authorized":False,"publication_authorized":False,"public_release_approved":False,"attempt":4,"previous_source":"415758747773ef9ff667fb8178285ecf7e5cec49","previous_engineering_run_id":"52243398548","reason":"Both actual runtime APIs passed; source audit detected annotation-jvm 1.10.0 after retired dependency. Preserve exact previously reviewed annotation 1.11.0 pair and fail fast on complete actual source coverage before mandatory emulator tests."}
+          assert json.load(open(sys.argv[1]))=={"schema":"darkline-1.1-lean-app-engineering-request-v1","version":"1.1.0","version_code":2,"universal_apk":True,"sip_removed":True,"google_meet_external_handoff_only":True,"native_sdk_rebuild_or_reuse":False,"verification_only":True,"app_build_authorized":True,"signing_authorized":False,"publication_authorized":False,"public_release_approved":False,"attempt":5,"previous_source":"b2d8d66d94603f297dec86ce2a36a2edfd9d2f8d","previous_engineering_run_id":"52246254909","reason":"Actual selected runtime/source/notice and native identity passed; clean offline archive-only build reproduced actual runtime graph but ZIP payload differed. Retain bounded exact entry mismatch evidence, no criterion relaxed."}
           PY
           python3 -B scripts/release11/test_lean_release.py
           python3 -B scripts/release11/test_emulator_failure11.py
