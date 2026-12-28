@@ -6,7 +6,8 @@ import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.test.core.app.ActivityScenario
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -25,21 +26,60 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class BusinessCardScreenTest {
-    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
-    private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    @get:Rule val rule = createEmptyComposeRule()
+    private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+    private val context get() = instrumentation.targetContext
+    private val automation get() = instrumentation.uiAutomation
 
-    private fun clickableNode(label: String): AccessibilityNodeInfo? {
-        val root = InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow ?: return null
-        fun scan(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-            if (node.isClickable && node.isEnabled && node.isVisibleToUser &&
-                (node.contentDescription?.toString() == label || node.text?.toString() == label)) return node
-            for (index in 0 until node.childCount) {
-                val found = node.getChild(index)?.let(::scan)
-                if (found != null) return found
-            }
-            return null
+    // Match the proven DialerSurfaceAcceptanceTest native dock traversal:
+    // breadth-first, visible app-package nodes, refreshed framework state.
+    private fun visibleNodes(): List<AccessibilityNodeInfo> {
+        val root = automation.rootInActiveWindow ?: return emptyList()
+        val nodes = arrayListOf<AccessibilityNodeInfo>()
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.addLast(root)
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            if (node.packageName?.toString() == context.packageName && node.isVisibleToUser) nodes += node
+            repeat(node.childCount) { index -> node.getChild(index)?.let(queue::addLast) }
         }
-        return scan(root)
+        return nodes
+    }
+
+    private fun nodeText(node: AccessibilityNodeInfo): String = buildString {
+        node.text?.let { append(it); append(' ') }
+        node.contentDescription?.let { append(it); append(' ') }
+        repeat(node.childCount) { index -> node.getChild(index)?.let { append(nodeText(it)) } }
+    }
+
+    private fun navNode(id: Int, selected: Boolean): AccessibilityNodeInfo? {
+        val label = context.getString(id)
+        val nodes = visibleNodes()
+        fun current(node: AccessibilityNodeInfo): Boolean =
+            node.refresh() && node.isVisibleToUser && node.isEnabled &&
+                node.className?.toString() == "android.widget.Button" &&
+                node.isSelected == selected &&
+                if (selected) !node.isClickable && node.actionList.none { it.id == AccessibilityNodeInfo.ACTION_CLICK }
+                else node.isClickable && node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK }
+        // Prefer the native control's exact label; if the platform places the label
+        // on a child, match only its real native button parent and actual action.
+        return nodes.firstOrNull { it.contentDescription?.toString() == label && current(it) }
+            ?: nodes.firstOrNull { current(it) && nodeText(it).contains(label) }
+    }
+
+    private fun awaitNav(id: Int, selected: Boolean): AccessibilityNodeInfo {
+        val deadline = SystemClock.elapsedRealtime() + 18_000
+        do {
+            navNode(id, selected)?.let { return it }
+            SystemClock.sleep(200)
+        } while (SystemClock.elapsedRealtime() < deadline)
+        throw AssertionError("Missing production native navigation: ${context.getString(id)}, selected=$selected")
+    }
+
+    private fun clickNav(id: Int) {
+        val target = awaitNav(id, selected = false)
+        assertTrue("Native navigation click", target.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        awaitNav(id, selected = true)
     }
 
     @Test fun previewContainsSelectedFieldsOnly() {
@@ -47,39 +87,64 @@ class BusinessCardScreenTest {
         assumeTrue(Build.HARDWARE in setOf("ranchu", "goldfish"))
         assertFalse("Disposable emulator must have no saved card", context.getSharedPreferences("personal_business_card", 0)
             .contains("fields_encrypted"))
-        val later = context.getString(R.string.legal_later)
-        val contacts = context.getString(R.string.ui_contacts)
-        rule.waitUntil(10_000) {
-            rule.onAllNodesWithText(later).fetchSemanticsNodes().isNotEmpty() || clickableNode(contacts) != null
+        ActivityScenario.launch(MainActivity::class.java).use {
+            // The legal welcome is a Compose Dialog with its own active Android
+            // window. Dismiss it using the same native accessibility click that the
+            // passing DialerSurfaceAcceptanceTest uses, never a stale Compose node.
+            val later = context.getString(R.string.legal_later)
+            val welcome = context.getString(R.string.legal_welcome_title)
+            fun legalButton(): AccessibilityNodeInfo? = visibleNodes().firstOrNull { node ->
+                node.refresh() && node.isVisibleToUser && node.isEnabled && node.isClickable &&
+                    nodeText(node).contains(later) &&
+                    node.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_CLICK }
+            }
+            fun welcomeVisible(): Boolean = visibleNodes().any { node ->
+                node.text?.toString() == welcome || node.contentDescription?.toString() == welcome
+            }
+            val launchDeadline = SystemClock.elapsedRealtime() + 18_000
+            var dismissed = false
+            while (SystemClock.elapsedRealtime() < launchDeadline) {
+                val button = legalButton()
+                if (button != null) {
+                    assertTrue("Native legal Later click", button.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                    dismissed = true
+                    break
+                }
+                if (!welcomeVisible() && (navNode(R.string.ui_contacts, selected = false) != null ||
+                        navNode(R.string.ui_contacts, selected = true) != null)) break
+                SystemClock.sleep(200)
+            }
+            if (dismissed) {
+                val dismissDeadline = SystemClock.elapsedRealtime() + 18_000
+                while ((welcomeVisible() || legalButton() != null) && SystemClock.elapsedRealtime() < dismissDeadline) {
+                    SystemClock.sleep(200)
+                }
+                assertFalse("Legal welcome must close before navigating", welcomeVisible() || legalButton() != null)
+            }
+            // Ensure the actual Contacts route is exercised, even if Android restored
+            // a previously selected Contacts tab. The same native button checks as
+            // DialerSurfaceAcceptanceTest apply before and after navigation.
+            if (navNode(R.string.ui_contacts, selected = true) != null) {
+                clickNav(R.string.ui_recent)
+            }
+            clickNav(R.string.ui_contacts)
+            rule.waitUntil(10_000) {
+                rule.onAllNodesWithText(context.getString(R.string.business_card_title)).fetchSemanticsNodes().isNotEmpty()
+            }
+            rule.onNodeWithText(context.getString(R.string.business_card_title)).performClick()
+            rule.waitUntil(10_000) {
+                runCatching { rule.onNodeWithTag("business_card_field_NAME").assertIsEnabled() }.isSuccess
+            }
+            rule.onNodeWithTag("business_card_field_NAME").performScrollTo().performClick().performTextInput("Example Person")
+            rule.onNodeWithTag("business_card_field_COMPANY").performScrollTo().performClick().performTextInput("Excluded Company")
+            rule.onNodeWithTag("business_card_select_NAME").performScrollTo().performClick()
+            rule.onNodeWithTag("business_card_open_preview").performScrollTo().performClick()
+            rule.onNodeWithTag("business_card_preview").assertIsDisplayed()
+            rule.onNodeWithText("Example Person").assertIsDisplayed()
+            rule.onNodeWithText("Excluded Company").assertDoesNotExist()
+            // QR renders locally, sharing remains explicit and untouched.
+            rule.waitUntil(10_000) { runCatching { rule.onNodeWithTag("business_card_qr").fetchSemanticsNode() }.isSuccess }
+            assertFalse(context.getSharedPreferences("personal_business_card", 0).contains("fields_encrypted"))
         }
-        if (rule.onAllNodesWithText(later).fetchSemanticsNodes().isNotEmpty()) {
-            rule.onNodeWithText(later).performClick()
-        }
-        // The bottom dock uses an Android View accessibility button, not Compose text semantics.
-        val limit = SystemClock.elapsedRealtime() + 10_000
-        var tab = clickableNode(contacts)
-        while (tab == null && SystemClock.elapsedRealtime() < limit) {
-            SystemClock.sleep(100)
-            tab = clickableNode(contacts)
-        }
-        assertNotNull("Contacts navigation entry", tab)
-        assertTrue(tab!!.performAction(AccessibilityNodeInfo.ACTION_CLICK))
-        rule.waitUntil(10_000) {
-            rule.onAllNodesWithText(context.getString(R.string.business_card_title)).fetchSemanticsNodes().isNotEmpty()
-        }
-        rule.onNodeWithText(context.getString(R.string.business_card_title)).performClick()
-        rule.waitUntil(10_000) {
-            runCatching { rule.onNodeWithTag("business_card_field_NAME").assertIsEnabled() }.isSuccess
-        }
-        rule.onNodeWithTag("business_card_field_NAME").performScrollTo().performClick().performTextInput("Example Person")
-        rule.onNodeWithTag("business_card_field_COMPANY").performScrollTo().performClick().performTextInput("Excluded Company")
-        rule.onNodeWithTag("business_card_select_NAME").performScrollTo().performClick()
-        rule.onNodeWithTag("business_card_open_preview").performScrollTo().performClick()
-        rule.onNodeWithTag("business_card_preview").assertIsDisplayed()
-        rule.onNodeWithText("Example Person").assertIsDisplayed()
-        rule.onNodeWithText("Excluded Company").assertDoesNotExist()
-        // QR renders locally, sharing remains explicit and untouched.
-        rule.waitUntil(10_000) { runCatching { rule.onNodeWithTag("business_card_qr").fetchSemanticsNode() }.isSuccess }
-        assertFalse(context.getSharedPreferences("personal_business_card", 0).contains("fields_encrypted"))
     }
 }
