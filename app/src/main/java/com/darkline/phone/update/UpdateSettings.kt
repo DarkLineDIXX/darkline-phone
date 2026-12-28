@@ -91,8 +91,12 @@ private fun UpdateScreen(onBack: () -> Unit, checkImmediately: Boolean) {
             "APK не совпадает с установленным приложением или его подписью.",
             "The APK does not match the installed app or its signing certificate.",
         )
+        UpdateClient.FailureKind.ABI -> tr(
+            "APK не подходит архитектуре вашего устройства. Установка не предложена.",
+            "APK architecture does not match your device. Installation is unavailable.",
+        )
         UpdateClient.FailureKind.VERSION -> tr(
-            "APK не новее установленной версии.", "The APK is no newer than the installed version.",
+            "Версия APK не совпадает с релизом или не новее установленной.", "The APK does not match the release version or is not newer than the installed version.",
         )
         else -> tr(
             "Не удалось проверить или загрузить обновление. Телефон продолжит работать.",
@@ -186,6 +190,8 @@ private fun UpdateScreen(onBack: () -> Unit, checkImmediately: Boolean) {
                 "В релизе нет подходящего APK.", "No supported APK is attached to this release.",
             ))
             else if (downloaded == null) {
+                val abi = UpdatePolicy.abiForApkName(found.apk.name).orEmpty()
+                Text(tr("Архитектура: $abi", "Architecture: $abi"))
                 OutlinedButton(enabled = !busy, onClick = {
                     busy = true; downloadPercent = 0; notice = ""
                     scope.launch {

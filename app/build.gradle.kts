@@ -2,6 +2,9 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+// Universal APKs remain available only for internal verification.
+// Publishing must use -PdarklineSplitApks=true, which yields four standalone APKs.
+val darklineSplitApks = providers.gradleProperty("darklineSplitApks").orNull == "true"
 android {
     namespace = "com.darkline.phone"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
@@ -9,9 +12,17 @@ android {
         applicationId = "com.darkline.phone"
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+    splits {
+        abi {
+            isEnable = darklineSplitApks
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+            isUniversalApk = false
+        }
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {

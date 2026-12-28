@@ -30,6 +30,9 @@
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
         <package android:name="com.whatsapp" />
         <package android:name="org.telegram.messenger" />
+        <!-- Identify only mail-capable attachment handlers, not the full app inventory. -->
+        <intent><action android:name="android.intent.action.SENDTO" /><data android:scheme="mailto" /></intent>
+        <intent><action android:name="android.intent.action.SEND" /><data android:mimeType="application/zip" /></intent>
     </queries>
     <application android:name=".data.BackupRecoveryApplication" android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction_rules" android:label="@string/app_name"
         android:icon="@drawable/ic_launcher" android:theme="@style/Theme.DarkLinePhone" android:usesCleartextTraffic="false"
@@ -55,6 +58,10 @@
         <service android:name=".media.ArchiveRetentionJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <service android:name=".update.UpdateCheckJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <activity android:name=".update.UpdateActivity" android:exported="false"/>
+        <activity android:name=".diagnostics.DiagnosticsActivity" android:exported="false" />
+        <provider android:name=".diagnostics.DiagnosticsFileProvider" android:authorities="${applicationId}.diagnostics" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/diagnostic_share_paths"/>
+        </provider>
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.updates" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_apk_paths"/>
         </provider>

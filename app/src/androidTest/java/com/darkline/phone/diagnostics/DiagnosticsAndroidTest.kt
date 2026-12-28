@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.darkline.phone.diagnostics
+
+import android.content.ComponentName
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.SystemClock
+import android.view.WindowManager
+import androidx.core.content.FileProvider
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.darkline.phone.R
+import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.util.UUID
+import java.util.zip.ZipInputStream
+
+@RunWith(AndroidJUnit4::class)
+class DiagnosticsAndroidTest {
+    private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+    private val context get() = instrumentation.targetContext
+    private fun disposableOnly() = assumeTrue(Build.HARDWARE in setOf("ranchu", "goldfish"))
+
+    @Test fun productionActivityOpensAndProtectsPreview() {
+        disposableOnly()
+        ActivityScenario.launch(DiagnosticsActivity::class.java).use { scenario ->
+            scenario.onActivity {
+                assertTrue(it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
+            }
+            val title = context.getString(R.string.diagnostics_title)
+            val finishAt = SystemClock.uptimeMillis() + 6000L
+            var found = false
+            while (!found && SystemClock.uptimeMillis() < finishAt) {
+                val root = instrumentation.uiAutomation.rootInActiveWindow
+                found = root?.findAccessibilityNodeInfosByText(title)?.isNotEmpty() == true
+                SystemClock.sleep(100)
+            }
+            assertTrue("Diagnostic screen title", found)
+        }
+    }
+
+    @Test fun actualPrivateProviderCarriesOnlyReviewedZip() {
+        disposableOnly()
+        val id = UUID.randomUUID().toString()
+        val report = DiagnosticsCollector.collect(context, ReportOrigin.MANUAL, null).toString(2)
+        val file = DiagnosticExports.create(context, ExportPayload(id, report, null))
+        val outside = File(context.filesDir, "synthetic-diagnostic-outside-" + id)
+        try {
+            val uri = DiagnosticExports.uri(context, file)
+            assertEquals(context.packageName + ".diagnostics", uri.authority)
+            assertEquals("content", uri.scheme)
+            @Suppress("DEPRECATION")
+            val info = context.packageManager.resolveContentProvider(uri.authority!!, PackageManager.GET_META_DATA)!!
+            assertFalse(info.exported)
+            assertTrue(info.grantUriPermissions)
+            val members = mutableListOf<String>()
+            context.contentResolver.openInputStream(uri)!!.use { input ->
+                ZipInputStream(input).use { zip ->
+                    assertEquals("report.json", zip.nextEntry.name)
+                    members += zip.readBytes().toString(Charsets.UTF_8)
+                    assertNull(zip.nextEntry)
+                }
+            }
+            assertEquals(listOf(report), members)
+            outside.writeText("synthetic")
+            assertThrows(IllegalArgumentException::class.java) {
+                FileProvider.getUriForFile(context, uri.authority!!, outside)
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                DiagnosticExports.mailIntent(context, MailTarget("synthetic invalid client",
+                    ComponentName("example.invalid", "example.invalid.Client")), file,
+                    "support@example.test", id)
+            }
+        } finally { file.delete(); outside.delete() }
+    }
+
+    @Test fun crashMarkerRoundTripAndExplicitDiscard() {
+        disposableOnly()
+        // Do not overwrite any prior diagnostic report, even on an emulator.
+        assumeTrue(DiagnosticCrashStore.read(context) == null)
+        val id = UUID.randomUUID().toString()
+        val crash = CrashRecord(id, System.currentTimeMillis(), true,
+            listOf(SafeFailure("NullPointerException",
+                listOf(SafeFrame("com.darkline.phone.ui.MainActivity", "onCreate", 42)))),
+            listOf(Breadcrumb(DiagnosticEvent.HOME, System.currentTimeMillis())))
+        try {
+            DiagnosticCrashStore.write(context, crash)
+            assertEquals(id, DiagnosticCrashStore.read(context)?.id)
+            DiagnosticCrashStore.discard(context, UUID.randomUUID().toString())
+            assertEquals(id, DiagnosticCrashStore.read(context)?.id)
+            DiagnosticCrashStore.discard(context, id)
+            assertNull(DiagnosticCrashStore.read(context))
+        } finally { DiagnosticCrashStore.discard(context, id) }
+    }
+
+    @Test fun collectorDoesNotExposeSensitiveIdentifiers() {
+        disposableOnly()
+        val info = DiagnosticsCollector.collect(context, ReportOrigin.MANUAL, null)
+        assertEquals("darkline-diagnostics-v1", info.getString("schema"))
+        assertTrue(info.has("report_id"))
+        assertFalse(info.has("crash"))
+        assertEquals(setOf("hardware", "active_subscriptions_count", "modem_count", "dialer_role", "screening_role"),
+            info.getJSONObject("telephony").keys().asSequence().toSet())
+        assertFalse(info.getJSONObject("device").has("serial"))
+        assertFalse(info.getJSONObject("device").has("android_id"))
+    }
+}
