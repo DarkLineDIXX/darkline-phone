@@ -193,6 +193,10 @@ internal fun ContactsPane(
     rows: List<ContactNumber>,
     allRows: List<ContactNumber> = rows,
     search: String,
+    hideDuplicates: Boolean = false,
+    setHideDuplicates: (Boolean) -> Unit = {},
+    favoritesOnly: Boolean = false,
+    ascending: Boolean = true,
     allowed: Boolean,
     loading: Boolean,
     failed: Boolean,
@@ -204,17 +208,19 @@ internal fun ContactsPane(
     onRetry: () -> Unit,
     region: String?,
 ) {
-    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0] ?: Locale.ROOT
     val presentation by produceState<Triple<List<ContactNumber>, Pair<String?, Locale>, ContactPresentation>?>(null, allRows, region, locale) {
         value = withContext(Dispatchers.Default) { Triple(allRows, region to locale, contactPresentation(allRows, region, locale)) }
     }
     val currentPresentation = presentation?.takeIf { it.first == allRows && it.second == (region to locale) }?.third
     val allGroups = currentPresentation ?: ContactPresentation(emptyList(), emptySet())
     val directoryLoading = loading || currentPresentation == null
-    var hideDuplicates by rememberSaveable { mutableStateOf(false) }
-    val grouped = remember(rows, allGroups, hideDuplicates, search) {
+    val grouped = remember(rows, allGroups, hideDuplicates, search, favoritesOnly, ascending) {
         val visibleIds = rows.mapTo(hashSetOf()) { it.contactId }
-        allGroups.contacts.filter { it.contactId in visibleIds && (!hideDuplicates || search.isNotBlank() || it.contactId !in allGroups.hiddenIds) }
+        val filtered = allGroups.contacts.filter { it.contactId in visibleIds && (!favoritesOnly || it.starred) &&
+            (!hideDuplicates || search.isNotBlank() || it.contactId !in allGroups.hiddenIds) }
+        if (ascending) filtered else filtered.filter { contactSection(it.name, locale) != "#" }.asReversed() +
+            filtered.filter { contactSection(it.name, locale) == "#" }.asReversed()
     }
     val favorites = remember(grouped, search) { if (search.isBlank()) grouped.filter { it.starred } else emptyList() }
     val sections = remember(grouped, locale) { grouped.groupBy { contactSection(it.name, locale) } }
@@ -244,7 +250,7 @@ internal fun ContactsPane(
                                 style = MaterialTheme.typography.titleMedium)
                             Text(stringResource(R.string.ui11_duplicates_note), style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            TextButton(onClick = { hideDuplicates = !hideDuplicates }) {
+                            TextButton(onClick = { setHideDuplicates(!hideDuplicates) }) {
                                 Text(stringResource(if (hideDuplicates) R.string.ui11_show_duplicates else R.string.ui11_hide_duplicates))
                             }
                         }
@@ -757,6 +763,62 @@ internal fun SettingsHub(
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun ContactSettingsPane(
+    ascending: Boolean, favoritesOnly: Boolean, hideDuplicates: Boolean, canExport: Boolean,
+    setAscending: (Boolean) -> Unit, setFavorites: (Boolean) -> Unit, setDuplicates: (Boolean) -> Unit,
+    onAccounts: () -> Unit, onManage: () -> Unit, onImport: () -> Unit, onExport: () -> Unit,
+) {
+    var confirmExport by remember { mutableStateOf(false) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        item {
+            SettingsGroup {
+                PreferencesRow(PhoneGlyph.Person, R.string.ui11_accounts, R.string.ui11_accounts_note, onAccounts)
+                SettingsDivider()
+                PreferencesRow(PhoneGlyph.Person, R.string.ui11_manage_contacts, R.string.ui11_manage_contacts_note, onManage)
+            }
+        }
+        item {
+            SettingsGroup {
+                ContactPreferenceToggle(R.string.ui11_favorites_only, favoritesOnly, setFavorites)
+                SettingsDivider()
+                ContactPreferenceToggle(R.string.ui11_hide_duplicates, hideDuplicates, setDuplicates)
+                SettingsDivider()
+                ContactPreferenceToggle(R.string.ui11_sort_ascending, ascending, setAscending)
+            }
+        }
+        item {
+            SettingsGroup {
+                PreferencesRow(PhoneGlyph.Add, R.string.ui11_import_contacts, R.string.ui11_import_note, onImport)
+                SettingsDivider()
+                if (canExport) PreferencesRow(PhoneGlyph.Copy, R.string.ui11_export_contacts, R.string.ui11_export_note) { confirmExport = true }
+                else Text(stringResource(R.string.ui11_export_unavailable), Modifier.padding(16.dp),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+    if (confirmExport) AlertDialog(
+        onDismissRequest = { confirmExport = false },
+        title = { Text(stringResource(R.string.ui11_export_contacts)) },
+        text = { Text(stringResource(R.string.ui11_export_confirm)) },
+        confirmButton = {
+            TextButton(onClick = { confirmExport = false; if (canExport) onExport() }) {
+                Text(stringResource(R.string.ui11_export_contacts))
+            }
+        },
+        dismissButton = { TextButton(onClick = { confirmExport = false }) { Text(stringResource(R.string.ui_cancel)) } },
+    )
+}
+
+@Composable
+private fun ContactPreferenceToggle(title: Int, enabled: Boolean, onToggle: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Switch(checked = enabled, onCheckedChange = onToggle)
     }
 }
 

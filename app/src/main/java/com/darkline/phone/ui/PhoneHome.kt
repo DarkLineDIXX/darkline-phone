@@ -53,7 +53,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class Panel { Recent, Contacts, AutoAnswer, Keypad, Settings, PhoneSettings, Screening, Sip, Speed }
+private enum class Panel { Recent, Contacts, ContactSettings, AutoAnswer, Keypad, Settings, PhoneSettings, Screening, Sip, Speed }
 private val recoveryGatedPanels = setOf(Panel.PhoneSettings, Panel.Screening, Panel.Sip, Panel.AutoAnswer)
 private data class PendingCall(val number: String, val video: Boolean)
 private data class ExportRequest(val format: ExportFormat, val rows: List<HistoryEvent>)
@@ -70,6 +70,22 @@ internal fun PhoneHome(activity: MainActivity) {
     // The keypad is a sheet over Recents, never a separate content destination.
     var dialpadVisible by rememberSaveable { mutableStateOf(false) }
     var settingsParent by rememberSaveable { mutableStateOf(Panel.Recent) }
+    val contactPrefs = remember(activity) { activity.getSharedPreferences("darkline_contact_display", Context.MODE_PRIVATE) }
+    var hideContactDuplicates by rememberSaveable { mutableStateOf(contactPrefs.getBoolean("hide_duplicates", false)) }
+    var contactFavoritesOnly by rememberSaveable { mutableStateOf(contactPrefs.getBoolean("favorites_only", false)) }
+    var ascendingContacts by rememberSaveable { mutableStateOf(contactPrefs.getBoolean("ascending", true)) }
+    fun updateDuplicateDisplay(value: Boolean) {
+        hideContactDuplicates = value
+        contactPrefs.edit().putBoolean("hide_duplicates", value).apply()
+    }
+    fun updateFavoritesDisplay(value: Boolean) {
+        contactFavoritesOnly = value
+        contactPrefs.edit().putBoolean("favorites_only", value).apply()
+    }
+    fun updateContactSort(value: Boolean) {
+        ascendingContacts = value
+        contactPrefs.edit().putBoolean("ascending", value).apply()
+    }
     val recoveryStatus by PortableBackupRecovery.status.collectAsState()
     val recoveryGate = remember(recoveryStatus, activity.recoveryRetry, activity.changes, panel) {
         activity.settingsRecoveryGate()
@@ -163,6 +179,35 @@ internal fun PhoneHome(activity: MainActivity) {
     }
     fun lineLabel(account: DialAccount) = accountLabels[account.handle.id].orEmpty().ifBlank { activity.getString(R.string.ui_default_line) }
 
+    var contactExportRequested by rememberSaveable { mutableStateOf(false) }
+    val importContacts = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "text/x-vcard").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (!activity.launch(view)) notify(R.string.ui_app_unavailable)
+        }
+    }
+    val exportContacts = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/x-vcard")) { uri ->
+        val requested = contactExportRequested
+        contactExportRequested = false
+        if (uri != null && requested && activity.hasGrant(Manifest.permission.READ_CONTACTS)) task.launch {
+            val done = withContext(Dispatchers.IO) {
+                runCatching {
+                    check(activity.hasGrant(Manifest.permission.READ_CONTACTS))
+                    val rows = activity.queryPhoneContacts()
+                    val temp = java.io.File.createTempFile("darkline-contacts-", ".vcf", activity.cacheDir)
+                    try {
+                        val count = temp.writer(Charsets.UTF_8).use { writePhoneVcards(rows, it) }
+                        check(count > 0 && activity.hasGrant(Manifest.permission.READ_CONTACTS))
+                        val output = activity.contentResolver.openOutputStream(uri, "wt") ?: error("Document not writable")
+                        output.use { stream -> temp.inputStream().use { it.copyTo(stream) } }
+                    } finally {
+                        temp.delete()
+                    }
+                }.isSuccess
+            }
+            notify(if (done) R.string.ui_export_complete else R.string.ui_export_error)
+        }
+    }
     val launcherCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         val selection = exportRequest
         exportRequest = null
@@ -266,6 +311,7 @@ internal fun PhoneHome(activity: MainActivity) {
             searchOpen -> { searchOpen = false; search = "" }
             panel == Panel.Sip -> navigate(if (sipFromKeypad) Panel.Keypad else Panel.Settings)
             panel in listOf(Panel.PhoneSettings, Panel.Screening, Panel.Speed, Panel.AutoAnswer) -> navigate(Panel.Settings)
+            panel == Panel.ContactSettings -> navigate(Panel.Contacts)
             panel == Panel.Settings -> navigate(settingsParent)
             else -> navigate(Panel.Recent)
         }
@@ -315,6 +361,7 @@ internal fun PhoneHome(activity: MainActivity) {
     val title = when {
         openHistory != null -> R.string.ui_call_details
         openContact != null -> R.string.ui_contact_details
+        panel == Panel.ContactSettings -> R.string.ui11_contact_settings
         panel == Panel.Settings -> R.string.ui_settings
         panel == Panel.Speed -> R.string.ui_speed_setup
         panel == Panel.Contacts -> R.string.ui_contacts
@@ -352,7 +399,7 @@ internal fun PhoneHome(activity: MainActivity) {
                     } else Text(stringResource(title), style = if (footerPanel != null) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 },
                 navigationIcon = {
-                    if (detail || panel == Panel.Settings || panel == Panel.Speed || searchOpen) {
+                    if (detail || panel == Panel.Settings || panel == Panel.ContactSettings || panel == Panel.Speed || searchOpen) {
                         GlyphButton(PhoneGlyph.Back, stringResource(R.string.ui_back), ::back)
                     }
                 },
@@ -363,9 +410,11 @@ internal fun PhoneHome(activity: MainActivity) {
                                 GlyphButton(
                                     if (searchOpen) PhoneGlyph.Close else PhoneGlyph.Search,
                                     stringResource(if (searchOpen) R.string.ui_clear_search else R.string.ui_search),
-                                    { if (searchOpen) { search = ""; searchOpen = false } else { dialpadVisible = false; searchOpen = true } },
+                                    { if (searchOpen) { search = ""; searchOpen = false; keyboard?.hide() } else { dialpadVisible = false; searchOpen = true } },
                                 )
-                                if (!searchOpen) GlyphButton(PhoneGlyph.Settings, stringResource(R.string.ui_settings), { navigate(Panel.Settings) })
+                                if (!searchOpen) GlyphButton(PhoneGlyph.Settings, stringResource(R.string.ui_settings), {
+                                    navigate(if (panel == Panel.Contacts) Panel.ContactSettings else Panel.Settings)
+                                })
                             }
                         }
                     }
@@ -445,10 +494,43 @@ internal fun PhoneHome(activity: MainActivity) {
                     },
                 )
                 panel == Panel.Speed -> SpeedList(speedValues) { speedSlot = it }
+                panel == Panel.ContactSettings -> ContactSettingsPane(
+                    ascending = ascendingContacts,
+                    favoritesOnly = contactFavoritesOnly,
+                    hideDuplicates = hideContactDuplicates,
+                    canExport = canReadContacts && contactRows.isNotEmpty(),
+                    setAscending = ::updateContactSort,
+                    setFavorites = ::updateFavoritesDisplay,
+                    setDuplicates = ::updateDuplicateDisplay,
+                    onAccounts = {
+                        if (!activity.launch(Intent(android.provider.Settings.ACTION_SYNC_SETTINGS))) notify(R.string.ui_app_unavailable)
+                    },
+                    onManage = {
+                        if (!activity.launch(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CONTACTS)) &&
+                            !activity.launch(Intent(Intent.ACTION_VIEW, android.provider.ContactsContract.Contacts.CONTENT_URI))) notify(R.string.ui_app_unavailable)
+                    },
+                    onImport = {
+                        runCatching { importContacts.launch(arrayOf("text/x-vcard", "text/vcard", "application/vcard")) }
+                            .onFailure { notify(R.string.ui_app_unavailable) }
+                    },
+                    onExport = {
+                        if (activity.hasGrant(Manifest.permission.READ_CONTACTS)) {
+                            contactExportRequested = true
+                            runCatching { exportContacts.launch("darkline-phone-contacts.vcf") }.onFailure {
+                                contactExportRequested = false
+                                notify(R.string.ui_export_error)
+                            }
+                        }
+                    },
+                )
                 panel == Panel.Contacts -> ContactsPane(
                     rows = visibleContacts,
                     allRows = contactRows,
                     search = search,
+                    hideDuplicates = hideContactDuplicates,
+                    setHideDuplicates = ::updateDuplicateDisplay,
+                    favoritesOnly = contactFavoritesOnly,
+                    ascending = ascendingContacts,
                     allowed = canReadContacts,
                     loading = snapshot == null || (search.isNotBlank() && currentIndex == null),
                     failed = snapshot?.contactsError == true,

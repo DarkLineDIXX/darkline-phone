@@ -38,4 +38,15 @@ class ContactPresentationTest {
             row(3, 3, "<3", "+12025550102")), "US", Locale.ENGLISH)
         assertEquals(listOf(2L, 1L, 3L), result.contacts.map { it.contactId })
     }
+    @Test fun phoneVcardEscapesNamesAndPreservesDistinctNumbers() {
+        val rows = listOf(row(1, 1, "Имя;\\,\nEMAIL:injected", "+12025550100"),
+            row(2, 1, "Имя", "+12025550101"), row(3, 1, "Имя", "+12025550100"))
+        val output = java.io.StringWriter()
+        assertEquals(1, writePhoneVcards(rows, output))
+        val text = output.toString()
+        assertTrue(text.contains("FN:Имя\\;\\\\\\,\\nEMAIL:injected\r\n"))
+        assertFalse(text.contains("\r\nEMAIL:"))
+        assertEquals(2, text.lineSequence().count { it.startsWith("TEL;") })
+        assertTrue(text.contains("END:VCARD\r\n"))
+    }
 }

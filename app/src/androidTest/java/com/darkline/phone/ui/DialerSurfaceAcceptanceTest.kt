@@ -115,6 +115,7 @@ class DialerSurfaceAcceptanceTest {
                     it.isClickable && nodeContains(it, context.getString(R.string.ui_autoanswer))
                 }
                 evidence += "answering_navigation_labeled=true"
+                evidence += capture(scenario, output, "settings")
                 assertTrue("Answering settings action must open its own screen",
                     answeringEntry.performAction(AccessibilityNodeInfo.ACTION_CLICK))
                 // The navigation item is gone; the actual destination heading must render.
@@ -266,6 +267,17 @@ class DialerSurfaceAcceptanceTest {
                 awaitAbsent("unrelated contact after filter") { nodeContains(it, otherName) }
                 evidence += capture(scenario, output, "search")
                 evidence += "contacts_search_accessibility=true"
+                val clearSearch = awaitNode("Close contact search") {
+                    it.isClickable && it.contentDescription?.toString() == context.getString(R.string.ui_clear_search)
+                }
+                assertTrue(clearSearch.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                val contactSettings = awaitNode("Open contact settings") {
+                    it.isClickable && it.contentDescription?.toString() == context.getString(R.string.ui_settings)
+                }
+                assertTrue(contactSettings.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                awaitText(R.string.ui11_contact_settings)
+                evidence += capture(scenario, output, "contact-settings")
+                evidence += "contact_settings_route=true"
                 assertFalse("UI must never start a telephone session", context.getSystemService(TelecomManager::class.java)!!.isInCall)
             }
             if (variant == "day") {

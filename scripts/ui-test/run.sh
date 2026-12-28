@@ -58,7 +58,7 @@ run_variant() {
   "${ADB[@]}" shell am instrument -w -r \
     -e class "$cls#$method" -e darkline_ui_variant "$name" -e darkline_ui_token "$token" "$runner" | tee "$report/instrumentation.txt"
   # Copy only exact fixture report files from private cache, not arbitrary app data.
-  local files=(recents.png keypad.png contacts.png search.png evidence.txt)
+  local files=(recents.png keypad.png contacts.png search.png settings.png contact-settings.png evidence.txt)
   if [[ "$name" == day ]]; then files+=(t9.png); fi
   for f in "${files[@]}"; do
     "${ADB[@]}" exec-out run-as "$app" cat "$remote/$f" > "$report/$f"

@@ -8,4 +8,17 @@
     <string name="ui11_show_duplicates">Show duplicates</string>
     <string name="ui11_jump_letter">Jump to letter %1$s</string>
     <string name="ui11_diagnostics">DarkLine Diagnostics</string>
+    <string name="ui11_contact_settings">Contact settings</string>
+    <string name="ui11_accounts">Accounts and sync</string>
+    <string name="ui11_accounts_note">Open Android account settings</string>
+    <string name="ui11_manage_contacts">Manage contacts</string>
+    <string name="ui11_manage_contacts_note">Storage and linking in the system contacts app</string>
+    <string name="ui11_favorites_only">Only favorites</string>
+    <string name="ui11_sort_ascending">Sort A to Z</string>
+    <string name="ui11_import_contacts">Import vCard</string>
+    <string name="ui11_import_note">Choose a file to open in the Android contact importer</string>
+    <string name="ui11_export_contacts">Export phone contacts</string>
+    <string name="ui11_export_note">Save names and phone numbers as a vCard file</string>
+    <string name="ui11_export_unavailable">Export requires permission and at least one contact.</string>
+    <string name="ui11_export_confirm">This exports all visible-to-the-app contact names and phone numbers, including duplicates, not only the current filtered list. Emails and addresses are not included. Choose the destination carefully.</string>
 </resources>
