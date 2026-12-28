@@ -132,10 +132,28 @@ def ref(branch):
     need(r["ref"]=="refs/heads/"+branch and r["object"]["type"]=="commit" and b.hexstr(r["object"]["sha"],40),"exact ref")
     return r["object"]["sha"]
 
-def zip_read(id,digest,names):
-    meta=api("actions/artifacts/"+id)
+def fresh_artifact_read(id,binary=False,deadline=None,*,api_fn=api,clock=time.monotonic,sleep=time.sleep):
+    # Upload finalization can precede REST visibility by a few seconds.
+    # Only the freshly uploaded exact artifact GET may retry a fixed 404.
+    # Never substitute an artifact, change the digest, or infer authorization.
+    need(b.idstr(id),"exact artifact identity")
+    path="actions/artifacts/"+id+("/zip" if binary else "")
+    for attempt in range(1,7):
+        if deadline is not None:need(clock()<deadline,"fresh artifact visibility deadline")
+        try:return api_fn(path,binary=binary)
+        except b.Denied as err:
+            if deadline is None or str(err)!="read Actions artifact failed: exit=1, HTTP=404" or attempt==6:raise
+            remaining=deadline-clock()
+            if remaining<=0:raise
+            delay=min(2**attempt,8,remaining)
+            print("Fresh held artifact visibility retry",id,"download" if binary else "metadata","attempt",attempt,flush=True)
+            sleep(delay)
+    raise b.Denied("fresh artifact visibility exhausted")
+
+def zip_read(id,digest,names,retry_deadline=None):
+    meta=fresh_artifact_read(id,deadline=retry_deadline)
     need(str(meta["id"])==id and meta["expired"] is False and meta["digest"]=="sha256:"+digest and 0<meta["size_in_bytes"]<=2_000_000,"exact text artifact metadata")
-    raw=api("actions/artifacts/"+id+"/zip",binary=True)
+    raw=fresh_artifact_read(id,binary=True,deadline=retry_deadline)
     need(len(raw)==meta["size_in_bytes"] and sha(raw)==digest,"actual text ZIP digest")
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
         need(len(z.infolist())==len(names) and set(z.namelist())==names,"exact JSON members")
@@ -376,10 +394,11 @@ def hold_draft():
     raw=(out/e.CHALLENGE).read_bytes();c=b.strict_json(raw)
     artifact_id=os.environ["HOLD_ARTIFACT_ID"];artifact_digest=os.environ["HOLD_ARTIFACT_DIGEST"].removeprefix("sha256:")
     need(b.idstr(artifact_id) and b.hexstr(artifact_digest,64),"actual held artifact upload")
-    meta,files=zip_read(artifact_id,artifact_digest,e.PROOF_FILES|{e.RECEIPT,e.CHALLENGE})
+    b.validate_challenge(c,now())
+    deadline=time.monotonic()+max(0,(b.utc(c["expires_utc"])-now()).total_seconds())
+    meta,files=zip_read(artifact_id,artifact_digest,e.PROOF_FILES|{e.RECEIPT,e.CHALLENGE},retry_deadline=deadline)
     need(files[e.CHALLENGE]==raw and all(files[k]==(out/k).read_bytes() for k in files),"remote exact locally retained text proof")
     e.validate_artifact(files,now(),request)
-    deadline=time.monotonic()+max(0,(b.utc(c["expires_utc"])-now()).total_seconds())
     def poll():
         b.validate_challenge(c,now());need(ref("main")==c["control_commit"],"main changed")
         head=ref(b.branch(c))
