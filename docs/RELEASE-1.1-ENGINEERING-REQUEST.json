@@ -14,5 +14,9 @@
   "app_build_authorized": true,
   "signing_authorized": false,
   "publication_authorized": false,
-  "public_release_approved": false
+  "public_release_approved": false,
+  "attempt": 2,
+  "previous_engineering_source": "4ad61ffb0096b04581b937e721939d6b57dcf167",
+  "previous_engineering_run_id": "52233075205",
+  "reason": "Both actual baseline instrumentation invocations failed without retained individual test XML; retain sanitized exact test failure locations on the next run."
 }

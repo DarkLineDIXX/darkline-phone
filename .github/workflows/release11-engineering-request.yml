@@ -1,5 +1,5 @@
 name: Opt-in 1.1 integration engineering verification
-# Only a newly added explicit engineering request on the exact integration branch.
+# Only an explicit owner retry request after actual failed engineering on the integration branch.
 on:
   push:
     branches: [work/1.1-integration]
@@ -27,11 +27,12 @@ jobs:
           set -euo pipefail
           r=docs/RELEASE-1.1-ENGINEERING-REQUEST.json
           [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
-          [[ "$(git diff --diff-filter=A --name-only HEAD^ HEAD -- "$r")" == "$r" ]]
+          [[ "$(git diff --diff-filter=M --name-only HEAD^ HEAD -- "$r")" == "$r" ]]
+          [[ "$(git rev-parse HEAD^)" == 4ad61ffb0096b04581b937e721939d6b57dcf167 ]]
           python3 -B - "$r" <<'PY'
           import json,pathlib,sys
           p=json.loads(pathlib.Path(sys.argv[1]).read_text())
-          assert p=={"schema":"darkline-1.1-app-engineering-request-v1","version":"1.1.0","version_code":2,"sdk_aar_sha256":"9faa4b4e47cd51a5645ce2423cd2b442931ebe1f48504783ae96f9a9920711f7","native_source_commit":"cd900d80b9c6eaa7dfa5d683993578109c1f4867","target_abis":["arm64-v8a","armeabi-v7a","x86","x86_64"],"verification_only":True,"app_build_authorized":True,"signing_authorized":False,"publication_authorized":False,"public_release_approved":False}
+          assert p=={"schema":"darkline-1.1-app-engineering-request-v1","version":"1.1.0","version_code":2,"sdk_aar_sha256":"9faa4b4e47cd51a5645ce2423cd2b442931ebe1f48504783ae96f9a9920711f7","native_source_commit":"cd900d80b9c6eaa7dfa5d683993578109c1f4867","target_abis":["arm64-v8a","armeabi-v7a","x86","x86_64"],"verification_only":True,"app_build_authorized":True,"signing_authorized":False,"publication_authorized":False,"public_release_approved":False,"attempt":2,"previous_engineering_source":"4ad61ffb0096b04581b937e721939d6b57dcf167","previous_engineering_run_id":"52233075205","reason":"Both actual baseline instrumentation invocations failed without retained individual test XML; retain sanitized exact test failure locations on the next run."}
           PY
   engineering:
     needs: review

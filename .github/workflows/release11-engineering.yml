@@ -31,6 +31,7 @@ jobs:
           [[ "$(git rev-parse HEAD)" == "$SOURCE_SHA" ]]
           python3 -B scripts/release11/test_release11.py
           python3 -B scripts/release11/test_source11.py
+          python3 -B scripts/release11/test_emulator_failure11.py
           test -z "$(git diff --name-only HEAD --)"
       - name: Restore exact source-built SDK bytes only
         id: cache
@@ -113,7 +114,9 @@ jobs:
           emulator-boot-timeout: 900
           ram-size: 3072M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
-          script: bash scripts/sdk-source/source-sdk-emulator-acceptance.sh 29 && bash scripts/release11/run_diagnostics_acceptance.sh 29 && bash scripts/sip-test/run-release-privacy-probe.sh 29
+          script: >-
+            (bash scripts/sdk-source/source-sdk-emulator-acceptance.sh 29 && bash scripts/release11/run_diagnostics_acceptance.sh 29 && bash scripts/sip-test/run-release-privacy-probe.sh 29)
+            || { rc=$?; python3 -B scripts/release11/emulator_failure11.py --api 29 --source "$SOURCE_SHA" --exit-status "$rc" || true; exit "$rc"; }
       - name: Actual source-built SDK emulator API37.2 and exact SIP privacy overlay
         id: runtime37
         continue-on-error: true
@@ -129,7 +132,9 @@ jobs:
           emulator-boot-timeout: 900
           ram-size: 3072M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
-          script: bash scripts/sdk-source/source-sdk-emulator-acceptance.sh 37.2 && bash scripts/release11/run_diagnostics_acceptance.sh 37.2 && bash scripts/sip-test/run-release-privacy-probe.sh 37.2
+          script: >-
+            (bash scripts/sdk-source/source-sdk-emulator-acceptance.sh 37.2 && bash scripts/release11/run_diagnostics_acceptance.sh 37.2 && bash scripts/sip-test/run-release-privacy-probe.sh 37.2)
+            || { rc=$?; python3 -B scripts/release11/emulator_failure11.py --api 37.2 --source "$SOURCE_SHA" --exit-status "$rc" || true; exit "$rc"; }
       - name: Require both actual source SDK emulator results
         shell: bash
         env:
@@ -190,6 +195,7 @@ jobs:
             engineering-reports/source-sdk-emulator-acceptance.json
             engineering-reports/runtime/*/runtime-acceptance.json
             engineering-reports/runtime/*/execution-status.json
+            engineering-reports/runtime/*/failure-summary.json
             engineering-reports/runtime/*/diagnostics-proof.json
             engineering-reports/runtime/*/baseline-privacy/*.json
             engineering-reports/release-sip-probe/*/release-sip-privacy-proof.json
