@@ -1,6 +1,6 @@
 {
   "schema": "darkline-1.1.2-patch-held-verification-request-v1",
-  "source_commit": "4bf644caf1b85e635e9d10f20e7698e3579f7c68",
+  "source_commit": "ab556feb4c158e7272a134dbd601fae9c1cea46d",
   "source_reviewed_for_patch_verification": true,
   "reviewed_source_paths": [
     ".github/workflows/held-release112-patch-owner.yml",
@@ -88,7 +88,7 @@
   "public_release_approved": false,
   "launch_stable_release": false,
   "publication_authorized": false,
-  "release_notes_base_sha256": "80e83f186bf5fbe30a4fbd60d2df1a24f91344dbc499e61407826889a19638ff",
+  "release_notes_base_sha256": "815498e71359476a084c96c2c83dbed9f49b4a84f67fda4bf2c2aa8b774d9172",
   "legal_documents_release_reviewed": true,
   "diagnostics_policy_version": "DP-DIAG-6",
   "diagnostics_external_handoff_enabled": true,

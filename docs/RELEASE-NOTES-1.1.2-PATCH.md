@@ -22,6 +22,8 @@
 
 При интеграции согласован тип DTMF с системным API; тест отладочной лаборатории проверяет, что внешний ACTION_DIAL не открывает её, а локальный ввод открывает.
 
+В тесте визитки устранён лишний импорт Compose; проверка исключённых полей сохранена.
+
 ## English
 
 - Local reserved keypad code **123456789** opens the debug lab, never a real call; 21 synthetic call UI scenarios, editable default test contacts, 0–300s foreground countdown, isolated local controls and priority for real calls.
