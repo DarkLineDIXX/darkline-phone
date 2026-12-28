@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<host-apdu-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/business_card_nfc_service"
+    android:requireDeviceUnlock="true">
+    <aid-group android:category="other" android:description="@string/business_card_nfc_service">
+        <aid-filter android:name="F0444C4341524431" />
+    </aid-group>
+</host-apdu-service>

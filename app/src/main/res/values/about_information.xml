@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">About the app</string>
+    <string name="about_version_format">Version %1$s · build %2$d</string>
+    <string name="about_local_first">Open-source Android dialer. Local-first, free and without advertising.</string>
+    <string name="about_developer_title">Developer and license</string>
+    <string name="about_publisher">Project brand</string>
+    <string name="about_author">Copyright holder</string>
+    <string name="about_author_name">Vladislav Tunyan (TUNYAN VLADISLAV)</string>
+    <string name="about_author_role">Status</string>
+    <string name="about_author_role_value">Self-employed software developer · Uzbekistan</string>
+    <string name="about_license">Software license</string>
+    <string name="about_legal_note">The brand identifies the project; it is not a claim of company or trademark registration.</string>
+    <string name="about_build_title">Installed build</string>
+    <string name="about_package">Application ID</string>
+    <string name="about_build">Version code</string>
+    <string name="about_min_android">Minimum Android</string>
+    <string name="about_target_api">Target API</string>
+    <string name="about_device_android">This device</string>
+    <string name="about_certificate">Signing certificate SHA-256</string>
+    <string name="about_unavailable">Unavailable</string>
+    <string name="about_loading">Checking locally…</string>
+    <string name="about_copied">Copied</string>
+    <string name="about_copy_certificate">Copy certificate fingerprint</string>
+    <string name="about_links_title">Official links and support</string>
+    <string name="about_support_email">Support email</string>
+    <string name="about_open_github">Project on GitHub</string>
+    <string name="about_open_legal">Terms and privacy documents</string>
+    <string name="about_open_email">Open email draft</string>
+    <string name="about_open_failed">No compatible app could open this link.</string>
+</resources>

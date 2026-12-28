@@ -35,7 +35,16 @@ def badging(text):
     need(len(mins)==1 and re.fullmatch(r"(?:minSdkVersion|sdkVersion):'29'",mins[0]),"actual minSDK29")
     native=[l for l in lines if l.startswith("native-code:")]
     need(len(native)==1 and set(re.findall(r"'([^']*)'",native[0]))==ABIS and len(re.findall(r"'([^']*)'",native[0]))==4,"four ABI support in one APK")
-    return {"application_id":PACKAGE,"version_code":VERSION_CODE,"version":VERSION,"min_sdk":29,"abis":sorted(ABIS)}
+    result={"application_id":PACKAGE,"version_code":VERSION_CODE,"version":VERSION,"min_sdk":29,"abis":sorted(ABIS)}
+    if VERSION=="1.1.2":
+        permissions={m[1] for l in lines if (m:=re.match(r"^uses-permission(?:-sdk-\d+)?:\s+name=[\x27\x22]([^\x27\x22]+)[\x27\x22]",l))}
+        need({"android.permission.NFC","android.permission.RECORD_AUDIO"}<=permissions and not permissions&{"android.permission.CAPTURE_AUDIO_OUTPUT","android.permission.FOREGROUND_SERVICE_MICROPHONE","android.permission.READ_SMS","android.permission.SEND_SMS"},"actual APK scoped NFC and local microphone permissions")
+        optional={m[1] for l in lines if (m:=re.match(r"^uses-feature-not-required:\s+name=[\x27\x22]([^\x27\x22]+)[\x27\x22]",l))}
+        required={m[1] for l in lines if (m:=re.match(r"^uses-feature:\s+name=[\x27\x22]([^\x27\x22]+)[\x27\x22]",l))}
+        features={"android.hardware.nfc","android.hardware.nfc.hce"}
+        need(features<=optional and not features&required,"actual APK optional NFC/HCE")
+        result["actual_optional_nfc_hce_and_scoped_microphone_permissions_verified"]=True
+    return result
 
 def aligned_elf(raw,abi):
     elf_identity(raw,abi)

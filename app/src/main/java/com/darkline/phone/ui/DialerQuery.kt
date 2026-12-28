@@ -5,6 +5,9 @@ import com.darkline.phone.screening.CallerLabelIndex
 
 import com.google.i18n.phonenumbers.PhoneNumberUtil
 import java.text.Normalizer
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Locale
 
 internal enum class CallKind { Incoming, Outgoing, Missed, Rejected, Blocked, Voicemail, Other }
@@ -211,6 +214,25 @@ internal fun groupHistory(
     }
     return groups.map { (key, rows) -> HistoryGroup(key, rows) }
 }
+
+/** Calendar-day sections preserve chronological order and never merge calls across midnight. */
+internal data class HistoryDay(val day: LocalDate, val groups: List<HistoryGroup>)
+
+internal fun groupHistoryByDay(
+    events: List<HistoryEvent>,
+    search: String,
+    filter: CallKind?,
+    region: String?,
+    contactByNumber: Map<String, ContactNumber>,
+    localLabels: Map<String, String> = emptyMap(),
+    zone: ZoneId = ZoneId.systemDefault(),
+): List<HistoryDay> = events
+    .sortedWith(compareByDescending<HistoryEvent> { it.timestamp }.thenByDescending { it.id })
+    .groupBy { Instant.ofEpochMilli(it.timestamp).atZone(zone).toLocalDate() }
+    .mapNotNull { (day, rows) ->
+        val groups = groupHistory(rows, search, filter, region, contactByNumber, localLabels)
+        groups.takeIf { it.isNotEmpty() }?.let { HistoryDay(day, it) }
+    }
 
 internal fun csvField(value: String): String {
     // A text cell must not turn untrusted provider text into a spreadsheet formula.

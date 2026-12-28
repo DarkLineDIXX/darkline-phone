@@ -52,6 +52,15 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import com.darkline.phone.R
 import com.darkline.phone.data.PortableBackupRecovery
+import com.darkline.phone.businesscard.BusinessCardScreen
+import com.darkline.phone.debug.DebugLabCode
+import com.darkline.phone.debug.DebugLabScreen
+import com.darkline.phone.integrations.CallProvider
+import com.darkline.phone.integrations.ProviderCallKind
+import com.darkline.phone.integrations.ProviderCallPlan
+import com.darkline.phone.integrations.ProviderCalls
+import com.darkline.phone.media.IncomingVideoPreviewBackdrop
+import com.darkline.phone.media.NoisePreviewScreen
 import com.darkline.phone.diagnostics.DiagnosticsActivity
 import com.darkline.phone.media.ArchiveScreen
 import com.darkline.phone.media.PhoneSettings
@@ -60,13 +69,14 @@ import com.darkline.phone.screening.CallerLabels
 import com.darkline.phone.screening.ScreeningSettings
 import com.darkline.phone.telecom.DialAccount
 import com.darkline.phone.telecom.DialerTelecom
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 // Keep old serialized enum values only so Android can restore an activity after an upgrade.
 // No visible route launches an old SIP/answer configuration screen.
-private enum class Panel { Recent, Contacts, ContactSettings, ArchivedMessages, Keypad, Settings, PhoneSettings, Screening, Speed, Sip, AutoAnswer, Legal }
+private enum class Panel { Recent, Contacts, ContactSettings, ArchivedMessages, Keypad, Settings, PhoneSettings, Screening, Speed, Sip, AutoAnswer, Legal, DebugLab, BusinessCard, About, Noise }
 private val recoveryGatedPanels = setOf(Panel.PhoneSettings, Panel.Screening, Panel.ArchivedMessages)
 private data class PendingCall(val number: String)
 private data class ExportRequest(val format: ExportFormat, val rows: List<HistoryEvent>)
@@ -100,6 +110,7 @@ internal fun PhoneHome(activity: MainActivity) {
     // The keypad is a sheet over Recents, never a separate content destination.
     var dialpadVisible by rememberSaveable { mutableStateOf(false) }
     var settingsParent by rememberSaveable { mutableStateOf(Panel.Recent) }
+    var businessCardParent by rememberSaveable { mutableStateOf(Panel.Settings) }
     val contactPrefs = remember(activity) { activity.getSharedPreferences("darkline_contact_display", Context.MODE_PRIVATE) }
     var hideContactDuplicates by rememberSaveable { mutableStateOf(contactPrefs.getBoolean("hide_duplicates", false)) }
     var contactFavoritesOnly by rememberSaveable { mutableStateOf(contactPrefs.getBoolean("favorites_only", false)) }
@@ -131,10 +142,16 @@ internal fun PhoneHome(activity: MainActivity) {
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var search by rememberSaveable { mutableStateOf("") }
     var number by rememberSaveable { mutableStateOf("") }
+    // Only locally typed/pasted edits may open the private test lab.
+    // External ACTION_DIAL and provider/contact prefill never do so automatically.
+    var localDialEdit by rememberSaveable { mutableStateOf(false) }
     var filter by rememberSaveable { mutableStateOf<CallKind?>(null) }
     var openHistory by remember { mutableStateOf<HistoryGroup?>(null) }
     var openContact by remember { mutableStateOf<ContactNumber?>(null) }
     var pendingCall by remember { mutableStateOf<PendingCall?>(null) }
+    var providerPlan by remember { mutableStateOf<Pair<CallProvider, ProviderCallPlan>?>(null) }
+    var providerBusy by remember { mutableStateOf(false) }
+    var providerRequest by remember { mutableIntStateOf(0) }
     var exportMenu by remember { mutableStateOf(false) }
     var exportRequest by remember { mutableStateOf<ExportRequest?>(null) }
     var speedSlot by remember { mutableStateOf<String?>(null) }
@@ -199,8 +216,9 @@ internal fun PhoneHome(activity: MainActivity) {
     }
     val localLabels = if (canEditProtected) loadedLabels else emptyMap()
     val localLabelIndex = remember(localLabels) { CallerLabelIndex(localLabels) }
-    val grouped = remember(eventRows, search, filter, contactMap, region, panel, localLabels) {
-        groupHistory(eventRows, if (panel == Panel.Recent) search else "", filter, region, contactMap, localLabels)
+    val zone = java.time.ZoneId.systemDefault()
+    val grouped = remember(eventRows, search, filter, contactMap, region, panel, localLabels, zone) {
+        groupHistoryByDay(eventRows, if (panel == Panel.Recent) search else "", filter, region, contactMap, localLabels, zone)
     }
     val accountLabels = remember(accounts) {
         accounts.mapIndexed { index, a ->
@@ -259,7 +277,12 @@ internal fun PhoneHome(activity: MainActivity) {
         // Recheck durable journal at entry; a restore can start between UI recompositions.
         val allowed = activity.settingsRecoveryGate() == SettingsRecoveryGate.Open
         if (next == Panel.Settings && panel in listOf(Panel.Recent, Panel.Contacts, Panel.ArchivedMessages)) settingsParent = panel
+        if (next == Panel.BusinessCard) businessCardParent = if (panel == Panel.Contacts) Panel.Contacts else Panel.Settings
+        providerRequest++
+        providerBusy = false
+        providerPlan = null
         dialpadVisible = next == Panel.Keypad
+        if (next != Panel.Keypad) localDialEdit = false
         panel = when {
             next == Panel.Keypad -> Panel.Recent
             next in recoveryGatedPanels && !allowed -> Panel.Settings
@@ -271,7 +294,21 @@ internal fun PhoneHome(activity: MainActivity) {
         searchOpen = false
         search = ""
     }
+    fun openDebugLab() {
+        number = ""
+        localDialEdit = false
+        pendingCall = null
+        speedSlot = null
+        navigate(Panel.DebugLab)
+    }
+    fun interceptDebug(raw: String): Boolean {
+        if (!DebugLabCode.matches(dialString(raw).orEmpty())) return false
+        if (localDialEdit && dialpadVisible && panel == Panel.Recent && raw == number) openDebugLab()
+        else notify(R.string.ui_call_invalid)
+        return true
+    }
     fun dial(raw: String, account: DialAccount? = null) {
+        if (interceptDebug(raw)) return
         val valid = dialString(raw)
         if (valid == null) {
             notify(R.string.ui_call_invalid)
@@ -285,6 +322,22 @@ internal fun PhoneHome(activity: MainActivity) {
             pendingCall = PendingCall(valid)
         } else {
             notify(activity.call(valid, (account ?: accounts.singleOrNull())?.handle))
+        }
+    }
+    fun openProvider(provider: CallProvider, raw: String) {
+        if (interceptDebug(raw) || providerBusy) return
+        val request = ++providerRequest
+        val fromKeypad = dialpadVisible && panel == Panel.Recent
+        providerBusy = true
+        task.launch {
+            try {
+                val plan = ProviderCalls.prepare(activity, provider, raw, region.orEmpty())
+                if (request != providerRequest || (fromKeypad && raw != number)) return@launch
+                if (plan.kind == ProviderCallKind.Unavailable) notify(R.string.ui12_provider_unavailable)
+                else providerPlan = provider to plan
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { if (request == providerRequest) notify(R.string.ui12_provider_unavailable) }
+            finally { if (request == providerRequest) providerBusy = false }
         }
     }
     fun shareExport(rows: List<HistoryEvent>, format: ExportFormat) {
@@ -304,6 +357,7 @@ internal fun PhoneHome(activity: MainActivity) {
         notify(R.string.ui_copied)
     }
     fun onCreateContact(raw: String? = null) {
+        if (raw != null && interceptDebug(raw)) return
         if (!activity.createContact(raw)) notify(R.string.ui_app_unavailable)
     }
     fun openSpeed(slot: String) {
@@ -311,6 +365,7 @@ internal fun PhoneHome(activity: MainActivity) {
             val saved = withContext(Dispatchers.IO) { speed.get(slot) }
             if (!dialpadVisible || panel != Panel.Recent) return@launch
             if (saved != null) {
+                localDialEdit = false
                 number = saved
                 notify(R.string.ui_speed_filled)
             } else speedSlot = slot
@@ -325,8 +380,12 @@ internal fun PhoneHome(activity: MainActivity) {
     LaunchedEffect(activity.dialIntent?.first) {
         activity.dialIntent?.let { (_, initial) ->
             navigate(Panel.Keypad)
+            localDialEdit = false
             number = initial
         }
+    }
+    LaunchedEffect(number, dialpadVisible, localDialEdit) {
+        if (localDialEdit && dialpadVisible && DebugLabCode.matches(number)) openDebugLab()
     }
     LaunchedEffect(canReadContacts, canReadHistory) {
         if (!canReadContacts) openContact = null
@@ -338,7 +397,9 @@ internal fun PhoneHome(activity: MainActivity) {
             openContact != null -> openContact = null
             dialpadVisible -> { dialpadVisible = false }
             searchOpen -> { searchOpen = false; search = "" }
-            panel in listOf(Panel.PhoneSettings, Panel.Screening, Panel.Speed, Panel.Legal) -> navigate(Panel.Settings)
+            panel == Panel.DebugLab -> navigate(Panel.Keypad)
+            panel == Panel.BusinessCard -> navigate(businessCardParent)
+            panel in listOf(Panel.PhoneSettings, Panel.Screening, Panel.Speed, Panel.Legal, Panel.About, Panel.Noise) -> navigate(Panel.Settings)
             panel == Panel.ContactSettings -> navigate(Panel.Contacts)
             panel == Panel.Settings -> navigate(settingsParent)
             else -> navigate(Panel.Recent)
@@ -374,6 +435,14 @@ internal fun PhoneHome(activity: MainActivity) {
     when (panel) {
         Panel.PhoneSettings -> { PhoneSettings { navigate(Panel.Settings) }; return }
         Panel.Screening -> { ScreeningSettings { navigate(Panel.Settings) }; return }
+        Panel.DebugLab -> {
+            DebugLabScreen(onBack = { navigate(Panel.Keypad) },
+                videoPreview = { modifier -> IncomingVideoPreviewBackdrop(modifier) },
+                noisePreview = { back -> NoisePreviewScreen(onBack = back) })
+            return
+        }
+        Panel.BusinessCard -> { BusinessCardScreen(onBack = { navigate(businessCardParent) }); return }
+        Panel.Noise -> { NoisePreviewScreen(onBack = { navigate(Panel.Settings) }); return }
         else -> Unit
     }
 
@@ -388,6 +457,7 @@ internal fun PhoneHome(activity: MainActivity) {
         panel == Panel.ContactSettings -> R.string.ui11_contact_settings
         panel == Panel.Settings -> R.string.ui_settings
         panel == Panel.Legal -> R.string.legal_title
+        panel == Panel.About -> R.string.about_title
         panel == Panel.Speed -> R.string.ui_speed_setup
         panel == Panel.Contacts -> R.string.ui_contacts
         panel == Panel.ArchivedMessages -> R.string.ui11_answer_tab
@@ -474,7 +544,7 @@ internal fun PhoneHome(activity: MainActivity) {
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                 },
                 navigationIcon = {
-                    if (detail || panel == Panel.Settings || panel == Panel.ContactSettings || panel == Panel.Speed || panel == Panel.Legal || searchOpen) {
+                    if (detail || panel == Panel.Settings || panel == Panel.ContactSettings || panel == Panel.Speed || panel == Panel.Legal || panel == Panel.About || searchOpen) {
                         GlyphButton(PhoneGlyph.Back, stringResource(R.string.ui_back), ::back)
                     }
                 },
@@ -528,8 +598,7 @@ internal fun PhoneHome(activity: MainActivity) {
                     onDial = { dial(it) },
                     onCopy = ::onCopy,
                     onContact = ::onCreateContact,
-                    onChat = { raw, wa -> notify(activity.openChat(raw, wa)) },
-                    onMeet = { notify(activity.openMeet()) },
+                    onProvider = ::openProvider,
                     quickBlock = quickBlock?.takeIf { canEditProtected && it.first == history.latest.id }?.second,
                     label = localLabelIndex.lookup(history.key),
                     onBlock = { blockConfirm = it },
@@ -540,8 +609,7 @@ internal fun PhoneHome(activity: MainActivity) {
                     onDial = { dial(it) },
                     onCopy = ::onCopy,
                     onContact = { if (!activity.contactCard(contact)) notify(R.string.ui_app_unavailable) },
-                    onChat = { raw, wa -> notify(activity.openChat(raw, wa)) },
-                    onMeet = { notify(activity.openMeet()) },
+                    onProvider = ::openProvider,
                 )
                 panel == Panel.Settings && !canEditProtected -> SettingsRecoveryNotice(recoveryGate, activity::retrySettingsRecovery)
                 panel == Panel.Settings -> SettingsHub(
@@ -551,12 +619,16 @@ internal fun PhoneHome(activity: MainActivity) {
                     onExportHistory = { exportMenu = true },
                     onDiagnostics = { DiagnosticsActivity.open(activity) },
                     onLegal = { navigate(Panel.Legal) },
+                    onBusinessCard = { navigate(Panel.BusinessCard) },
+                    onAbout = { navigate(Panel.About) },
+                    onNoise = { navigate(Panel.Noise) },
                     onSource = {
                         if (!activity.launch(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/DarkLineDIXX/darkline-phone"))))
                             notify(R.string.ui_app_unavailable)
                     },
                 )
                 panel == Panel.Legal -> LegalInformationPane(activity)
+                panel == Panel.About -> AboutInformationPane(activity)
                 panel == Panel.Speed -> SpeedList(speedValues) { speedSlot = it }
                 panel == Panel.ContactSettings -> ContactSettingsPane(
                     ascending = ascendingContacts,
@@ -603,19 +675,19 @@ internal fun PhoneHome(activity: MainActivity) {
                     onContact = { openContact = it; keyboard?.hide() },
                     onDial = { dial(it) },
                     onAdd = { onCreateContact() },
+                    onBusinessCard = { navigate(Panel.BusinessCard) },
                     onPermission = activity::requestContacts,
                     onAppSettings = { activity.appSettings() },
                     onRetry = { loadRetry++ },
                 )
                 else -> BoxWithConstraints(Modifier.fillMaxSize()) {
                     val showSheetHandle = maxHeight >= 660.dp
-                    val historyHeight = when {
-                        !dialpadVisible -> maxHeight
-                        maxHeight >= 700.dp -> 180.dp
-                        maxHeight >= 660.dp -> 148.dp
-                        maxHeight >= 550.dp -> 72.dp
-                        else -> 0.dp
-                    }
+                    // Keep the sheet close to its content height on taller phones;
+                    // use the remaining area for real Recents rather than an empty gap.
+                    val preferredSheet = (if (maxWidth < 400.dp) 460.dp else 560.dp) +
+                        (if (keypadSuggestions.isNotEmpty()) 54.dp else 0.dp)
+                    val remainingHistory = (maxHeight - preferredSheet).coerceAtLeast(0.dp)
+                    val historyHeight = if (!dialpadVisible) maxHeight else if (remainingHistory >= 64.dp) remainingHistory else 0.dp
                     Column(Modifier.fillMaxSize()) {
                         if (historyHeight > 0.dp) Box(Modifier.fillMaxWidth().height(historyHeight)) {
                             HistoryPane(
@@ -641,6 +713,9 @@ internal fun PhoneHome(activity: MainActivity) {
                     onAppSettings = { activity.appSettings() },
                     onOpen = { dialpadVisible = false; openHistory = it; keyboard?.hide() },
                     onDial = { dial(it) },
+                    onCopy = ::onCopy,
+                    onFillDialer = { raw -> navigate(Panel.Keypad); localDialEdit = false; number = dialString(raw).orEmpty() },
+                    onAddContact = ::onCreateContact,
                     onRetry = { loadRetry++ },
                 )
                         }
@@ -661,20 +736,19 @@ internal fun PhoneHome(activity: MainActivity) {
                     region = region,
                     accounts = accounts,
                     lineLabel = ::lineLabel,
-                    onKey = { part -> if (number.length < 64 && (part != "+" || number.isEmpty())) number += part },
-                    onDigitHold = { digit -> if (digit == "0") { if (number.isEmpty()) number = "+" } else openSpeed(digit) },
-                    onErase = { if (number.isNotEmpty()) number = number.dropLast(1) },
-                    onClear = { number = "" },
+                    onKey = { part -> if (number.length < 64 && (part != "+" || number.isEmpty())) { localDialEdit = true; number += part } },
+                    onDigitHold = { digit -> if (digit == "0") { if (number.isEmpty()) { localDialEdit = true; number = "+" } } else openSpeed(digit) },
+                    onErase = { if (number.isNotEmpty()) { localDialEdit = true; number = number.dropLast(1) } },
+                    onClear = { localDialEdit = true; number = "" },
                     onPaste = {
                         val pasted = activity.numberFromClipboard()
-                        if (pasted != null) number = pasted else notify(R.string.ui_paste_invalid)
+                        if (pasted != null) { localDialEdit = true; number = pasted } else notify(R.string.ui_paste_invalid)
                     },
                     onCopyNumber = { if (number.isNotEmpty()) onCopy(number) },
-                    onSuggested = { it.suggestedDialString()?.let { target -> number = target } },
+                    onSuggested = { it.suggestedDialString()?.let { target -> localDialEdit = false; number = target } },
                     onDial = { account -> dial(number, account) },
-                    onChat = { wa -> notify(activity.openChat(number, wa)) },
+                    onProvider = { provider -> openProvider(provider, number) },
                     onContact = { dialString(number)?.let { onCreateContact(it) } },
-                    onMeet = { notify(activity.openMeet()) },
                 )
 
                             }
@@ -735,6 +809,34 @@ internal fun PhoneHome(activity: MainActivity) {
             },
             confirmButton = { TextButton(onClick = { notify(activity.requestDialerRole()) }) { Text(stringResource(R.string.ui_retry)) } },
             dismissButton = { TextButton(onClick = activity::dismissRoleHelp) { Text(stringResource(android.R.string.cancel)) } },
+        )
+    }
+
+    providerPlan?.let { (provider, plan) ->
+        val providerName = stringResource(when (provider) {
+            CallProvider.WhatsApp -> R.string.ui_whatsapp
+            CallProvider.Telegram -> R.string.ui_telegram
+            CallProvider.Meet -> R.string.ui11_meet
+        })
+        val (description, action) = when (plan.kind) {
+            ProviderCallKind.NativeCall -> R.string.ui12_provider_native_note to R.string.ui12_provider_open_call
+            ProviderCallKind.OpenChat -> R.string.ui12_provider_chat_note to R.string.ui12_provider_open_chat
+            ProviderCallKind.OpenApp -> R.string.ui12_provider_app_note to R.string.ui12_provider_open_app
+            ProviderCallKind.Unavailable -> R.string.ui12_provider_unavailable to R.string.ui_cancel
+        }
+        AlertDialog(
+            onDismissRequest = { providerPlan = null },
+            title = { Text(providerName) },
+            text = { Text(stringResource(description)) },
+            confirmButton = { TextButton(onClick = {
+                providerPlan = null
+                task.launch {
+                    try { if (!ProviderCalls.launch(activity, plan)) notify(R.string.ui12_provider_unavailable) }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { notify(R.string.ui12_provider_unavailable) }
+                }
+            }) { Text(stringResource(action)) } },
+            dismissButton = { TextButton(onClick = { providerPlan = null }) { Text(stringResource(R.string.ui_cancel)) } },
         )
     }
 

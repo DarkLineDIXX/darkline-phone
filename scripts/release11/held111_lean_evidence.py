@@ -5,7 +5,7 @@ No approval record, Git write, draft release, publication or key access here.
 import argparse,datetime as dt,hashlib,json,secrets,shutil,re
 from pathlib import Path
 import held111_lean_binding as b
-from release_profile import VERSION,VERSION_CODE,OLD_VERSION,OLD_VERSION_CODE,OLD_SIZE,OLD_SHA,require_patch
+from release_profile import VERSION,VERSION_CODE,OLD_VERSION,OLD_VERSION_CODE,OLD_SIZE,OLD_SHA,require_patch,LEGAL_REVISION
 require_patch()
 
 CERT="4efe1b4a1265d792664bbd7309352b8ed590c1bca12cf08cc5a59e39c687d415"
@@ -32,15 +32,19 @@ def validate_signed_static(p,source,new,unsigned=None):
     need(set(p["native"])=={"lib/"+abi+"/libandroidx.graphics.path.so" for abi in b.ABIS},"only reviewed four graphics native entries")
     for k in ("v2","v3","zipalign_16k","equal_unsigned_zip_payload","all_signed_static_verified","exact_reviewed_native_origins","generated_vcs_metadata_absent","no_sip_sdk_runtime"):need(p[k] is True,"actual static gate "+k)
     for k in ("physical_device_runtime_verified","public_release_approved","api24_27_runtime_verified"):need(p[k] is False,"actual static scope "+k)
+    if VERSION=="1.1.2":
+        need(p["actual_optional_nfc_hce_and_scoped_microphone_permissions_verified"] is True,"actual optional NFC/HCE and scoped microphone permissions")
+        if unsigned is not None:need(unsigned["actual_optional_nfc_hce_and_scoped_microphone_permissions_verified"] is True,"actual unsigned permission scope")
     if unsigned is not None:
         need(unsigned["source_commit"]==source and unsigned["all_signed_static_verified"] is False and unsigned["unsigned"]==p["unsigned"] and unsigned["native"]==p["native"] and
              unsigned["payload_manifest_sha256"]==p["payload_manifest_sha256"],"exact same-run unsigned payload")
 def validate_upgrade(p,api,source,new):
-    need(p["schema"]=="darkline-patch111-signed-higher-version-upgrade-v1" and p["api"]==api and p["source_commit"]==source and p["certificate_sha256"]==CERT and
+    need(p["schema"]=="darkline-patch"+VERSION.replace(".","")+"-signed-higher-version-upgrade-v1" and p["api"]==api and p["source_commit"]==source and p["certificate_sha256"]==CERT and
          p["application_id"]=="com.darkline.phone" and p["old_version"]==OLD_VERSION and p["old_version_code"]==OLD_VERSION_CODE and p["old_apk"]==OLD and
          p["new_version"]==VERSION and p["new_version_code"]==VERSION_CODE and p["new_abi"]=="universal" and p["new_apk"]==new,"actual signed higher-version proof")
     for k in ("old_published_exact_installed","signed_higher_version_upgrade_verified","uid_retained","dialer_and_screening_role_retained","ui_markers_seeded_and_verified_before_upgrade","ui_markers_verified_after_upgrade_reinstall_wrong_signer","same_version_signed_reinstall_verified","wrong_signature_same_version_rejected","actual_upgrade_legal_notice_later_pending_reviewed_persisted","same_version_reinstall_legal_notice_not_repeated"):
         need(p[k] is True,"actual signed upgrade "+k)
+    if VERSION=="1.1.2":need(p["actual_old_legal_revision_acknowledged_before_upgrade"] is True,"actual old acknowledgement before higher legal revision")
     for k in ("uninstall_or_clear_used","built_in_updater_installation_tested","physical_device_runtime_verified","real_calls_made","private_credentials_accessed","diagnostic_report_sent_or_consent_granted_in_signed_probe","public_release_approved","publication_authorized"):
         need(p[k] is False,"actual signed scope "+k)
     need(set(p["ui_markers_preserved"])=={"vibration preference","encrypted screening rule","encrypted local caller label","encrypted speed dial"},"exact seeded state preserved")
@@ -55,7 +59,7 @@ def validate_runtime(r,baseline,api,source,expected_mail_enabled=None):
     need(baseline["schema"]=="darkline-1.1-lean-baseline-proof-v1" and baseline["actual_diagnostic_methods_passed"]==4 and baseline["actual_privacy_methods_passed"]==2 and baseline["actual_legacy_archive_migration_passed"] is True and baseline["actual_archived_message_state_migration_passed"] is True and baseline["baseline_passed"]>=8 and baseline["public_release_approved"] is False,"actual baseline proof")
 def validate_legal_review(req):
     need(req["legal_documents_release_reviewed"] is True and req["diagnostics_policy_version"]=="DP-DIAG-6"
-         and type(req["diagnostics_external_handoff_enabled"]) is bool and type(req["legal_notice_revision"]) is int and req["legal_notice_revision"]==1,
+         and type(req["diagnostics_external_handoff_enabled"]) is bool and type(req["legal_notice_revision"]) is int and req["legal_notice_revision"]==LEGAL_REVISION,
          "explicit independently reviewed legal documents and diagnostics policy")
     need(set(req["legal_document_sha256"])==LEGAL_PATHS and all(b.hexstr(x,64) for x in req["legal_document_sha256"].values()),
          "exact reviewed legal document digests")
@@ -65,7 +69,7 @@ def validate_legal_review(req):
          "explicit versioned policy publication mode")
 def validate_legal_manifest(req,m):
     validate_legal_review(req)
-    expected={"schema":"darkline-legal-release-policy-v1","version":"1.1.1","legal_notice_revision":1,
+    expected={"schema":"darkline-legal-release-policy-v1","version":VERSION,"legal_notice_revision":LEGAL_REVISION,
          "diagnostics_policy_version":"DP-DIAG-6","publication_status":"reviewed-versioned-release",
          "external_mail_mode":req["legal_publication_mode"],"diagnostics_external_handoff_enabled":req["diagnostics_external_handoff_enabled"],
          "diagnostics_document_url":req["diagnostics_document_url"],"legal_document_sha256":req["legal_document_sha256"],
@@ -87,7 +91,7 @@ def validate_legal_provenance(req,p):
 def final_notes(base,req,control):
     raw=base.read_bytes();need(sha(raw)==req["release_notes_base_sha256"],"exact reviewed base notes")
     source=req["source_commit"]
-    return raw+(f"\n\n### Ревизии релиза / Release revisions\n\nТег v1.1.1: коммит управления релизом {control}. APK и соответствующие исходники: неизменяемая ревизия {source}. SIP SDK удалён.\n\nThe v1.1.1 tag identifies reviewed control commit {control}. APK and corresponding source identify immutable app revision {source}. The SIP SDK is absent.\n").encode()
+    return raw+(f"\n\n### Ревизии релиза / Release revisions\n\nТег v{VERSION}: коммит управления релизом {control}. APK и соответствующие исходники: неизменяемая ревизия {source}. SIP SDK удалён.\n\nThe v{VERSION} tag identifies reviewed control commit {control}. APK and corresponding source identify immutable app revision {source}. The SIP SDK is absent.\n").encode()
 def create(a):
     req=read(a.request);p=read(a.source_candidate/"SOURCE-REVIEW-PREVIEW.json");c=read(a.reports/"clean-rebuild-proof.json");validate_source(req,p,c)
     source=req["source_commit"];control=a.control_commit

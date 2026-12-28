@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.darkline.phone.debug
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.darkline.phone.R
+import com.darkline.phone.telecom.Session
+import com.darkline.phone.ui.MainActivity
+import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class DebugLabAndroidTest {
+    @get:Rule val compose = createEmptyComposeRule()
+    private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private fun disposableOnly() = assumeTrue(Build.HARDWARE in setOf("ranchu", "goldfish"))
+    private fun text(id: Int) = context.getString(id)
+    // Explicit ACTION_DIAL only pre-fills the keypad and does not place a call. It also correctly
+    // bypasses the non-gating startup information prompt without altering legal preferences.
+    private fun dialIntent(digits: String) = Intent(context, MainActivity::class.java)
+        .setAction(Intent.ACTION_DIAL).setData(Uri.fromParts("tel", digits, null))
+
+    @Test fun exactCodeOpensLabAndNeverCalls() {
+        disposableOnly()
+        val before = Session.stream.value.calls
+        assertTrue("Disposable test must start without a call", before.isEmpty())
+        ActivityScenario.launch<MainActivity>(dialIntent("1")).use {
+            compose.waitUntil(10_000L) { compose.onAllNodesWithTag("dialpad_digit_2").fetchSemanticsNodes().isNotEmpty() }
+            for (digit in '2'..'9') {
+                compose.onNodeWithTag("dialpad_digit_$digit").performClick()
+            }
+            compose.onNodeWithTag("debug_lab_root").assertIsDisplayed()
+            compose.onNodeWithText(text(R.string.lab_title)).assertIsDisplayed()
+            compose.onNodeWithText(text(R.string.lab_simulation_badge)).assertIsDisplayed()
+            assertEquals(before, Session.stream.value.calls)
+        }
+        assertEquals(before, Session.stream.value.calls)
+    }
+
+    @Test fun countdownCanCancelAndSyntheticCallActionsStayLocal() {
+        disposableOnly()
+        val before = Session.stream.value.calls
+        assertTrue("Disposable test must start without a call", before.isEmpty())
+        ActivityScenario.launch<MainActivity>(dialIntent(DebugLabCode.VALUE)).use {
+            compose.waitUntil(10_000L) { compose.onAllNodesWithTag("debug_lab_root").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(context.getString(R.string.lab_seconds_short, 30)).performScrollTo().performClick()
+            compose.onNodeWithTag("debug_lab_start").performScrollTo().performClick()
+            compose.onNodeWithTag("debug_lab_countdown").assertIsDisplayed()
+            compose.onNodeWithTag("debug_lab_cancel").performClick()
+            compose.onNodeWithTag("debug_lab_start").assertIsDisplayed()
+            compose.onNodeWithText(context.getString(R.string.lab_seconds_short, 3)).performScrollTo().performClick()
+            compose.onNodeWithTag("debug_lab_start").performScrollTo().performClick()
+            compose.waitUntil(12_000L) { compose.onAllNodesWithTag("debug_lab_preview").fetchSemanticsNodes().isNotEmpty() }
+            val russian = context.resources.configuration.locales[0].language == "ru"
+            compose.onNodeWithText(if (russian) "Входящий вызов" else "Incoming call").assertIsDisplayed()
+            compose.onNodeWithText(if (russian) "Ответить" else "Answer").performScrollTo().performClick()
+            compose.onNodeWithText(if (russian) "Разговор" else "Connected").performScrollTo().assertIsDisplayed()
+            assertEquals(before, Session.stream.value.calls)
+            compose.onNodeWithText(if (russian) "Завершить" else "End call").performScrollTo().performClick()
+            compose.onNodeWithTag("debug_lab_outcome").assertIsDisplayed()
+            assertEquals(before, Session.stream.value.calls)
+        }
+        assertEquals(before, Session.stream.value.calls)
+    }
+}

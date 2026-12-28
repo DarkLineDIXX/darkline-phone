@@ -1,5 +1,28 @@
 # Changelog
 
-## Unreleased
+Release-specific notes, checksums and corresponding source: [GitHub Releases](https://github.com/DarkLineDIXX/darkline-phone/releases).
 
-Development toward 1.0 — initial implementation and compatibility testing. No public APK has been released.
+## 1.1.2 — 2026-12-28
+
+- Integrated debug lab with 21 synthetic call scenarios, editable contact fixtures, 0–300-second timer, local video and microphone previews.
+- Compact dialer, recents by date and context actions, contact alphabet index, dark/AMOLED updater improvements.
+- Encrypted editable business card, selected-field QR/vCard and compatible NFC; capability-aware third-party contact call handoffs.
+- About screen, developer/build/signing metadata, revised technical information and unchanged DP-DIAG-6.
+- See release-specific verification notes; physical NFC, microphone and third-party calling behavior are not guaranteed.
+
+## 1.1.1 — 2026-12-28
+
+- Separate first-launch and post-upgrade legal information acknowledgement and Settings links to GitHub-hosted documents.
+- Voluntary test diagnostic report handoff with separate no-third-party-data confirmation and explicit per-report DP-DIAG-6 consent; local ZIP export independent.
+- Targeted tests on Android 10 and API 37.2, signed update from 1.1.0 on API 37.2, exact public APK verified.
+- [Release](https://github.com/DarkLineDIXX/darkline-phone/releases/tag/v1.1.1).
+
+## 1.1.0 — 2026-12-28
+
+- Lean universal APK; retired bundled SIP engine.
+- Local archives, diagnostics, updated filtering and dialer integration.
+- Signed upgrade from 1.0 and focused compatibility evidence in [release](https://github.com/DarkLineDIXX/darkline-phone/releases/tag/v1.1.0).
+
+## 1.0.0 — 2026-12-28
+
+- Initial public APK. Historical capabilities and test evidence are recorded in that specific [release](https://github.com/DarkLineDIXX/darkline-phone/releases/tag/v1.0.0).

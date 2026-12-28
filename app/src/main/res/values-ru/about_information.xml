@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_title">О приложении</string>
+    <string name="about_version_format">Версия %1$s · сборка %2$d</string>
+    <string name="about_local_first">Свободная звонилка Android. Локальная работа, бесплатно и без рекламы.</string>
+    <string name="about_developer_title">Разработчик и лицензия</string>
+    <string name="about_publisher">Бренд проекта</string>
+    <string name="about_author">Правообладатель</string>
+    <string name="about_author_name">Туньян Владислав Артурович (TUNYAN VLADISLAV)</string>
+    <string name="about_author_role">Статус</string>
+    <string name="about_author_role_value">Самозанятый разработчик ПО · Узбекистан</string>
+    <string name="about_license">Лицензия ПО</string>
+    <string name="about_legal_note">Бренд обозначает проект, а не подтверждение регистрации компании или товарного знака.</string>
+    <string name="about_build_title">Установленная сборка</string>
+    <string name="about_package">Идентификатор приложения</string>
+    <string name="about_build">Код версии</string>
+    <string name="about_min_android">Минимальный Android</string>
+    <string name="about_target_api">Целевой API</string>
+    <string name="about_device_android">Это устройство</string>
+    <string name="about_certificate">SHA-256 сертификата подписи</string>
+    <string name="about_unavailable">Недоступно</string>
+    <string name="about_loading">Локальная проверка…</string>
+    <string name="about_copied">Скопировано</string>
+    <string name="about_copy_certificate">Скопировать отпечаток сертификата</string>
+    <string name="about_links_title">Официальные ссылки и поддержка</string>
+    <string name="about_support_email">Почта поддержки</string>
+    <string name="about_open_github">Проект на GitHub</string>
+    <string name="about_open_legal">Условия и конфиденциальность</string>
+    <string name="about_open_email">Создать черновик письма</string>
+    <string name="about_open_failed">Не найдено приложение для открытия ссылки.</string>
+</resources>

@@ -59,7 +59,7 @@ class InCallActivity: ComponentActivity() {
                 if(session.calls.isEmpty()) { delay(650); if(Session.stream.value.calls.isEmpty()) finish() }
             }
             Surface(modifier=Modifier.fillMaxSize()) {
-                if(session.calls.isNotEmpty()) CallScreen(session,keypad,locked,{keypad=it}) else Box(contentAlignment=Alignment.Center){
+                if(session.calls.isNotEmpty()) LiveCallScreen(session,keypad,locked,{keypad=it}) else Box(contentAlignment=Alignment.Center){
                     Text(tr("No active call","Нет активного вызова"))
                 }
             }
@@ -75,28 +75,66 @@ class InCallActivity: ComponentActivity() {
     }
 }
 
+/** Every operation or potentially private data lookup is explicitly supplied by the caller.
+ * The debug lab supplies only in-memory callbacks; there are no live defaults. */
+internal class CallScreenBindings(
+    val action: (String, String) -> Unit,
+    val digit: (String, String) -> Unit,
+    val route: (String) -> Unit,
+    val addCall: () -> Unit,
+    val callerCard: @Composable (LiveCall) -> Unit,
+    val carrierVideo: @Composable (LiveCall) -> Unit,
+    val incomingBackdrop: @Composable (LiveCall) -> Unit,
+    val chooseLine: @Composable (LiveCall) -> Unit,
+)
+
 @Composable
-private fun CallScreen(snapshot: LiveSnapshot, keypad:Boolean, locked:Boolean, showKeypad:(Boolean)->Unit) {
+private fun LiveCallScreen(snapshot: LiveSnapshot, keypad:Boolean, locked:Boolean, showKeypad:(Boolean)->Unit) {
+    val c = LocalContext.current
+    val bindings = CallScreenBindings(
+        action = { id, action -> Session.service?.apply(id, action) },
+        digit = { id, digit -> Session.service?.digit(id, digit) },
+        route = { key -> Session.service?.route(key) },
+        addCall = { c.startActivity(Intent(c, MainActivity::class.java).setAction(Intent.ACTION_DIAL)) },
+        callerCard = { call -> CallerCard(call.number, call.name) },
+        carrierVideo = { call -> CarrierVideo(call) },
+        incomingBackdrop = { call -> IncomingVideoBackdrop(call.number, Modifier.fillMaxSize()) },
+        chooseLine = { call ->
+            DialerTelecom.accounts(c).forEach { a ->
+                OutlinedButton({ Session.service?.selectLine(call.id, a.handle) }) { Text(a.label) }
+            }
+        },
+    )
+    CallScreen(snapshot, keypad, locked, showKeypad, bindings)
+}
+
+@Composable
+internal fun CallScreen(snapshot: LiveSnapshot, keypad:Boolean, locked:Boolean, showKeypad:(Boolean)->Unit,
+                        bindings: CallScreenBindings, banner: (@Composable () -> Unit)? = null) {
     val c=LocalContext.current
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     val ringing=snapshot.calls.firstOrNull { it.state==Call.STATE_RINGING }
     val call=ringing ?: snapshot.calls.find { it.id==selected } ?: snapshot.calls.first()
     val title=if(locked) c.tr("Phone call","Вызов") else call.title(c)
     var chooseRoute by remember(call.id) { mutableStateOf(false) }
-    val act: (String)->Unit = { Session.service?.apply(call.id,it) }
+    val act: (String)->Unit = { bindings.action(call.id, it) }
     Box(Modifier.fillMaxSize()) {
         if(ringing!=null && !locked) {
-            IncomingVideoBackdrop(call.number,Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.5f)))
+            bindings.incomingBackdrop(call)
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.65f)))
         }
+        // Incoming screens have a dark scrim even in the light theme; keep caller text legible.
+        val foreground = if (ringing != null && !locked) Color.White else LocalContentColor.current
+        CompositionLocalProvider(LocalContentColor provides foreground) {
         Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState())
             .padding(horizontal=24.dp,vertical=26.dp),verticalArrangement=Arrangement.spacedBy(12.dp),
             horizontalAlignment=Alignment.CenterHorizontally) {
-            Text("DarkLine Phone",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
+            banner?.invoke()
+            Text("DarkLine Phone",style=MaterialTheme.typography.labelLarge,color=if(ringing != null && !locked) Color.White else MaterialTheme.colorScheme.primary)
             Spacer(Modifier.height(8.dp))
             Text(callState(c,call.state),style=MaterialTheme.typography.titleMedium)
             Text(title,style=MaterialTheme.typography.headlineMedium)
-            if(!locked) CallerCard(call.number, call.name)
+            if(!locked) bindings.callerCard(call)
             if(!locked && call.account!=null) Text(call.account,style=MaterialTheme.typography.bodySmall)
             if(call.state==Call.STATE_ACTIVE && call.since>0) {
                 var seconds by remember(call.id,call.since) { mutableLongStateOf(0L) }
@@ -111,10 +149,10 @@ private fun CallScreen(snapshot: LiveSnapshot, keypad:Boolean, locked:Boolean, s
                 EndButton(c.tr("Decline","Отклонить")){act("reject")}
             } else {
                 if(!locked && call.videoSession && VideoProfile.isVideo(call.videoState) && call.state==Call.STATE_ACTIVE) {
-                    CarrierVideo(call)
+                    bindings.carrierVideo(call)
                 }
                 if(snapshot.canAdd && call.state in setOf(Call.STATE_ACTIVE,Call.STATE_HOLDING) && !locked) {
-                    OutlinedButton({ c.startActivity(Intent(c,MainActivity::class.java).setAction(Intent.ACTION_DIAL)) }) { Text(c.tr("Add call","Добавить вызов")) }
+                    OutlinedButton(bindings.addCall) { Text(c.tr("Add call","Добавить вызов")) }
                 }
                 if(snapshot.calls.size>1) {
                     snapshot.calls.filter { it.id!=call.id }.forEach { other ->
@@ -124,9 +162,7 @@ private fun CallScreen(snapshot: LiveSnapshot, keypad:Boolean, locked:Boolean, s
                     }
                 }
                 if(call.state==Call.STATE_SELECT_PHONE_ACCOUNT) {
-                    DialerTelecom.accounts(c).forEach { a ->
-                        OutlinedButton({Session.service?.selectLine(call.id,a.handle)}){Text(a.label)}
-                    }
+                    bindings.chooseLine(call)
                 }
                 if(call.state in setOf(Call.STATE_ACTIVE,Call.STATE_HOLDING,Call.STATE_DIALING,Call.STATE_CONNECTING)) {
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -154,7 +190,7 @@ private fun CallScreen(snapshot: LiveSnapshot, keypad:Boolean, locked:Boolean, s
                     // Don't display/save digits: DTMF may contain a bank PIN or verification code.
                     listOf("123","456","789","*0#").forEach { row ->
                         Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) { row.forEach { k ->
-                            FilledTonalButton({Session.service?.digit(call.id,k)},modifier=Modifier.sizeIn(minWidth=62.dp,minHeight=48.dp)){Text(k.toString())}
+                            FilledTonalButton({bindings.digit(call.id,k)},modifier=Modifier.sizeIn(minWidth=62.dp,minHeight=48.dp)){Text(k.toString())}
                         } }
                     }
                 }
@@ -162,10 +198,11 @@ private fun CallScreen(snapshot: LiveSnapshot, keypad:Boolean, locked:Boolean, s
             }
             if(snapshot.routeError) Text(c.tr("Couldn't switch audio output","Не удалось переключить звук"),color=MaterialTheme.colorScheme.error)
         }
+        }
     }
     if(chooseRoute) AlertDialog(onDismissRequest={chooseRoute=false},title={Text(c.tr("Audio output","Выход звука"))},
         text={Column { snapshot.ports.forEach { p->
-            TextButton({Session.service?.route(p.key);chooseRoute=false}) { Text((if(snapshot.selectedPort==p.key)"✓ " else "")+p.label) }
+            TextButton({bindings.route(p.key);chooseRoute=false}) { Text((if(snapshot.selectedPort==p.key)"✓ " else "")+p.label) }
         } }},confirmButton={TextButton({chooseRoute=false}){Text(c.tr("Close","Закрыть"))}})
 }
 @Composable private fun EndButton(label:String, onClick:()->Unit) {

@@ -5,10 +5,12 @@ import android.Manifest
 import android.accessibilityservice.AccessibilityService
 import android.app.role.RoleManager
 import android.content.ContentProviderOperation
+import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Rect
 import android.net.Uri
@@ -392,6 +394,226 @@ class DialerSurfaceAcceptanceTest {
             }
         }
         awaitContactCount(0)
+    }
+
+    /** Targeted 1.1.2 daily history, compact keypad/index and themed updater acceptance. */
+    @Test fun ux112TargetedAcceptance() {
+        val variant = InstrumentationRegistry.getArguments().getString("darkline_ux112_variant").orEmpty()
+        assumeTrue(variant in setOf("day", "night", "amoled", "compact"))
+        assertTrue(Build.HARDWARE in setOf("ranchu", "goldfish"))
+        assertTrue(context.getSystemService(RoleManager::class.java)!!.isRoleHeld(RoleManager.ROLE_DIALER))
+        assertEquals(PackageManager.PERMISSION_GRANTED, context.checkSelfPermission(Manifest.permission.READ_CONTACTS))
+        assertEquals(PackageManager.PERMISSION_GRANTED, context.checkSelfPermission(Manifest.permission.READ_CALL_LOG))
+        assertEquals(0, rowCount(ContactsContract.Contacts.CONTENT_URI, ContactsContract.Contacts._ID))
+        assertEquals(0, rowCount(CallLog.Calls.CONTENT_URI, CallLog.Calls._ID))
+        assertFalse(context.getSystemService(TelecomManager::class.java)!!.isInCall)
+        val token = InstrumentationRegistry.getArguments().getString("darkline_ui_token").orEmpty()
+        assertTrue(token.matches(Regex("[0-9]{10,24}")))
+        val output = File(context.cacheDir, "darkline-ux112-$variant-$token")
+        assertTrue(output.mkdir())
+        val evidence = mutableListOf<String>()
+        val rawContacts = mutableListOf<Uri>()
+        val callRows = mutableListOf<Uri>()
+        val theme = MediaPreferences(context)
+        val previousTheme = theme.themeMode
+        val requested = when (variant) { "night" -> "dark"; "amoled" -> "amoled"; else -> "light" }
+        val legalPrefs = context.getSharedPreferences(LegalAcknowledgement.PREFS, android.content.Context.MODE_PRIVATE)
+        val hadLegal = legalPrefs.contains(LegalAcknowledgement.KEY)
+        val legalRevision = LegalAcknowledgement.currentRevision(context)
+        val zone = java.time.ZoneId.systemDefault()
+        val todayStart = java.time.LocalDate.now(zone).atStartOfDay(zone).toInstant().toEpochMilli()
+        val now = System.currentTimeMillis()
+        val prior = maxOf(todayStart, now - 60_000)
+        val yesterday = java.time.LocalDate.now(zone).minusDays(1).atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+        val fixtureNumber = "+12025550190"
+        try {
+            theme.themeMode = requested
+            withContactWritePermission {
+                ('A'..'Z').forEachIndexed { index, letter ->
+                    rawContacts += addContact("$letter Index fixture", listOf("+120255501" + index.toString().padStart(2, '0')))
+                }
+            }
+            awaitContactCount(26)
+            withCallLogWritePermission {
+                callRows += addHistoryFixture(fixtureNumber, now, 13, CallLog.Calls.INCOMING_TYPE)
+                callRows += addHistoryFixture(fixtureNumber, prior, 27, CallLog.Calls.OUTGOING_TYPE)
+                callRows += addHistoryFixture(fixtureNumber, yesterday, 0, CallLog.Calls.MISSED_TYPE)
+            }
+            assertEquals(3, rowCount(CallLog.Calls.CONTENT_URI, CallLog.Calls._ID))
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                if (LegalAcknowledgement.needsAcknowledgement(legalRevision, fromDialIntent = false)) {
+                    awaitText(R.string.legal_welcome_title)
+                    assertTrue(legalButton(R.string.legal_later).performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                }
+                awaitText(R.string.ui_recent)
+                scenario.onActivity { activity ->
+                    val cfg = activity.resources.configuration
+                    val dark = cfg.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+                    if (variant == "compact" || variant == "amoled") assertTrue("Actual compact viewport", cfg.screenWidthDp in 300..400)
+                    assertEquals(requested, theme.themeMode)
+                    evidence += "viewport_dp=${cfg.screenWidthDp}x${cfg.screenHeightDp}; system_night=$dark; app_theme=$requested"
+                }
+                awaitText(R.string.ui_today)
+                awaitText(R.string.ui_yesterday)
+                evidence += "ux112_recents_day_groups=true"
+                val group = awaitNode("Repeated calls in one calendar day") {
+                    it.refresh() && it.isClickable && nodeContains(it, context.getString(R.string.ui12_history_expand, 2))
+                }
+                assertTrue(group.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                awaitNode("Expanded same-day calls") {
+                    it.isClickable && nodeContains(it, context.getString(R.string.ui12_history_collapse, 2))
+                }
+                awaitExact(exactTimeLabel(now) + " • " + durationLabel(13))
+                awaitExact(exactTimeLabel(prior) + " • " + durationLabel(27))
+                evidence += "ux112_recents_expand_exact_time=true"
+                evidence += capture(scenario, output, "recents112")
+                val more = awaitNode("Named long-press call actions") {
+                    it.refresh() && it.isClickable && nodeContains(it, context.getString(R.string.ui12_history_collapse, 2)) &&
+                        it.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_LONG_CLICK &&
+                            action.label?.toString() == context.getString(R.string.ui12_history_actions) }
+                }
+                assertTrue(more.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK))
+                awaitNode("Copy number in real context menu") { it.isClickable && nodeContains(it, context.getString(R.string.ui_copy_number)) }
+                awaitNode("Open in keypad in real context menu") { it.isClickable && nodeContains(it, context.getString(R.string.ui12_open_keypad)) }
+                assertTrue(automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+                awaitAbsent("Context menu dismissed") { it.text?.toString() == context.getString(R.string.ui12_open_keypad) }
+                evidence += "ux112_recents_context_menu=true"
+
+                clickText(R.string.ui_keypad)
+                awaitText(R.string.ui_number_hint)
+                val call = awaitCallState(context.getString(R.string.ui_call), enabled = false)
+                val last = awaitNode("Last keypad digit is visible") { it.isClickable && nodeText(it).trim() == "#" }
+                val callBounds = Rect().apply { call.getBoundsInScreen(this) }
+                val lastBounds = Rect().apply { last.getBoundsInScreen(this) }
+                var maximumGap = 0
+                scenario.onActivity { maximumGap = (160 * it.resources.displayMetrics.density).toInt() }
+                assertTrue("No giant gap below keypad digits", callBounds.top - lastBounds.bottom in 0..maximumGap)
+                evidence += "ux112_keypad_low_layout=true"
+                evidence += capture(scenario, output, "keypad112")
+                assertTrue(automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+                awaitNavState(R.string.ui_recent, selected = true)
+                clickText(R.string.ui_contacts)
+                awaitNavState(R.string.ui_contacts, selected = true)
+                val rail = awaitNode("Dense contact index actual native control") {
+                    it.refresh() && it.isVisibleToUser && it.contentDescription?.toString() == context.getString(R.string.ui12_alphabet_index) &&
+                        it.className?.toString() == "android.widget.SeekBar"
+                }
+                val zAction = rail.actionList.single { it.label?.toString() == context.getString(R.string.ui11_jump_letter, "Z") }
+                assertTrue(rail.performAction(zAction.id))
+                awaitNode("Jumped to the actual Z section") { it.isClickable && nodeContains(it, "Z Index fixture") }
+                evidence += "ux112_contacts_dense_index_jump=true"
+                val freshRail = awaitNode("Fresh dense contact rail") {
+                    it.refresh() && it.isVisibleToUser && it.contentDescription?.toString() == context.getString(R.string.ui12_alphabet_index)
+                }
+                swipeIndexToStart(freshRail)
+                awaitNode("Swiped to the actual A section") { it.isClickable && nodeContains(it, "A Index fixture") }
+                evidence += "ux112_contacts_dense_index_swipe=true"
+                evidence += capture(scenario, output, "contacts112")
+
+                clickText(R.string.ui_recent)
+                awaitNavState(R.string.ui_recent, selected = true)
+                val settings = awaitNode("Settings entry") {
+                    it.isClickable && it.contentDescription?.toString() == context.getString(R.string.ui_settings)
+                }
+                assertTrue(settings.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                val preferences = awaitNode("Phone preferences") { it.isClickable && nodeContains(it, context.getString(R.string.ui_preferences)) }
+                assertTrue(preferences.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                val updates = awaitNode("Updates entry") {
+                    it.isClickable && listOf("Updates", "Обновления").any { label -> nodeContains(it, label) }
+                }
+                assertTrue(updates.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                val versionLabel = awaitNode("Actual installed version label") { it.text?.toString() in setOf("Installed version", "Установленная версия") }
+                @Suppress("DEPRECATION")
+                val installedVersion = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+                assertTrue(installedVersion.isNotEmpty())
+                awaitExact(installedVersion)
+                awaitNode("Ready update status") { it.text?.toString() in setOf("Ready to check", "Готово к проверке") }
+                awaitNode("Explicit update check action (not clicked)") {
+                    it.isClickable && listOf("Check for updates", "Проверить обновления").any { label -> nodeContains(it, label) }
+                }
+                evidence += "ux112_updater_visible_version=true"
+                val receipt = capture(scenario, output, "updater112")
+                evidence += receipt
+                val luminance = receipt.substringAfter("luminance=").toInt()
+                if (requested == "dark" || requested == "amoled") assertTrue("Dark updater rendered with dark surface", luminance <= 100)
+                assertTrue("Actual updater label has contrast", screenshotContrast(File(output, "updater112.png"), versionLabel) >= 55)
+                evidence += "ux112_updater_text_contrast=true"
+            }
+            assertFalse("No real telephone call", context.getSystemService(TelecomManager::class.java)!!.isInCall)
+            assertEquals("Only fixture calls exist", callRows.size, rowCount(CallLog.Calls.CONTENT_URI, CallLog.Calls._ID))
+        } finally {
+            try {
+                if (callRows.isNotEmpty()) withCallLogWritePermission {
+                    callRows.asReversed().forEach { uri -> context.contentResolver.delete(uri, null, null) }
+                }
+            } finally {
+                try {
+                    if (rawContacts.isNotEmpty()) withContactWritePermission {
+                        rawContacts.asReversed().forEach { uri -> context.contentResolver.delete(uri, null, null) }
+                    }
+                } finally {
+                    theme.themeMode = previousTheme
+                    val restore = legalPrefs.edit()
+                    if (hadLegal) restore.putInt(LegalAcknowledgement.KEY, legalRevision) else restore.remove(LegalAcknowledgement.KEY)
+                    assertTrue(restore.commit())
+                }
+            }
+        }
+        assertEquals("All synthetic call history removed", 0, rowCount(CallLog.Calls.CONTENT_URI, CallLog.Calls._ID))
+        awaitContactCount(0)
+        evidence += "no_call_session_or_log=true"
+        File(output, "evidence.txt").writeText(evidence.joinToString("\n", postfix = "\n"))
+    }
+
+    private fun withCallLogWritePermission(block: () -> Unit) {
+        automation.adoptShellPermissionIdentity(Manifest.permission.WRITE_CALL_LOG)
+        try { block() } finally { automation.dropShellPermissionIdentity() }
+    }
+
+    private fun addHistoryFixture(number: String, timestamp: Long, duration: Long, type: Int): Uri =
+        context.contentResolver.insert(CallLog.Calls.CONTENT_URI, ContentValues().apply {
+            put(CallLog.Calls.NUMBER, number)
+            put(CallLog.Calls.DATE, timestamp)
+            put(CallLog.Calls.DURATION, duration)
+            put(CallLog.Calls.TYPE, type)
+            put(CallLog.Calls.NUMBER_PRESENTATION, CallLog.Calls.PRESENTATION_ALLOWED)
+        }) ?: throw AssertionError("Synthetic call log insertion returned no URI")
+
+    private fun swipeIndexToStart(target: AccessibilityNodeInfo) {
+        assertTrue(target.refresh())
+        val bounds = Rect().apply { target.getBoundsInScreen(this) }
+        assertTrue(bounds.height() >= 100 && bounds.width() > 0)
+        val time = SystemClock.uptimeMillis()
+        val x = bounds.exactCenterX()
+        val events = listOf(
+            MotionEvent.obtain(time, time, MotionEvent.ACTION_DOWN, x, bounds.bottom - 1f, 0),
+            MotionEvent.obtain(time, SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE, x, bounds.top + 1f, 0),
+            MotionEvent.obtain(time, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, x, bounds.top + 1f, 0),
+        )
+        try {
+            events.forEach { event ->
+                event.source = InputDevice.SOURCE_TOUCHSCREEN
+                assertTrue("Native index swipe event", automation.injectInputEvent(event, true))
+            }
+        } finally { events.forEach { it.recycle() } }
+    }
+
+    private fun screenshotContrast(file: File, target: AccessibilityNodeInfo): Int {
+        assertTrue(target.refresh())
+        val image = BitmapFactory.decodeFile(file.absolutePath) ?: throw AssertionError("Rendered updater screenshot")
+        try {
+            val bounds = Rect().apply { target.getBoundsInScreen(this) }
+            assertTrue(bounds.intersect(0, 0, image.width, image.height))
+            var low = 255
+            var high = 0
+            for (y in bounds.top until bounds.bottom) for (x in bounds.left until bounds.right) {
+                val pixel = image.getPixel(x, y)
+                val light = (Color.red(pixel) * 299 + Color.green(pixel) * 587 + Color.blue(pixel) * 114) / 1000
+                low = minOf(low, light)
+                high = maxOf(high, light)
+            }
+            return high - low
+        } finally { image.recycle() }
     }
 
     /** Targeted patch acceptance: only legal disclosure, acknowledgement and link UI. */

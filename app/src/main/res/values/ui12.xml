@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui12_history_actions">Call actions</string>
+    <string name="ui12_history_expand">Expand calls (%1$d)</string>
+    <string name="ui12_history_collapse">Collapse calls (%1$d)</string>
+    <string name="ui12_history_all">See all calls (%1$d)</string>
+    <string name="ui12_expanded">Expanded</string>
+    <string name="ui12_collapsed">Collapsed</string>
+    <string name="ui12_open_keypad">Open number in keypad</string>
+    <string name="ui12_alphabet_index">Contact alphabet index</string>
+    <string name="ui12_provider_native_note">The installed app exposes a matching call action for this number. That app controls the actual connection.</string>
+    <string name="ui12_provider_chat_note">A direct call action is not available for this number. Open the chat and choose a call inside the app.</string>
+    <string name="ui12_provider_app_note">A verified call target is unavailable. Open the app and choose the recipient there.</string>
+    <string name="ui12_provider_open_call">Open call</string>
+    <string name="ui12_provider_open_chat">Open chat</string>
+    <string name="ui12_provider_open_app">Open app</string>
+    <string name="ui12_provider_unavailable">This call option is unavailable. No external call was started.</string>
+    <string name="ui12_noise_preview">Noise reduction test</string>
+    <string name="ui12_noise_preview_note">Local microphone and audio preview, not a cellular call setting</string>
+</resources>

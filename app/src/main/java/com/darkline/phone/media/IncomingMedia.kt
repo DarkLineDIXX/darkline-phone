@@ -10,7 +10,6 @@ import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.MediaPlayer
-import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.speech.tts.TextToSpeech
@@ -20,11 +19,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.os.Bundle
 import java.io.File
-import android.view.TextureView
-import android.view.Surface
-import android.graphics.Matrix
-import android.graphics.SurfaceTexture
-import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes
@@ -37,17 +31,14 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.viewinterop.AndroidView
 import java.util.Locale
 
 @Composable
@@ -141,93 +132,6 @@ private fun applyPhoneSystemBars(activity: android.app.Activity, surface: Int, l
         window.statusBarColor = surface
         window.navigationBarColor = surface
     }
-}
-
-@Composable
-fun IncomingVideoBackdrop(number: String?, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val prefs = remember(context) { MediaPreferences(context) }
-    var uri by remember(number) { mutableStateOf(prefs.videoUriFor(number)) }
-    var crop by remember { mutableStateOf(prefs.cropVideo) }
-    DisposableEffect(prefs, number) {
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, changed ->
-            if (changed == null || changed.startsWith("video_") || changed == "crop_video") {
-                uri = prefs.videoUriFor(number); crop = prefs.cropVideo
-            }
-        }
-        prefs.prefs.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { prefs.prefs.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
-    val power = context.getSystemService(PowerManager::class.java)
-    if (uri != null && power?.isPowerSaveMode != true) SilentVideo(uri!!, crop, modifier)
-}
-
-@Composable
-internal fun SilentVideo(uri: Uri, crop: Boolean, modifier: Modifier = Modifier, onError: () -> Unit = {}) {
-    val context = LocalContext.current
-    key(uri, crop) {
-        val view = remember { SilentVideoView(context, uri, crop, onError) }
-        AndroidView(factory = { view }, modifier = modifier.background(Color.Black))
-        DisposableEffect(view) { onDispose { view.release() } }
-    }
-}
-
-private class SilentVideoView(
-    context: Context, private val uri: Uri, private val crop: Boolean, private val showError: () -> Unit
-) : TextureView(context), TextureView.SurfaceTextureListener {
-    private var player: MediaPlayer? = null
-    private var surface: Surface? = null
-    private var disposed = false
-    init { surfaceTextureListener = this }
-
-    override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
-        if (disposed) return
-        try {
-            val s = Surface(texture)
-            surface = s
-            val p = MediaPlayer()
-            player = p
-            p.setSurface(s)
-            p.setDataSource(context, uri)
-            p.setVolume(0f, 0f)
-            p.isLooping = true
-            p.setOnPreparedListener { mp ->
-                if (player !== mp || disposed) return@setOnPreparedListener
-                resize(mp)
-                if (windowVisibility == VISIBLE) runCatching { mp.start() }.onFailure { fail() }
-            }
-            p.setOnVideoSizeChangedListener { mp, _, _ -> resize(mp) }
-            p.setOnErrorListener { _, _, _ -> fail(); true }
-            p.prepareAsync()
-        } catch (_: Exception) { fail() }
-    }
-
-    override fun onWindowVisibilityChanged(visibility: Int) {
-        super.onWindowVisibilityChanged(visibility)
-        val active = player ?: return
-        if (visibility == VISIBLE && active.videoWidth > 0) runCatching { active.start() }
-        else if (visibility != VISIBLE) runCatching { active.pause() }
-    }
-
-    private fun resize(mp: MediaPlayer) {
-        if (mp.videoWidth <= 0 || mp.videoHeight <= 0 || width <= 0 || height <= 0) return
-        val scaleX = width.toFloat() / mp.videoWidth
-        val scaleY = height.toFloat() / mp.videoHeight
-        val scale = if (crop) maxOf(scaleX, scaleY) else minOf(scaleX, scaleY)
-        setTransform(Matrix().apply { setScale(scale / scaleX, scale / scaleY, width / 2f, height / 2f) })
-    }
-
-    override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) { player?.let(::resize) }
-    override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
-    override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean { closePlayer(); return true }
-    private fun fail() { closePlayer(); showError() }
-    private fun closePlayer() {
-        runCatching { player?.release() }
-        player = null
-        surface?.release()
-        surface = null
-    }
-    fun release() { disposed = true; surfaceTextureListener = null; closePlayer() }
 }
 
 /**

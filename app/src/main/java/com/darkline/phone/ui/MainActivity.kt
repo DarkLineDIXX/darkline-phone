@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.darkline.phone.R
+import com.darkline.phone.debug.DebugLabCode
 import com.darkline.phone.data.PhoneBackup
 import com.darkline.phone.data.PortableBackupRecovery
 import com.darkline.phone.media.DarkLinePhoneTheme
@@ -199,7 +200,8 @@ class MainActivity : ComponentActivity() {
         number: String,
         account: android.telecom.PhoneAccountHandle? = null,
         video: Boolean = false,
-    ): Int? = when (DialerTelecom.placeCall(this, number, account, video)) {
+    ): Int? = if (DebugLabCode.matches(dialString(number).orEmpty())) R.string.ui_call_invalid
+    else when (DialerTelecom.placeCall(this, number, account, video)) {
         DialResult.Placed -> null
         DialResult.NoRole -> {
             // Safe fallback: open the system dialer with the number, without placing the call.
@@ -237,37 +239,6 @@ class MainActivity : ComponentActivity() {
         val clipboard = getSystemService(ClipboardManager::class.java) ?: return null
         return clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)
             ?.text?.toString()?.let(::dialString)
-    }
-
-    /** Open Meet without passing telephone numbers or attempting to start a call. */
-    internal fun openMeet(): Int? {
-        val uri = Uri.parse("https://meet.google.com")
-        val opened = launch(Intent(Intent.ACTION_VIEW, uri).setPackage("com.google.android.apps.tachyon")) ||
-            launch(Intent(Intent.ACTION_VIEW, uri).setPackage("com.google.android.apps.meetings")) ||
-            launch(Intent(Intent.ACTION_VIEW, uri))
-        return if (opened) null else R.string.ui_app_unavailable
-    }
-
-    internal fun openChat(number: String, whatsApp: Boolean): Int? {
-        val normalized = canonicalNumber(number, regionForDialing())
-        if (normalized == null || !normalized.matches(Regex("\\+[1-9][0-9]{5,14}"))) {
-            return R.string.ui_chat_number_error
-        }
-        val uri = if (whatsApp) {
-            Uri.Builder().scheme("https").authority("wa.me").appendPath(normalized.drop(1)).build()
-        } else {
-            Uri.Builder().scheme("tg").authority("resolve")
-                .appendQueryParameter("phone", normalized).build()
-        }
-        val opened = if (whatsApp) {
-            launch(Intent(Intent.ACTION_VIEW, uri).setPackage("com.whatsapp")) ||
-                launch(Intent(Intent.ACTION_VIEW, uri).setPackage("com.whatsapp.w4b"))
-        } else {
-            launch(Intent(Intent.ACTION_VIEW, uri).setPackage("org.telegram.messenger")) ||
-                launch(Intent(Intent.ACTION_VIEW, uri).setPackage("org.telegram.messenger.web")) ||
-                launch(Intent(Intent.ACTION_VIEW, uri).setPackage("org.thunderdog.challegram"))
-        }
-        return if (opened) null else R.string.ui_app_unavailable
     }
 
     internal fun launch(intent: Intent): Boolean = try {

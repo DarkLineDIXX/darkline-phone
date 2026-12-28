@@ -197,6 +197,10 @@ def build(archive,inventory,apk,checkout,commit,out,diagnostic=None):
     need(not out.exists() and out.parent.is_dir(),"fresh source candidate")
     rows,old,hlock,index,original=read_history(archive)
     raw=history.strict_json(inventory.read_bytes())
+    extra={};extra_blocks={}
+    if VERSION=="1.1.2":
+        from zxing112_source import extend
+        extra,extra_blocks=extend(raw,old,hlock,index,rows)
     coverage=coverage_precheck(raw,old,commit)
     if diagnostic is not None:write(diagnostic,json_bytes(coverage))
     if not coverage["actual_selected_byte_source_coverage_precheck_passed"]:
@@ -208,12 +212,14 @@ def build(archive,inventory,apk,checkout,commit,out,diagnostic=None):
     bindings,inputs,expected,records,selected_blocks=source_subset(hlock,index,current["artifacts"])
     need(expected and set(expected)<=set(rows),"existing reviewed source member closure")
     blocks=original_blocks(original,index)
+    need(not set(extra_blocks)&set(blocks),"new original notice hash overlaps historical")
+    blocks.update(extra_blocks)
     need(selected_blocks and selected_blocks<=set(blocks),"exact original selected notice payloads")
     out.mkdir()
     signature=json_bytes(current)
     lock={"schema":"darkline-release-source-supplement-lock-v1","app_commit":commit,"runtime_signature_sha256":history.sha(signature),
           "artifact_bindings":bindings,"inputs":inputs,"historical_source_archive":history.SOURCE_ARCHIVE,
-          "scope":"only actual unchanged resolved byte artifacts; official reviewed source text subset; not upstream binary reproducibility or publication approval","public_release_approved":False}
+          "scope":"only actual exact resolved byte artifacts; official reviewed source text subset; not upstream binary reproducibility or publication approval","public_release_approved":False}
     appfiles,excluded=source_files(checkout,commit,load_gate(checkout))
     entries={k:(p.read_bytes(),e["mode"]) for k,(p,e) in appfiles.items()}
     mrows=[e for p,e in appfiles.values()]
@@ -229,6 +235,11 @@ def build(archive,inventory,apk,checkout,commit,out,diagnostic=None):
                 data.decode("utf-8")
                 dest=supp.joinpath(*history.safe_path(m.name).parts[1:]);dest.parent.mkdir(parents=True,exist_ok=True);write(dest,data)
                 seen.add(m.name);entries[m.name]=(data,m.mode);mrows.append(e)
+        for name,data in extra.items():
+            if name not in expected:continue
+            e=expected[name];need(name not in seen and e==rows[name] and len(data)==e["size"] and history.sha(data)==e["sha256"],"exact new reviewed source text")
+            dest=supp.joinpath(*history.safe_path(name).parts[1:]);dest.parent.mkdir(parents=True,exist_ok=True);write(dest,data)
+            seen.add(name);entries[name]=(data,e["mode"]);mrows.append(e)
         need(seen==set(expected),"missing selected corresponding source text")
         aliases=alias_check(checkout,raw,current,paths,lock,supp)
     notice=(f"DARKLINE PHONE {VERSION} — THIRD-PARTY NOTICES\n"

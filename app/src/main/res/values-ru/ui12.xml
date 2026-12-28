@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui12_history_actions">Действия со звонком</string>
+    <string name="ui12_history_expand">Развернуть звонки (%1$d)</string>
+    <string name="ui12_history_collapse">Свернуть звонки (%1$d)</string>
+    <string name="ui12_history_all">Все звонки (%1$d)</string>
+    <string name="ui12_expanded">Развёрнуто</string>
+    <string name="ui12_collapsed">Свёрнуто</string>
+    <string name="ui12_open_keypad">Открыть номер на клавиатуре</string>
+    <string name="ui12_alphabet_index">Алфавитный указатель контактов</string>
+    <string name="ui12_provider_native_note">Установленное приложение предоставляет действие звонка для этого номера. Само соединение контролирует оно.</string>
+    <string name="ui12_provider_chat_note">Прямого действия звонка для этого номера нет. Откройте чат и выберите звонок внутри приложения.</string>
+    <string name="ui12_provider_app_note">Проверенный адресат звонка недоступен. Откройте приложение и выберите адресата в нём.</string>
+    <string name="ui12_provider_open_call">Открыть звонок</string>
+    <string name="ui12_provider_open_chat">Открыть чат</string>
+    <string name="ui12_provider_open_app">Открыть приложение</string>
+    <string name="ui12_provider_unavailable">Этот вариант звонка недоступен. Внешний звонок не начат.</string>
+    <string name="ui12_noise_preview">Проверка шумоподавления</string>
+    <string name="ui12_noise_preview_note">Локальная проверка микрофона и аудио, не настройка SIM-звонка</string>
+</resources>

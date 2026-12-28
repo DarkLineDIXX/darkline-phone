@@ -121,6 +121,16 @@ class MediaPreferences(context: Context) {
     fun setVideoOverride(number: String, value: Uri?) {
         videoKey(number)?.let { putUri(it, value) }
     }
+    /** A failed picker save may release only a new grant known not to be used by any
+     * stored media reference. Corrupt/unreadable protected settings fail closed.
+     */
+    internal fun referencesMediaUri(value: Uri): Boolean = runCatching {
+        prefs.all.keys.any { key ->
+            (key == "video_uri" || key == "greeting_uri" || key.startsWith("video_number_")) &&
+                secrets.get(key) == value.toString()
+        }
+    }.getOrDefault(true)
+
     private fun videoKey(number: String?): String? {
         val match = normalizeMediaMatch(number) ?: return null
         val hash = MessageDigest.getInstance("SHA-256").digest(match.toByteArray(Charsets.UTF_8))

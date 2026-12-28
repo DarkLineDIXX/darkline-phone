@@ -4,6 +4,9 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <uses-feature android:name="android.hardware.nfc" android:required="false" />
+    <uses-feature android:name="android.hardware.nfc.hce" android:required="false" />
+    <uses-permission android:name="android.permission.NFC" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
@@ -15,6 +18,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Foreground, explicit local microphone test only; never for SIM-call recording. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" tools:node="remove" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" tools:node="remove" />
@@ -24,10 +29,13 @@
     <queries>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
         <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
         <package android:name="org.telegram.messenger" />
+        <package android:name="org.telegram.messenger.web" />
         <!-- Narrow visibility for current and historical installed Meet handlers. -->
         <package android:name="com.google.android.apps.tachyon" />
         <package android:name="com.google.android.apps.meetings" />
+        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https" android:host="meet.google.com"/></intent>
         <!-- Identify only mail-capable attachment handlers, not the full app inventory. -->
         <intent><action android:name="android.intent.action.SENDTO" /><data android:scheme="mailto" /></intent>
         <intent><action android:name="android.intent.action.SEND" /><data android:mimeType="application/zip" /></intent>
@@ -35,6 +43,12 @@
     <application android:name=".data.BackupRecoveryApplication" android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction_rules" android:label="@string/app_name"
         android:icon="@drawable/ic_launcher" android:theme="@style/Theme.DarkLinePhone" android:usesCleartextTraffic="false"
         android:supportsRtl="true">
+        <!-- Project-owned informational metadata; not an Android account or identity assertion. -->
+        <meta-data android:name="com.darkline.phone.metadata.DEVELOPER" android:value="TUNYAN VLADISLAV" />
+        <meta-data android:name="com.darkline.phone.metadata.BRAND" android:value="DarkLine" />
+        <meta-data android:name="com.darkline.phone.metadata.LICENSE" android:value="GPL-3.0-only" />
+        <meta-data android:name="com.darkline.phone.metadata.PROJECT_URL" android:value="https://github.com/DarkLineDIXX/darkline-phone" />
+        <meta-data android:name="com.darkline.phone.metadata.SUPPORT_EMAIL" android:value="report_darklinedixx@outlook.com" />
         <activity android:name=".ui.MainActivity" android:exported="true" android:launchMode="singleTop">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
             <intent-filter><action android:name="android.intent.action.DIAL"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
@@ -53,6 +67,13 @@
         <service android:name=".update.UpdateCheckJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <activity android:name=".update.UpdateActivity" android:exported="false"/>
         <activity android:name=".diagnostics.DiagnosticsActivity" android:exported="false" />
+        <service android:name=".businesscard.BusinessCardNfcService" android:exported="true" android:permission="android.permission.BIND_NFC_SERVICE">
+            <intent-filter><action android:name="android.nfc.cardemulation.action.HOST_APDU_SERVICE" /></intent-filter>
+            <meta-data android:name="android.nfc.cardemulation.host_apdu_service" android:resource="@xml/business_card_hce" />
+        </service>
+        <provider android:name=".businesscard.BusinessCardFileProvider" android:authorities="${applicationId}.businesscard" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/business_card_share_paths" />
+        </provider>
         <provider android:name=".diagnostics.DiagnosticsFileProvider" android:authorities="${applicationId}.diagnostics" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/diagnostic_share_paths"/>
         </provider>

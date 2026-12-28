@@ -203,6 +203,8 @@ internal val CallKind.title
 
 internal fun timeLabel(date: Long): String = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(date))
 
+internal fun exactTimeLabel(date: Long): String = DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(date))
+
 @Composable
 internal fun eventDate(date: Long): String {
     val today = Calendar.getInstance()

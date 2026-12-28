@@ -32,7 +32,7 @@ import kotlinx.coroutines.withContext
 internal object LegalAcknowledgement {
     internal const val PREFS = "darkline_legal_information"
     internal const val KEY = "information_revision"
-    internal const val REVISION = 1
+    internal const val REVISION = 2
 
     internal fun needsAcknowledgement(stored: Int, fromDialIntent: Boolean): Boolean =
         !fromDialIntent && stored != REVISION

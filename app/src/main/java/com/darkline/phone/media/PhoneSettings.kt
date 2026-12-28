@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -55,7 +54,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -83,13 +81,12 @@ fun PhoneSettings(onBack: () -> Unit) {
     val back = { page = "main" }
     when (page) {
         "recordings" -> RecordingOptions(back)
-        "video" -> VideoSettings(back)
+        "video" -> IncomingVideoSettings(back)
         "alerts" -> AlertSettings(back)
         "backup" -> BackupSettings {
             if (com.darkline.phone.data.PortableBackupRecovery.hasPending(context)) onBack() else back()
         }
         "updates" -> UpdateSettings(back)
-        "about" -> AboutPhone(back)
         else -> SettingsLayout(t(russian, "Settings", "Настройки"), onBack) {
             PhoneSettingsGroup {
                 LinkRow(t(russian, "Call recording", "Запись звонков"),
@@ -106,8 +103,6 @@ fun PhoneSettings(onBack: () -> Unit) {
                 LinkRow(t(russian, "Backups", "Резервные копии")) { page = "backup" }
                 SettingsRule()
                 LinkRow(t(russian, "Updates", "Обновления")) { page = "updates" }
-                SettingsRule()
-                LinkRow(t(russian, "About and licenses", "О приложении и лицензиях")) { page = "about" }
                 LegacyAccountCleanup()
             }
         }
@@ -214,76 +209,6 @@ private fun RecordingOptions(onBack: () -> Unit) {
 }
 
 @Composable
-private fun VideoSettings(onBack: () -> Unit) {
-    val russian = ru()
-    val context = LocalContext.current
-    val prefs = remember(context) { MediaPreferences(context) }
-    var number by remember { mutableStateOf("") }
-    var useNumber by remember { mutableStateOf(false) }
-    var selectedNumber by remember { mutableStateOf<String?>(null) }
-    var refresh by remember { mutableIntStateOf(0) }
-    val uri = remember(refresh, useNumber, number) {
-        if (useNumber) prefs.videoOverride(number) else prefs.globalVideoUri
-    }
-    var crop by remember { mutableStateOf(prefs.cropVideo) }
-    var message by remember { mutableStateOf<String?>(null) }
-    val choose = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { picked ->
-        if (picked != null) {
-            if (persistRead(context.applicationContext, picked) && runCatching {
-                selectedNumber?.let { prefs.setVideoOverride(it, picked) } ?: run { prefs.globalVideoUri = picked }
-            }.isSuccess) {
-                refresh++; message = null
-            } else message = t(russian, "Could not keep access to the file.", "Не удалось сохранить доступ к файлу.")
-        }
-    }
-    SettingsLayout(t(russian, "Incoming video", "Видеозаставка"), onBack) {
-        Toggle(t(russian, "Set for a specific number", "Назначить определённому номеру"), useNumber) { useNumber = it }
-        if (useNumber) OutlinedTextField(number, { if (it.length <= 160) number = it },
-            label = { Text(t(russian, "Phone number", "Номер телефона")) },
-            singleLine = true, modifier = Modifier.fillMaxWidth())
-        Toggle(t(russian, "Fill screen (crop)", "Заполнить экран (обрезка)"), crop) {
-            crop = it; prefs.cropVideo = it
-        }
-        OutlinedButton(
-            enabled = !useNumber || (number.any(Char::isDigit) && number.all { it.isDigit() || it in "+ ()-" }),
-            onClick = { selectedNumber = if (useNumber) number else null; choose.launch(arrayOf("video/*")) },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text(t(russian, "Choose a video", "Выбрать видео")) }
-        if (uri != null) {
-            Box(Modifier.fillMaxWidth().aspectRatio(0.72f).background(Color.Black)) {
-                SilentVideo(uri, crop, Modifier.fillMaxSize()) {
-                    message = t(russian, "This video is unavailable or unsupported.", "Видео недоступно или не поддерживается.")
-                }
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xAA000000), Color.Transparent, Color(0xAA000000)))))
-                Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.SpaceBetween) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(t(russian, "Incoming call", "Входящий звонок"), color = Color.White)
-                        Text(t(russian, "Video preview", "Предпросмотр видео"), color = Color.White,
-                            style = MaterialTheme.typography.headlineMedium)
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        Surface(color = Color(0xFFB3261E), shape = MaterialTheme.shapes.large) {
-                            Text(t(russian, "Decline", "Отклонить"), Modifier.padding(10.dp), color = Color.White)
-                        }
-                        Surface(color = Color(0xFF247A41), shape = MaterialTheme.shapes.large) {
-                            Text(t(russian, "Answer", "Ответить"), Modifier.padding(10.dp), color = Color.White)
-                        }
-                    }
-                }
-            }
-            TextButton(onClick = {
-                if (useNumber) prefs.setVideoOverride(number, null) else prefs.globalVideoUri = null
-                refresh++; message = null
-            }) { Text(t(russian, "Remove video", "Снять видео")) }
-        }
-        message?.let { Info(it) }
-        Info(t(russian, "Video has no sound and is skipped in battery saver. A missing file falls back to the normal call screen.",
-            "Видео без звука и не воспроизводится в режиме экономии. При отсутствии файла откроется обычный экран звонка."))
-    }
-}
-
-@Composable
 private fun AlertSettings(onBack: () -> Unit) {
     val russian = ru()
     val context = LocalContext.current
@@ -343,29 +268,6 @@ private fun AlertSettings(onBack: () -> Unit) {
         } },
         dismissButton = { TextButton(onClick = { raiseConfirm = false }) { Text(t(russian, "Cancel", "Отмена")) } }
     )
-}
-
-@Composable
-private fun AboutPhone(onBack: () -> Unit) {
-    val russian = ru()
-    val context = LocalContext.current
-    val version = remember(context) {
-        @Suppress("DEPRECATION")
-        context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
-    }
-    SettingsLayout(t(russian, "About DarkLine Phone", "О DarkLine Phone"), onBack) {
-        Text("DarkLine Phone", style = MaterialTheme.typography.headlineMedium)
-        Text(t(russian, "Version $version", "Версия $version"))
-        Info(t(russian, "Distributed under GPLv3. Dependency notices are maintained in the repository.",
-            "Лицензия GPLv3. Уведомления о лицензиях зависимостей доступны в репозитории."))
-        var failed by remember { mutableStateOf(false) }
-        LinkRow(t(russian, "Source code and notices", "Исходный код и лицензии")) {
-            failed = runCatching {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/DarkLineDIXX/darkline-phone")))
-            }.isFailure
-        }
-        if (failed) Info("https://github.com/DarkLineDIXX/darkline-phone")
-    }
 }
 
 @Composable
@@ -710,11 +612,6 @@ private fun timeText(milliseconds: Long): String {
     val sec = milliseconds.coerceAtLeast(0) / 1000
     return "${sec / 60}:${(sec % 60).toString().padStart(2, '0')}"
 }
-
-private fun persistRead(context: android.content.Context, uri: Uri): Boolean = runCatching {
-    context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    true
-}.getOrDefault(false)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
