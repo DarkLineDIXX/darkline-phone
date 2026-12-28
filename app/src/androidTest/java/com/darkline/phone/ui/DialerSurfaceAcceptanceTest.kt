@@ -5,7 +5,6 @@ import android.Manifest
 import android.accessibilityservice.AccessibilityService
 import android.app.role.RoleManager
 import android.content.ContentProviderOperation
-import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -27,10 +26,16 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.PixelCopy
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.darkline.phone.R
+import com.darkline.phone.media.DarkLinePhoneTheme
 import com.darkline.phone.media.MediaPreferences
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
@@ -413,7 +418,6 @@ class DialerSurfaceAcceptanceTest {
         assertTrue(output.mkdir())
         val evidence = mutableListOf<String>()
         val rawContacts = mutableListOf<Uri>()
-        val callRows = mutableListOf<Uri>()
         val theme = MediaPreferences(context)
         val previousTheme = theme.themeMode
         val requested = when (variant) { "night" -> "dark"; "amoled" -> "amoled"; else -> "light" }
@@ -434,24 +438,35 @@ class DialerSurfaceAcceptanceTest {
                 }
             }
             awaitContactCount(26)
-            withCallLogWritePermission {
-                callRows += addHistoryFixture(fixtureNumber, now, 13, CallLog.Calls.INCOMING_TYPE)
-                callRows += addHistoryFixture(fixtureNumber, prior, 27, CallLog.Calls.OUTGOING_TYPE)
-                callRows += addHistoryFixture(fixtureNumber, yesterday, 0, CallLog.Calls.MISSED_TYPE)
-            }
-            assertEquals(3, rowCount(CallLog.Calls.CONTENT_URI, CallLog.Calls._ID))
+            // Platform providers restrict call-log writes independently of shell permission.
+            // Exercise the actual production renderer with a test-only in-memory history snapshot;
+            // the second ActivityScenario below uses normal application content and providers.
+            val fixtures = listOf(
+                HistoryEvent(1L, fixtureNumber, null, null, now, 13, CallKind.Incoming, null, null, false),
+                HistoryEvent(2L, fixtureNumber, null, null, prior, 27, CallKind.Outgoing, null, null, false),
+                HistoryEvent(3L, fixtureNumber, null, null, yesterday, 0, CallKind.Missed, null, null, false),
+            )
+            val groups = groupHistoryByDay(fixtures, "", null, "US", emptyMap(), zone = zone)
+            assertEquals(2, groups.size)
+            assertEquals(2, groups.first().groups.single().entries.size)
+            assertEquals(0, rowCount(CallLog.Calls.CONTENT_URI, CallLog.Calls._ID))
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                if (LegalAcknowledgement.needsAcknowledgement(legalRevision, fromDialIntent = false)) {
-                    awaitText(R.string.legal_welcome_title)
-                    assertTrue(legalButton(R.string.legal_later).performAction(AccessibilityNodeInfo.ACTION_CLICK))
-                }
-                awaitText(R.string.ui_recent)
                 scenario.onActivity { activity ->
-                    val cfg = activity.resources.configuration
-                    val dark = cfg.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-                    if (variant == "compact" || variant == "amoled") assertTrue("Actual compact viewport", cfg.screenWidthDp in 300..400)
-                    assertEquals(requested, theme.themeMode)
-                    evidence += "viewport_dp=${cfg.screenWidthDp}x${cfg.screenHeightDp}; system_night=$dark; app_theme=$requested"
+                    activity.setContent {
+                        DarkLinePhoneTheme {
+                            Surface(Modifier.fillMaxSize().systemBarsPadding()) {
+                                HistoryPane(
+                                    groups = groups, filter = null, onFilter = {},
+                                    contacts = emptyMap(), region = "US", accounts = emptyMap(),
+                                    isDialer = true, canRead = true, alertGate = NotificationGate.None,
+                                    localLabels = emptyMap(), loading = false, failed = false, filtered = false,
+                                    onDefault = {}, onRoleHelp = {}, onPermission = {}, onAlerts = {},
+                                    onAppSettings = {}, onOpen = {}, onDial = { error("Unexpected dial callback in renderer fixture") },
+                                    onCopy = {}, onFillDialer = {}, onAddContact = {}, onRetry = {},
+                                )
+                            }
+                        }
+                    }
                 }
                 awaitText(R.string.ui_today)
                 awaitText(R.string.ui_yesterday)
@@ -478,6 +493,22 @@ class DialerSurfaceAcceptanceTest {
                 assertTrue(automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
                 awaitAbsent("Context menu dismissed") { it.text?.toString() == context.getString(R.string.ui12_open_keypad) }
                 evidence += "ux112_recents_context_menu=true"
+                evidence += "recents112_fixture=production_composable_synthetic_events"
+            }
+            assertEquals(0, rowCount(CallLog.Calls.CONTENT_URI, CallLog.Calls._ID))
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                if (LegalAcknowledgement.needsAcknowledgement(legalRevision, fromDialIntent = false)) {
+                    awaitText(R.string.legal_welcome_title)
+                    assertTrue(legalButton(R.string.legal_later).performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                }
+                awaitText(R.string.ui_recent)
+                scenario.onActivity { activity ->
+                    val cfg = activity.resources.configuration
+                    val dark = cfg.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+                    if (variant == "compact" || variant == "amoled") assertTrue("Actual compact viewport", cfg.screenWidthDp in 300..400)
+                    assertEquals(requested, theme.themeMode)
+                    evidence += "viewport_dp=${cfg.screenWidthDp}x${cfg.screenHeightDp}; system_night=$dark; app_theme=$requested"
+                }
 
                 clickText(R.string.ui_keypad)
                 awaitText(R.string.ui_number_hint)
@@ -540,44 +571,29 @@ class DialerSurfaceAcceptanceTest {
                 evidence += "ux112_updater_text_contrast=true"
             }
             assertFalse("No real telephone call", context.getSystemService(TelecomManager::class.java)!!.isInCall)
-            assertEquals("Only fixture calls exist", callRows.size, rowCount(CallLog.Calls.CONTENT_URI, CallLog.Calls._ID))
+            assertEquals("No call history was written", 0, rowCount(CallLog.Calls.CONTENT_URI, CallLog.Calls._ID))
         } finally {
             try {
-                if (callRows.isNotEmpty()) withCallLogWritePermission {
-                    callRows.asReversed().forEach { uri -> context.contentResolver.delete(uri, null, null) }
+                if (rawContacts.isNotEmpty()) withContactWritePermission {
+                    rawContacts.asReversed().forEach { uri -> context.contentResolver.delete(uri, null, null) }
                 }
             } finally {
-                try {
-                    if (rawContacts.isNotEmpty()) withContactWritePermission {
-                        rawContacts.asReversed().forEach { uri -> context.contentResolver.delete(uri, null, null) }
-                    }
-                } finally {
-                    theme.themeMode = previousTheme
-                    val restore = legalPrefs.edit()
-                    if (hadLegal) restore.putInt(LegalAcknowledgement.KEY, legalRevision) else restore.remove(LegalAcknowledgement.KEY)
-                    assertTrue(restore.commit())
-                }
+                theme.themeMode = previousTheme
+                val restore = legalPrefs.edit()
+                if (hadLegal) restore.putInt(LegalAcknowledgement.KEY, legalRevision) else restore.remove(LegalAcknowledgement.KEY)
+                assertTrue(restore.commit())
             }
+            // The driver may continue independent methods after a failed UX assertion only
+            // if the disposable fixture has actually been fully restored.
+            assertEquals("System call history remains empty", 0, rowCount(CallLog.Calls.CONTENT_URI, CallLog.Calls._ID))
+            awaitContactCount(0)
+            assertFalse("No active telephone call", context.getSystemService(TelecomManager::class.java)!!.isInCall)
+            assertTrue("No real session", com.darkline.phone.telecom.Session.stream.value.calls.isEmpty())
+            File(output, "fixture-clean.txt").writeText("synthetic_contacts_removed=true\nreal_call_log_empty=true\nreal_session_empty=true\n")
         }
-        assertEquals("All synthetic call history removed", 0, rowCount(CallLog.Calls.CONTENT_URI, CallLog.Calls._ID))
-        awaitContactCount(0)
         evidence += "no_call_session_or_log=true"
         File(output, "evidence.txt").writeText(evidence.joinToString("\n", postfix = "\n"))
     }
-
-    private fun withCallLogWritePermission(block: () -> Unit) {
-        automation.adoptShellPermissionIdentity(Manifest.permission.WRITE_CALL_LOG)
-        try { block() } finally { automation.dropShellPermissionIdentity() }
-    }
-
-    private fun addHistoryFixture(number: String, timestamp: Long, duration: Long, type: Int): Uri =
-        context.contentResolver.insert(CallLog.Calls.CONTENT_URI, ContentValues().apply {
-            put(CallLog.Calls.NUMBER, number)
-            put(CallLog.Calls.DATE, timestamp)
-            put(CallLog.Calls.DURATION, duration)
-            put(CallLog.Calls.TYPE, type)
-            put(CallLog.Calls.NUMBER_PRESENTATION, CallLog.Calls.PRESENTATION_ALLOWED)
-        }) ?: throw AssertionError("Synthetic call log insertion returned no URI")
 
     private fun swipeIndexToStart(target: AccessibilityNodeInfo) {
         assertTrue(target.refresh())

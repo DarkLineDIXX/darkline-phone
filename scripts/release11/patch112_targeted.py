@@ -41,7 +41,7 @@ def legal_evidence(raw,font=False):
         need(LEGAL_KEYS<=set(lines) and all(lines.count(k)==1 for k in LEGAL_KEYS),"all exact legal controls")
         need(len([l for l in lines if l.startswith("viewport_dp=")])==1 and len([l for l in lines if re.fullmatch(r"legal=\d+x\d+; luminance=\d+",l)])==1,"actual settings render evidence")
     return sha(raw)
-UX_KEYS={"ux112_recents_day_groups=true","ux112_recents_expand_exact_time=true","ux112_recents_context_menu=true",
+UX_KEYS={"recents112_fixture=production_composable_synthetic_events","ux112_recents_day_groups=true","ux112_recents_expand_exact_time=true","ux112_recents_context_menu=true",
 "ux112_keypad_low_layout=true","ux112_contacts_dense_index_jump=true","ux112_contacts_dense_index_swipe=true",
 "ux112_updater_visible_version=true","ux112_updater_text_contrast=true","no_call_session_or_log=true"}
 UX_IMAGES=("recents112","keypad112","contacts112","updater112")
@@ -85,6 +85,30 @@ def failure_summary(raw):
     for label in ("Activity never becomes requested state","Activity never becomes requested state within","Activity never gets to requested state","Activity never becomes requested state RESUMED","Activity never becomes requested state DESTROYED","Activity lifecycle transition timeout"):
         if label in text:labels.append(label)
     return {"exception_types":kinds[:5],"app_frames":frames[:15],"fixed_assertion_labels":labels[:8]}
+
+class TargetedAttempts:
+    """Run each independent mandatory method once; no partial passing proof."""
+    def __init__(self):
+        self.tests=[];self.failures=[];self.blocked=False
+    def run(self,label,call,reentry):
+        if self.blocked:
+            self.failures.append((label,"blocked"))
+            print("TARGETED_METHOD_BLOCKED",label,"fixture cleanliness unverified",flush=True)
+            return
+        try:
+            self.tests.append(call())
+            print("TARGETED_METHOD_PASS",label,flush=True)
+        except Exception as exc:
+            self.failures.append((label,type(exc).__name__))
+            print("TARGETED_METHOD_FAIL",label,type(exc).__name__,flush=True)
+            try:
+                need(reentry(),"fixture not ready for independent method")
+            except Exception:
+                self.blocked=True
+                print("TARGETED_FIXTURE_BLOCKED",label,flush=True)
+    def finish(self,expected_count):
+        print("TARGETED_METHOD_COUNTS","passed",len(self.tests),"failed_or_blocked",len(self.failures),flush=True)
+        need(not self.failures and not self.blocked and len(self.tests)==expected_count,"one or more actual mandatory targeted methods failed or blocked")
 
 def run(api,source,out):
     need(re.fullmatch(r"[a-f0-9]{40}",source) and command("git","rev-parse","HEAD").stdout.decode().strip()==source,"exact source")
@@ -142,7 +166,7 @@ def run(api,source,out):
     policy=pathlib.Path("app/src/main/java/com/darkline/phone/diagnostics/DiagnosticConsent.kt").read_text()
     flags=re.findall(r"\bEXTERNAL_MAIL_AVAILABLE\s*(?::\s*Boolean)?\s*=\s*(true|false)\b",policy);need(len(flags)==1,"exact policy")
     active=flags[0]=="true"
-    token=str(time.time_ns());tests=[]
+    token=str(time.time_ns());attempts=TargetedAttempts();tests=attempts.tests
     def instrument(cls,method,*extras):
         started=time.monotonic()
         shell("am","force-stop",PKG)
@@ -156,6 +180,52 @@ def run(api,source,out):
             print("Targeted instrumentation failed:",cls+"#"+method,"status_codes",[x.decode() for x in codes[:20]],"elapsed_ms",int((time.monotonic()-started)*1000),flush=True)
             print("SANITIZED_TARGET_FAILURE",json.dumps(failure_summary(r.stdout),sort_keys=True),flush=True)
             raise
+    # Each function below has its own test-owned isolated setup and cleanup.
+    # If a test fails, stop that app process before the next independent method.
+    # The UX method alone mutates synthetic contacts; require its actual finally
+    # cleanup marker before any other method can run after a UX failure.
+    def reentry(ux_remote=None):
+        shell("am","force-stop",PKG)
+        need(prop("ro.kernel.qemu")=="1" or prop("ro.boot.qemu")=="1","still disposable emulator")
+        need(shell("pm","path",PKG).stdout.strip().startswith(b"package:"),"fixture still installed")
+        need(all(held(role) for role in ("android.app.role.DIALER","android.app.role.CALL_SCREENING")),"actual fixture roles retained")
+        if ux_remote:
+            cleanup=adb("exec-out","run-as",PKG,"cat",ux_remote+"/fixture-clean.txt",ok=False)
+            need(cleanup.returncode==0 and cleanup.stdout==b"synthetic_contacts_removed=true\nreal_call_log_empty=true\nreal_session_empty=true\n","actual UX fixture cleanup not verified")
+        return True
+    def read_evidence(label,remote,name,limit=10_000_000):
+        need(name in {"evidence.txt","legal.png","fixture-clean.txt",*[n+".png" for n in UX_IMAGES]},"fixed synthetic evidence name")
+        result=adb("exec-out","run-as",PKG,"cat",remote+"/"+name,ok=False)
+        if result.returncode!=0 or not 0<len(result.stdout)<=limit:
+            print("TARGETED_EVIDENCE_MISSING_OR_INVALID",label,name,flush=True)
+            raise ValueError("required actual targeted evidence missing or invalid")
+        return result.stdout
+    def run_legal(variant):
+        legal=instrument(LEGAL,"legalSurfaceAcceptance","-e","darkline_legal_variant",variant,"-e","darkline_ui_token",token)
+        remote=f"cache/darkline-legal-{variant}-{token}"
+        legal["legal_evidence_sha256"]=legal_evidence(read_evidence("legalSurfaceAcceptance",remote,"evidence.txt",100_000))
+        png=read_evidence("legalSurfaceAcceptance",remote,"legal.png")
+        png_dimensions(png);legal["settings_screenshot_sha256"]=sha(png)
+        shell("run-as",PKG,"rm","-r",remote)
+        return legal
+    def run_ux(variant,remote):
+        ux=instrument(LEGAL,"ux112TargetedAcceptance","-e","darkline_ux112_variant",variant,"-e","darkline_ui_token",token)
+        raw=read_evidence("ux112TargetedAcceptance",remote,"evidence.txt",100_000)
+        images={n:read_evidence("ux112TargetedAcceptance",remote,n+".png") for n in UX_IMAGES}
+        ux.update(ux_evidence(raw,images,api))
+        # Success evidence itself also asserts cleanup; the finally marker
+        # permits later independent tests even when the UI assertion failed.
+        cleanup=read_evidence("ux112TargetedAcceptance",remote,"fixture-clean.txt",256)
+        need(cleanup==b"synthetic_contacts_removed=true\nreal_call_log_empty=true\nreal_session_empty=true\n","actual UX cleanup proof")
+        shell("run-as",PKG,"rm","-r",remote)
+        return ux
+    def run_font():
+        shell("settings","put","system","font_scale","1.30");time.sleep(2)
+        font=instrument(LEGAL,"legalLargeFontAcceptance","-e","darkline_legal_font_scale","1","-e","darkline_ui_token",token)
+        remote=f"cache/darkline-ui-legal-font-{token}"
+        font["legal_evidence_sha256"]=legal_evidence(read_evidence("legalLargeFontAcceptance",remote,"evidence.txt",100_000),True)
+        shell("run-as",PKG,"rm","-r",remote)
+        return font
     orig_font=shell("settings","get","system","font_scale").stdout.decode().strip()
     orig_size=re.findall(r"Override size:\s*(\d+x\d+)",shell("wm","size").stdout.decode())
     orig_density=re.findall(r"Override density:\s*(\d+)",shell("wm","density").stdout.decode())
@@ -163,41 +233,26 @@ def run(api,source,out):
         variant="day" if api=="29" else "compact"
         if api=="37.2":
             shell("wm","size","720x1280");shell("wm","density","320")
-        legal=instrument(LEGAL,"legalSurfaceAcceptance","-e","darkline_legal_variant",variant,"-e","darkline_ui_token",token)
-        remote=f"cache/darkline-legal-{variant}-{token}"
-        evidence=adb("exec-out","run-as",PKG,"cat",remote+"/evidence.txt").stdout
-        legal["legal_evidence_sha256"]=legal_evidence(evidence)
-        png=adb("exec-out","run-as",PKG,"cat",remote+"/legal.png").stdout
-        need(len(png)>24 and png[:8]==b"\x89PNG\r\n\x1a\n" and all(x>0 for x in struct.unpack(">II",png[16:24])),"actual rendered legal screenshot exists")
-        legal["settings_screenshot_sha256"]=sha(png);tests.append(legal)
-        shell("run-as",PKG,"rm","-r",remote)
+        attempts.run("legalSurfaceAcceptance",lambda:run_legal(variant),reentry)
         ux_variant="night" if api=="29" else "amoled"
-        ux=instrument(LEGAL,"ux112TargetedAcceptance","-e","darkline_ux112_variant",ux_variant,"-e","darkline_ui_token",token)
         ux_remote=f"cache/darkline-ux112-{ux_variant}-{token}"
-        ux_raw=adb("exec-out","run-as",PKG,"cat",ux_remote+"/evidence.txt").stdout
-        images={n:adb("exec-out","run-as",PKG,"cat",ux_remote+"/"+n+".png").stdout for n in UX_IMAGES}
-        ux.update(ux_evidence(ux_raw,images,api));tests.append(ux)
-        shell("run-as",PKG,"rm","-r",ux_remote)
+        attempts.run("ux112TargetedAcceptance",lambda:run_ux(ux_variant,ux_remote),lambda:reentry(ux_remote))
         if api=="37.2":
-            shell("settings","put","system","font_scale","1.30");time.sleep(2)
-            font=instrument(LEGAL,"legalLargeFontAcceptance","-e","darkline_legal_font_scale","1","-e","darkline_ui_token",token)
-            remote=f"cache/darkline-ui-legal-font-{token}"
-            font["legal_evidence_sha256"]=legal_evidence(adb("exec-out","run-as",PKG,"cat",remote+"/evidence.txt").stdout,True)
-            tests.append(font);shell("run-as",PKG,"rm","-r",remote)
+            attempts.run("legalLargeFontAcceptance",run_font,reentry)
     finally:
+        # If restoration itself fails, no later test or proof is admissible.
         if api=="37.2":
             shell("wm","size",orig_size[-1] if orig_size else "reset")
             shell("wm","density",orig_density[-1] if orig_density else "reset")
             if orig_font in ("","null"):shell("settings","delete","system","font_scale")
             else:shell("settings","put","system","font_scale",orig_font)
-    for method in ("productionActivityOpensAndProtectsPreview","actualPrivateProviderCarriesOnlyReviewedZip"):
-        tests.append(instrument(DIAG,method))
-    for method in ("exactCodeOpensLabAndNeverCalls","countdownCanCancelAndSyntheticCallActionsStayLocal"):
-        tests.append(instrument(DEBUG,method))
-    tests.append(instrument(CARD,"previewContainsSelectedFieldsOnly"))
-    tests.append(instrument(PROVIDER,"missingOrInvalidContactNeverCreatesNativeCallPlan"))
-    for method in ("syntheticDocumentValidationAndPlaybackPreview","missingDocumentShowsSafeFallback"):
-        tests.append(instrument(VIDEO,method))
+    methods=[(DIAG,"productionActivityOpensAndProtectsPreview"),(DIAG,"actualPrivateProviderCarriesOnlyReviewedZip"),
+             (DEBUG,"exactCodeOpensLabAndNeverCalls"),(DEBUG,"countdownCanCancelAndSyntheticCallActionsStayLocal"),
+             (CARD,"previewContainsSelectedFieldsOnly"),(PROVIDER,"missingOrInvalidContactNeverCreatesNativeCallPlan"),
+             (VIDEO,"syntheticDocumentValidationAndPlaybackPreview"),(VIDEO,"missingDocumentShowsSafeFallback")]
+    for cls,method in methods:
+        attempts.run(method,lambda cls=cls,method=method:instrument(cls,method),reentry)
+    attempts.finish(11 if api=="37.2" else 10)
     need(row(apk)==ar and row(test)==tr,"exact debug fixture bytes unchanged")
     proof={"schema":"darkline-patch112-targeted-runtime-v1","source_commit":source,"api":api,"debug_apk":ar,"test_apk":tr,"actual_test_results":tests,
            "diagnostics_external_handoff_enabled":active,"actual_diagnostics_per_report_consent_controls_passed":active,
