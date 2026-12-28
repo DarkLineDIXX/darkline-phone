@@ -10,7 +10,7 @@ sha_source="${SOURCE_SHA:-}"
 [[ "${GITHUB_ACTIONS:-}" == true || "${DARKLINE_DISPOSABLE_EMULATOR:-}" == 1 ]] || { echo 'Refusing non-disposable runner.' >&2; exit 2; }
 root="$PWD"; patch="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/release-privacy-probe.patch"
 test -s "$patch"
-overlay_patch_sha="fded8bbb77f67da51699cdbee5eee613528a5b588e9f2658947b553955b5af6c"
+overlay_patch_sha="e9b432448719fa3aae74c933c112d182fc185c6bda4a7c2e3b04ac155c6856fa"
 echo "$overlay_patch_sha  $patch" | sha256sum -c -
 mapfile -t devices < <(adb devices | awk '$2=="device"{print $1}')
 [[ "${#devices[@]}" == 1 && "${devices[0]}" =~ ^emulator-[0-9]+$ ]] || { echo 'Exactly one disposable emulator required.' >&2; exit 2; }
@@ -85,6 +85,8 @@ out=pathlib.Path(sys.argv[1]);rc=int(sys.argv[2]);api,source,sdk,debug,release,t
 r={"privacy_overlay_patch_sha256":sys.argv[11],"scope":"same-source debug-only synthetic SIP privacy probe; not signed APK or physical hardware","source_commit":source,"api":api,"aar_sha256":sdk,"debug_apk_sha256_before":debug,"unsigned_release_apk_sha256_before":release,"original_test_apk_sha256":test,"overlay_test_apk_sha256":overlay,"exit_status":rc,"actual_stale_dtmf_record_and_active_keyguard_test_passed":passed,"production_and_debug_apk_bytes_unchanged":passed,"test_overlay_restored":passed,"physical_device_runtime_verified":False,"signed_release_runtime_verified":False,"source_package_complete":False,"public_release_approved":False}
 timing=out/"notification-timing.json"
 if timing.is_file():r["notification_timing_diagnostics"]=json.loads(timing.read_text())
+keyguard=out/"keyguard-timing.json"
+if keyguard.is_file():r["keyguard_timing_diagnostics"]=json.loads(keyguard.read_text())
 (out/"release-sip-privacy-proof.json").write_text(json.dumps(r,indent=2)+"\n")
 PY
   exit "$rc"
@@ -128,6 +130,7 @@ shutil.copyfile(found[0],out/"privacy-probe-result.xml")
 # mandatory; never imply an observation if the tagged logcat is unavailable.
 import re,json
 metrics=[]
+keyguard_metrics=[]
 name="logcat-com.darkline.phone.sip.SipLoopbackTest-digestRegistrationOutgoingAndIncomingCallsWithRemoteToneAndPrivacyGuards.txt"
 for f in pathlib.Path("app/build/outputs/androidTest-results").rglob(name):
     if not f.is_file() or f.is_symlink() or f.stat().st_mtime<start or f.stat().st_size>2*1024*1024:continue
@@ -138,10 +141,20 @@ for f in pathlib.Path("app/build/outputs/androidTest-results").rglob(name):
             if m:
                 surface,wait,count,permission,enabled,importance=m.groups()
                 metrics.append({"surface":surface,"wait_ms":int(wait),"count":int(count),"permission_granted":permission=="true","notifications_enabled":enabled=="true","channel_importance":int(importance)})
+            k=re.search(r"keyguard_stage=(asleep|awake) wait_ms=(\d{1,6}) interactive=(true|false) secure=true device_locked=true\s*$",line)
+            if k:
+                stage,wait,interactive=k.groups()
+                keyguard_metrics.append({"stage":stage,"wait_ms":int(wait),"interactive":interactive=="true","device_secure":True,"device_locked":True})
         previous=line
 available=len(metrics)==2 and {m["surface"] for m in metrics}=={"locked","unlocked"}
 diagnostic={"schema":"darkline-sip-notification-timing-v1","available":available,"observations":metrics if available else []}
 (out/"notification-timing.json").write_text(json.dumps(diagnostic,indent=2)+"\n")
 print("Synthetic SIP notification timing: "+json.dumps(diagnostic,separators=(",",":")))
+# Separate bounded observed telemetry; never infer a successful lock from
+# missing logcat. The fresh passing test XML is still mandatory.
+keyguard_available=len(keyguard_metrics)==2 and [m["stage"] for m in keyguard_metrics]==["asleep","awake"] and not keyguard_metrics[0]["interactive"] and keyguard_metrics[1]["interactive"] and keyguard_metrics[0]["wait_ms"]<=15000 and keyguard_metrics[1]["wait_ms"]<=10000
+keyguard_diagnostic={"schema":"darkline-sip-keyguard-timing-v1","available":keyguard_available,"observations":keyguard_metrics if keyguard_available else []}
+(out/"keyguard-timing.json").write_text(json.dumps(keyguard_diagnostic,indent=2)+"\n")
+print("Synthetic SIP keyguard timing: "+json.dumps(keyguard_diagnostic,separators=(",",":")))
 PY
 probe_pass=1

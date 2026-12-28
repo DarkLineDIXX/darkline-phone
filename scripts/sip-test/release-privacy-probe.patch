@@ -68,7 +68,7 @@
                  command(SipActions.MUTE, token = incomingToken)
                  waitFor("incoming mute control") { state.muted }
                  command(SipActions.MUTE, token = incomingToken)
-@@ -140,6 +167,126 @@
+@@ -140,6 +167,170 @@
                  prefs.answeringEnabled = savedAnswer
                  vault.forget()
                  archive.listEntries().filter { it.id !in originalIds }.forEach { archive.delete(it.id) }
@@ -157,11 +157,43 @@
 +                forbidden.any { title.contains(it, true) || content.contains(it, true) })
 +        }
 +
++        // Screen-off is not a secure-lock observation. SystemUI may defer
++        // locking until the configured timeout, and waking early can cancel
++        // that transition. Normalize only this disposable emulator's delay;
++        // never alter production or real-device lock settings.
++        assertEquals("Disposable primary Android user required", "0", shell("am get-current-user").trim())
++        val lockDelayKey = "lock_screen_lock_after_timeout"
++        val originalLockDelay = shell("settings --user 0 get secure $lockDelayKey").trim()
++        assertTrue("Read original synthetic lock delay before changing it",
++            originalLockDelay == "null" || (originalLockDelay.matches(Regex("-?[0-9]{1,10}")) && originalLockDelay.toIntOrNull() != null))
++        fun awaitPowerAndLock(label: String, timeoutMs: Long, expectedInteractive: Boolean) {
++            val started = SystemClock.elapsedRealtime()
++            while (SystemClock.elapsedRealtime() - started < timeoutMs) {
++                assertEquals("$label: same active SIP call required", token, state.callToken)
++                assertEquals("$label: real SIP stream must remain active", "StreamsRunning", state.phase)
++                assertTrue("$label: temporary secure credential must remain configured", keyguard.isDeviceSecure)
++                val interactive = power.isInteractive
++                val locked = keyguard.isDeviceLocked
++                if (expectedInteractive) assertTrue("$label: secure lock must persist while waking", locked)
++                if (interactive == expectedInteractive && locked) {
++                    android.util.Log.i("DarkLineSipProbe", "keyguard_stage=${if (expectedInteractive) "awake" else "asleep"} wait_ms=${SystemClock.elapsedRealtime() - started} interactive=$interactive secure=true device_locked=$locked")
++                    return
++                }
++                SystemClock.sleep(100)
++            }
++            fail("$label: timed out; interactive=${power.isInteractive}, secure=${keyguard.isDeviceSecure}, device_locked=${keyguard.isDeviceLocked}, keyguard_showing=${keyguard.isKeyguardLocked}, phase=${state.phase}")
++        }
++
 +        // Only the explicitly opted-in disposable emulator may be given this
 +        // temporary fixture credential. Never alter a real or secured device.
 +        val pin = "7531"
 +        var pinAttempted = false
++        var lockDelayAttempted = false
 +        try {
++            lockDelayAttempted = true
++            shell("settings --user 0 put secure $lockDelayKey 0")
++            assertEquals("Immediate synthetic secure-lock delay must actually be configured", "0",
++                shell("settings --user 0 get secure $lockDelayKey").trim())
 +            pinAttempted = true
 +            shell("locksettings set-pin $pin")
 +            waitFor("synthetic PIN enabled", 10_000) { keyguard.isDeviceSecure }
@@ -175,22 +207,34 @@
 +                waitFor("unlocked live SIP window", 5000) { !keyguard.isDeviceLocked }
 +                assertSurface("Unlocked live SIP redaction", expectedLocked = false)
 +                shell("input keyevent KEYCODE_SLEEP")
-+                waitFor("display actually sleeps", 5000) { !power.isInteractive }
++                // Do not send wake until the actual secure keyguard state says
++                // the device is locked AND the screen is still noninteractive.
++                awaitPowerAndLock("actual secure device locked while asleep", 15_000, false)
 +                shell("input keyevent KEYCODE_WAKEUP")
-+                waitFor("actual secure keyguard active", 10_000) {
-+                    power.isInteractive && keyguard.isDeviceSecure && keyguard.isDeviceLocked
-+                }
++                awaitPowerAndLock("actual secure keyguard active after wake", 10_000, true)
 +                assertSurface("Locked live SIP redaction", expectedLocked = true)
 +                assertTrue("Still secure and locked during verification", keyguard.isDeviceLocked)
 +            }
 +        } finally {
-+            if (pinAttempted) {
-+                shell("locksettings clear --old $pin")
-+                shell("input keyevent KEYCODE_WAKEUP")
-+                shell("wm dismiss-keyguard")
-+                shell("input keyevent 82")
-+                waitFor("temporary PIN removed and disposable device unlocked", 10_000) {
-+                    !keyguard.isDeviceSecure && !keyguard.isDeviceLocked
++            try {
++                if (pinAttempted) {
++                    shell("locksettings clear --old $pin")
++                    shell("input keyevent KEYCODE_WAKEUP")
++                    shell("wm dismiss-keyguard")
++                    shell("input keyevent 82")
++                    waitFor("temporary PIN removed and disposable device unlocked", 10_000) {
++                        !keyguard.isDeviceSecure && !keyguard.isDeviceLocked
++                    }
++                }
++            } finally {
++                if (lockDelayAttempted) {
++                    if (originalLockDelay == "null") {
++                        shell("settings --user 0 delete secure $lockDelayKey")
++                    } else {
++                        shell("settings --user 0 put secure $lockDelayKey $originalLockDelay")
++                    }
++                    assertEquals("Restore exact original synthetic secure-lock delay", originalLockDelay,
++                        shell("settings --user 0 get secure $lockDelayKey").trim())
 +                }
              }
          }
