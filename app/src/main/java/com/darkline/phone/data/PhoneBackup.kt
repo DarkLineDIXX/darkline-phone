@@ -295,13 +295,15 @@ internal object PhoneBackup {
         .put("displayName", entry.displayName).put("recordedAt", entry.recordedAt)
         .put("durationMs", entry.durationMs).put("source", entry.source)
         .put("mimeType", entry.mimeType).put("sizeBytes", entry.sizeBytes).put("favorite", entry.favorite)
+        .put("listened", entry.source == "answering" && entry.listened)
 
     private fun parseEntry(json: JSONObject): RecordingEntry {
         val id = json.getString("id")
         require(UUID.fromString(id).toString() == id)
         return RecordingEntry(id, json.getString("displayName"), json.getLong("recordedAt"),
             json.getLong("durationMs"), json.getString("source"), json.getString("mimeType"),
-            json.getLong("sizeBytes"), json.getBoolean("favorite")).also { require(isPortableRecording(it)) }
+            json.getLong("sizeBytes"), json.getBoolean("favorite"),
+            json.getString("source") == "answering" && json.optBoolean("listened", false)).also { require(isPortableRecording(it)) }
     }
 
     private fun stringSet(array: JSONArray, max: Int): Set<String> {

@@ -369,7 +369,7 @@ private fun AboutPhone(onBack: () -> Unit) {
 }
 
 @Composable
-internal fun ArchiveScreen(messagesOnly: Boolean, onBack: () -> Unit) {
+internal fun ArchiveScreen(messagesOnly: Boolean, embedded: Boolean = false, onBack: () -> Unit) {
     val russian = ru()
     val context = LocalContext.current
     val prefs = remember(context) { MediaPreferences(context) }
@@ -452,7 +452,7 @@ internal fun ArchiveScreen(messagesOnly: Boolean, onBack: () -> Unit) {
         pendingImport?.let { uri ->
             busy = true
             try {
-                withContext(Dispatchers.IO) { archive.importDocument(uri) }
+                withContext(Dispatchers.IO) { archive.importDocument(uri, asMessage = messagesOnly) }
                 version++; status = null
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) {
@@ -487,10 +487,7 @@ internal fun ArchiveScreen(messagesOnly: Boolean, onBack: () -> Unit) {
         catch (_: Exception) { status = t(russian, "The protected archive could not be read.", "Не удалось прочитать защищённый архив.") }
     }
 
-    SettingsLayout(
-        if (messagesOnly) androidx.compose.ui.res.stringResource(com.darkline.phone.R.string.ui11_archived_messages) else t(russian, "Recordings", "Записи"),
-        onBack
-    ) {
+    val body: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
         if (!archiveCanReveal(authenticated, foreground, screenUsable())) {
             Info(t(russian, "Unlock the archive with your device screen lock.", "Откройте архив с помощью блокировки устройства."))
             Button(onClick = {
@@ -501,24 +498,40 @@ internal fun ArchiveScreen(messagesOnly: Boolean, onBack: () -> Unit) {
                 else status = t(russian, "Device authentication is not available.", "Проверка подлинности устройства недоступна.")
             }) { Text(t(russian, "Unlock", "Открыть")) }
         } else {
-            if (!messagesOnly) OutlinedButton(onClick = { open.launch(arrayOf("audio/*")) }, enabled = !busy) {
-                Text(t(russian, "Import audio", "Импортировать аудио"))
+            if (messagesOnly) Info(t(russian, "Archived or explicitly imported voice messages only. Android does not allow automatic SIM answering and audio capture through the standard APIs.", "Только архивные или импортированные вами голосовые сообщения. Стандартные API Android не позволяют автоматически отвечать на SIM-звонки и записывать аудио."))
+            OutlinedButton(onClick = { open.launch(arrayOf("audio/*")) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                Text(if (messagesOnly) t(russian, "Import voice message", "Импортировать голосовое сообщение") else t(russian, "Import audio", "Импортировать аудио"))
             }
             OutlinedTextField(query, { if (it.length <= 160) { query = it; page = 0 } }, singleLine = true,
                 label = { Text(t(russian, "Search", "Поиск")) }, modifier = Modifier.fillMaxWidth())
             playback?.let { (entry, source) ->
                 Text(entry.displayName, style = MaterialTheme.typography.titleMedium)
-                ArchiveAudioPlayer(source, onFailure = { status = t(russian, "Audio playback failed.", "Не удалось воспроизвести аудио.") })
+                ArchiveAudioPlayer(source, onFailure = { status = t(russian, "Audio playback failed.", "Не удалось воспроизвести аудио.") }, onStarted = {
+                    if (messagesOnly && archiveCanReveal(authenticated, foreground, screenUsable())) scope.launch {
+                        val saved = withContext(Dispatchers.IO) { runCatching { archive.setMessageListened(entry.id, true, ::requirePlaybackAccess) }.getOrDefault(false) }
+                        if (saved) version++ else status = t(russian, "Could not save listened status.", "Не удалось сохранить статус прослушивания.")
+                    }
+                })
                 TextButton(onClick = { playback = null }) { Text(t(russian, "Close player", "Закрыть плеер")) }
                 HorizontalDivider()
             }
-            val found = entries?.filter { it.displayName.contains(query, ignoreCase = true) }.orEmpty()
-            if (entries?.isEmpty() == true) Info(t(russian, "No saved audio.", "Нет сохранённого аудио."))
+            val matches = entries?.filter { it.displayName.contains(query, ignoreCase = true) }.orEmpty()
+            val found = if (messagesOnly) matches.sortedBy { it.listened } else matches
+            if (entries?.isEmpty() == true) Info(if (messagesOnly) androidx.compose.ui.res.stringResource(com.darkline.phone.R.string.ui11_messages_empty) else t(russian, "No saved audio.", "Нет сохранённого аудио."))
             else if (entries == null && status == null) Info(t(russian, "Reading archive…", "Читаем архив…"))
             else if (entries != null && found.isEmpty()) Info(t(russian, "No matches.", "Совпадений нет."))
             val lastPage = if (found.isEmpty()) 0 else (found.size - 1) / 30
             val displayPage = page.coerceIn(0, lastPage)
+            var priorListened: Boolean? = null
             found.drop(displayPage * 30).take(30).forEach { entry ->
+                if (messagesOnly && priorListened != entry.listened) {
+                    Text(if (entry.listened) t(russian, "Listened", "Прослушанные") else t(russian, "Unread", "Непрослушанные"),
+                        style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                    priorListened = entry.listened
+                }
+                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .65f))) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(entry.displayName, style = MaterialTheme.typography.titleMedium)
                 val source = when (entry.source) {
                     "import" -> t(russian, "Imported", "Импортировано")
@@ -574,7 +587,14 @@ internal fun ArchiveScreen(messagesOnly: Boolean, onBack: () -> Unit) {
                     }) { Text(t(russian, "Export", "Экспорт")) }
                     TextButton(enabled = !busy, onClick = { deleteCandidate = entry }) { Text(t(russian, "Delete", "Удалить")) }
                 }
-                HorizontalDivider()
+                if (messagesOnly && entry.listened) TextButton(enabled = !busy, onClick = {
+                    if (archiveCanReveal(authenticated, foreground, screenUsable())) scope.launch {
+                        val saved = withContext(Dispatchers.IO) { runCatching { archive.setMessageListened(entry.id, false, ::requirePlaybackAccess) }.getOrDefault(false) }
+                        if (saved) version++ else status = t(russian, "Could not update message.", "Не удалось изменить сообщение.")
+                    }
+                }) { Text(t(russian, "Mark unread", "Отметить непрослушанным")) }
+                }
+                }
             }
             if (lastPage > 0) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically) {
@@ -589,6 +609,9 @@ internal fun ArchiveScreen(messagesOnly: Boolean, onBack: () -> Unit) {
         }
         status?.let { Info(it) }
     }
+    if (embedded) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp), content = body)
+    else SettingsLayout(if (messagesOnly) androidx.compose.ui.res.stringResource(com.darkline.phone.R.string.ui11_archived_messages) else t(russian, "Recordings", "Записи"), onBack, body)
     deleteCandidate?.takeIf { authenticated && foreground }?.let { entry ->
         AlertDialog(onDismissRequest = { deleteCandidate = null },
             title = { Text(t(russian, "Delete this recording?", "Удалить эту запись?")) },
@@ -612,12 +635,12 @@ internal fun ArchiveScreen(messagesOnly: Boolean, onBack: () -> Unit) {
 }
 
 @Composable
-private fun ArchiveAudioPlayer(source: MediaDataSource, onFailure: () -> Unit) =
-    AudioPlayerCore(source, setup = { it.setDataSource(source) }, releaseSource = { source.close() }, onFailure = onFailure)
+private fun ArchiveAudioPlayer(source: MediaDataSource, onFailure: () -> Unit, onStarted: () -> Unit = {}) =
+    AudioPlayerCore(source, setup = { it.setDataSource(source) }, releaseSource = { source.close() }, onFailure = onFailure, onStarted = onStarted)
 
 @Composable
 private fun AudioPlayerCore(sourceKey: Any, setup: (MediaPlayer) -> Unit,
-                            releaseSource: () -> Unit, onFailure: () -> Unit) {
+                            releaseSource: () -> Unit, onFailure: () -> Unit, onStarted: () -> Unit) {
     val russian = ru()
     val player = remember(sourceKey) { MediaPlayer() }
     var ready by remember(sourceKey) { mutableStateOf(false) }
@@ -675,8 +698,9 @@ private fun AudioPlayerCore(sourceKey: Any, setup: (MediaPlayer) -> Unit,
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("${timeText(at.toLong())} / ${timeText(duration.toLong())}")
             OutlinedButton(onClick = {
-                runCatching { if (playing) player.pause() else player.start() }
-                    .onSuccess { playing = !playing }.onFailure { onFailure() }
+                val wasPlaying = playing
+                runCatching { if (wasPlaying) player.pause() else player.start() }
+                    .onSuccess { playing = !wasPlaying; if (!wasPlaying) onStarted() }.onFailure { onFailure() }
             }) { Text(if (playing) t(russian, "Pause", "Пауза") else t(russian, "Play", "Слушать")) }
         }
     }
@@ -702,7 +726,8 @@ private fun SettingsLayout(title: String, onBack: () -> Unit, body: @Composable 
             TextButton(onClick = onBack) { Text(t(russian, "Back", "Назад")) }
         })
     }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
+        val colors = MaterialTheme.colorScheme
+        Column(Modifier.fillMaxSize().padding(padding).background(Brush.verticalGradient(listOf(colors.surface, colors.surfaceContainerLowest.copy(alpha = .40f), colors.surface))).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             body()
             Spacer(Modifier.height(12.dp))
@@ -713,8 +738,8 @@ private fun SettingsLayout(title: String, onBack: () -> Unit, body: @Composable 
 @Composable
 private fun PhoneSettingsGroup(body: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .60f))) {
+        color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = .92f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .80f))) {
         Column(Modifier.fillMaxWidth(), content = body)
     }
 }
@@ -747,8 +772,8 @@ private fun Toggle(label: String, checked: Boolean, enabled: Boolean = true, onC
 
 @Composable
 private fun Info(label: String) {
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth()) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = .90f), shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .70f)), modifier = Modifier.fillMaxWidth()) {
         Text(label, Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

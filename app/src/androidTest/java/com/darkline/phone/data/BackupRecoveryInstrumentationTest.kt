@@ -225,6 +225,52 @@ class BackupRecoveryInstrumentationTest {
         }
     }
 
+    @Test fun archivedMessageStatusPersistsAndOldBackupDefaultsUnread() = synchronized(PhoneBackup) {
+        Fixture(target).use { fixture ->
+            val archive = RecordingArchive(fixture.context)
+            val wav = syntheticWav()
+            val file = fixture.sharedFile("synthetic-voicemail.wav").apply { writeBytes(wav) }
+            val message = archive.importDocument(fixture.uri(file), asMessage = true)
+            val ordinary = archive.importDocument(fixture.uri(file))
+            assertEquals("answering", message.source)
+            assertEquals("import", ordinary.source)
+            assertFalse(message.listened)
+            assertFalse(archive.setMessageListened(ordinary.id, true) {})
+            assertThrows(IllegalStateException::class.java) {
+                archive.setMessageListened(message.id, true) { error("locked") }
+            }
+            assertFalse(archive.listEntries().single { it.id == message.id }.listened)
+            assertTrue(archive.setMessageListened(message.id, true) {})
+            val reopened = RecordingArchive(fixture.context)
+            assertTrue(reopened.listEntries().single { it.id == message.id }.listened)
+            reopened.setFavorite(message.id, true)
+            assertTrue(reopened.listEntries().single { it.id == message.id }.listened)
+            assertArrayEquals(wav, ByteArrayOutputStream().also { reopened.export(message.id, it) }.toByteArray())
+            assertTrue(reopened.setMessageListened(message.id, false) {})
+            assertFalse(RecordingArchive(fixture.context).listEntries().single { it.id == message.id }.listened)
+            // An optional v2 manifest field carries read state; older exports omit it.
+            for (withState in listOf(false, true)) {
+                val backup = fixture.sharedFile("message-${withState}.dlpb")
+                val item = JSONObject().put("id", UUID.randomUUID().toString()).put("displayName", "Synthetic message")
+                    .put("recordedAt", 1_000).put("durationMs", 1_000).put("source", "answering")
+                    .put("mimeType", "audio/wav").put("sizeBytes", wav.size).put("favorite", false)
+                if (withState) item.put("listened", true)
+                val manifest = JSONObject().put("schema", 2)
+                    .put("media", JSONObject()).put("rules", ScreeningStore.exportRules(fixture.context))
+                    .put("recordings", JSONArray().put(item))
+                withSecret { password -> writeV2(backup, manifest, wav, password) }
+                withSecret { password ->
+                    PhoneBackup.preview(fixture.context, fixture.uri(backup), password).use { preview ->
+                        assertEquals(withState, preview.recordings.single().listened)
+                    }
+                }
+            }
+            assertTrue(reopened.delete(message.id))
+            assertFalse(reopened.setMessageListened(message.id, true) {})
+            assertEquals(listOf(ordinary.id), reopened.listEntries().map { it.id })
+        }
+    }
+
     @Test fun realJournalRollbackRevertsConfigurationAndOnlyDeletesNewAudio() = synchronized(PhoneBackup) {
         Fixture(target).use { fixture ->
             val ctx = fixture.context

@@ -8,6 +8,7 @@ data class RecordingEntry(
     val source: String,
     val mimeType: String,
     val sizeBytes: Long,
-    val favorite: Boolean = false
+    val favorite: Boolean = false,
+    val listened: Boolean = false
 )
 

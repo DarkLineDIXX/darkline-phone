@@ -4,9 +4,12 @@ package com.darkline.phone.diagnostics
 import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.os.Build
-import android.os.SystemClock
 import android.view.WindowManager
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -14,6 +17,7 @@ import com.darkline.phone.R
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import org.junit.Rule
 import org.junit.runner.RunWith
 import java.io.File
 import java.util.UUID
@@ -21,6 +25,8 @@ import java.util.zip.ZipInputStream
 
 @RunWith(AndroidJUnit4::class)
 class DiagnosticsAndroidTest {
+    @get:Rule val compose = createEmptyComposeRule()
+
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
     private fun disposableOnly() = assumeTrue(Build.HARDWARE in setOf("ranchu", "goldfish"))
@@ -31,15 +37,16 @@ class DiagnosticsAndroidTest {
             scenario.onActivity {
                 assertTrue(it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
             }
-            val title = context.getString(R.string.diagnostics_title)
-            val finishAt = SystemClock.uptimeMillis() + 6000L
-            var found = false
-            while (!found && SystemClock.uptimeMillis() < finishAt) {
-                val root = instrumentation.uiAutomation.rootInActiveWindow
-                found = root?.findAccessibilityNodeInfosByText(title)?.isNotEmpty() == true
-                SystemClock.sleep(100)
+            assertEquals(Lifecycle.State.RESUMED, scenario.state)
+            // UiAutomation's active accessibility window is not guaranteed to expose
+            // FLAG_SECURE content. Inspect the actual onscreen production Compose tree,
+            // without disabling secure capture or providing a test-only screen.
+            compose.onNodeWithText(context.getString(R.string.diagnostics_title)).assertIsDisplayed()
+            compose.onNodeWithText(context.getString(R.string.diagnostics_privacy)).assertIsDisplayed()
+            scenario.onActivity {
+                assertTrue("Secure preview remains protected",
+                    it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
             }
-            assertTrue("Diagnostic screen title", found)
         }
     }
 

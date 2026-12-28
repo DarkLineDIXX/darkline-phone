@@ -14,4 +14,7 @@ internal fun isPortableRecording(entry: RecordingEntry): Boolean =
 
 /** Deduplicate retransmission of the same audio and metadata; preserve variants as distinct entries. */
 internal fun samePortableMetadata(a: RecordingEntry, b: RecordingEntry): Boolean =
-    a.copy(id = "") == b.copy(id = "")
+    portableIdentity(a) == portableIdentity(b)
+
+/** Listening is local status, not a distinct audio or metadata identity. */
+internal fun portableIdentity(entry: RecordingEntry): RecordingEntry = entry.copy(id = "", listened = false)

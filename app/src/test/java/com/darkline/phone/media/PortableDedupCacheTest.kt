@@ -43,6 +43,13 @@ class PortableDedupCacheTest {
         assertEquals(2, reads)
     }
 
+    @Test fun listenedStateDoesNotCreateASecondCopyOrOverwriteAnExistingOne() {
+        val cache = PortableDedupCache()
+        val read = sample.copy(source = "answering", listened = true)
+        val unread = read.copy(id = "from-backup", listened = false)
+        assertEquals(read, cache.find(1, unread, "same-audio", { listOf(read) }, { "same-audio" }))
+    }
+
     @Test fun partialFailedHashGroupNeverBecomesTrusted() {
         val cache = PortableDedupCache()
         var reads = 0

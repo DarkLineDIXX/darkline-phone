@@ -21,5 +21,7 @@ class PortableArchivePolicyTest {
         assertFalse(samePortableMetadata(valid, valid.copy(recordedAt = 1001)))
         assertFalse(samePortableMetadata(valid, valid.copy(favorite = false)))
         assertFalse(samePortableMetadata(valid, valid.copy(sizeBytes = 32001)))
+        val message = valid.copy(source = "answering")
+        assertTrue(samePortableMetadata(message, message.copy(listened = true)))
     }
 }

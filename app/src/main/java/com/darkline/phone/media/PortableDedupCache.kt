@@ -9,7 +9,7 @@ internal class PortableDedupCache {
     private var groups: MutableMap<RecordingEntry, MutableList<RecordingEntry>>? = null
     private val hashes = mutableMapOf<RecordingEntry, MutableMap<String, RecordingEntry>>()
 
-    private fun key(entry: RecordingEntry) = entry.copy(id = "")
+    private fun key(entry: RecordingEntry) = portableIdentity(entry)
 
     fun find(currentRevision: Long, wanted: RecordingEntry, digest: String,
              snapshot: () -> List<RecordingEntry>, digestOf: (RecordingEntry) -> String): RecordingEntry? {

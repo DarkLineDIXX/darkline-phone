@@ -30,4 +30,8 @@
     <string name="ui11_meet">Google Meet</string>
     <string name="ui11_archived_messages">Архивные сообщения</string>
     <string name="ui11_archived_messages_note">Ранее сохранённые голосовые сообщения</string>
+    <string name="ui11_answer_tab">Автоответчик</string>
+    <string name="ui11_answer_tab_short">Автоответ</string>
+    <string name="ui11_messages_empty">Голосовых сообщений пока нет. Можно импортировать аудиофайл.</string>
+    <string name="ui11_export_history_note">Сохранить историю звонков в CSV или JSON из настроек.</string>
 </resources>

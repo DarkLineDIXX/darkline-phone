@@ -47,7 +47,7 @@ class RecordingArchive(context: Context) {
         return File.createTempFile("audio-", ".$suffix", work)
     }
 
-    fun importDocument(uri: Uri): RecordingEntry {
+    fun importDocument(uri: Uri, asMessage: Boolean = false): RecordingEntry {
         require(uri.scheme == "content")
         val resolver = app.contentResolver
         val display = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
@@ -61,7 +61,7 @@ class RecordingArchive(context: Context) {
                 ?: throw IOException("Audio document is no longer available")
             val duration = duration(file)
             require(duration > 0) { "Unreadable audio document" }
-            return commitTemporary(file, name, durationMs = duration, source = "import", mimeType = mime)
+            return commitTemporary(file, name, durationMs = duration, source = if (asMessage) "answering" else "import", mimeType = mime)
         } finally {
             file.delete()
         }
@@ -299,6 +299,23 @@ class RecordingArchive(context: Context) {
         }
     }
 
+    /** Only a real saved message can be marked. The foreground authorization guard
+     * also prevents queued player callbacks from changing state after screen lock. */
+    internal fun setMessageListened(id: String, listened: Boolean, guard: () -> Unit): Boolean = synchronized(lock) {
+        guard()
+        require(validId(id))
+        if (!dataFile(id).isFile || !metaFile(id).isFile) return@synchronized false
+        val key = archiveKey(false)
+        val entry = readEntry(id, key)
+        if (entry.source != "answering") return@synchronized false
+        guard()
+        if (entry.listened != listened) {
+            writeEntry(entry.copy(listened = listened), key)
+            archiveRevision++
+        }
+        true
+    }
+
     fun delete(id: String): Boolean = synchronized(lock) {
         require(validId(id))
         // Leave the metadata for a retry if deleting the audio failed.
@@ -362,7 +379,8 @@ class RecordingArchive(context: Context) {
     private fun writeEntry(entry: RecordingEntry, key: SecretKey) {
         val meta = JSONObject().put("displayName", entry.displayName).put("recordedAt", entry.recordedAt)
             .put("durationMs", entry.durationMs).put("source", entry.source).put("mimeType", entry.mimeType)
-            .put("sizeBytes", entry.sizeBytes).put("favorite", entry.favorite).toString().toByteArray(Charsets.UTF_8)
+            .put("sizeBytes", entry.sizeBytes).put("favorite", entry.favorite)
+            .put("listened", entry.source == "answering" && entry.listened).toString().toByteArray(Charsets.UTF_8)
         require(meta.size <= MAX_META_BYTES)
         atomicWrite(metaFile(entry.id)) { out ->
             writeEncrypted(meta.inputStream(), out, meta.size.toLong(), key, "meta:${entry.id}")
@@ -377,7 +395,8 @@ class RecordingArchive(context: Context) {
         val json = JSONObject(buffer.toString("UTF-8"))
         return RecordingEntry(id, json.getString("displayName"), json.getLong("recordedAt"),
             json.getLong("durationMs"), json.getString("source"), json.getString("mimeType"),
-            json.getLong("sizeBytes"), json.optBoolean("favorite"))
+            json.getLong("sizeBytes"), json.optBoolean("favorite"),
+            json.getString("source") == "answering" && json.optBoolean("listened", false))
     }
 
     private fun dataFile(id: String) = File(archive, "$id.audio")

@@ -812,7 +812,7 @@ private fun NumberActions(raw: String, onDial: (String) -> Unit, onCopy: (String
 @Composable
 internal fun SettingsHub(
     onPhone: () -> Unit, onScreening: () -> Unit, onSpeed: () -> Unit,
-    onArchivedMessages: () -> Unit, onSource: () -> Unit,
+    onExportHistory: () -> Unit, onSource: () -> Unit,
     onDiagnostics: (() -> Unit)? = null,
 ) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -820,7 +820,7 @@ internal fun SettingsHub(
             SettingsGroup {
                 PreferencesRow(PhoneGlyph.Tune, R.string.ui_preferences, R.string.ui_preferences_note, onPhone)
                 SettingsDivider()
-                PreferencesRow(PhoneGlyph.AnswerMachine, R.string.ui11_archived_messages, R.string.ui11_archived_messages_note, onArchivedMessages)
+                PreferencesRow(PhoneGlyph.History, R.string.ui_export_history, R.string.ui11_export_history_note, onExportHistory)
             }
         }
         item {
@@ -902,8 +902,8 @@ private fun ContactPreferenceToggle(title: Int, enabled: Boolean, onToggle: (Boo
 @Composable
 private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .60f))) {
+        color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = .92f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .80f))) {
         Column(Modifier.fillMaxWidth(), content = content)
     }
 }

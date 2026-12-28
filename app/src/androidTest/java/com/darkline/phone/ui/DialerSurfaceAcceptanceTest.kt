@@ -104,38 +104,62 @@ class DialerSurfaceAcceptanceTest {
                 }
                 awaitText(R.string.ui_recent)
                 awaitText(R.string.ui_history_empty)
-                val tabs = listOf(R.string.ui_recent, R.string.ui_contacts, R.string.ui_keypad)
+                val tabs = listOf(R.string.ui_recent, R.string.ui_contacts, R.string.ui11_answer_tab, R.string.ui_keypad)
                     .associateWith { title -> awaitNavState(title, selected = title == R.string.ui_recent) }
                 val tabBounds = tabs.values.map { node -> Rect().apply { node.getBoundsInScreen(this) } }
-                assertEquals("Two destinations and independent keypad touch target", 3, tabBounds.distinct().size)
+                assertEquals("Three destinations and independent floating keypad touch target", 4, tabBounds.distinct().size)
                 assertTrue(tabBounds.all { !it.isEmpty && it.width() > 0 && it.height() > 0 })
                 evidence += "all_navigation_tabs_labeled=true"
                 evidence += capture(scenario, output, "recents")
+                val messagesTab = awaitNavState(R.string.ui11_answer_tab, selected = false, actionable = true)
+                evidence += "archive_messages_navigation_labeled=true"
+                assertTrue("Voicemail tab opens the protected archive", messagesTab.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                awaitNavState(R.string.ui11_answer_tab, selected = true)
+                awaitNode("Voicemail title") {
+                    !it.isClickable && it.text?.toString() == context.getString(R.string.ui11_answer_tab)
+                }
+                awaitNode("Manual message import or protected archive unlock") {
+                    it.isClickable && listOf("Import voice message", "Импортировать голосовое сообщение", "Unlock", "Открыть").any { label -> nodeContains(it, label) }
+                }
+                awaitAbsent("no dialpad action on protected voicemail tab") { it.contentDescription?.toString() == context.getString(R.string.ui_keypad) }
+                assertTrue(automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+                awaitText(R.string.ui_history_empty)
+                awaitNavState(R.string.ui_recent, selected = true)
+                evidence += "archive_messages_navigation_route=true"
                 val settings = awaitNode("Settings entry") {
                     it.isClickable && it.contentDescription?.toString() == context.getString(R.string.ui_settings)
                 }
                 assertTrue(settings.performAction(AccessibilityNodeInfo.ACTION_CLICK))
-                val messagesEntry = awaitNode("Archived messages settings entry") {
-                    it.isClickable && nodeContains(it, context.getString(R.string.ui11_archived_messages))
+                awaitNode("Export history is inside Settings") {
+                    it.isClickable && nodeContains(it, context.getString(R.string.ui_export_history))
                 }
-                evidence += "archive_messages_navigation_labeled=true"
                 evidence += capture(scenario, output, "settings")
-                assertTrue("Archived messages action must open its own screen",
-                    messagesEntry.performAction(AccessibilityNodeInfo.ACTION_CLICK))
-                // The navigation item is gone; the actual destination heading must render.
-                awaitNode("archived messages destination title") {
-                    !it.isClickable && it.text?.toString() == context.getString(R.string.ui11_archived_messages)
+                val preferences = awaitNode("Phone preferences in Settings") {
+                    it.isClickable && nodeContains(it, context.getString(R.string.ui_preferences))
                 }
+                assertTrue(preferences.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                val backups = awaitNode("Backup settings entry") {
+                    it.isClickable && (nodeContains(it, "Backups") || nodeContains(it, "Резервные копии"))
+                }
+                assertTrue(backups.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                awaitNode("Backup page heading") {
+                    !it.isClickable && it.text?.toString() in setOf("Backup", "Резервная копия")
+                }
+                evidence += "backup_settings_only_route=true"
                 assertTrue(automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
-                awaitNode("settings after archive") { it.isClickable && nodeContains(it, context.getString(R.string.ui11_archived_messages)) }
-                // Android's global Back is asynchronous. Wait for the nested archive
-                // destination's BackHandler to be disposed and the parent registration
-                // to become idle before issuing a second distinct system Back.
+                awaitNode("Preferences after backup") {
+                    it.isClickable && (nodeContains(it, "Backups") || nodeContains(it, "Резервные копии"))
+                }
+                instrumentation.waitForIdleSync()
+                automation.waitForIdle(300, 5000)
+                assertTrue(automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+                awaitNode("Root settings after preferences") {
+                    it.isClickable && nodeContains(it, context.getString(R.string.ui_preferences))
+                }
                 instrumentation.waitForIdleSync()
                 automation.waitForIdle(300, 5000)
                 assertTrue(automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
                 awaitText(R.string.ui_history_empty)
-                evidence += "archive_messages_navigation_route=true"
                 val settingsAgain = awaitNode("Settings entry re-open") {
                     it.isClickable && it.contentDescription?.toString() == context.getString(R.string.ui_settings)
                 }

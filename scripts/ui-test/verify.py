@@ -46,7 +46,7 @@ evidence = read_evidence(folder)
 checks = ["recents_to_keypad=true", "action_dial_and_suggestion_fill=true", "erase_and_clear=true",
           "contacts_search_accessibility=true", "no_call_session_or_log=true", "keypad_digit=true",
           "call_action_visible_enabled=true", "keypad_last_row_visible=true",
-          "empty_call_action_disabled=true", "archive_messages_navigation_labeled=true", "archive_messages_navigation_route=true", "all_navigation_tabs_labeled=true", "contacts_selected_add_actionable=true", "contact_settings_route=true", "keypad_selected_recents_actionable=true", "native_tab_pointer_route=true", "native_tab_keyboard_route=true", "keypad_system_back=true", "settings_visible_back=true", "contact_index_jump=true"]
+          "empty_call_action_disabled=true", "archive_messages_navigation_labeled=true", "archive_messages_navigation_route=true", "backup_settings_only_route=true", "all_navigation_tabs_labeled=true", "contacts_selected_add_actionable=true", "contact_settings_route=true", "keypad_selected_recents_actionable=true", "native_tab_pointer_route=true", "native_tab_keyboard_route=true", "keypad_system_back=true", "settings_visible_back=true", "contact_index_jump=true"]
 if variant == "compact":
     checks += ["compact_keypad_visible=true"]
 if variant == "day":

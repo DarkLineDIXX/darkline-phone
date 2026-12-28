@@ -26,6 +26,9 @@ import android.graphics.Matrix
 import android.graphics.SurfaceTexture
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Shapes
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -116,7 +119,13 @@ fun DarkLinePhoneTheme(content: @Composable () -> Unit) {
         (context as? android.app.Activity)?.let { applyPhoneSystemBars(it, colors.surface.toArgb(), !dark) }
         onDispose { }
     }
-    MaterialTheme(colorScheme = colors, content = content)
+    // Unified soft contours for dialogs, menus, cards and controls. No real-time blur:
+    // translucent surfaces and drawn highlights remain cheap across Android 10+.
+    MaterialTheme(colorScheme = colors, shapes = Shapes(
+        extraSmall = RoundedCornerShape(10.dp), small = RoundedCornerShape(16.dp),
+        medium = RoundedCornerShape(20.dp), large = RoundedCornerShape(26.dp),
+        extraLarge = RoundedCornerShape(32.dp),
+    ), content = content)
 }
 
 @Suppress("DEPRECATION")

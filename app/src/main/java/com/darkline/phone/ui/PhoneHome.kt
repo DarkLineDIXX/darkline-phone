@@ -255,7 +255,7 @@ internal fun PhoneHome(activity: MainActivity) {
     fun navigate(next: Panel) {
         // Recheck durable journal at entry; a restore can start between UI recompositions.
         val allowed = activity.settingsRecoveryGate() == SettingsRecoveryGate.Open
-        if (next == Panel.Settings && panel in listOf(Panel.Recent, Panel.Contacts)) settingsParent = panel
+        if (next == Panel.Settings && panel in listOf(Panel.Recent, Panel.Contacts, Panel.ArchivedMessages)) settingsParent = panel
         dialpadVisible = next == Panel.Keypad
         panel = when {
             next == Panel.Keypad -> Panel.Recent
@@ -335,7 +335,7 @@ internal fun PhoneHome(activity: MainActivity) {
             openContact != null -> openContact = null
             dialpadVisible -> { dialpadVisible = false }
             searchOpen -> { searchOpen = false; search = "" }
-            panel in listOf(Panel.PhoneSettings, Panel.Screening, Panel.Speed, Panel.ArchivedMessages) -> navigate(Panel.Settings)
+            panel in listOf(Panel.PhoneSettings, Panel.Screening, Panel.Speed) -> navigate(Panel.Settings)
             panel == Panel.ContactSettings -> navigate(Panel.Contacts)
             panel == Panel.Settings -> navigate(settingsParent)
             else -> navigate(Panel.Recent)
@@ -371,7 +371,6 @@ internal fun PhoneHome(activity: MainActivity) {
     when (panel) {
         Panel.PhoneSettings -> { PhoneSettings { navigate(Panel.Settings) }; return }
         Panel.Screening -> { ScreeningSettings { navigate(Panel.Settings) }; return }
-        Panel.ArchivedMessages -> { ArchiveScreen(messagesOnly = true) { navigate(Panel.Settings) }; return }
         else -> Unit
     }
 
@@ -379,7 +378,7 @@ internal fun PhoneHome(activity: MainActivity) {
     // Capture the actual screen in this parent composition. Scaffold's footer
     // slot receives a new immutable value on every route change, rather than
     // consulting a previously captured delegated state in its subcomposition.
-    val footerPanel = panel.takeIf { !detail && it in listOf(Panel.Recent, Panel.Contacts) }
+    val footerPanel = panel.takeIf { !detail && it in listOf(Panel.Recent, Panel.Contacts, Panel.ArchivedMessages) }
     val title = when {
         openHistory != null -> R.string.ui_call_details
         openContact != null -> R.string.ui_contact_details
@@ -387,9 +386,10 @@ internal fun PhoneHome(activity: MainActivity) {
         panel == Panel.Settings -> R.string.ui_settings
         panel == Panel.Speed -> R.string.ui_speed_setup
         panel == Panel.Contacts -> R.string.ui_contacts
+        panel == Panel.ArchivedMessages -> R.string.ui11_answer_tab
         else -> R.string.ui_recent
     }
-    val historyToExport = openHistory?.entries ?: if (panel == Panel.Recent) grouped.flatMap { it.entries }.sortedByDescending { it.timestamp } else emptyList()
+    val historyToExport = openHistory?.entries ?: eventRows.sortedByDescending { it.timestamp }
     val keyboard = LocalSoftwareKeyboardController.current
     val searchFocus = remember { FocusRequester() }
     LaunchedEffect(searchOpen, detail, panel) {
@@ -401,11 +401,11 @@ internal fun PhoneHome(activity: MainActivity) {
 
     val headerActions: @Composable RowScope.() -> Unit = {
 
-                    if (!detail && panel in listOf(Panel.Recent, Panel.Contacts)) {
+                    if (!detail && panel in listOf(Panel.Recent, Panel.Contacts, Panel.ArchivedMessages)) {
                         Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = .92f),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .8f))) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                GlyphButton(
+                                if (panel != Panel.ArchivedMessages) GlyphButton(
                                     if (searchOpen) PhoneGlyph.Close else PhoneGlyph.Search,
                                     stringResource(if (searchOpen) R.string.ui_clear_search else R.string.ui_search),
                                     { if (searchOpen) { search = ""; searchOpen = false; keyboard?.hide() } else { dialpadVisible = false; searchOpen = true } },
@@ -416,14 +416,9 @@ internal fun PhoneHome(activity: MainActivity) {
                             }
                         }
                     }
-                    if (historyToExport.isNotEmpty() && openContact == null && !searchOpen) {
-                        Box {
-                            GlyphButton(PhoneGlyph.More, stringResource(R.string.ui_export_history), { exportMenu = true })
-                            DropdownMenu(exportMenu, { exportMenu = false }) {
-                                DropdownMenuItem({ Text(stringResource(R.string.ui_export_csv)) }, { shareExport(historyToExport, ExportFormat.CSV) })
-                                DropdownMenuItem({ Text(stringResource(R.string.ui_export_json)) }, { shareExport(historyToExport, ExportFormat.JSON) })
-                            }
-                        }
+
+                    if (openHistory != null && historyToExport.isNotEmpty()) {
+                        GlyphButton(PhoneGlyph.More, stringResource(R.string.ui_export_history), { exportMenu = true })
                     }
     }
 
@@ -497,11 +492,13 @@ internal fun PhoneHome(activity: MainActivity) {
                             DialerNavTab(PhoneGlyph.History, R.string.ui_recent, active == Panel.Recent,
                                 actionable = active != Panel.Recent || dialpadVisible) { navigate(Panel.Recent) }
                             DialerNavTab(PhoneGlyph.Person, R.string.ui_contacts, active == Panel.Contacts) { navigate(Panel.Contacts) }
+                            DialerNavTab(PhoneGlyph.AnswerMachine, R.string.ui11_answer_tab, active == Panel.ArchivedMessages,
+                                visibleTitle = R.string.ui11_answer_tab_short) { navigate(Panel.ArchivedMessages) }
                         }
                     }
                     if (active == Panel.Contacts) {
                         DockAction(PhoneGlyph.Add, R.string.ui_contact_add, false) { onCreateContact() }
-                    } else {
+                    } else if (active == Panel.Recent) {
                         DockAction(PhoneGlyph.Keypad, R.string.ui_keypad, dialpadVisible) {
                             if (dialpadVisible) dialpadVisible = false else navigate(Panel.Keypad)
                         }
@@ -547,7 +544,7 @@ internal fun PhoneHome(activity: MainActivity) {
                     onPhone = { navigate(Panel.PhoneSettings) },
                     onScreening = { navigate(Panel.Screening) },
                     onSpeed = { navigate(Panel.Speed) },
-                    onArchivedMessages = { navigate(Panel.ArchivedMessages) },
+                    onExportHistory = { exportMenu = true },
                     onDiagnostics = { DiagnosticsActivity.open(activity) },
                     onSource = {
                         if (!activity.launch(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/DarkLineDIXX/darkline-phone"))))
@@ -584,6 +581,7 @@ internal fun PhoneHome(activity: MainActivity) {
                         }
                     },
                 )
+                panel == Panel.ArchivedMessages -> ArchiveScreen(messagesOnly = true, embedded = true) { navigate(Panel.Recent) }
                 panel == Panel.Contacts -> ContactsPane(
                     rows = visibleContacts,
                     allRows = contactRows,
@@ -646,6 +644,9 @@ internal fun PhoneHome(activity: MainActivity) {
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .65f)),
                         ) {
                             Column(Modifier.fillMaxSize()) {
+                                if (maxHeight >= 660.dp) Box(Modifier.fillMaxWidth().padding(top = 5.dp), contentAlignment = Alignment.Center) {
+                                    Box(Modifier.width(36.dp).height(4.dp).clip(CircleShape).background(MaterialTheme.colorScheme.outline))
+                                }
                         DialPad(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     number = number,
@@ -675,6 +676,27 @@ internal fun PhoneHome(activity: MainActivity) {
                 }
             }
         }
+    }
+
+    if (exportMenu) {
+        AlertDialog(
+            onDismissRequest = { exportMenu = false },
+            title = { Text(stringResource(R.string.ui_export_history)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (historyToExport.isEmpty()) Text(stringResource(R.string.ui_history_empty))
+                    else {
+                        OutlinedButton(onClick = { shareExport(historyToExport, ExportFormat.CSV) }, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.ui_export_csv))
+                        }
+                        OutlinedButton(onClick = { shareExport(historyToExport, ExportFormat.JSON) }, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.ui_export_json))
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { exportMenu = false }) { Text(stringResource(R.string.ui_cancel)) } },
+        )
     }
 
     // User-controlled recovery: never grant settings or retry the Android role silently.

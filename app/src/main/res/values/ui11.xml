@@ -30,4 +30,8 @@
     <string name="ui11_meet">Google Meet</string>
     <string name="ui11_archived_messages">Archived messages</string>
     <string name="ui11_archived_messages_note">Previously saved voice messages</string>
+    <string name="ui11_answer_tab">Voicemail</string>
+    <string name="ui11_answer_tab_short">Voicemail</string>
+    <string name="ui11_messages_empty">No voice messages yet. You can import an audio file to add one.</string>
+    <string name="ui11_export_history_note">Save call history as CSV or JSON from settings only.</string>
 </resources>
