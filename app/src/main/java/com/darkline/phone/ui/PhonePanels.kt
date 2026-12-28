@@ -311,11 +311,20 @@ internal fun ContactsPane(
                 sections.forEach { (letter, contacts) ->
                     val target = index
                     val jumpLabel = stringResource(R.string.ui11_jump_letter, letter)
-                    TextButton(onClick = { scope.launch { state.scrollToItem(target) } },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics {
-                            contentDescription = jumpLabel
-                        }, contentPadding = PaddingValues(0.dp)) {
-                        Text(letter, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                    // A single native target avoids transient Compose virtual-node
+                    // ACTION_CLICK failures on recent Android accessibility services.
+                    // Pointer, keyboard and TalkBack all use the same real listener.
+                    val ripple = MaterialTheme.colorScheme.primary.copy(alpha = .16f).toArgb()
+                    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
+                        Text(letter, Modifier.clearAndSetSemantics { }, color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.labelLarge)
+                        AndroidView(
+                            factory = { NativeDialerActionControl(it) },
+                            modifier = Modifier.matchParentSize(),
+                            update = { view ->
+                                view.bind(jumpLabel, true, ripple) { scope.launch { state.scrollToItem(target) } }
+                            },
+                        )
                     }
                     index += contacts.size + 1
                 }
@@ -592,7 +601,7 @@ private fun RowScope.PinnedCallAction(
         // Its real enabled state and click listener change with dial validity.
         val ripple = foreground.copy(alpha = 0.16f).toArgb()
         AndroidView(
-            factory = { context -> PinnedCallControl(context) },
+            factory = { context -> NativeDialerActionControl(context) },
             modifier = Modifier.matchParentSize(),
             update = { view -> view.bind(accessibleLabel, enabled, ripple, onCall) },
         )
@@ -607,7 +616,7 @@ private fun PinnedSimChooser(enabled: Boolean, onChoose: () -> Unit) {
     Box(Modifier.size(48.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
         Glyph(PhoneGlyph.More, Modifier.size(24.dp).clearAndSetSemantics { }, tint = tint)
         AndroidView(
-            factory = { context -> PinnedCallControl(context) },
+            factory = { context -> NativeDialerActionControl(context) },
             modifier = Modifier.matchParentSize(),
             update = { view -> view.bind(label, enabled, tint.copy(alpha = 0.16f).toArgb(), onChoose) },
         )
@@ -617,7 +626,7 @@ private fun PinnedSimChooser(enabled: Boolean, onChoose: () -> Unit) {
 // A real disabled View has no click action, including if Android briefly
 // retains an older accessibility node. The app's dial callback separately
 // revalidates the current number before ever invoking Telecom.
-private class PinnedCallControl(context: Context) : View(context) {
+private class NativeDialerActionControl(context: Context) : View(context) {
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         isEnabled = false

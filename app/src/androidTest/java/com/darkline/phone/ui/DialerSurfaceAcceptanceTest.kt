@@ -284,8 +284,15 @@ class DialerSurfaceAcceptanceTest {
                 assertTrue(favoriteContact.isVisibleToUser)
                 evidence += capture(scenario, output, "contacts")
                 val jumpLabel = context.getString(R.string.ui11_jump_letter, "D")
-                val indexAction = awaitNode("accessible contact letter jump") { it.isClickable && nodeContains(it, jumpLabel) }
-                assertTrue(indexAction.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                val indexAction = awaitNode("native accessible contact letter jump") {
+                    it.contentDescription?.toString() == jumpLabel && it.refresh() && it.isVisibleToUser &&
+                        it.className?.toString() == "android.widget.Button" && it.isEnabled && it.isClickable &&
+                        it.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_CLICK }
+                }
+                val indexBounds = Rect().apply { indexAction.getBoundsInScreen(this) }
+                assertTrue("Contact index has a real visible touch target", !indexBounds.isEmpty)
+                assertTrue("Native contact letter jump action must succeed",
+                    indexAction.performAction(AccessibilityNodeInfo.ACTION_CLICK))
                 val firstContact = awaitNode("visible synthetic contact after letter jump") { nodeContains(it, syntheticName) && it.isClickable }
                 assertTrue(firstContact.isVisibleToUser)
                 evidence += "contact_index_jump=true"
