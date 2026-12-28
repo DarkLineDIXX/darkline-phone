@@ -1,0 +1,87 @@
+name: Published APK integrity diagnostic (read-only release)
+on:
+  push:
+    branches: ['work/1.0-install-diagnostic']
+permissions:
+  contents: read
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Download exact public APK and verify expected bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -m 700 "$RUNNER_TEMP/dlp-apk-diagnostic"
+          p="$RUNNER_TEMP/dlp-apk-diagnostic/DarkLine-Phone.apk"
+          curl --fail --location --retry 3 --max-time 300 https://github.com/DarkLineDIXX/darkline-phone/releases/download/v1.0.0/DarkLine-Phone.apk -o "$p"
+          test "$(stat -c %s "$p")" = 599179668
+          echo "ae9e7dff4e08a99864d3c21420b242930fdd1e41fa1b65aed1962db009950edb  $p" | sha256sum -c -
+      - name: Audit all ZIP entries and exact reported CRC, native offsets and ELF class
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B - <<'PYFILE'
+          import collections, hashlib, json, os, pathlib, struct, zipfile
+          p=pathlib.Path(os.environ["RUNNER_TEMP"])/"dlp-apk-diagnostic/DarkLine-Phone.apk"
+          with zipfile.ZipFile(p) as z,p.open("rb") as outer:
+              infos=z.infolist()
+              assert len(infos)==len(set(i.filename for i in infos)), "duplicate ZIP entry"
+              assert z.testzip() is None, "public APK entry CRC mismatch"
+              entry_matches=[{"name":i.filename,"crc32":f"{i.CRC:08x}","size":i.file_size} for i in infos if i.CRC==0x49e3f5c4]
+              native=[]
+              for i in infos:
+                  if not i.filename.startswith("lib/") or not i.filename.endswith(".so"):continue
+                  abi=i.filename.split("/")[1]
+                  raw=z.read(i)
+                  assert raw[:4]==b"\x7fELF" and raw[5]==1
+                  elf_class=raw[4];machine=struct.unpack_from("<H",raw,18)[0]
+                  expected={"arm64-v8a":(2,183),"armeabi-v7a":(1,40),"x86":(1,3),"x86_64":(2,62)}
+                  assert (elf_class,machine)==expected[abi]
+                  outer.seek(i.header_offset)
+                  sig,*hdr=struct.unpack("<IHHHHHIIIHH",outer.read(30))
+                  assert sig==0x04034b50
+                  dataoff=i.header_offset+30+hdr[-2]+hdr[-1]
+                  ph=[]
+                  if elf_class==2:
+                      phoff=struct.unpack_from("<Q",raw,32)[0];entsize=struct.unpack_from("<H",raw,54)[0];count=struct.unpack_from("<H",raw,56)[0]
+                      for n in range(count):
+                          t,flags,o,v,phys,fs,ms,align=struct.unpack_from("<IIQQQQQQ",raw,phoff+n*entsize)
+                          if t==1:ph.append({"align":align,"offset_vaddr_mod16k":(o-v)%16384})
+                  native.append({"name":i.filename,"size":i.file_size,"compression":i.compress_type,"zip_offset_mod16k":dataoff%16384,"class":elf_class,"machine":machine,"load_segments":ph})
+              totals=collections.Counter()
+              for x in native:totals[x["name"].split("/")[1]]+=x["size"]
+              proof={"sha256":"ae9e7dff4e08a99864d3c21420b242930fdd1e41fa1b65aed1962db009950edb","entry_crc_scan":"pass","entry_count":len(infos),"exact_reported_expected_crc_matches":entry_matches,"native":native,"native_bytes":dict(totals)}
+          out=pathlib.Path(os.environ["RUNNER_TEMP"])/"dlp-apk-diagnostic/report.json"
+          out.write_text(json.dumps(proof,indent=2)+"\n")
+          print(json.dumps(proof,indent=2))
+          PYFILE
+      - name: Independently verify actual release manifest and signatures
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          p="$RUNNER_TEMP/dlp-apk-diagnostic/DarkLine-Phone.apk"
+          if [ ! -x "$tools/aapt2" ]; then
+            mkdir -p "$ANDROID_HOME/build-tools"
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/build-tools_r36_linux.zip -o "$RUNNER_TEMP/buildtools36.zip"
+            echo "b0b6376977657e8ad9b969bacf4093601da2c6fb  $RUNNER_TEMP/buildtools36.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/buildtools36.zip" -d "$ANDROID_HOME/build-tools"
+            mv "$ANDROID_HOME/build-tools/android-16" "$tools"
+          fi
+          "$tools/aapt2" dump badging "$p" | grep -E '^(package:|sdkVersion:|targetSdkVersion:|native-code:|uses-feature:)'
+          "$tools/aapt2" dump xmltree --file AndroidManifest.xml "$p" | grep -E 'extractNativeLibs|uses-sdk|targetSdkVersion|minSdkVersion|isSplitRequired|splitTypes' || true
+          "$tools/apksigner" verify --verbose --print-certs "$p" | grep -E '^(Verifies|Verified using v[23] scheme|Number of signers|Signer #1 certificate SHA-256 digest)'
+          "$tools/apksigner" verify --min-sdk-version 24 --max-sdk-version 27 --verbose --print-certs "$p" | grep -E '^(Verifies|Verified using v[23] scheme|Number of signers|Signer #1 certificate SHA-256 digest)'
+          "$tools/zipalign" -c -P 16 4 "$p"
+      - name: Retain text evidence only
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: public-apk-static-diagnostic
+          path: ${{ runner.temp }}/dlp-apk-diagnostic/report.json
+          if-no-files-found: error
+      - name: Remove downloaded APK
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/dlp-apk-diagnostic"
