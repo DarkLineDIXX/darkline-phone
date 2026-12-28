@@ -42,7 +42,7 @@ internal object DiagnosticPrivacy {
         "telecom" to setOf("CallNotices", "CallActionReceiver", "CallerCard", "CarrierVideo", "DarkLineInCallService", "DialString", "DialerTelecom", "GestureGate", "InCallActivity", "IncomingGestures", "Session"),
         "ui" to setOf("DialerData", "DialerQuery", "HistoryExport", "MainActivity", "PhoneHome", "PhonePanels", "PhoneUi", "QuickBlock", "SpeedDialStore"),
         "update" to setOf("UpdateClient", "UpdatePolicy", "UpdateScheduler", "UpdateCheckJob", "UpdateSettings", "UpdateActivity"),
-        "diagnostics" to setOf("DiagnosticModel", "DiagnosticRuntime", "DiagnosticExports", "DiagnosticsActivity", "DiagnosticPrivacy", "DiagnosticCrashStore", "DiagnosticImages", "ForegroundDiagnostics", "DiagnosticsCollector", "DiagnosticZip"),
+        "diagnostics" to setOf("DiagnosticModel", "DiagnosticRuntime", "DiagnosticCache", "DiagnosticExports", "DiagnosticsActivity", "DiagnosticPrivacy", "DiagnosticCrashStore", "DiagnosticImages", "ForegroundDiagnostics", "DiagnosticsCollector", "DiagnosticZip"),
     )
     private val staticMethods = setOf("onCreate", "onStart", "onResume", "onPause", "onDestroy",
         "onStartCommand", "onBind", "onScreenCall", "onCallAdded", "onCallRemoved",
@@ -51,7 +51,7 @@ internal object DiagnosticPrivacy {
     private val suspiciousDigits = Regex("[0-9]{7,}")
     private val safeHardware = Regex("""[A-Za-z0-9][A-Za-z0-9 ._()/\-]{0,63}""")
     private val privatePatterns = listOf(
-        Regex("""(?iu)\b(?:password|passphrase|passwd|pass|pwd|secret|token|authorization|bearer|api[_ -]?key|пароль|секрет|токен)\s*[:=]?\s*\S+"""),
+        Regex("""(?iu)\b(?:password|passphrase|passwd|pass|pwd|secret|token|authorization|bearer|api[_ -]?key|пароль|секрет|токен)\b(?:\s*[:=]\s*|\s+(?:is|это)\s+|\s+)(?:"[^"\n]*"|'[^'\n]*'|[^\s;,\n]+)"""),
         Regex("""(?iu)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b"""),
         Regex("""(?iu)\b(?:https?://|sips?:|tel:|mailto:|file:|content:)\S+"""),
         Regex("""(?<!\w)\+?(?:\d[().\s-]?){6,}\d(?!\w)"""),

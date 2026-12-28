@@ -15,7 +15,6 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
-import java.util.UUID
 import kotlin.math.roundToInt
 
 /** Separate private provider: the update APK provider is unchanged. */
@@ -52,51 +51,25 @@ internal data class ExportPayload(val reportId: String, val exactPreview: String
 internal data class MailTarget(val label: String, val component: ComponentName)
 
 internal object DiagnosticExports {
-    private const val TTL_MS = 24 * 60 * 60 * 1000L
-    private const val MAX_REPORTS = 5
-    private val reportName = Regex("""diag-[0-9a-f-]{36}\.zip""")
-    private fun directory(context: Context) = File(context.cacheDir, "darkline-diagnostics/share")
-
-    @Synchronized fun clean(context: Context, reserveOne: Boolean = false) {
-        val folder = directory(context)
-        val now = System.currentTimeMillis()
-        val known = folder.listFiles()?.filter { it.isFile && reportName.matches(it.name) }.orEmpty()
-        known.filter { now - it.lastModified() !in 0L..TTL_MS }.forEach { it.delete() }
-        known.filter { it.exists() }.sortedByDescending { it.lastModified() }
-            .drop(if (reserveOne) MAX_REPORTS - 1 else MAX_REPORTS).forEach { it.delete() }
-        folder.listFiles()?.filter { it.isFile && it.name.startsWith("temp-") &&
-            now - it.lastModified() !in 0L..TTL_MS }?.forEach { it.delete() }
-    }
+    @Synchronized fun clean(context: Context) = DiagnosticCache.clean(context.cacheDir)
 
     @Synchronized fun create(context: Context, payload: ExportPayload): File {
         require(DiagnosticPrivacy.safeId(payload.reportId) != null)
-        clean(context, reserveOne = true)
-        val folder = directory(context)
-        require(folder.isDirectory || folder.mkdirs())
-        val stage = File.createTempFile("temp-", ".zip", folder)
-        // Every separately confirmed export gets its own URI; no older shared artifact is overwritten.
-        val result = File(folder, "diag-" + UUID.randomUUID().toString() + ".zip")
-        try {
-            stage.outputStream().buffered().use { stream ->
-                DiagnosticZip.write(stream, payload.exactPreview, payload.screenshotPng)
-            }
-            if (!stage.renameTo(result)) throw IOException("Cannot finalize report")
-            return result
-        } finally { stage.delete() }
+        return DiagnosticCache.create(context.cacheDir) { stream ->
+            DiagnosticZip.write(stream, payload.exactPreview, payload.screenshotPng)
+        }
     }
 
     fun uri(context: Context, file: File): Uri {
-        require(file.parentFile?.canonicalFile == directory(context).canonicalFile &&
-            reportName.matches(file.name) && file.isFile)
-        return FileProvider.getUriForFile(context, context.packageName + ".diagnostics", file)
+        val validated = DiagnosticCache.validateReport(context.cacheDir, file)
+        return FileProvider.getUriForFile(context, context.packageName + ".diagnostics", validated)
     }
 
-    fun copyToDocument(context: Context, source: File, destination: Uri) {
+    @Synchronized fun copyToDocument(context: Context, source: File, destination: Uri) {
         require(destination.scheme == "content")
-        require(source.parentFile?.canonicalFile == directory(context).canonicalFile &&
-            reportName.matches(source.name) && source.isFile)
+        val validated = DiagnosticCache.validateReport(context.cacheDir, source)
         context.contentResolver.openOutputStream(destination, "wt")?.use { output ->
-            source.inputStream().use { it.copyTo(output) }
+            validated.inputStream().use { it.copyTo(output) }
         } ?: throw IOException("Cannot open destination")
     }
 

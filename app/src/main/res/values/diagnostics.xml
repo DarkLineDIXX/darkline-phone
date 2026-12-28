@@ -23,11 +23,11 @@
     <string name="diagnostics_delete_crash">Delete saved crash summary</string>
     <string name="diagnostics_delete_crash_help">The local crash summary will be deleted. This does not delete ZIP files you exported earlier.</string>
     <string name="diagnostics_description">What happened? (optional)</string>
-    <string name="diagnostics_description_help">Describe steps to reproduce without personal information. Common identifiers are masked, but review the exact result before exporting.</string>
+    <string name="diagnostics_description_help">Describe steps without personal information or credentials. Automatic masking cannot recognize every name or secret. Review and edit the exact result before exporting.</string>
     <string name="diagnostics_redacted_preview">Description included after masking:</string>
     <string name="diagnostics_empty_description">No description will be included.</string>
     <string name="diagnostics_add_image">Choose a screenshot (optional)</string>
-    <string name="diagnostics_image_warning">Only choose an image that you are willing to share. Hide numbers, names and other private content before attaching. Image metadata is removed, but pixels are not automatically anonymized.</string>
+    <string name="diagnostics_image_warning">Only choose an image that you are willing to share. Hide numbers, names, credentials and other private content before attaching. Original metadata is removed, but pixels are not anonymized. DarkLine reads only the image you explicitly choose, not other apps or their screens.</string>
     <string name="diagnostics_image_preview">Preview of selected screenshot</string>
     <string name="diagnostics_attach_image">Include this screenshot in the ZIP</string>
     <string name="diagnostics_remove_image">Remove screenshot</string>
@@ -36,7 +36,7 @@
     <string name="diagnostics_hide_preview">Hide report contents</string>
     <string name="diagnostics_loading">Preparing local report…</string>
     <string name="diagnostics_collect_failed">Some diagnostic information is unavailable. Review the limited report.</string>
-    <string name="diagnostics_retention">Temporary ZIP files are kept in private cache (at most five recent exports), cleared when the app is used after 24 hours. Reports you save or email remain under your control.</string>
+    <string name="diagnostics_retention">Temporary ZIP files are kept in private cache (at most five recent exports), cleared when the app is used after 24 hours. Export is refused if required cache cleanup fails. Reports you save or email remain under your control.</string>
     <string name="diagnostics_no_recipient">Set the support address to open an email draft, or save a ZIP without email.</string>
     <string name="diagnostics_compose_mail">Open email with ZIP</string>
     <string name="diagnostics_save_zip">Save ZIP file</string>

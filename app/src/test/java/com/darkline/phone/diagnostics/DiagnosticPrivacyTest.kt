@@ -55,9 +55,9 @@ class DiagnosticPrivacyTest {
     @Test fun masksCommonIdentifiersFromExplicitDescription() {
         val safe = DiagnosticPrivacy.redactDescription("The keypad froze. " +
             "alice@example.test; +998 90 123 45 67; sip:user@example.test; https://example.test/private; " +
-            "password=local-stub; API key: another-stub; 192.168.1.23.")
+            "password=local-stub; API key: another-stub; password is phrase-stub; пароль это ru-stub; 192.168.1.23.")
         for (privateText in listOf("alice@example.test", "998 90 123", "user@example.test",
-            "example.test/private", "local-stub", "another-stub", "192.168.1.23"))
+            "example.test/private", "local-stub", "another-stub", "phrase-stub", "ru-stub", "192.168.1.23"))
             assertFalse(privateText, safe.contains(privateText))
         assertTrue(safe.contains("keypad froze"))
         assertTrue(safe.contains("[redacted]"))

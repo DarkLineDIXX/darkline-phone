@@ -23,11 +23,11 @@
     <string name="diagnostics_delete_crash">Удалить сохранённый отчёт о сбое</string>
     <string name="diagnostics_delete_crash_help">Локальный отчёт о сбое будет удалён. Ранее экспортированные ZIP-файлы не удаляются.</string>
     <string name="diagnostics_description">Что произошло? (необязательно)</string>
-    <string name="diagnostics_description_help">Опишите шаги воспроизведения без личной информации. Типичные идентификаторы маскируются, но проверьте точный результат перед экспортом.</string>
+    <string name="diagnostics_description_help">Опишите шаги без личной информации и паролей. Маскирование не распознаёт все имена и секреты. Просмотрите и исправьте точный результат перед экспортом.</string>
     <string name="diagnostics_redacted_preview">Описание после маскирования:</string>
     <string name="diagnostics_empty_description">Описание не будет включено.</string>
     <string name="diagnostics_add_image">Выбрать скриншот (необязательно)</string>
-    <string name="diagnostics_image_warning">Выбирайте только изображение, которым готовы поделиться. Сначала скройте номера, имена и другие личные данные. Метаданные изображения удаляются, но содержимое автоматически не обезличивается.</string>
+    <string name="diagnostics_image_warning">Выбирайте только изображение, которым готовы поделиться. Сначала скройте номера, имена, пароли и другие личные данные. Исходные метаданные удаляются, но содержимое не обезличивается. DarkLine читает только явно выбранное изображение, не данные других приложений и не их экраны.</string>
     <string name="diagnostics_image_preview">Просмотр выбранного скриншота</string>
     <string name="diagnostics_attach_image">Включить этот скриншот в ZIP</string>
     <string name="diagnostics_remove_image">Удалить скриншот</string>
@@ -36,7 +36,7 @@
     <string name="diagnostics_hide_preview">Скрыть содержимое отчёта</string>
     <string name="diagnostics_loading">Подготовка локального отчёта…</string>
     <string name="diagnostics_collect_failed">Часть диагностической информации недоступна. Просмотрите сокращённый отчёт.</string>
-    <string name="diagnostics_retention">Временные ZIP-файлы находятся в закрытом кэше (не более пяти последних экспортов); через 24 часа они очищаются при использовании приложения. Сохранённые или отправленные файлы остаются под вашим контролем.</string>
+    <string name="diagnostics_retention">Временные ZIP-файлы находятся в закрытом кэше (не более пяти последних экспортов); через 24 часа они очищаются при использовании приложения. Если обязательная очистка не удалась, экспорт не выполняется. Сохранённые или отправленные файлы остаются под вашим контролем.</string>
     <string name="diagnostics_no_recipient">Настройте адрес поддержки для создания письма или сохраните ZIP без почты.</string>
     <string name="diagnostics_compose_mail">Открыть письмо с ZIP</string>
     <string name="diagnostics_save_zip">Сохранить ZIP</string>
