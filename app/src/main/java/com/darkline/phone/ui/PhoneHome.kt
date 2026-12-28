@@ -40,6 +40,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -427,6 +428,7 @@ internal fun PhoneHome(activity: MainActivity) {
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             // Large, quiet title and separate utility capsule on browsing pages.
             // A compact header when dialing leaves the full 3×4 keypad reachable.
@@ -509,7 +511,11 @@ internal fun PhoneHome(activity: MainActivity) {
         },
         snackbarHost = { SnackbarHost(snack) },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        val colors = MaterialTheme.colorScheme
+        val bodyBrush = remember(colors.surface, colors.surfaceContainerLowest) {
+            Brush.verticalGradient(listOf(colors.surface, colors.surfaceContainerLowest.copy(alpha = .42f), colors.surface))
+        }
+        Box(Modifier.fillMaxSize().padding(padding).background(bodyBrush)) {
             val history = openHistory
             val contact = openContact
             when {
@@ -637,6 +643,7 @@ internal fun PhoneHome(activity: MainActivity) {
                             Modifier.weight(1f).fillMaxWidth(),
                             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                             color = MaterialTheme.colorScheme.surfaceContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .65f)),
                         ) {
                             Column(Modifier.fillMaxSize()) {
                         DialPad(
@@ -654,6 +661,7 @@ internal fun PhoneHome(activity: MainActivity) {
                         val pasted = activity.numberFromClipboard()
                         if (pasted != null) number = pasted else notify(R.string.ui_paste_invalid)
                     },
+                    onCopyNumber = { if (number.isNotEmpty()) onCopy(number) },
                     onSuggested = { it.suggestedDialString()?.let { target -> number = target } },
                     onDial = { account -> dial(number, account) },
                     onChat = { wa -> notify(activity.openChat(number, wa)) },
@@ -813,7 +821,7 @@ private fun RowScope.DialerNavTab(
     val iconTint = if (isSelected) colors.primary else colors.onSurfaceVariant
     val labelTint = if (isSelected) colors.onSurface else colors.onSurfaceVariant
     val selectionColor by animateColorAsState(
-        if (isSelected) colors.primary.copy(alpha = .12f) else androidx.compose.ui.graphics.Color.Transparent,
+        if (isSelected) colors.primary.copy(alpha = .18f) else androidx.compose.ui.graphics.Color.Transparent,
         animationSpec = tween(140), label = "navigation selection",
     )
     Box(
