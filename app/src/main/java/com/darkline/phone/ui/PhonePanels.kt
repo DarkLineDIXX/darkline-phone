@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,6 +79,7 @@ internal fun HistoryPane(
     onDial: (String) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier.fillMaxSize(),
+    compactOverlay: Boolean = false,
 ) {
     val options = listOf(
         null to R.string.ui_kind_all,
@@ -115,7 +117,8 @@ internal fun HistoryPane(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     options.take(2).forEach { (kind, label) ->
                         Column(
-                            Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Tab) { onFilter(kind) },
+                            Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Tab) { onFilter(kind) }
+                                .semantics { selected = filter == kind },
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
@@ -149,12 +152,14 @@ internal fun HistoryPane(
         when {
             loading -> item { LoadingIndicator() }
             failed -> item { StateContent(PhoneGlyph.History, R.string.ui_history_error, button = R.string.ui_retry, onClick = onRetry) }
-            canRead && groups.isEmpty() -> item {
-                StateContent(
-                    if (filtered) PhoneGlyph.Search else PhoneGlyph.History,
-                    if (filtered) R.string.ui_no_results else R.string.ui_history_empty,
-                    if (filtered) R.string.ui_no_results_note else R.string.ui_history_empty_note,
-                )
+            canRead && groups.isEmpty() -> {
+                if (!compactOverlay) item {
+                    StateContent(
+                        if (filtered) PhoneGlyph.Search else PhoneGlyph.History,
+                        if (filtered) R.string.ui_no_results else R.string.ui_history_empty,
+                        if (filtered) R.string.ui_no_results_note else R.string.ui_history_empty_note,
+                    )
+                }
             }
             else -> items(groups, key = { it.key }) { group ->
                 val event = group.latest
@@ -359,7 +364,7 @@ private fun ContactAvatar(name: String, diameter: Int) {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun DialPad(
     number: String,
@@ -497,24 +502,29 @@ internal fun DialPad(
                     }
                 }
                 item {
-                    LazyRow(Modifier.widthIn(max = 500.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        if (video.isNotEmpty()) item {
-                            AssistChip(
-                                onClick = { onDial(video.singleOrNull(), true) }, enabled = valid,
-                                label = { Text(stringResource(R.string.ui_video_call)) },
-                                leadingIcon = { Glyph(PhoneGlyph.Video, Modifier.size(16.dp)) },
-                            )
-                        }
-                        item { AssistChip(onClick = { onChat(false) }, enabled = valid, label = { Text(stringResource(R.string.ui_telegram)) }) }
-                        item { AssistChip(onClick = { onChat(true) }, enabled = valid, label = { Text(stringResource(R.string.ui_whatsapp)) }) }
-                        item { AssistChip(onClick = onSip, label = { Text("SIP") }) }
-                        item {
-                            AssistChip(
-                                onClick = onContact, enabled = valid,
-                                label = { Text(stringResource(R.string.ui_add_contact)) },
-                                leadingIcon = { Glyph(PhoneGlyph.Add, Modifier.size(16.dp)) },
-                            )
-                        }
+                    // Never leave a half-visible trailing chip. Compact layouts
+                    // wrap secondary actions; the primary call target stays pinned.
+                    FlowRow(
+                        modifier = Modifier.widthIn(max = 500.dp).fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        if (video.isNotEmpty()) AssistChip(
+                            onClick = { onDial(video.singleOrNull(), true) }, enabled = valid,
+                            shape = CircleShape,
+                            label = { Text(stringResource(R.string.ui_video_call), style = MaterialTheme.typography.labelMedium) },
+                            leadingIcon = { Glyph(PhoneGlyph.Video, Modifier.size(16.dp)) },
+                        )
+                        AssistChip(onClick = { onChat(false) }, enabled = valid, shape = CircleShape,
+                            label = { Text(stringResource(R.string.ui_telegram), style = MaterialTheme.typography.labelMedium) })
+                        AssistChip(onClick = { onChat(true) }, enabled = valid, shape = CircleShape,
+                            label = { Text(stringResource(R.string.ui_whatsapp), style = MaterialTheme.typography.labelMedium) })
+                        AssistChip(onClick = onSip, shape = CircleShape, label = { Text("SIP", style = MaterialTheme.typography.labelMedium) })
+                        val addLabel = stringResource(R.string.ui_add_contact)
+                        AssistChip(
+                            onClick = onContact, enabled = valid, shape = CircleShape,
+                            label = { Glyph(PhoneGlyph.Add, Modifier.size(18.dp).semantics { contentDescription = addLabel }) },
+                        )
                     }
                 }
             }
@@ -837,10 +847,11 @@ internal fun ContactSettingsPane(
 
 @Composable
 private fun ContactPreferenceToggle(title: Int, enabled: Boolean, onToggle: (Boolean) -> Unit) {
+    val label = stringResource(title)
     Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(title), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium, letterSpacing = (-0.1).sp))
-        Switch(checked = enabled, onCheckedChange = onToggle)
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium, letterSpacing = (-0.1).sp))
+        Switch(checked = enabled, onCheckedChange = onToggle, modifier = Modifier.semantics { contentDescription = label })
     }
 }
 

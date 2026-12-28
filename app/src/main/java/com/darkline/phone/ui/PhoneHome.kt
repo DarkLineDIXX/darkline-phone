@@ -593,6 +593,7 @@ internal fun PhoneHome(activity: MainActivity) {
                         if (historyHeight > 0.dp) Box(Modifier.fillMaxWidth().height(historyHeight)) {
                             HistoryPane(
                     modifier = Modifier.fillMaxSize(),
+                    compactOverlay = dialpadVisible,
                     groups = grouped,
                     filter = filter,
                     onFilter = { filter = it },

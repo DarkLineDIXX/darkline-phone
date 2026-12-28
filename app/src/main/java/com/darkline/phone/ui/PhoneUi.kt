@@ -74,11 +74,28 @@ internal fun Glyph(
             drawPath(p, tint, style = Stroke(stroke, cap = StrokeCap.Round))
         }
         when (type) {
-            PhoneGlyph.Call -> path(
-                5 to 3, 9 to 3, 10.5 to 7.5, 8.2 to 9.2, 10 to 12.6, 13.4 to 15.7,
-                16.5 to 16.8, 18 to 14.7, 21 to 16, 21 to 20.3, 18 to 21, 13 to 19.8,
-                8.6 to 16.7, 5.8 to 12.5, 3.9 to 8, 3.8 to 4.8, close = true,
-            )
+            PhoneGlyph.Call -> {
+                // Quiet rounded handset, drawn as an original filled vector.
+                val receiver = Path().apply {
+                    moveTo(5.8f * sx, 3.4f * sy)
+                    cubicTo(4.5f * sx, 3.2f * sy, 3.4f * sx, 4.4f * sy, 3.4f * sx, 6.0f * sy)
+                    cubicTo(3.5f * sx, 11.1f * sy, 7.0f * sx, 16.4f * sy, 11.5f * sx, 19.2f * sy)
+                    cubicTo(14.2f * sx, 20.9f * sy, 17.6f * sx, 21.5f * sy, 19.4f * sx, 20.6f * sy)
+                    cubicTo(20.2f * sx, 20.2f * sy, 20.6f * sx, 19.6f * sy, 20.6f * sx, 18.6f * sy)
+                    lineTo(20.6f * sx, 17.0f * sy)
+                    cubicTo(20.6f * sx, 16.3f * sy, 20.2f * sx, 15.8f * sy, 19.6f * sx, 15.6f * sy)
+                    lineTo(16.6f * sx, 14.4f * sy)
+                    cubicTo(16.0f * sx, 14.1f * sy, 15.4f * sx, 14.3f * sy, 14.9f * sx, 14.8f * sy)
+                    lineTo(13.6f * sx, 16.3f * sy)
+                    cubicTo(10.9f * sx, 15.0f * sy, 9.0f * sx, 13.1f * sy, 7.7f * sx, 10.4f * sy)
+                    lineTo(9.2f * sx, 9.0f * sy)
+                    cubicTo(9.7f * sx, 8.5f * sy, 9.9f * sx, 7.9f * sy, 9.6f * sx, 7.3f * sy)
+                    lineTo(8.4f * sx, 4.4f * sy)
+                    cubicTo(8.1f * sx, 3.7f * sy, 7.6f * sx, 3.4f * sy, 6.9f * sx, 3.4f * sy)
+                    close()
+                }
+                drawPath(receiver, tint)
+            }
             PhoneGlyph.History -> {
                 circle(12, 12, 8.5)
                 line(12, 7, 12, 12)
@@ -95,13 +112,16 @@ internal fun Glyph(
                 line(6.5, 14.4, 17.5, 14.4)
             }
             PhoneGlyph.Settings -> {
-                circle(12, 12, 3.2)
-                circle(12, 12, 7.5)
-                for (i in 0..7) {
-                    val angle = i * Math.PI / 4
-                    line(12 + 7.5 * kotlin.math.cos(angle), 12 + 7.5 * kotlin.math.sin(angle),
-                         12 + 10 * kotlin.math.cos(angle), 12 + 10 * kotlin.math.sin(angle))
+                circle(12, 12, 3.1)
+                val gear = Path()
+                repeat(32) { i ->
+                    val angle = i * Math.PI / 16.0
+                    val radius = if (i % 4 in 1..2) 9.7 else 7.9
+                    val point = o(12 + radius * kotlin.math.cos(angle), 12 + radius * kotlin.math.sin(angle))
+                    if (i == 0) gear.moveTo(point.x, point.y) else gear.lineTo(point.x, point.y)
                 }
+                gear.close()
+                drawPath(gear, tint, style = Stroke(stroke, join = androidx.compose.ui.graphics.StrokeJoin.Round))
             }
             PhoneGlyph.Search -> {
                 circle(10.3, 10.3, 5.7)
