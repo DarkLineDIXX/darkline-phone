@@ -1,0 +1,41 @@
+{
+  "schema": "darkline-1.1-lean-held-verification-request-v1",
+  "source_commit": "0d315e8b0906e0e9c0134469eb600d3543fc1530",
+  "source_reviewed_after_actual_engineering": true,
+  "verification_only": true,
+  "verification_signing_authorized": true,
+  "public_release_approved": false,
+  "launch_stable_release": false,
+  "publication_authorized": false,
+  "engineering_workflow_path": ".github/workflows/release11-lean-engineering.yml",
+  "engineering_branch": "work/1.1-integration",
+  "engineering_run_id": "52264774264",
+  "engineering_attempt": "1",
+  "engineering_job_id": "161627033905",
+  "engineering_text_artifact_id": "18038216430",
+  "engineering_text_artifact_sha256": "37221e46094cfc1db73eb6d1c6c896790fc7f0bd5a2301bd5d2930f70b94240d",
+  "engineering_source_artifact_id": "18038935535",
+  "engineering_source_artifact_sha256": "c6d5c84fc837032cd04a0f40a1bf4d35049d1b001276980d33af9e816c1708c1",
+  "engineering_preview_sha256": "37830d2ea7c6ed003f7473d8b1d5682e44dc41a44087d00dc6d4b0989d9616c7",
+  "engineering_clean_proof_sha256": "f6e68ef31c902bfd1979c6694a7084e95cb1670759a4b59c7ce71e202783c710",
+  "engineering_runtime_proof_sha256": {
+    "29": "2d427ba4498e50f04d3de3127cc40d64dee306e841999475cfaffe71c8758297",
+    "37.2": "c92b3b2821e9f40d9f41586a70873b900570ff042ec0925aeed276fd3e3276eb"
+  },
+  "source_archive": {
+    "sha256": "61f14d5055fcf396af67cdfba51605b4a284617c4978629ac6b3716d3fdf4e0a",
+    "size": 9732005
+  },
+  "metadata_sha256": {
+    "NOTICE-ORIGIN-INDEX.json": "059d9afa37af9ba1168fed6ca4e98e6b58b20d3eb4f0b5e801f1a3e0c95dc451",
+    "RELEASE-RUNTIME-SIGNATURE.json": "f8f4502a8e4001e55c622a304f0f7867be940e9ddb3fefc8f5ef8795dbdb1c3b",
+    "RELEASE-SOURCE-INVENTORY.json": "567b00cb8dfb26c32b582692ece44c3ed7b2128df728343f2fb42a9aacddc59a",
+    "RELEASE-SOURCE-SUPPLEMENT-LOCK.json": "99941f97cc16eda67cde2a2fdcb810cd84000d08d5ee7f1a9a61264379185aa8",
+    "THIRD_PARTY_NOTICES.txt": "09e74d5bb614420c002271a31c2ebdd700997e9915173475b043e778b0630911"
+  },
+  "release_notes_base_sha256": "f13f44f07855c8ae803c0117167b672e40e14fd2b3a7509f7633cc62a93dad98",
+  "control_paths": [
+    "docs/RELEASE-1.1-LEAN-VERIFY-REQUEST.json",
+    "docs/RELEASE-NOTES-1.1-LEAN.md"
+  ]
+}
