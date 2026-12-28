@@ -1,6 +1,6 @@
 {
   "schema": "darkline-1.1.2-patch-held-verification-request-v1",
-  "source_commit": "2a22d83a12d8b022373e1b6719ec7ab14a2e74e8",
+  "source_commit": "4bf644caf1b85e635e9d10f20e7698e3579f7c68",
   "source_reviewed_for_patch_verification": true,
   "reviewed_source_paths": [
     ".github/workflows/held-release112-patch-owner.yml",
@@ -58,6 +58,8 @@
     "app/src/test/java/com/darkline/phone/media/VideoBackdropPolicyTest.kt",
     "app/src/test/java/com/darkline/phone/ui/HistoryDayGroupingTest.kt",
     "docs/PROVIDER-CALLS-AND-NOISE-PREVIEW.md",
+    "docs/RELEASE-1.1.2-PATCH-VERIFY-REQUEST.json",
+    "docs/RELEASE-NOTES-1.1.2-PATCH.md",
     "docs/VIDEO-BACKGROUND.md",
     "docs/legal/README.md",
     "docs/legal/diagnostics-consent.md",
@@ -86,7 +88,7 @@
   "public_release_approved": false,
   "launch_stable_release": false,
   "publication_authorized": false,
-  "release_notes_base_sha256": "f2651e602cb85f91551b3c35381ff2b642e437fa053281df24632a466c220bc9",
+  "release_notes_base_sha256": "80e83f186bf5fbe30a4fbd60d2df1a24f91344dbc499e61407826889a19638ff",
   "legal_documents_release_reviewed": true,
   "diagnostics_policy_version": "DP-DIAG-6",
   "diagnostics_external_handoff_enabled": true,
