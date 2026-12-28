@@ -99,6 +99,17 @@ class DiagnosticsAndroidTest {
 
     @Test fun collectorDoesNotExposeSensitiveIdentifiers() {
         disposableOnly()
+        // Exercise actual Android regex compilation/masking, not only the host JVM.
+        // A full-description fail-closed fallback alone must not satisfy this gate.
+        val description = DiagnosticPrivacy.redactDescription("Synthetic keypad froze. " +
+            "password is fixture-secret; пароль это synthetic-russian; " +
+            "test@example.test; +12025550100; https://example.test/private")
+        assertTrue(description.contains("Synthetic keypad froze"))
+        assertTrue(description.contains("[redacted]"))
+        for (secret in listOf("fixture-secret", "synthetic-russian", "test@example.test",
+            "12025550100", "example.test/private")) assertFalse(description.contains(secret))
+        assertEquals(DiagnosticPrivacy.DEFAULT_SUPPORT_EMAIL,
+            DiagnosticPrivacy.supportAddress(DiagnosticPrivacy.DEFAULT_SUPPORT_EMAIL))
         val info = DiagnosticsCollector.collect(context, ReportOrigin.MANUAL, null)
         assertEquals("darkline-diagnostics-v1", info.getString("schema"))
         assertTrue(info.has("report_id"))

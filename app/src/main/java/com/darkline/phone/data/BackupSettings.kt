@@ -286,9 +286,9 @@ fun BackupSettings(onBack: () -> Unit) {
         Text(tr("Резервная копия", "Backup"), style = MaterialTheme.typography.headlineSmall)
         Text(tr(
             "Локальная зашифрованная копия правил, меток и настроек. Записи можно добавить отдельно. " +
-                "История звонков, контакты, SIP-аккаунты и их пароли, выбранные видео/приветствия и разрешения доступа к файлам не переносятся. Автоответ и автозапись после восстановления выключены; очистка архива и его блокировка не меняются.",
+                "История звонков, контакты, данные старых SIP-аккаунтов, выбранные видео/приветствия и разрешения доступа к файлам не переносятся. Автоответ и автозапись больше недоступны; старые настройки не активируют их. Очистка архива и его блокировка не меняются.",
             "Local encrypted backup of rules, labels and preferences. Recordings are optional. " +
-                "Call history, contacts, SIP accounts and passwords, selected videos/greetings and file access grants are not transferred. Automatic answering and recording are disabled after restore; archive retention and lock are unchanged.",
+                "Call history, contacts, legacy SIP account data, selected videos/greetings and file access grants are not transferred. Automatic answering and recording are no longer available; legacy settings cannot enable them. Archive retention and lock are unchanged.",
         ))
         if (!ready && !busy) {
             OutlinedButton(onClick = { notice = ""; retryRecovery++ }) {

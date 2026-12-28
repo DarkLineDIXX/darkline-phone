@@ -190,8 +190,7 @@ private fun UpdateScreen(onBack: () -> Unit, checkImmediately: Boolean) {
                 "В релизе нет подходящего APK.", "No supported APK is attached to this release.",
             ))
             else if (downloaded == null) {
-                val abi = UpdatePolicy.abiForApkName(found.apk.name).orEmpty()
-                Text(tr("Архитектура: $abi", "Architecture: $abi"))
+                Text(tr("Универсальный APK", "Universal APK"))
                 OutlinedButton(enabled = !busy, onClick = {
                     busy = true; downloadPercent = 0; notice = ""
                     scope.launch {

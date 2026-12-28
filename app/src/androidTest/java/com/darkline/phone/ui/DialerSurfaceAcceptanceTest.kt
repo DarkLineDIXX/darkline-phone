@@ -115,27 +115,27 @@ class DialerSurfaceAcceptanceTest {
                     it.isClickable && it.contentDescription?.toString() == context.getString(R.string.ui_settings)
                 }
                 assertTrue(settings.performAction(AccessibilityNodeInfo.ACTION_CLICK))
-                val answeringEntry = awaitNode("Answering machine settings entry") {
-                    it.isClickable && nodeContains(it, context.getString(R.string.ui_autoanswer))
+                val messagesEntry = awaitNode("Archived messages settings entry") {
+                    it.isClickable && nodeContains(it, context.getString(R.string.ui11_archived_messages))
                 }
-                evidence += "answering_navigation_labeled=true"
+                evidence += "archive_messages_navigation_labeled=true"
                 evidence += capture(scenario, output, "settings")
-                assertTrue("Answering settings action must open its own screen",
-                    answeringEntry.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                assertTrue("Archived messages action must open its own screen",
+                    messagesEntry.performAction(AccessibilityNodeInfo.ACTION_CLICK))
                 // The navigation item is gone; the actual destination heading must render.
-                awaitNode("answering-machine destination title") {
-                    !it.isClickable && it.text?.toString() == context.getString(R.string.ui_autoanswer)
+                awaitNode("archived messages destination title") {
+                    !it.isClickable && it.text?.toString() == context.getString(R.string.ui11_archived_messages)
                 }
                 assertTrue(automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
-                awaitNode("settings after answering") { it.isClickable && nodeContains(it, context.getString(R.string.ui_autoanswer)) }
-                // Android's global Back is asynchronous. Wait for the nested answering
+                awaitNode("settings after archive") { it.isClickable && nodeContains(it, context.getString(R.string.ui11_archived_messages)) }
+                // Android's global Back is asynchronous. Wait for the nested archive
                 // destination's BackHandler to be disposed and the parent registration
                 // to become idle before issuing a second distinct system Back.
                 instrumentation.waitForIdleSync()
                 automation.waitForIdle(300, 5000)
                 assertTrue(automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
                 awaitText(R.string.ui_history_empty)
-                evidence += "answering_navigation_route=true"
+                evidence += "archive_messages_navigation_route=true"
                 val settingsAgain = awaitNode("Settings entry re-open") {
                     it.isClickable && it.contentDescription?.toString() == context.getString(R.string.ui_settings)
                 }

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="screening_error_name">Введите название правила или метки (1–80 символов).</string>
+    <string name="screening_error_exact">Введите номер телефона: от 3 до 15 цифр.</string>
+    <string name="screening_error_prefix">Введите префикс: от 3 до 14 цифр.</string>
+    <string name="screening_error_mask">Укажите 4–15 позиций, не менее 3 цифр и хотя бы одну * или ?. Каждый символ маски заменяет ровно одну цифру.</string>
+    <string name="screening_error_category">Выберите допустимую категорию абонента.</string>
+    <string name="screening_error_pattern">Введите допустимый номер или шаблон.</string>
+    <string name="screening_error_time">Часы 0–23, минуты 00–59.</string>
+    <string name="screening_time_hint">8:00 или 08:00</string>
+    <string name="screening_error_days">Выберите хотя бы один день.</string>
+    <string name="screening_error_count">2–100 вызовов.</string>
+    <string name="screening_error_window">1–10080 минут (7 дней).</string>
+    <string name="screening_error_summary">Для сохранения исправьте поля:</string>
+    <string name="screening_error_field_line">• %1$s: %2$s</string>
+    <string name="screening_label_pattern_exists">У этого номера или маски уже есть метка. Откройте её в списке.</string>
+    <string name="screening_label_mask_error">Введите международную маску: +, затем 3 первые цифры, всего не менее 7 фиксированных цифр и * или ?. Не более 15 позиций; каждый символ маски заменяет одну цифру.</string>
+    <string name="screening_label_exact_error">Введите полный номер из 7–15 цифр либо международную маску фиксированной длины.</string>
+    <string name="screening_label_pattern_hint">Полный номер или международная маска с +, 3 первыми цифрами и не менее 7 фиксированных цифр. Каждая * или ? заменяет одну цифру, а не произвольное окончание.</string>
+    <string name="screening_label_limit">Не более 250 локальных меток. Удалите одну, чтобы добавить новую.</string>
+    <string name="screening_label_precedence">Точная метка номера имеет приоритет. Среди совпавших масок приоритет у маски с большим числом фиксированных цифр, при равенстве — по порядку символов маски. Это ваши локальные метки, а не подтверждённый АОН.</string>
+</resources>

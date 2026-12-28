@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.darkline.phone.ui
 
+import com.darkline.phone.screening.CallerLabelIndex
+
 import com.google.i18n.phonenumbers.PhoneNumberUtil
 import java.text.Normalizer
 import java.util.Locale
@@ -193,11 +195,12 @@ internal fun groupHistory(
     val searchFolded = foldSearch(search)
     val searchNumber = dialString(searchFolded)
     val explicitNumber = searchFolded.any { it == '+' || it == '*' || it == '#' }
+    val labelIndex = CallerLabelIndex(localLabels)
     val groups = linkedMapOf<String, MutableList<HistoryEvent>>()
     for (event in events) {
         if (filter != null && event.kind != filter) continue
         val normalized = canonicalNumber(event.number, event.regionIso?.uppercase(Locale.ROOT) ?: region)
-        val name = normalized?.let(contactByNumber::get)?.name ?: normalized?.let(localLabels::get) ?: event.cachedName.orEmpty()
+        val name = normalized?.let(contactByNumber::get)?.name ?: labelIndex.lookup(normalized) ?: event.cachedName.orEmpty()
         if (searchFolded.isNotEmpty() &&
             (explicitNumber || !foldSearch(name).contains(searchFolded)) &&
             phoneMatchRank(listOfNotNull(event.number?.let(::dialString), normalized), searchNumber) == null

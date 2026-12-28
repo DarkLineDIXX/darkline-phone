@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="screening_error_name">Enter a rule or label name (1–80 characters).</string>
+    <string name="screening_error_exact">Enter a phone number with 3–15 digits.</string>
+    <string name="screening_error_prefix">Enter a prefix with 3–14 digits.</string>
+    <string name="screening_error_mask">Use 4–15 positions, at least 3 digits and at least one * or ?. Each wildcard matches exactly one digit.</string>
+    <string name="screening_error_category">Choose a valid caller category.</string>
+    <string name="screening_error_pattern">Enter a valid number or pattern.</string>
+    <string name="screening_error_time">Hours 0–23, minutes 00–59.</string>
+    <string name="screening_time_hint">8:00 or 08:00</string>
+    <string name="screening_error_days">Select at least one day.</string>
+    <string name="screening_error_count">2–100 calls.</string>
+    <string name="screening_error_window">1–10080 minutes (7 days).</string>
+    <string name="screening_error_summary">Fix these fields to save:</string>
+    <string name="screening_error_field_line">• %1$s: %2$s</string>
+    <string name="screening_label_pattern_exists">This exact number or mask already has a label. Edit it from the list.</string>
+    <string name="screening_label_mask_error">Use an international mask: + followed by 3 leading digits, at least 7 fixed digits overall, and * or ?. Maximum 15 positions; each wildcard matches exactly one digit.</string>
+    <string name="screening_label_exact_error">Enter a full number with 7–15 digits or an international exact-width mask.</string>
+    <string name="screening_label_pattern_hint">Full number, or international mask with +, 3 leading digits and at least 7 fixed digits. Each * or ? replaces one digit, not an arbitrary suffix.</string>
+    <string name="screening_label_limit">No more than 250 local labels. Remove a label to add another.</string>
+    <string name="screening_label_precedence">Exact number labels take priority. For matching masks, more fixed digits win; ties use ascending mask text. These are your local labels, not verified identities.</string>
+</resources>

@@ -97,7 +97,7 @@ object ScreeningStore {
 
     fun validateRules(payload: String): Boolean = runCatching { backupFromJson(payload) }.isSuccess
 
-    /** Merge once by stable rule ID and normalized label number, preserving the current audit. */
+    /** Merge once by stable rule ID and canonical exact/mask label key; preserve the current audit. */
     fun restoreRules(context: Context, payload: String): Boolean = synchronized(lock) {
         val (incoming, incomingLabels) = backupFromJson(payload)
         val byId = LinkedHashMap<String, ScreeningRule>()
@@ -143,13 +143,12 @@ object ScreeningStore {
     internal fun allLabels(context: Context): Map<String, String> = synchronized(lock) { loadLabels(context) }
 
     internal fun lookupLabel(context: Context, number: String): String? = synchronized(lock) {
-        loadLabels(context)[number]
+        CallerLabelIndex(loadLabels(context)).lookup(number)
     }
 
     fun setLabel(context: Context, number: String, label: String): Boolean = synchronized(lock) {
         if (PortableBackupRecovery.hasPending(context)) return false
-        if (RuleEngine.compactNumber(number) != number || number.count(Char::isDigit) < 7 ||
-            label.isBlank() || label.length > 80) return false
+        if (!CallerLabelPolicy.validKey(number) || !CallerLabelPolicy.validLabel(label)) return false
         val labels = loadLabels(context).toMutableMap()
         if (number !in labels && labels.size >= MAX_LABELS) return false
         labels[number] = label.trim()
@@ -168,8 +167,8 @@ object ScreeningStore {
     private fun labelsFromJson(json: JSONObject): Map<String, String> {
         require(json.length() <= MAX_LABELS)
         return json.keys().asSequence().associateWith { key ->
-            require(RuleEngine.compactNumber(key) == key && key.count(Char::isDigit) >= 7)
-            (json.get(key) as? String ?: error("Invalid label")).also { require(it.isNotBlank() && it.length <= 80) }
+            require(CallerLabelPolicy.validKey(key))
+            (json.get(key) as? String ?: error("Invalid label")).also { require(CallerLabelPolicy.validLabel(it)) }
         }
     }
 

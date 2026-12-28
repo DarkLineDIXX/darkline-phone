@@ -96,6 +96,21 @@ class DialerDirectoryTest {
         assertEquals(listOf(5L), groupHistory(rows, "0100", CallKind.Missed, "US", emptyMap()).flatMap { g -> g.entries.map { it.id } })
     }
 
+    @Test fun historySearchUsesLocalMaskButPreservesExactAndContactPrecedence() {
+        val rows = listOf(
+            event(4, "2025550100", CallKind.Incoming),
+            event(3, "2025550101", CallKind.Incoming),
+            event(2, "+12125550100", CallKind.Incoming),
+            event(1, null, CallKind.Missed),
+        )
+        val labels = mapOf("+1202555****" to "Synthetic range", "+12025550100" to "Exact desk")
+        assertEquals(listOf(3L), groupHistory(rows, "range", null, "US", emptyMap(), labels).map { it.latest.id })
+        assertEquals(listOf(4L), groupHistory(rows, "desk", null, "US", emptyMap(), labels).map { it.latest.id })
+        val contacts = mapOf("+12025550101" to contact(8, 8, "Known", "2025550101"))
+        assertTrue(groupHistory(rows, "range", null, "US", contacts, labels).isEmpty())
+        assertEquals(listOf(3L), groupHistory(rows, "Known", null, "US", contacts, labels).map { it.latest.id })
+    }
+
     @Test fun safeCsvQuotesAndNeutralizesSpreadsheetFormulaCells() {
         assertEquals("\"' +12025550100\"", csvField(" +12025550100"))
         assertEquals("\"line \"\"A\"\"\"", csvField("line \"A\""))

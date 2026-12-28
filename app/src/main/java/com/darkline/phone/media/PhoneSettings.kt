@@ -1,10 +1,8 @@
 package com.darkline.phone.media
 
-import android.Manifest
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.media.MediaPlayer
 import android.media.MediaDataSource
 import java.util.concurrent.atomic.AtomicBoolean
@@ -53,7 +51,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,13 +61,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import com.darkline.phone.data.BackupSettings
+import com.darkline.phone.data.LegacySipCredentials
 import com.darkline.phone.update.UpdateSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.io.IOException
 import java.text.DateFormat
 import java.util.Date
@@ -86,7 +83,6 @@ fun PhoneSettings(onBack: () -> Unit) {
     val back = { page = "main" }
     when (page) {
         "recordings" -> RecordingOptions(back)
-        "answer" -> AutoAnswerScreen(back)
         "video" -> VideoSettings(back)
         "alerts" -> AlertSettings(back)
         "backup" -> BackupSettings {
@@ -97,10 +93,7 @@ fun PhoneSettings(onBack: () -> Unit) {
         else -> SettingsLayout(t(russian, "Settings", "Настройки"), onBack) {
             PhoneSettingsGroup {
                 LinkRow(t(russian, "Call recording", "Запись звонков"),
-                    t(russian, "SIP rules and protected local archive", "Правила SIP и защищённый локальный архив")) { page = "recordings" }
-                SettingsRule()
-                LinkRow(t(russian, "Answering machine", "Автоответчик"),
-                    t(russian, "Greeting, schedule and messages", "Приветствие, расписание и сообщения")) { page = "answer" }
+                    t(russian, "Import and protected local archive", "Импорт и защищённый локальный архив")) { page = "recordings" }
             }
             PhoneSettingsGroup {
                 LinkRow(t(russian, "Incoming video", "Видеозаставка"),
@@ -115,9 +108,57 @@ fun PhoneSettings(onBack: () -> Unit) {
                 LinkRow(t(russian, "Updates", "Обновления")) { page = "updates" }
                 SettingsRule()
                 LinkRow(t(russian, "About and licenses", "О приложении и лицензиях")) { page = "about" }
+                LegacyAccountCleanup()
             }
         }
     }
+}
+
+@Composable
+private fun LegacyAccountCleanup() {
+    val context = LocalContext.current
+    val russian = ru()
+    val scope = rememberCoroutineScope()
+    var exists by remember(context) { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var failure by remember { mutableStateOf(false) }
+    LaunchedEffect(context) {
+        exists = withContext(Dispatchers.IO) { runCatching { LegacySipCredentials.hasSavedProfile(context) }.getOrDefault(false) }
+    }
+    if (exists || failure) {
+        SettingsRule()
+        LinkRow(t(russian, "Forget old SIP account", "Удалить данные старого SIP-аккаунта"),
+            t(russian, "Only the previously saved account; recordings remain", "Только ранее сохранённая учётная запись; записи останутся")) {
+            if (!busy) confirm = true
+        }
+        if (failure) Info(t(russian, "Could not verify account removal. Please retry.",
+            "Не удалось подтвердить удаление учётной записи. Повторите попытку."))
+    }
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text(t(russian, "Forget old account?", "Удалить данные старой учётной записи?")) },
+        text = { Text(t(russian, "This deletes the encrypted account credentials from this device. Existing recordings, messages and other settings are not removed.",
+            "Зашифрованные данные учётной записи будут удалены с устройства. Существующие записи, сообщения и другие настройки сохранятся.")) },
+        confirmButton = { TextButton(onClick = {
+            confirm = false
+            busy = true
+            scope.launch {
+                try {
+                    val removed = withContext(Dispatchers.IO) {
+                        runCatching { LegacySipCredentials.forget(context) }.getOrDefault(false)
+                    }
+                    failure = !removed
+                    exists = if (removed) false else withContext(Dispatchers.IO) {
+                        runCatching { LegacySipCredentials.hasSavedProfile(context) }.getOrDefault(true)
+                    }
+                } finally {
+                    busy = false
+                }
+            }
+        }) { Text(t(russian, "Delete account data", "Удалить данные")) } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text(t(russian, "Cancel", "Отмена")) } },
+    )
 }
 
 @Composable
@@ -130,16 +171,9 @@ private fun RecordingOptions(onBack: () -> Unit) {
         ArchiveScreen(false) { showArchive = false }
         return
     }
-    var automatic by remember { mutableStateOf(prefs.autoRecordSip) }
-    var all by remember { mutableStateOf(prefs.recordAll) }
-    var unknown by remember { mutableStateOf(prefs.recordUnknown) }
-    var hidden by remember { mutableStateOf(prefs.recordHidden) }
-    var numbers by remember { mutableStateOf(prefs.recordNumbers) }
     var retention by remember { mutableIntStateOf(prefs.retentionDays) }
     var retentionScheduleError by remember { mutableStateOf(false) }
     var locked by remember { mutableStateOf(prefs.archiveLock) }
-    var consent by remember { mutableStateOf(false) }
-    var settingsError by remember { mutableStateOf(false) }
     val unlockToDisable = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             locked = false
@@ -147,21 +181,8 @@ private fun RecordingOptions(onBack: () -> Unit) {
         }
     }
     SettingsLayout(t(russian, "Call recording", "Запись звонков"), onBack) {
-        Info(t(russian, "SIM audio is not available through standard Android APIs. You can import recordings you already have.",
-            "Стандартные API Android не дают доступа к аудио SIM-звонка. Можно импортировать уже имеющиеся записи."))
-        Toggle(t(russian, "Automatic recording · SIP", "Автозапись · SIP"), automatic) {
-            if (it) consent = true else { automatic = false; prefs.autoRecordSip = false }
-        }
-        Toggle(t(russian, "Record all SIP calls", "Записывать все SIP-звонки"), all) { all = it; prefs.recordAll = it }
-        if (!all) {
-            NumberList(t(russian, "Specific numbers / SIP addresses", "Выбранные номера / SIP-адреса"), numbers) {
-                settingsError = runCatching { prefs.recordNumbers = it; numbers = it }.isFailure
-            }
-            Toggle(t(russian, "Callers not in contacts", "Нет в контактах"), unknown) {
-                unknown = it; prefs.recordUnknown = it
-            }
-            Toggle(t(russian, "Hidden numbers", "Скрытые номера"), hidden) { hidden = it; prefs.recordHidden = it }
-        }
+        Info(t(russian, "Automatic SIM call recording and answering with an audio greeting are unavailable through standard Android APIs. You can import recordings you already have.",
+            "Стандартные API Android не позволяют автоматически записывать SIM-звонки и передавать голосовое приветствие автоответчика. Можно импортировать уже имеющиеся записи."))
         ChoiceRows(t(russian, "Retention", "Срок хранения"), listOf(
             0 to t(russian, "No expiry", "Бессрочно"), 7 to t(russian, "7 days", "7 дней"),
             30 to t(russian, "30 days", "30 дней"), 90 to t(russian, "90 days", "90 дней")
@@ -188,187 +209,7 @@ private fun RecordingOptions(onBack: () -> Unit) {
         }
         if (!deviceSecure) Info(t(russian, "Set a screen lock on the device first.",
             "Сначала настройте блокировку экрана на устройстве."))
-        if (settingsError) Info(t(russian, "Could not save the protected rule.", "Не удалось сохранить защищённое правило."))
         LinkRow(t(russian, "Recording archive", "Архив записей")) { showArchive = true }
-    }
-    if (consent) AlertDialog(
-        onDismissRequest = { consent = false },
-        title = { Text(t(russian, "Enable automatic recording?", "Включить автозапись?")) },
-        text = { Text(t(russian, "Record only where permitted. Inform participants or obtain consent when required. Recordings stay on this device.",
-            "Записывайте только там, где это разрешено. При необходимости предупредите собеседников или получите их согласие. Записи остаются на устройстве.")) },
-        confirmButton = { TextButton(onClick = { automatic = true; prefs.autoRecordSip = true; consent = false }) {
-            Text(t(russian, "Enable", "Включить"))
-        } },
-        dismissButton = { TextButton(onClick = { consent = false }) { Text(t(russian, "Cancel", "Отмена")) } }
-    )
-}
-
-@Composable
-fun AutoAnswerScreen(onBack: () -> Unit) {
-    val russian = ru()
-    val context = LocalContext.current
-    val prefs = remember(context) { MediaPreferences(context) }
-    val archive = remember(context) { RecordingArchive(context) }
-    val scope = rememberCoroutineScope()
-    var messages by remember { mutableStateOf(false) }
-    var enabled by remember { mutableStateOf(prefs.answeringEnabled) }
-    var hasGreeting by remember { mutableStateOf(prefs.hasGreeting) }
-    var seconds by remember { mutableIntStateOf(prefs.answeringDelaySeconds) }
-    var signal by remember { mutableStateOf(prefs.playAnsweringSignal) }
-    var signalHz by remember { mutableIntStateOf(prefs.answeringSignalHz) }
-    var testingTone by remember { mutableStateOf(false) }
-    var days by remember { mutableStateOf(prefs.answeringDays) }
-    var start by remember { mutableIntStateOf(prefs.answeringStartHour) }
-    var end by remember { mutableIntStateOf(prefs.answeringEndHour) }
-    var exceptions by remember { mutableStateOf(prefs.answeringExceptions) }
-    var priority by remember { mutableStateOf(prefs.answeringImmediate) }
-    var status by remember { mutableStateOf<String?>(null) }
-    var previewFile by remember { mutableStateOf<File?>(null) }
-    var recorder by remember { mutableStateOf<GreetingRecorder?>(null) }
-    val activeRecorder by rememberUpdatedState(recorder)
-    val activityLifecycle = (context as? androidx.lifecycle.LifecycleOwner)?.lifecycle
-    DisposableEffect(activityLifecycle) {
-        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
-                activeRecorder?.stop()
-                previewFile = null
-            }
-        }
-        activityLifecycle?.addObserver(observer)
-        onDispose {
-            activityLifecycle?.removeObserver(observer)
-            activeRecorder?.stop()
-        }
-    }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch {
-            val valid = withContext(Dispatchers.IO) {
-                runCatching { prefs.prepareImportedGreeting(uri)?.let { it.delete(); true } ?: false }.getOrDefault(false)
-            }
-            if (valid && persistRead(context.applicationContext, uri) && runCatching { prefs.greetingUri = uri }.isSuccess) {
-                val previous = prefs.recordedGreetingId
-                prefs.recordedGreetingId = null
-                hasGreeting = true; status = null
-                if (previous != null) withContext(Dispatchers.IO) { runCatching { archive.delete(previous) } }
-            } else status = t(russian, "Choose a readable PCM WAV file (16-bit, up to 30 seconds).",
-                "Выберите доступный PCM WAV-файл (16 бит, до 30 секунд).")
-        }
-    }
-    val startRecording: () -> Unit = start@{
-        if (recorder != null) return@start
-        val instance = GreetingRecorder(context.applicationContext)
-        recorder = instance
-        scope.launch {
-            var file: File? = null
-            try {
-                val target = withContext(Dispatchers.IO) { archive.newTemporaryFile() }
-                file = target
-                val duration = instance.record(target)
-                val previous = prefs.recordedGreetingId
-                val entry = withContext(Dispatchers.IO) {
-                    archive.commitTemporary(target, t(russian, "Greeting", "Приветствие"),
-                        durationMs = duration, source = "greeting")
-                }
-                prefs.recordedGreetingId = entry.id
-                prefs.greetingUri = null
-                hasGreeting = true; status = null
-                if (previous != null) withContext(Dispatchers.IO) { runCatching { archive.delete(previous) } }
-            } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { status = t(russian, "Could not record a greeting.", "Не удалось записать приветствие.") }
-            finally { file?.delete(); recorder = null }
-        }
-    }
-    val mic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) startRecording() else status = t(russian, "Microphone permission was not granted.",
-            "Доступ к микрофону не предоставлен.")
-    }
-    if (messages) {
-        ArchiveScreen(true) { messages = false }
-        return
-    }
-    SettingsLayout(t(russian, "Answering machine", "Автоответчик"), onBack) {
-        Info(t(russian, "For compatible SIP calls. SIM greeting and message capture are unavailable through standard Android APIs.",
-            "Для поддерживаемых SIP-звонков. У SIM-вызовов стандартный Android API не позволяет передать приветствие и записать сообщение."))
-        Toggle(t(russian, "Enable SIP answering machine", "Включить SIP-автоответчик"), enabled, enabled = hasGreeting || enabled) {
-            enabled = it; prefs.answeringEnabled = it
-        }
-        OutlinedButton(
-            onClick = { if (recorder != null) recorder?.stop()
-                else if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startRecording()
-                else mic.launch(Manifest.permission.RECORD_AUDIO) },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text(if (recorder != null) t(russian, "Stop recording", "Остановить запись") else t(russian, "Record a greeting", "Записать приветствие")) }
-        OutlinedButton(onClick = { launcher.launch(arrayOf("audio/*")) }, enabled = recorder == null,
-            modifier = Modifier.fillMaxWidth()) {
-            Text(t(russian, "Choose WAV greeting", "Выбрать WAV-приветствие"))
-        }
-        if (hasGreeting) {
-            OutlinedButton(onClick = {
-                scope.launch {
-                    val file = withContext(Dispatchers.IO) { prefs.prepareGreetingFileOrNull() }
-                    if (file == null) status = t(russian, "Greeting file unavailable.", "Файл приветствия недоступен.")
-                    else { previewFile?.delete(); previewFile = file }
-                }
-            }, modifier = Modifier.fillMaxWidth()) { Text(t(russian, "Preview greeting", "Прослушать приветствие")) }
-            TextButton(onClick = {
-                val old = prefs.recordedGreetingId
-                prefs.greetingUri = null; prefs.recordedGreetingId = null; prefs.answeringEnabled = false
-                enabled = false; hasGreeting = false; previewFile?.delete(); previewFile = null
-                if (old != null) scope.launch(Dispatchers.IO) { runCatching { archive.delete(old) } }
-            }) { Text(t(russian, "Remove greeting", "Убрать приветствие")) }
-        }
-        previewFile?.let { path ->
-            AudioPlayer(path, onFailure = { status = t(russian, "Could not play greeting.", "Не удалось воспроизвести приветствие.") })
-            TextButton(onClick = { previewFile = null }) { Text(t(russian, "Close preview", "Закрыть прослушивание")) }
-        }
-        status?.let { Info(it) }
-        Toggle(t(russian, "Signal before recording", "Сигнал перед записью"), signal) {
-            signal = it; prefs.playAnsweringSignal = it
-        }
-        if (signal) {
-            ChoiceRows(t(russian, "Recording signal", "Сигнал записи"), listOf(
-                650 to t(russian, "Low", "Низкий"), 850 to t(russian, "Standard", "Стандартный"),
-                1100 to t(russian, "High", "Высокий")
-            ), signalHz) { signalHz = it; prefs.answeringSignalHz = it }
-            OutlinedButton(enabled = !testingTone, onClick = {
-                testingTone = true
-                scope.launch {
-                    try { previewAnswerSignal(signalHz) }
-                    catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { status = t(russian, "Unable to play the signal.", "Не удалось воспроизвести сигнал.") }
-                    finally { testingTone = false }
-                }
-            }) { Text(t(russian, "Play signal", "Прослушать сигнал")) }
-        }
-        Text(t(russian, "Answer after: $seconds s", "Ответить через $seconds с"))
-        Slider(value = seconds.toFloat(), onValueChange = { seconds = it.roundToInt() },
-            onValueChangeFinished = { prefs.answeringDelaySeconds = seconds }, valueRange = 3f..60f, steps = 56)
-        Text(t(russian, "Active days and hours", "Активные дни и часы"), style = MaterialTheme.typography.titleMedium)
-        val dayNames = if (russian) listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс") else listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-        dayNames.forEachIndexed { index, label ->
-            val id = (index + 1).toString()
-            Toggle(label, id in days) { days = if (it) days + id else days - id; prefs.answeringDays = days }
-        }
-        Text(t(russian, "From: $start:00", "С: $start:00"))
-        Slider(value = start.toFloat(), onValueChange = { start = it.roundToInt() },
-            onValueChangeFinished = { prefs.answeringStartHour = start }, valueRange = 0f..23f, steps = 22)
-        Text(t(russian, "Until: $end:00", "До: $end:00"))
-        Slider(value = end.toFloat(), onValueChange = { end = it.roundToInt() },
-            onValueChangeFinished = { prefs.answeringEndHour = end }, valueRange = 0f..23f, steps = 22)
-        Info(t(russian, "Matching hours mean all day. Overnight schedules continue into the next day.",
-            "Одинаковые часы означают весь день. Ночное расписание продолжается на следующий день."))
-        NumberList(t(russian, "Always route immediately", "Переводить сразу"), priority) {
-            status = if (runCatching { prefs.answeringImmediate = it; priority = it }.isSuccess) null
-                else t(russian, "Could not save the protected rule.", "Не удалось сохранить защищённое правило.")
-        }
-        NumberList(t(russian, "Never answer these numbers", "Не отвечать этим номерам"), exceptions) {
-            status = if (runCatching { prefs.answeringExceptions = it; exceptions = it }.isSuccess) null
-                else t(russian, "Could not save the protected rule.", "Не удалось сохранить защищённое правило.")
-        }
-        if (recorder == null) LinkRow(t(russian, "Messages", "Сообщения")) {
-            previewFile = null
-            messages = true
-        }
     }
 }
 
@@ -398,13 +239,13 @@ private fun VideoSettings(onBack: () -> Unit) {
     SettingsLayout(t(russian, "Incoming video", "Видеозаставка"), onBack) {
         Toggle(t(russian, "Set for a specific number", "Назначить определённому номеру"), useNumber) { useNumber = it }
         if (useNumber) OutlinedTextField(number, { if (it.length <= 160) number = it },
-            label = { Text(t(russian, "Phone number or SIP address", "Номер телефона или SIP-адрес")) },
+            label = { Text(t(russian, "Phone number", "Номер телефона")) },
             singleLine = true, modifier = Modifier.fillMaxWidth())
         Toggle(t(russian, "Fill screen (crop)", "Заполнить экран (обрезка)"), crop) {
             crop = it; prefs.cropVideo = it
         }
         OutlinedButton(
-            enabled = !useNumber || normalizeMediaMatch(number) != null,
+            enabled = !useNumber || (number.any(Char::isDigit) && number.all { it.isDigit() || it in "+ ()-" }),
             onClick = { selectedNumber = if (useNumber) number else null; choose.launch(arrayOf("video/*")) },
             modifier = Modifier.fillMaxWidth()
         ) { Text(t(russian, "Choose a video", "Выбрать видео")) }
@@ -451,7 +292,6 @@ private fun AlertSettings(onBack: () -> Unit) {
     var locked by remember { mutableStateOf(prefs.announceOnLock) }
     var onConnect by remember { mutableStateOf(prefs.vibrateOnConnect) }
     var onDisconnect by remember { mutableStateOf(prefs.vibrateOnDisconnect) }
-    var sipNoise by remember { mutableStateOf(prefs.sipNoiseSuppression) }
     var flip by remember { mutableStateOf(prefs.flipToSilence) }
     var raise by remember { mutableStateOf(prefs.raiseToAnswer) }
     var raiseConfirm by remember { mutableStateOf(false) }
@@ -487,9 +327,6 @@ private fun AlertSettings(onBack: () -> Unit) {
         }
         if (!accelerometer || !proximity) Info(t(russian, "Some gestures require sensors this device does not expose.",
             "Для некоторых жестов требуются датчики, которых нет на этом устройстве."))
-        Toggle(t(russian, "SIP noise suppression", "Шумоподавление SIP"), sipNoise) {
-            sipNoise = it; prefs.sipNoiseSuppression = it
-        }
         Info(t(russian, "SIM noise reduction is managed by the device firmware.", "Шумоподавление SIM управляется прошивкой устройства."))
         LinkRow(t(russian, "System sound settings", "Системные настройки звука")) { open(Settings.ACTION_SOUND_SETTINGS) }
         LinkRow(t(russian, "SIM and network", "SIM и сеть")) { open(Settings.ACTION_WIRELESS_SETTINGS) }
@@ -644,14 +481,14 @@ internal fun ArchiveScreen(messagesOnly: Boolean, onBack: () -> Unit) {
             entries = withContext(Dispatchers.IO) {
                 archive.cleanupStaleTemporaryFiles()
                 archive.prune()
-                archive.listEntries().filter { it.source != "greeting" && (it.source == "answering") == messagesOnly }
+                archive.listEntries().filter { (it.source == "answering") == messagesOnly }
             }
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { status = t(russian, "The protected archive could not be read.", "Не удалось прочитать защищённый архив.") }
     }
 
     SettingsLayout(
-        if (messagesOnly) t(russian, "Answering messages", "Сообщения автоответчика") else t(russian, "Recordings", "Записи"),
+        if (messagesOnly) androidx.compose.ui.res.stringResource(com.darkline.phone.R.string.ui11_archived_messages) else t(russian, "Recordings", "Записи"),
         onBack
     ) {
         if (!archiveCanReveal(authenticated, foreground, screenUsable())) {
@@ -685,9 +522,10 @@ internal fun ArchiveScreen(messagesOnly: Boolean, onBack: () -> Unit) {
                 Text(entry.displayName, style = MaterialTheme.typography.titleMedium)
                 val source = when (entry.source) {
                     "import" -> t(russian, "Imported", "Импортировано")
-                    "answering" -> t(russian, "SIP message", "SIP-сообщение")
+                    "answering" -> t(russian, "Archived message", "Архивное сообщение")
+                    "greeting" -> t(russian, "Prior greeting", "Ранее сохранённое приветствие")
                     "sim" -> "SIM"
-                    else -> "SIP"
+                    else -> t(russian, "Earlier call recording", "Ранее записанный звонок")
                 }
                 Text("$source • ${DateFormat.getDateTimeInstance().format(Date(entry.recordedAt))} • ${timeText(entry.durationMs)}",
                     style = MaterialTheme.typography.bodySmall)
@@ -772,10 +610,6 @@ internal fun ArchiveScreen(messagesOnly: Boolean, onBack: () -> Unit) {
             } })
     }
 }
-
-@Composable
-private fun AudioPlayer(file: File, onFailure: () -> Unit) =
-    AudioPlayerCore(file, setup = { it.setDataSource(file.absolutePath) }, releaseSource = { file.delete(); Unit }, onFailure = onFailure)
 
 @Composable
 private fun ArchiveAudioPlayer(source: MediaDataSource, onFailure: () -> Unit) =
@@ -930,25 +764,6 @@ private fun <T> ChoiceRows(title: String, choices: List<Pair<T,String>>, value: 
                 androidx.compose.material3.RadioButton(selected = value == key, onClick = null, modifier = Modifier.padding(end = 12.dp))
                 Text(label, style = MaterialTheme.typography.bodyLarge)
             }
-        }
-    }
-}
-
-@Composable
-private fun NumberList(title: String, numbers: Set<String>, change: (Set<String>) -> Unit) {
-    val russian = ru()
-    var input by remember(title) { mutableStateOf("") }
-    Text(title, style = MaterialTheme.typography.titleMedium)
-    OutlinedTextField(value = input, onValueChange = { if (it.length <= 160) input = it },
-        label = { Text(t(russian, "Number / SIP address", "Номер / SIP-адрес")) },
-        singleLine = true, modifier = Modifier.fillMaxWidth())
-    OutlinedButton(enabled = normalizeMediaMatch(input) != null && numbers.size < 500, onClick = {
-        normalizeMediaMatch(input)?.let { change(numbers + it) }; input = ""
-    }) { Text(t(russian, "Add", "Добавить")) }
-    numbers.sorted().forEach { n ->
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(n, Modifier.weight(1f))
-            TextButton(onClick = { change(numbers - n) }) { Text(t(russian, "Remove", "Убрать")) }
         }
     }
 }

@@ -2,7 +2,6 @@ package com.darkline.phone.media
 
 import android.content.Context
 import android.net.Uri
-import java.io.File
 import java.security.MessageDigest
 import java.util.Locale
 
@@ -35,6 +34,8 @@ class MediaPreferences(context: Context) {
         get() = prefs.getString("theme_mode", "system")?.takeIf { it in themes } ?: "system"
         set(value) { if (value in themes) prefs.edit().putString("theme_mode", value).apply() }
 
+    // Legacy stored fields only, retained for encrypted backup/rollback compatibility.
+    // No recording, answering or SIP transport is implemented in this release.
     var autoRecordSip: Boolean
         get() = prefs.getBoolean("sip_auto_record", false)
         set(value) { prefs.edit().putBoolean("sip_auto_record", value).apply() }
@@ -127,73 +128,6 @@ class MediaPreferences(context: Context) {
         return "video_number_$hash"
     }
 
-    private inline fun stableAutomaticPolicy(predicate: () -> Boolean): Boolean =
-        evaluateStableAutomaticPolicy(
-            epoch = { com.darkline.phone.data.PortableBackupRecovery.epoch() },
-            pending = ::backupRestorePending,
-            predicate = predicate
-        )
-
-    fun shouldAutoRecordSip(number: String?, isKnownContact: Boolean, isHidden: Boolean): Boolean =
-        stableAutomaticPolicy {
-            autoRecordSip && RecordingScope(recordAll, readSetStrict("record_numbers"), recordUnknown, recordHidden)
-                .matches(number, isKnownContact, isHidden)
-        }
-
-    private fun answerPolicy(number: String?): Boolean {
-        if (!answeringEnabled || !hasGreeting) return false
-        val exceptions = readSetStrict("answering_exceptions")
-        if (normalizeMediaMatch(number)?.let(exceptions::contains) == true) return false
-        val now = java.time.ZonedDateTime.now()
-        return withinAnsweringHours(
-            now.dayOfWeek.value, now.hour, answeringDays.mapNotNull { it.toIntOrNull() }.toSet(),
-            answeringStartHour, answeringEndHour
-        )
-    }
-    fun shouldAnswerSip(number: String?): Boolean = stableAutomaticPolicy { answerPolicy(number) }
-    fun routesToAnsweringImmediately(number: String?): Boolean = stableAutomaticPolicy {
-        answerPolicy(number) && normalizeMediaMatch(number)?.let(readSetStrict("answering_immediate")::contains) == true
-    }
-
-    /** A caller-owned, size-limited local file for a SIP media engine that takes file paths. */
-    fun prepareGreetingFileOrNull(): File? {
-        recordedGreetingId?.let { id ->
-            val file = File.createTempFile("sip-greeting-", ".wav", app.cacheDir)
-            try {
-                file.outputStream().use { RecordingArchive(app).export(id, it) }
-                return file.takeIf(::validGreetingWav) ?: run { file.delete(); null }
-            } catch (_: Exception) {
-                file.delete()
-                return null
-            }
-        }
-        return prepareImportedGreeting(greetingUri ?: return null)
-    }
-
-    internal fun prepareImportedGreeting(source: Uri): File? {
-        if (source.scheme != "content") return null
-        val resolver = app.contentResolver
-        val result = File.createTempFile("sip-greeting-", ".wav", app.cacheDir)
-        return try {
-            resolver.openInputStream(source)?.use { input ->
-                result.outputStream().use { out ->
-                    val buffer = ByteArray(16 * 1024); var total = 0L
-                    while (true) {
-                        val n = input.read(buffer)
-                        if (n < 0) break
-                        total += n
-                        if (total > 16 * 1024 * 1024) throw java.io.IOException("Greeting too large")
-                        out.write(buffer, 0, n)
-                    }
-                }
-            } ?: throw java.io.IOException("Greeting unavailable")
-            result.takeIf(::validGreetingWav) ?: run { result.delete(); null }
-        } catch (_: Exception) {
-            result.delete()
-            null
-        }
-    }
-
     /** Only explicit caller rules; device-bound URIs, greetings and enable flags are excluded. */
     internal fun exportPortableNumberSets(): Map<String, Set<String>> =
         portableNumberSetKeys.associateWith(::readSetStrict)
@@ -206,9 +140,6 @@ class MediaPreferences(context: Context) {
         })
         secrets.putMany(new.mapValues { (_, values) -> values.sorted().joinToString("\n").takeIf(String::isNotEmpty) })
     }
-
-    private fun backupRestorePending(): Boolean =
-        runCatching { com.darkline.phone.data.PortableBackupRecovery.hasPending(app) }.getOrDefault(true)
 
     private fun readSetStrict(key: String): Set<String> =
         secrets.get(key)?.lineSequence()?.mapNotNull(::normalizeMediaMatch)?.toSet().orEmpty()

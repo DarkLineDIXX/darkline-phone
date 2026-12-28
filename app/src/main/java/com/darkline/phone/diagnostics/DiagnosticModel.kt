@@ -52,14 +52,21 @@ internal object DiagnosticPrivacy {
 
     private val suspiciousDigits = Regex("[0-9]{7,}")
     private val safeHardware = Regex("""[A-Za-z0-9][A-Za-z0-9 ._()/\-]{0,63}""")
-    private val privatePatterns = listOf(
-        Regex("""(?iuU)(?<![\p{L}\p{N}_])(?:password|passphrase|passwd|pass|pwd|secret|token|authorization|bearer|api[_ -]?key|пароль|секрет|токен)(?![\p{L}\p{N}_])(?:\s*[:=]\s*|\s+(?:is|это)\s+|\s+)(?:"[^"\n]*"|'[^'\n]*'|[^\s;,\n]+)"""),
-        Regex("""(?iu)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b"""),
-        Regex("""(?iu)\b(?:https?://|sips?:|tel:|mailto:|file:|content:)\S+"""),
-        Regex("""(?<!\w)\+?(?:\d[().\s-]?){6,}\d(?!\w)"""),
-        Regex("""(?<!\w)(?:\d{1,3}\.){3}\d{1,3}(?!\w)"""),
-        Regex("""\b[A-Za-z0-9_/-]{32,}={0,2}\b"""),
-    )
+    // Android uses the ICU regex engine, which need not support JVM inline flags.
+    // Compile optional text masking lazily; if a future platform rejects a pattern,
+    // suppress the description instead of failing the collector or leaking raw input.
+    private val privatePatterns: List<Regex>? by lazy {
+        runCatching {
+            listOf(
+                Regex("""(?<![\p{L}\p{N}_])(?:password|passphrase|passwd|pass|pwd|secret|token|authorization|bearer|api[_ -]?key|пароль|секрет|токен)(?![\p{L}\p{N}_])(?:\s*[:=]\s*|\s+(?:is|это)\s+|\s+)(?:"[^"\n]*"|'[^'\n]*'|[^\s;,\n]+)""", RegexOption.IGNORE_CASE),
+                Regex("""\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b""", RegexOption.IGNORE_CASE),
+                Regex("""\b(?:https?://|sips?:|tel:|mailto:|file:|content:)\S+""", RegexOption.IGNORE_CASE),
+                Regex("""(?<!\w)\+?(?:\d[().\s-]?){6,}\d(?!\w)"""),
+                Regex("""(?<!\w)(?:\d{1,3}\.){3}\d{1,3}(?!\w)"""),
+                Regex("""\b[A-Za-z0-9_/-]{32,}={0,2}\b"""),
+            )
+        }.getOrNull()
+    }
     private val recipient = Regex("""[A-Za-z0-9.!#$%&'*+/=?^_{}|~-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,62}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,62}[A-Za-z0-9])?)+""")
     private val frameBuckets = setOf("android", "androidx", "kotlin", "java", "linphone", "other", "darkline") + appSources.keys.map { "darkline." + it }
     val abis = setOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64", "riscv64")
@@ -83,8 +90,11 @@ internal object DiagnosticPrivacy {
      * Pattern redaction is best-effort; arbitrary names/text cannot be reliably identified. */
     fun redactDescription(raw: String): String {
         var result = raw.take(2000).filter { it == '\n' || it == '\t' || !it.isISOControl() }
-        for (pattern in privatePatterns) result = pattern.replace(result, "[redacted]")
-        return result.take(2000).trim()
+        val patterns = privatePatterns ?: return if (result.isBlank()) "" else "[redacted]"
+        return runCatching {
+            for (pattern in patterns) result = pattern.replace(result, "[redacted]")
+            result.take(2000).trim()
+        }.getOrElse { if (raw.isBlank()) "" else "[redacted]" }
     }
 
     fun safeId(raw: String): String? = runCatching { UUID.fromString(raw).toString() }

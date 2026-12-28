@@ -20,14 +20,16 @@ def n(text="",bounds="[1,1][100,50]", **attrs):
 
 class Fixtures(unittest.TestCase):
     def test_manifest_identity_and_abi(self):
-        correct="package: name='com.darkline.phone' versionCode='2' versionName='1.1.0'\nsdkVersion:'29'\nnative-code: 'x86_64'\n"
+        correct="package: name='com.darkline.phone' versionCode='2' versionName='1.1.0'\nsdkVersion:'29'\nnative-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'\n"
         m.parse_badging(correct,"1.1.0",2,True)
-        for bad in (correct.replace("x86_64","arm64-v8a"),correct.replace("versionCode='2'","versionCode='1'"),
+        pure=correct.split("native-code:")[0]
+        m.parse_badging(pure,"1.1.0",2,True)
+        for bad in (correct.replace("'x86_64'","'riscv64'"),correct.replace("versionCode='2'","versionCode='1'"),
                     correct.replace("1.1.0","1.1.1"),correct+"uses-split:'sdk'\n",
                     correct.replace("sdkVersion:'29'","sdkVersion:'28'"),correct+"package: name='com.darkline.phone'\n",
-                    correct.replace("native-code: 'x86_64'","native-code: 'x86_64' 'x86'")):
+                    correct.replace("'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'","'x86_64'")):
             with self.assertRaises(m.ProbeError):m.parse_badging(bad,"1.1.0",2,True)
-        old=correct.replace("versionCode='2'","versionCode='1'").replace("1.1.0","1.0.0").replace("'x86_64'","'x86_64' 'x86' 'arm64-v8a' 'armeabi-v7a'")
+        old=correct.replace("versionCode='2'","versionCode='1'").replace("1.1.0","1.0.0")
         m.parse_badging(old,"1.0.0",1)
 
     def test_signer_requires_one_actual_verified_cert(self):
@@ -98,15 +100,15 @@ class Fixtures(unittest.TestCase):
 
     def test_static_proof_binds_exact_new_source_bytes_not_flag_alone(self):
         asset={"size":12345,"sha256":"a"*64}
-        data={"schema":"darkline-1.1-per-abi-apk-verification-v1","all_four_signed_static_verified":True,
+        data={"schema":"darkline-1.1-universal-apk-verification-v1","all_signed_static_verified":True,
               "version":"1.1.0","version_code":2,"application_id":m.PKG,
-              "abi_outputs":{"x86_64":{"signed":asset,"certificate_sha256":m.CERT,
-                            "v3":True,"v2":True,"equal_unsigned_zip_payload":True,"zipalign_16k":True}}}
+              "signed":asset,"certificate_sha256":m.CERT,
+              "v3":True,"v2":True,"equal_unsigned_zip_payload":True,"zipalign_16k":True}
         class Fixture:
             def open(self,**kwargs):return io.StringIO(json.dumps(data))
         m.verify_static_proof(Fixture(),asset,m.CERT)
         with self.assertRaises(m.ProbeError):m.verify_static_proof(Fixture(),{"size":12345,"sha256":"b"*64},m.CERT)
-        data["abi_outputs"]["x86_64"]["v2"]=False
+        data["v2"]=False
         with self.assertRaises(m.ProbeError):m.verify_static_proof(Fixture(),asset,m.CERT)
 
 if __name__=="__main__": unittest.main()

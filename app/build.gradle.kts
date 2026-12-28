@@ -2,9 +2,12 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
 }
-// Universal APKs remain available only for internal verification.
-// Publishing must use -PdarklineSplitApks=true, which yields four standalone APKs.
-val darklineSplitApks = providers.gradleProperty("darklineSplitApks").orNull == "true"
+// One complete universal APK. Retired engineering SDK/split flags must not silently
+// revive the retired internet-call engine or the prior split distribution.
+val retiredBuildFlags = listOf("darklineSplitApks", "darklineSdkRepo", "darklineRequireSourceSdk", "darklineSdkAarSha256")
+check(retiredBuildFlags.none { providers.gradleProperty(it).isPresent }) {
+    "Retired SIP SDK / ABI split release configuration. Build the universal app normally."
+}
 android {
     namespace = "com.darkline.phone"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
@@ -15,14 +18,6 @@ android {
         versionCode = 2
         versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    }
-    splits {
-        abi {
-            isEnable = darklineSplitApks
-            reset()
-            include("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
-            isUniversalApk = false
-        }
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
@@ -35,11 +30,11 @@ android {
     }
     lint { abortOnError = true; checkReleaseBuilds = true }
 }
-val darklineUseSourceSdk = providers.gradleProperty("darklineSdkRepo").orNull?.isNotBlank() == true
-if (darklineUseSourceSdk) {
-    configurations.configureEach {
-        resolutionStrategy.eachDependency {
-            check(requested.group != "org.linphone") { "Vendor SDK dependency forbidden in source-built SDK mode." }
+// Prevent an Internet-call engine from being reintroduced as a transitive SDK.
+configurations.configureEach {
+    resolutionStrategy.eachDependency {
+        check(requested.group !in setOf("org.linphone", "com.darkline.thirdparty")) {
+            "Retired SIP engine dependency is not permitted."
         }
     }
 }
@@ -54,11 +49,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("com.googlecode.libphonenumber:libphonenumber:9.0.46")
-    if (darklineUseSourceSdk) {
-        implementation("com.darkline.thirdparty:linphone-sdk-android:5.5.52-dlp.1")
-    } else {
-        implementation("org.linphone:linphone-sdk-android:5.5.52")
-    }
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20261213")

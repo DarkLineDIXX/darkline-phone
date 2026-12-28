@@ -21,4 +21,13 @@
     <string name="ui11_export_note">Save names and phone numbers as a vCard file</string>
     <string name="ui11_export_unavailable">Export requires permission and at least one contact.</string>
     <string name="ui11_export_confirm">This exports all visible-to-the-app contact names and phone numbers, including duplicates, not only the current filtered list. Emails and addresses are not included. Choose the destination carefully.</string>
+    <string name="ui11_role_help_action">Need help setting the default phone?</string>
+    <string name="ui11_role_help_title">Default phone not set</string>
+    <string name="ui11_role_help_body">The request may have been canceled or Android may have refused it. DarkLine Phone cannot tell which restriction applies.</string>
+    <string name="ui11_role_help_restricted">If Android says the setting is restricted, open App info for DarkLine Phone, then the three-dot menu and Allow restricted settings, if shown. Only allow this for an app you trust. Android may ask you to confirm.</string>
+    <string name="ui11_role_help_manual">If that option is absent, check Settings → Apps → Default apps → Phone app. Menu names may vary. Return here and retry only when ready.</string>
+    <string name="ui11_role_help_app_info">Open DarkLine Phone app info</string>
+    <string name="ui11_meet">Google Meet</string>
+    <string name="ui11_archived_messages">Archived messages</string>
+    <string name="ui11_archived_messages_note">Previously saved voice messages</string>
 </resources>

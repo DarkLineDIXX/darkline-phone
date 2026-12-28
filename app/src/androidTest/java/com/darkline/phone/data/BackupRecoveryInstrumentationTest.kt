@@ -186,6 +186,45 @@ class BackupRecoveryInstrumentationTest {
         }
     }
 
+    @Test fun legacyCallArchivesRemainReadableExportableAndExplicitlyRemovable() = synchronized(PhoneBackup) {
+        Fixture(target).use { fixture ->
+            val archive = RecordingArchive(fixture.context)
+            val wav = syntheticWav()
+            val priorCall = commitAudio(archive, "Synthetic legacy call", wav, "sip")
+            val priorMessage = commitAudio(archive, "Synthetic legacy message", wav, "answering")
+            val priorGreeting = commitAudio(archive, "Synthetic legacy greeting", wav, "greeting")
+            val reopened = RecordingArchive(fixture.context)
+            val entries = reopened.listEntries().associateBy { it.id }
+            assertEquals("sip", entries[priorCall]?.source)
+            assertEquals("answering", entries[priorMessage]?.source)
+            assertEquals("greeting", entries[priorGreeting]?.source)
+            for (id in listOf(priorCall, priorMessage, priorGreeting)) {
+                assertArrayEquals(wav, ByteArrayOutputStream().also { reopened.export(id, it) }.toByteArray())
+            }
+            // Legacy metadata remains readable in backup previews. No authenticated
+            // archive session is faked; settings-only restore preserves existing audio.
+            val file = fixture.sharedFile("legacy-audio.dlpb")
+            val manifest = JSONObject().put("schema", 2)
+                .put("media", JSONObject().put("theme_mode", "dark"))
+                .put("rules", ScreeningStore.exportRules(fixture.context))
+                .put("recordings", JSONArray().put(JSONObject()
+                    .put("id", UUID.randomUUID().toString()).put("displayName", "Synthetic legacy archive")
+                    .put("recordedAt", System.currentTimeMillis()).put("durationMs", 1_000)
+                    .put("source", "sip").put("mimeType", "audio/wav").put("sizeBytes", wav.size).put("favorite", true)))
+            withSecret { password -> writeV2(file, manifest, wav, password) }
+            withSecret { password ->
+                PhoneBackup.preview(fixture.context, fixture.uri(file), password).use { preview ->
+                    assertEquals("sip", preview.recordings.single().source)
+                    assertEquals(PhoneBackup.RestoreResult(0, 0), PhoneBackup.restore(fixture.context, preview))
+                }
+            }
+            assertEquals(setOf(priorCall, priorMessage, priorGreeting), reopened.listEntries().map { it.id }.toSet())
+            assertTrue(reopened.delete(priorCall))
+            assertEquals(setOf(priorMessage, priorGreeting), reopened.listEntries().map { it.id }.toSet())
+            assertArrayEquals(wav, ByteArrayOutputStream().also { reopened.export(priorMessage, it) }.toByteArray())
+        }
+    }
+
     @Test fun realJournalRollbackRevertsConfigurationAndOnlyDeletesNewAudio() = synchronized(PhoneBackup) {
         Fixture(target).use { fixture ->
             val ctx = fixture.context
@@ -315,11 +354,11 @@ class BackupRecoveryInstrumentationTest {
         } finally { bytes.fill(0) }
     }
 
-    private fun commitAudio(archive: RecordingArchive, name: String, wav: ByteArray): String {
+    private fun commitAudio(archive: RecordingArchive, name: String, wav: ByteArray, source: String = "import"): String {
         val file = archive.newTemporaryFile("wav")
         return try {
             file.writeBytes(wav)
-            archive.commitTemporary(file, name, source = "import", mimeType = "audio/wav").id
+            archive.commitTemporary(file, name, source = source, mimeType = "audio/wav").id
         } finally { file.delete() }
     }
 

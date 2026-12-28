@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -49,6 +50,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -60,7 +65,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.time.DayOfWeek
-import java.time.LocalTime
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.TextStyle
@@ -300,25 +304,41 @@ fun ScreeningSettings(onBack: () -> Unit) {
     labelEditor?.let { (existingNumber, existingText) ->
         var number by remember(existingNumber, existingText) { mutableStateOf(existingNumber) }
         var label by remember(existingNumber, existingText) { mutableStateOf(existingText) }
-        val canonical = remember(number) { ScreeningPlatform.normalize(context, number) }
+        val canonical = remember(number, context) {
+            CallerLabelPolicy.canonicalKey(number) { ScreeningPlatform.normalize(context, it) }
+        }
         val used = existingNumber.isEmpty() && canonical != null && canonical in snapshot?.labels.orEmpty()
+        val atLimit = existingNumber.isEmpty() && snapshot?.labels.orEmpty().size >= ScreeningStore.MAX_LABELS
+        val labelValid = CallerLabelPolicy.validLabel(label)
+        val maskInput = number.any { it == '*' || it == '?' }
         AlertDialog(
             onDismissRequest = { labelEditor = null },
             title = { Text(stringResource(R.string.screening_local_labels)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(number, { number = it.take(64) }, enabled = existingNumber.isEmpty(),
                         singleLine = true, label = { Text(stringResource(R.string.screening_pattern)) },
-                        isError = used, supportingText = {
-                            if (used) Text(stringResource(R.string.screening_label_exists))
+                        isError = used || (canonical == null && number.isNotBlank()), supportingText = {
+                            Text(stringResource(when {
+                                used -> R.string.screening_label_pattern_exists
+                                canonical == null && maskInput -> R.string.screening_label_mask_error
+                                canonical == null && number.isNotBlank() -> R.string.screening_label_exact_error
+                                else -> R.string.screening_label_pattern_hint
+                            }))
                         })
                     OutlinedTextField(label, { label = it.take(80) }, singleLine = true,
-                        label = { Text(stringResource(R.string.screening_name)) })
+                        label = { Text(stringResource(R.string.screening_name)) },
+                        isError = !labelValid, supportingText = {
+                            if (!labelValid) Text(stringResource(R.string.screening_error_name))
+                        })
+                    if (atLimit) Text(stringResource(R.string.screening_label_limit), color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.screening_label_precedence), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.screening_label_note), style = MaterialTheme.typography.bodySmall)
                 }
             },
             confirmButton = {
-                TextButton(enabled = !busy && canonical != null && canonical.count(Char::isDigit) >= 7 &&
-                    label.isNotBlank() && !used,
+                TextButton(enabled = !busy && canonical != null && labelValid && !used && !atLimit,
                     onClick = {
                         val key = requireNotNull(canonical)
                         mutate { ScreeningStore.setLabel(app, key, label) }
@@ -400,13 +420,18 @@ private fun RuleEditor(initial: ScreeningRule, confirm: (ScreeningRule) -> Unit,
         val cleaned = if (target == ScreeningTarget.EXACT) ScreeningPlatform.normalize(context, pattern) ?: pattern else pattern
         RuleEngine.normalizePattern(target, cleaned)
     }
-    val schedule = if (scheduleOn && days.isNotEmpty()) {
-        runCatching { CallSchedule(days, LocalTime.parse(start), LocalTime.parse(end)) }.getOrNull()
-    } else null
-    val frequency = if (freqOn) runCatching { FrequencyLimit(count.toInt(), minutes.toInt()) }.getOrNull() else null
-    val isBroadBlock = target == ScreeningTarget.ANY && action != ScreeningAction.ALLOW && schedule == null && account == null && frequency == null
-    val ready = label.isNotBlank() && normalized != null && (!scheduleOn || schedule != null) &&
-        (!freqOn || frequency != null) && !isBroadBlock
+    val validation = remember(label, action, target, normalized, account, scheduleOn, start, end, days,
+        freqOn, count, minutes, initial.schedule) {
+        RuleEditorValidation.validate(label, action, target, normalized, account, scheduleOn,
+            start, end, days, freqOn, count, minutes, initial.schedule)
+    }
+    val issues = validation.issues
+    fun hasIssue(issue: RuleEditorIssue) = issue in issues
+    val patternHint = when (target) {
+        ScreeningTarget.MASK -> R.string.screening_mask_hint
+        ScreeningTarget.PREFIX -> R.string.screening_prefix_hint
+        else -> R.string.screening_exact_hint
+    }
     Scaffold(topBar = {
         TopAppBar(title = { Text(stringResource(R.string.screening_rule_editor)) },
             navigationIcon = { TextButton(onClick = close) { Text(stringResource(R.string.screening_back)) } })
@@ -416,7 +441,9 @@ private fun RuleEditor(initial: ScreeningRule, confirm: (ScreeningRule) -> Unit,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             OutlinedTextField(label, { label = it.take(80) }, label = { Text(stringResource(R.string.screening_name)) },
-                modifier = Modifier.fillMaxWidth(), singleLine = true)
+                modifier = Modifier.fillMaxWidth(), singleLine = true, isError = hasIssue(RuleEditorIssue.NAME),
+                supportingText = { if (hasIssue(RuleEditorIssue.NAME))
+                    Text(stringResource(R.string.screening_error_name)) })
             Picker(stringResource(R.string.screening_action), action, ScreeningAction.entries.toList(), { action = it }) {
                 stringResource(actionText(it))
             }
@@ -428,12 +455,9 @@ private fun RuleEditor(initial: ScreeningRule, confirm: (ScreeningRule) -> Unit,
             }
             if (numericTarget) {
                 OutlinedTextField(pattern, { pattern = it.take(64) }, label = { Text(stringResource(R.string.screening_pattern)) },
-                    modifier = Modifier.fillMaxWidth(), singleLine = true, isError = pattern.isNotEmpty() && normalized == null,
-                    supportingText = { Text(stringResource(when (target) {
-                        ScreeningTarget.MASK -> R.string.screening_mask_hint
-                        ScreeningTarget.PREFIX -> R.string.screening_prefix_hint
-                        else -> R.string.screening_exact_hint
-                    })) })
+                    modifier = Modifier.fillMaxWidth(), singleLine = true, isError = hasIssue(RuleEditorIssue.PATTERN),
+                    supportingText = { Text(stringResource(if (hasIssue(RuleEditorIssue.PATTERN))
+                        rulePatternError(target) else patternHint)) })
                 if ((target == ScreeningTarget.PREFIX || target == ScreeningTarget.MASK) &&
                     normalized != null && !normalized.startsWith("+")) {
                     Text(stringResource(R.string.screening_national_pattern_warning),
@@ -468,10 +492,28 @@ private fun RuleEditor(initial: ScreeningRule, confirm: (ScreeningRule) -> Unit,
             SwitchLine(stringResource(R.string.screening_schedule), scheduleOn) { scheduleOn = it }
             if (scheduleOn) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(start, { start = it.take(5) }, modifier = Modifier.weight(1f), singleLine = true,
-                        label = { Text(stringResource(R.string.screening_start)) }, supportingText = { Text("HH:mm") })
-                    OutlinedTextField(end, { end = it.take(5) }, modifier = Modifier.weight(1f), singleLine = true,
-                        label = { Text(stringResource(R.string.screening_end)) }, supportingText = { Text("HH:mm") })
+                    OutlinedTextField(start, { start = it.take(16) }, singleLine = true,
+                        modifier = Modifier.weight(1f).onFocusChanged { focus ->
+                            if (!focus.isFocused) RuleEditorValidation.parseTime(start, initial.schedule?.start)?.let {
+                                val normalizedTime = it.toString()
+                                if (start != normalizedTime) start = normalizedTime
+                            }
+                        },
+                        label = { Text(stringResource(R.string.screening_start)) },
+                        isError = hasIssue(RuleEditorIssue.START_TIME),
+                        supportingText = { Text(stringResource(if (hasIssue(RuleEditorIssue.START_TIME))
+                            R.string.screening_error_time else R.string.screening_time_hint)) })
+                    OutlinedTextField(end, { end = it.take(16) }, singleLine = true,
+                        modifier = Modifier.weight(1f).onFocusChanged { focus ->
+                            if (!focus.isFocused) RuleEditorValidation.parseTime(end, initial.schedule?.end)?.let {
+                                val normalizedTime = it.toString()
+                                if (end != normalizedTime) end = normalizedTime
+                            }
+                        },
+                        label = { Text(stringResource(R.string.screening_end)) },
+                        isError = hasIssue(RuleEditorIssue.END_TIME),
+                        supportingText = { Text(stringResource(if (hasIssue(RuleEditorIssue.END_TIME))
+                            R.string.screening_error_time else R.string.screening_time_hint)) })
                 }
                 val locale = LocalConfiguration.current.locales[0] ?: Locale.ENGLISH
                 DayOfWeek.entries.chunked(4).forEach { row ->
@@ -482,27 +524,70 @@ private fun RuleEditor(initial: ScreeningRule, confirm: (ScreeningRule) -> Unit,
                         }
                     }
                 }
+                if (hasIssue(RuleEditorIssue.DAYS)) {
+                    Text(stringResource(R.string.screening_error_days), color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall)
+                }
                 Text(stringResource(R.string.screening_schedule_hint), style = MaterialTheme.typography.bodySmall)
             }
             SwitchLine(stringResource(R.string.screening_frequency), freqOn) { freqOn = it }
             if (freqOn) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(count, { count = it.filter(Char::isDigit).take(3) }, modifier = Modifier.weight(1f), singleLine = true,
-                        label = { Text(stringResource(R.string.screening_count)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                    OutlinedTextField(minutes, { minutes = it.filter(Char::isDigit).take(5) }, modifier = Modifier.weight(1f), singleLine = true,
-                        label = { Text(stringResource(R.string.screening_minutes)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    OutlinedTextField(count, { count = it.take(8) }, modifier = Modifier.weight(1f), singleLine = true,
+                        label = { Text(stringResource(R.string.screening_count)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        isError = hasIssue(RuleEditorIssue.FREQUENCY_COUNT),
+                        supportingText = { if (hasIssue(RuleEditorIssue.FREQUENCY_COUNT))
+                            Text(stringResource(R.string.screening_error_count)) })
+                    OutlinedTextField(minutes, { minutes = it.take(8) }, modifier = Modifier.weight(1f), singleLine = true,
+                        label = { Text(stringResource(R.string.screening_minutes)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        isError = hasIssue(RuleEditorIssue.FREQUENCY_WINDOW),
+                        supportingText = { if (hasIssue(RuleEditorIssue.FREQUENCY_WINDOW))
+                            Text(stringResource(R.string.screening_error_window)) })
                 }
                 Text(stringResource(R.string.screening_frequency_hint), style = MaterialTheme.typography.bodySmall)
             }
-            if (isBroadBlock) Text(stringResource(R.string.screening_broad), color = MaterialTheme.colorScheme.error)
+            if (issues.isNotEmpty()) {
+                Column(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(R.string.screening_error_summary), color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.labelLarge)
+                    for (issue in issues) {
+                        val (field, reason) = ruleEditorIssueText(issue, target)
+                        Text(stringResource(R.string.screening_error_field_line, stringResource(field), stringResource(reason)),
+                            color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
             Button(
-                enabled = ready,
-                onClick = { confirm(initial.copy(label = label.trim(), action = action, target = target,
-                    pattern = requireNotNull(normalized), schedule = schedule, frequency = frequency, accountKey = account)) },
+                enabled = validation.ready,
+                onClick = {
+                    if (validation.ready) confirm(initial.copy(label = label.trim(), action = action, target = target,
+                        pattern = requireNotNull(normalized), schedule = validation.schedule,
+                        frequency = validation.frequency, accountKey = account))
+                },
                 modifier = Modifier.align(Alignment.End),
             ) { Text(stringResource(R.string.screening_save)) }
         }
     }
+}
+
+private fun rulePatternError(target: ScreeningTarget): Int = when (target) {
+    ScreeningTarget.EXACT -> R.string.screening_error_exact
+    ScreeningTarget.PREFIX -> R.string.screening_error_prefix
+    ScreeningTarget.MASK -> R.string.screening_error_mask
+    ScreeningTarget.CATEGORY -> R.string.screening_error_category
+    else -> R.string.screening_error_pattern
+}
+
+private fun ruleEditorIssueText(issue: RuleEditorIssue, target: ScreeningTarget): Pair<Int, Int> = when (issue) {
+    RuleEditorIssue.NAME -> R.string.screening_name to R.string.screening_error_name
+    RuleEditorIssue.PATTERN -> R.string.screening_pattern to rulePatternError(target)
+    RuleEditorIssue.START_TIME -> R.string.screening_start to R.string.screening_error_time
+    RuleEditorIssue.END_TIME -> R.string.screening_end to R.string.screening_error_time
+    RuleEditorIssue.DAYS -> R.string.screening_schedule to R.string.screening_error_days
+    RuleEditorIssue.FREQUENCY_COUNT -> R.string.screening_count to R.string.screening_error_count
+    RuleEditorIssue.FREQUENCY_WINDOW -> R.string.screening_minutes to R.string.screening_error_window
+    RuleEditorIssue.BROAD_BLOCK -> R.string.screening_match to R.string.screening_broad
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

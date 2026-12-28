@@ -16,6 +16,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -50,20 +52,22 @@ import androidx.compose.ui.text.font.FontWeight
 import com.darkline.phone.R
 import com.darkline.phone.data.PortableBackupRecovery
 import com.darkline.phone.diagnostics.DiagnosticsActivity
-import com.darkline.phone.media.AutoAnswerScreen
+import com.darkline.phone.media.ArchiveScreen
 import com.darkline.phone.media.PhoneSettings
+import com.darkline.phone.screening.CallerLabelIndex
 import com.darkline.phone.screening.CallerLabels
 import com.darkline.phone.screening.ScreeningSettings
-import com.darkline.phone.sip.SipSettings
 import com.darkline.phone.telecom.DialAccount
 import com.darkline.phone.telecom.DialerTelecom
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class Panel { Recent, Contacts, ContactSettings, AutoAnswer, Keypad, Settings, PhoneSettings, Screening, Sip, Speed }
-private val recoveryGatedPanels = setOf(Panel.PhoneSettings, Panel.Screening, Panel.Sip, Panel.AutoAnswer)
-private data class PendingCall(val number: String, val video: Boolean)
+// Keep old serialized enum values only so Android can restore an activity after an upgrade.
+// No visible route launches an old SIP/answer configuration screen.
+private enum class Panel { Recent, Contacts, ContactSettings, ArchivedMessages, Keypad, Settings, PhoneSettings, Screening, Speed, Sip, AutoAnswer }
+private val recoveryGatedPanels = setOf(Panel.PhoneSettings, Panel.Screening, Panel.ArchivedMessages)
+private data class PendingCall(val number: String)
 private data class ExportRequest(val format: ExportFormat, val rows: List<HistoryEvent>)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -120,7 +124,6 @@ internal fun PhoneHome(activity: MainActivity) {
         if (panel == Panel.PhoneSettings && canEditProtected) admittedPhoneSettings = true
         else if (panel != Panel.PhoneSettings || recoveryGate == SettingsRecoveryGate.Blocked) admittedPhoneSettings = false
     }
-    var sipFromKeypad by rememberSaveable { mutableStateOf(false) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var search by rememberSaveable { mutableStateOf("") }
     var number by rememberSaveable { mutableStateOf("") }
@@ -191,6 +194,7 @@ internal fun PhoneHome(activity: MainActivity) {
         else if (panel == Panel.Recent) value = withContext(Dispatchers.IO) { CallerLabels.all(activity) }
     }
     val localLabels = if (canEditProtected) loadedLabels else emptyMap()
+    val localLabelIndex = remember(localLabels) { CallerLabelIndex(localLabels) }
     val grouped = remember(eventRows, search, filter, contactMap, region, panel, localLabels) {
         groupHistory(eventRows, if (panel == Panel.Recent) search else "", filter, region, contactMap, localLabels)
     }
@@ -263,7 +267,7 @@ internal fun PhoneHome(activity: MainActivity) {
         searchOpen = false
         search = ""
     }
-    fun dial(raw: String, account: DialAccount? = null, video: Boolean = false) {
+    fun dial(raw: String, account: DialAccount? = null) {
         val valid = dialString(raw)
         if (valid == null) {
             notify(R.string.ui_call_invalid)
@@ -273,11 +277,10 @@ internal fun PhoneHome(activity: MainActivity) {
             activity.requestPhonePermissions()
             return
         }
-        val supported = if (video) accounts.filter { it.supportsVideo } else accounts
-        if (account == null && isDialer && supported.size > 1) {
-            pendingCall = PendingCall(valid, video)
+        if (account == null && isDialer && accounts.size > 1) {
+            pendingCall = PendingCall(valid)
         } else {
-            notify(activity.call(valid, (account ?: supported.singleOrNull())?.handle, video))
+            notify(activity.call(valid, (account ?: accounts.singleOrNull())?.handle))
         }
     }
     fun shareExport(rows: List<HistoryEvent>, format: ExportFormat) {
@@ -331,8 +334,7 @@ internal fun PhoneHome(activity: MainActivity) {
             openContact != null -> openContact = null
             dialpadVisible -> { dialpadVisible = false }
             searchOpen -> { searchOpen = false; search = "" }
-            panel == Panel.Sip -> navigate(if (sipFromKeypad) Panel.Keypad else Panel.Settings)
-            panel in listOf(Panel.PhoneSettings, Panel.Screening, Panel.Speed, Panel.AutoAnswer) -> navigate(Panel.Settings)
+            panel in listOf(Panel.PhoneSettings, Panel.Screening, Panel.Speed, Panel.ArchivedMessages) -> navigate(Panel.Settings)
             panel == Panel.ContactSettings -> navigate(Panel.Contacts)
             panel == Panel.Settings -> navigate(settingsParent)
             else -> navigate(Panel.Recent)
@@ -361,17 +363,14 @@ internal fun PhoneHome(activity: MainActivity) {
         return
     }
 
+    if (panel == Panel.Sip || panel == Panel.AutoAnswer) {
+        LaunchedEffect(panel) { navigate(Panel.Settings) }
+        return
+    }
     when (panel) {
         Panel.PhoneSettings -> { PhoneSettings { navigate(Panel.Settings) }; return }
         Panel.Screening -> { ScreeningSettings { navigate(Panel.Settings) }; return }
-        Panel.Sip -> {
-            SipSettings(
-                onBack = { navigate(if (sipFromKeypad) Panel.Keypad else Panel.Settings) },
-                initialDestination = if (sipFromKeypad) dialString(number).orEmpty() else "",
-            )
-            return
-        }
-        Panel.AutoAnswer -> { AutoAnswerScreen { navigate(Panel.Settings) }; return }
+        Panel.ArchivedMessages -> { ArchiveScreen(messagesOnly = true) { navigate(Panel.Settings) }; return }
         else -> Unit
     }
 
@@ -523,8 +522,9 @@ internal fun PhoneHome(activity: MainActivity) {
                     onCopy = ::onCopy,
                     onContact = ::onCreateContact,
                     onChat = { raw, wa -> notify(activity.openChat(raw, wa)) },
+                    onMeet = { notify(activity.openMeet()) },
                     quickBlock = quickBlock?.takeIf { canEditProtected && it.first == history.latest.id }?.second,
-                    label = localLabels[history.key],
+                    label = localLabelIndex.lookup(history.key),
                     onBlock = { blockConfirm = it },
                 )
                 contact != null -> ContactDetail(
@@ -534,14 +534,14 @@ internal fun PhoneHome(activity: MainActivity) {
                     onCopy = ::onCopy,
                     onContact = { if (!activity.contactCard(contact)) notify(R.string.ui_app_unavailable) },
                     onChat = { raw, wa -> notify(activity.openChat(raw, wa)) },
+                    onMeet = { notify(activity.openMeet()) },
                 )
                 panel == Panel.Settings && !canEditProtected -> SettingsRecoveryNotice(recoveryGate, activity::retrySettingsRecovery)
                 panel == Panel.Settings -> SettingsHub(
                     onPhone = { navigate(Panel.PhoneSettings) },
                     onScreening = { navigate(Panel.Screening) },
-                    onSip = { sipFromKeypad = false; navigate(Panel.Sip) },
                     onSpeed = { navigate(Panel.Speed) },
-                    onAutoAnswer = { navigate(Panel.AutoAnswer) },
+                    onArchivedMessages = { navigate(Panel.ArchivedMessages) },
                     onDiagnostics = { DiagnosticsActivity.open(activity) },
                     onSource = {
                         if (!activity.launch(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/DarkLineDIXX/darkline-phone"))))
@@ -624,6 +624,7 @@ internal fun PhoneHome(activity: MainActivity) {
                     failed = snapshot?.historyError == true,
                     filtered = search.isNotBlank() || filter != null,
                     onDefault = { notify(activity.requestDialerRole()) },
+                    onRoleHelp = activity::showRoleHelp,
                     onPermission = activity::requestPhonePermissions,
                     onAlerts = { if (!activity.openAlertSettings(alertGate)) notify(R.string.ui_app_unavailable) },
                     onAppSettings = { activity.appSettings() },
@@ -654,10 +655,10 @@ internal fun PhoneHome(activity: MainActivity) {
                         if (pasted != null) number = pasted else notify(R.string.ui_paste_invalid)
                     },
                     onSuggested = { it.suggestedDialString()?.let { target -> number = target } },
-                    onDial = { account, video -> dial(number, account, video) },
+                    onDial = { account -> dial(number, account) },
                     onChat = { wa -> notify(activity.openChat(number, wa)) },
                     onContact = { dialString(number)?.let { onCreateContact(it) } },
-                    onSip = { sipFromKeypad = true; navigate(Panel.Sip) },
+                    onMeet = { notify(activity.openMeet()) },
                 )
 
                             }
@@ -668,8 +669,32 @@ internal fun PhoneHome(activity: MainActivity) {
         }
     }
 
+    // User-controlled recovery: never grant settings or retry the Android role silently.
+    if (activity.roleHelpRequested && !isDialer) {
+        var appInfoUnavailable by remember { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = activity::dismissRoleHelp,
+            title = { Text(stringResource(R.string.ui11_role_help_title)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.ui11_role_help_body))
+                    if (android.os.Build.VERSION.SDK_INT >= 33) {
+                        Text(stringResource(R.string.ui11_role_help_restricted))
+                    }
+                    Text(stringResource(R.string.ui11_role_help_manual))
+                    OutlinedButton(onClick = {
+                        appInfoUnavailable = !activity.appSettings()
+                    }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui11_role_help_app_info)) }
+                    if (appInfoUnavailable) Text(stringResource(R.string.ui_app_unavailable), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = { TextButton(onClick = { notify(activity.requestDialerRole()) }) { Text(stringResource(R.string.ui_retry)) } },
+            dismissButton = { TextButton(onClick = activity::dismissRoleHelp) { Text(stringResource(android.R.string.cancel)) } },
+        )
+    }
+
     pendingCall?.let { request ->
-        val choices = if (request.video) accounts.filter { it.supportsVideo } else accounts
+        val choices = accounts
         AlertDialog(
             onDismissRequest = { pendingCall = null },
             title = { Text(stringResource(R.string.ui_choose_sim)) },
@@ -678,12 +703,12 @@ internal fun PhoneHome(activity: MainActivity) {
                     choices.forEach { account ->
                         TextButton(onClick = {
                             pendingCall = null
-                            notify(activity.call(request.number, account.handle, request.video))
+                            notify(activity.call(request.number, account.handle))
                         }, modifier = Modifier.fillMaxWidth()) {
                             Text(lineLabel(account), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    if (!request.video) TextButton(onClick = {
+                    TextButton(onClick = {
                         pendingCall = null
                         notify(activity.call(request.number))
                     }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_default_line)) }

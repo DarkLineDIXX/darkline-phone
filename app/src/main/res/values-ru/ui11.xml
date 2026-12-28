@@ -21,4 +21,13 @@
     <string name="ui11_export_note">Сохранить имена и телефоны в файле vCard</string>
     <string name="ui11_export_unavailable">Для экспорта требуется разрешение и хотя бы один контакт.</string>
     <string name="ui11_export_confirm">Будут экспортированы все доступные имена и номера, включая дубликаты, а не только отфильтрованный список. Почта и адреса не экспортируются. Внимательно выберите место сохранения.</string>
+    <string name="ui11_role_help_action">Не получается выбрать приложение по умолчанию?</string>
+    <string name="ui11_role_help_title">Приложение «Телефон» не выбрано</string>
+    <string name="ui11_role_help_body">Запрос мог быть отменён или отклонён Android. DarkLine Phone не может определить точную причину.</string>
+    <string name="ui11_role_help_restricted">Если Android сообщает об ограничении настройки, откройте сведения о DarkLine Phone, меню с тремя точками и «Разрешить ограниченные настройки», если этот пункт есть. Разрешайте это только для приложения, которому доверяете. Android может запросить подтверждение.</string>
+    <string name="ui11_role_help_manual">Если такого пункта нет, проверьте «Настройки» → «Приложения» → «Приложения по умолчанию» → «Телефон». Названия пунктов могут отличаться. Вернитесь сюда и повторите запрос, когда будете готовы.</string>
+    <string name="ui11_role_help_app_info">Открыть сведения о DarkLine Phone</string>
+    <string name="ui11_meet">Google Meet</string>
+    <string name="ui11_archived_messages">Архивные сообщения</string>
+    <string name="ui11_archived_messages_note">Ранее сохранённые голосовые сообщения</string>
 </resources>

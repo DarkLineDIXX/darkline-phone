@@ -39,6 +39,8 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     internal var changes by mutableIntStateOf(0)
         private set
+    internal var roleHelpRequested by mutableStateOf(false)
+        private set
     internal var recoveryRetry by mutableStateOf(false)
         private set
     internal var dialIntent by mutableStateOf<Pair<Int, String>?>(null)
@@ -54,6 +56,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private val roleResult = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        // A canceled or refused result is not proof of any particular OS restriction.
+        roleHelpRequested = !isDefaultDialer()
         registerContentObserver()
         changes++
     }
@@ -77,6 +81,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (isDefaultDialer()) roleHelpRequested = false
         registerContentObserver()
         changes++
     }
@@ -140,7 +145,13 @@ class MainActivity : ComponentActivity() {
     internal fun isDefaultDialer(): Boolean =
         runCatching { getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_DIALER) == true }.getOrDefault(false)
 
+    internal fun showRoleHelp() { if (!isDefaultDialer()) roleHelpRequested = true }
+
+    internal fun dismissRoleHelp() { roleHelpRequested = false }
+
     internal fun requestDialerRole(): Int? {
+        dismissRoleHelp()
+        if (isDefaultDialer()) return null
         val roles = getSystemService(RoleManager::class.java)
         if (roles?.isRoleAvailable(RoleManager.ROLE_DIALER) != true) return R.string.ui_dialer_role_unavailable
         return if (runCatching {
@@ -226,6 +237,15 @@ class MainActivity : ComponentActivity() {
         val clipboard = getSystemService(ClipboardManager::class.java) ?: return null
         return clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)
             ?.text?.toString()?.let(::dialString)
+    }
+
+    /** Open Meet without passing telephone numbers or attempting to start a call. */
+    internal fun openMeet(): Int? {
+        val uri = Uri.parse("https://meet.google.com")
+        val opened = launch(Intent(Intent.ACTION_VIEW, uri).setPackage("com.google.android.apps.tachyon")) ||
+            launch(Intent(Intent.ACTION_VIEW, uri).setPackage("com.google.android.apps.meetings")) ||
+            launch(Intent(Intent.ACTION_VIEW, uri))
+        return if (opened) null else R.string.ui_app_unavailable
     }
 
     internal fun openChat(number: String, whatsApp: Boolean): Int? {

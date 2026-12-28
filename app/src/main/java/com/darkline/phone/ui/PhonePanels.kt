@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.darkline.phone.R
+import com.darkline.phone.screening.CallerLabelIndex
 import com.darkline.phone.telecom.DialAccount
 import java.util.Locale
 import kotlinx.coroutines.launch
@@ -72,6 +73,7 @@ internal fun HistoryPane(
     failed: Boolean,
     filtered: Boolean,
     onDefault: () -> Unit,
+    onRoleHelp: () -> Unit,
     onPermission: () -> Unit,
     onAlerts: () -> Unit,
     onAppSettings: () -> Unit,
@@ -81,6 +83,7 @@ internal fun HistoryPane(
     modifier: Modifier = Modifier.fillMaxSize(),
     compactOverlay: Boolean = false,
 ) {
+    val localLabelIndex = remember(localLabels) { CallerLabelIndex(localLabels) }
     val options = listOf(
         null to R.string.ui_kind_all,
         CallKind.Missed to R.string.ui_kind_missed,
@@ -98,6 +101,9 @@ internal fun HistoryPane(
     ) {
         if (!isDialer) item {
             PermissionCard(R.string.ui_dialer_role_title, R.string.ui_dialer_role_body, R.string.ui_dialer_role_action, onDefault)
+            TextButton(onClick = onRoleHelp, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.ui11_role_help_action), textAlign = TextAlign.Center)
+            }
         } else if (!canRead) item {
             PermissionCard(R.string.ui_permission_title, R.string.ui_permission_body, R.string.ui_permission_call_log, onPermission, onAppSettings)
         }
@@ -165,7 +171,7 @@ internal fun HistoryPane(
                 val event = group.latest
                 val number = event.number
                 val display = event.formatted ?: number?.let { displayNumber(it, region) }
-                val localLabel = localLabels[group.key]
+                val localLabel = localLabelIndex.lookup(group.key)
                 val label = contacts[group.key]?.name ?: localLabel ?: event.cachedName ?: display ?: stringResource(R.string.ui_hidden_caller)
                 val matchingDate = stringResource(R.string.ui_label_time, eventDate(event.timestamp), timeLabel(event.timestamp))
                 var metadata = stringResource(event.kind.title) + " • " + matchingDate
@@ -387,15 +393,14 @@ internal fun DialPad(
     onClear: () -> Unit,
     onPaste: () -> Unit,
     onSuggested: (ContactNumber) -> Unit,
-    onDial: (DialAccount?, Boolean) -> Unit,
+    onDial: (DialAccount?) -> Unit,
     onChat: (Boolean) -> Unit,
     onContact: () -> Unit,
-    onSip: () -> Unit,
+    onMeet: () -> Unit,
     modifier: Modifier = Modifier.fillMaxSize(),
 ) {
     val valid = dialString(number) != null
     val basic = accounts.take(2)
-    val video = accounts.filter { it.supportsVideo }
     val ru = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]?.language == "ru"
     val letters = if (ru) listOf("", "АБВГ", "ДЕЖЗ", "ИЙКЛ", "МНОП", "РСТУ", "ФХЦЧ", "ШЩЪЫ", "ЬЭЮЯ")
     else listOf("", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ")
@@ -518,17 +523,16 @@ internal fun DialPad(
                         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        if (video.isNotEmpty()) AssistChip(
-                            onClick = { onDial(video.singleOrNull(), true) }, enabled = valid,
+                        AssistChip(
+                            onClick = onMeet,
                             shape = CircleShape,
-                            label = { Text(stringResource(R.string.ui_video_call), style = MaterialTheme.typography.labelMedium) },
+                            label = { Text(stringResource(R.string.ui11_meet), style = MaterialTheme.typography.labelMedium) },
                             leadingIcon = { Glyph(PhoneGlyph.Video, Modifier.size(16.dp)) },
                         )
                         AssistChip(onClick = { onChat(false) }, enabled = valid, shape = CircleShape,
                             label = { Text(stringResource(R.string.ui_telegram), style = MaterialTheme.typography.labelMedium) })
                         AssistChip(onClick = { onChat(true) }, enabled = valid, shape = CircleShape,
                             label = { Text(stringResource(R.string.ui_whatsapp), style = MaterialTheme.typography.labelMedium) })
-                        AssistChip(onClick = onSip, shape = CircleShape, label = { Text("SIP", style = MaterialTheme.typography.labelMedium) })
                         val addLabel = stringResource(R.string.ui_add_contact)
                         AssistChip(
                             onClick = onContact, enabled = valid, shape = CircleShape,
@@ -553,13 +557,13 @@ internal fun DialPad(
                             basic.forEachIndexed { idx, account ->
                                 val label = lineLabel(account)
                                 val shape = if (idx == 0) RoundedCornerShape(50, 0, 0, 50) else RoundedCornerShape(0, 50, 50, 0)
-                                PinnedCallAction(label, "$callLabel • $label", valid, shape) { onDial(account, false) }
+                                PinnedCallAction(label, "$callLabel • $label", valid, shape) { onDial(account) }
                             }
                         } else {
-                            PinnedCallAction(callLabel, callLabel, valid) { onDial(basic.singleOrNull(), false) }
+                            PinnedCallAction(callLabel, callLabel, valid) { onDial(basic.singleOrNull()) }
                         }
                         if (accounts.size > 2) {
-                            PinnedSimChooser(valid) { onDial(null, false) }
+                            PinnedSimChooser(valid) { onDial(null) }
                         }
                     }
                 }
@@ -674,6 +678,7 @@ internal fun HistoryDetail(
     onCopy: (String) -> Unit,
     onContact: (String) -> Unit,
     onChat: (String, Boolean) -> Unit,
+    onMeet: () -> Unit,
     quickBlock: QuickBlock?,
     label: String?,
     onBlock: (QuickBlock) -> Unit,
@@ -690,7 +695,7 @@ internal fun HistoryDetail(
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
             }
             if (raw != null) {
-                NumberActions(raw, onDial, onCopy, onChat)
+                NumberActions(raw, onDial, onCopy, onChat, onMeet)
                 TextButton(onClick = { onContact(raw) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_add_contact)) }
             }
             if (quickBlock != null) {
@@ -729,6 +734,7 @@ internal fun ContactDetail(
     onCopy: (String) -> Unit,
     onContact: () -> Unit,
     onChat: (String, Boolean) -> Unit,
+    onMeet: () -> Unit,
 ) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
@@ -740,7 +746,7 @@ internal fun ContactDetail(
             Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
                 Column(Modifier.fillMaxWidth().padding(12.dp)) {
                     Text(row.number, style = MaterialTheme.typography.titleMedium)
-                    NumberActions(row.suggestedDialString() ?: row.number, onDial, onCopy, onChat)
+                    NumberActions(row.suggestedDialString() ?: row.number, onDial, onCopy, onChat, onMeet)
                 }
             }
         }
@@ -756,8 +762,9 @@ private fun DetailHeader(name: String, subtitle: String?) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NumberActions(raw: String, onDial: (String) -> Unit, onCopy: (String) -> Unit, onChat: (String, Boolean) -> Unit) {
+private fun NumberActions(raw: String, onDial: (String) -> Unit, onCopy: (String) -> Unit, onChat: (String, Boolean) -> Unit, onMeet: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = { onDial(raw) }, modifier = Modifier.weight(1f)) {
             Glyph(PhoneGlyph.Call, Modifier.size(18.dp))
@@ -766,16 +773,18 @@ private fun NumberActions(raw: String, onDial: (String) -> Unit, onCopy: (String
         }
         GlyphButton(PhoneGlyph.Copy, stringResource(R.string.ui_copy_number), { onCopy(raw) })
     }
-    LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { AssistChip({ onChat(raw, false) }, { Text(stringResource(R.string.ui_telegram)) }) }
-        item { AssistChip({ onChat(raw, true) }, { Text(stringResource(R.string.ui_whatsapp)) }) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        AssistChip(onClick = onMeet, label = { Text(stringResource(R.string.ui11_meet)) },
+            leadingIcon = { Glyph(PhoneGlyph.Video, Modifier.size(16.dp)) })
+        AssistChip({ onChat(raw, false) }, { Text(stringResource(R.string.ui_telegram)) })
+        AssistChip({ onChat(raw, true) }, { Text(stringResource(R.string.ui_whatsapp)) })
     }
 }
 
 @Composable
 internal fun SettingsHub(
-    onPhone: () -> Unit, onScreening: () -> Unit, onSip: () -> Unit, onSpeed: () -> Unit,
-    onAutoAnswer: () -> Unit, onSource: () -> Unit,
+    onPhone: () -> Unit, onScreening: () -> Unit, onSpeed: () -> Unit,
+    onArchivedMessages: () -> Unit, onSource: () -> Unit,
     onDiagnostics: (() -> Unit)? = null,
 ) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -783,9 +792,7 @@ internal fun SettingsHub(
             SettingsGroup {
                 PreferencesRow(PhoneGlyph.Tune, R.string.ui_preferences, R.string.ui_preferences_note, onPhone)
                 SettingsDivider()
-                PreferencesRow(PhoneGlyph.AnswerMachine, R.string.ui_autoanswer, null, onAutoAnswer)
-                SettingsDivider()
-                PreferencesRow(PhoneGlyph.Link, R.string.ui_sip, R.string.ui_sip_note, onSip)
+                PreferencesRow(PhoneGlyph.AnswerMachine, R.string.ui11_archived_messages, R.string.ui11_archived_messages_note, onArchivedMessages)
             }
         }
         item {
