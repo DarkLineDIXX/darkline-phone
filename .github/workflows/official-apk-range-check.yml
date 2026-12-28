@@ -1,0 +1,36 @@
+name: Official GitHub APK byte-range diagnostic
+on:
+  push:
+    branches: ['work/1.0-repair-range-check']
+permissions:
+  contents: read
+jobs:
+  range:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Verify public release endpoint honors bounded partial downloads
+        shell: bash
+        run: |
+          python3 -B - <<'PYFILE'
+          import urllib.request,urllib.error,urllib.parse,hashlib
+          url="https://github.com/DarkLineDIXX/darkline-phone/releases/download/v1.0.0/DarkLine-Phone.apk"
+          size=599179668
+          for start,end in ((0,1048575),(167772160,168820735)):
+              request=urllib.request.Request(url,headers={"Range":f"bytes={start}-{end}","Accept-Encoding":"identity","User-Agent":"DarkLine-official-APK-range-check"})
+              try:
+                  with urllib.request.urlopen(request,timeout=35) as response:
+                      print("HTTP",response.status,"host",urllib.parse.urlsplit(response.geturl()).hostname,flush=True)
+                      if response.status!=206:
+                          raise SystemExit("No exact partial response; closed before reading body")
+                      expected=f"bytes {start}-{end}/{size}"
+                      assert response.headers.get("Content-Range")==expected,(response.headers.get("Content-Range"),expected)
+                      assert response.headers.get("Content-Encoding","identity")=="identity"
+                      length=end-start+1
+                      data=response.read(length+1)
+                      assert len(data)==length
+                      print("Range verified",expected,"bytes",len(data),"sha256",hashlib.sha256(data).hexdigest(),flush=True)
+              except urllib.error.HTTPError as e:
+                  print("Range failed HTTP",e.code,flush=True)
+                  raise SystemExit(1)
+          PYFILE
