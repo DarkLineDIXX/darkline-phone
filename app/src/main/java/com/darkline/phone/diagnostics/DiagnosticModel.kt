@@ -51,7 +51,7 @@ internal object DiagnosticPrivacy {
     private val suspiciousDigits = Regex("[0-9]{7,}")
     private val safeHardware = Regex("""[A-Za-z0-9][A-Za-z0-9 ._()/\-]{0,63}""")
     private val privatePatterns = listOf(
-        Regex("""(?iu)\b(?:password|passphrase|passwd|pass|pwd|secret|token|authorization|bearer|api[_ -]?key|пароль|секрет|токен)\b(?:\s*[:=]\s*|\s+(?:is|это)\s+|\s+)(?:"[^"\n]*"|'[^'\n]*'|[^\s;,\n]+)"""),
+        Regex("""(?iuU)(?<![\p{L}\p{N}_])(?:password|passphrase|passwd|pass|pwd|secret|token|authorization|bearer|api[_ -]?key|пароль|секрет|токен)(?![\p{L}\p{N}_])(?:\s*[:=]\s*|\s+(?:is|это)\s+|\s+)(?:"[^"\n]*"|'[^'\n]*'|[^\s;,\n]+)"""),
         Regex("""(?iu)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b"""),
         Regex("""(?iu)\b(?:https?://|sips?:|tel:|mailto:|file:|content:)\S+"""),
         Regex("""(?<!\w)\+?(?:\d[().\s-]?){6,}\d(?!\w)"""),
