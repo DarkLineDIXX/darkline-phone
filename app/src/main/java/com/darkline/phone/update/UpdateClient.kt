@@ -21,18 +21,17 @@ internal object UpdateClient {
     private const val latest = "https://api.github.com/repos/$repository/releases/latest"
     const val releasesPage = "https://github.com/$repository/releases"
     private const val maxMetadataBytes = 512 * 1024
-    private const val maxApkBytes = 220L * 1024 * 1024
+    private const val maxApkBytes = UpdatePolicy.maxApkBytes
     private const val apkMime = "application/vnd.android.package-archive"
     private val allowedDownloadHosts = setOf("github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com")
-    private val apkFileName = Regex("darkline-phone(?:-[0-9]+(?:\\.[0-9]+){1,2})?\\.apk", RegexOption.IGNORE_CASE)
     private val responseRedirects = setOf(301, 302, 303, 307, 308)
 
     data class Asset(val name: String, val url: String, val size: Long, val digest: String?)
     data class Release(
         val tag: String, val notes: String, val apk: Asset?, val checksumAsset: Asset?,
     )
-    data class VerifiedApk(val file: File, val sha256: String)
-    enum class FailureKind { NETWORK, NOT_READY, NO_CHECKSUM, HASH, PACKAGE, VERSION, SIGNER }
+    data class VerifiedApk(val file: File, val sha256: String, val tag: String, val abi: String)
+    enum class FailureKind { NETWORK, NOT_READY, NO_CHECKSUM, HASH, PACKAGE, VERSION, SIGNER, ABI }
     class Failure(val kind: FailureKind) : IOException(kind.name)
 
     fun installedVersion(context: Context): ReleaseVersion? =
@@ -54,7 +53,10 @@ internal object UpdateClient {
             else Asset(name, url, size, spec.optString("digest").takeIf { it.startsWith("sha256:") }
                 ?.removePrefix("sha256:")?.takeIf(UpdatePolicy.sha256::matches)?.lowercase())
         }
-        val apk = candidates.filter { apkFileName.matches(it.name) && it.size <= maxApkBytes }.singleOrNull()
+        val apkName = UpdatePolicy.selectApkName(Build.SUPPORTED_ABIS.toList(), candidates.map { it.name })
+        // If preferred ABI exists but its size or metadata is invalid, do not substitute
+        // a different artifact. No generic or universal APK may be selected.
+        val apk = candidates.singleOrNull { it.name == apkName }?.takeIf { it.size <= maxApkBytes }
         val checksumAsset = if (apk == null || apk.digest != null) null else
             candidates.firstOrNull { it.name == "${apk.name}.sha256" && it.size <= 65536 } ?:
             candidates.firstOrNull { it.name == "SHA256SUMS" && it.size <= 65536 }
@@ -65,6 +67,10 @@ internal object UpdateClient {
         context: Context, release: Release, progress: (Int) -> Unit, checkActive: () -> Unit = {},
     ): VerifiedApk {
         val asset = release.apk ?: throw Failure(FailureKind.NOT_READY)
+        val abi = UpdatePolicy.abiForApkName(asset.name)
+            ?.takeIf { it in Build.SUPPORTED_ABIS } ?: throw Failure(FailureKind.ABI)
+        if (asset.size !in 1L..maxApkBytes || !UpdatePolicy.isReleaseAsset(asset.url, release.tag, asset.name))
+            throw Failure(FailureKind.NOT_READY)
         val checksum = asset.digest ?: release.checksumAsset?.let {
             UpdatePolicy.parseChecksum(getText(it.url, allowedDownloadHosts, 65536).orEmpty(), asset.name, it.name)
         } ?: throw Failure(FailureKind.NO_CHECKSUM)
@@ -103,8 +109,8 @@ internal object UpdateClient {
             val actual = hex(hash.digest())
             if (!MessageDigest.isEqual(actual.toByteArray(Charsets.US_ASCII), checksum.toByteArray(Charsets.US_ASCII)))
                 throw Failure(FailureKind.HASH)
-            validateApk(context, stage)
-            return VerifiedApk(stage, actual)
+            validateApk(context, stage, release.tag, abi)
+            return VerifiedApk(stage, actual, release.tag, abi)
         } catch (failure: Exception) {
             stage.delete()
             throw failure
@@ -115,14 +121,34 @@ internal object UpdateClient {
         val parent = File(context.cacheDir, "darkline-updates").canonicalFile
         if (verified.file.canonicalFile.parentFile != parent || !verified.file.isFile)
             throw Failure(FailureKind.PACKAGE)
-        validateApk(context, verified.file)
+        try {
+            if (verified.file.length() !in 1L..maxApkBytes) throw Failure(FailureKind.HASH)
+            val digest = MessageDigest.getInstance("SHA-256")
+            verified.file.inputStream().buffered().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                var received = 0L
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    received += n
+                    if (received > maxApkBytes) throw Failure(FailureKind.HASH)
+                    digest.update(buffer, 0, n)
+                }
+            }
+            if (!MessageDigest.isEqual(hex(digest.digest()).toByteArray(Charsets.US_ASCII),
+                    verified.sha256.toByteArray(Charsets.US_ASCII))) throw Failure(FailureKind.HASH)
+            validateApk(context, verified.file, verified.tag, verified.abi)
+        } catch (failure: Exception) {
+            verified.file.delete()
+            throw failure
+        }
         return Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(FileProvider.getUriForFile(context, "${context.packageName}.updates", verified.file), apkMime)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
     }
 
-    private fun validateApk(context: Context, apk: File) {
+    private fun validateApk(context: Context, apk: File, tag: String, abi: String) {
         val pm = context.packageManager
         val incoming = (if (Build.VERSION.SDK_INT >= 33)
             pm.getPackageArchiveInfo(apk.path, PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()))
@@ -132,10 +158,16 @@ internal object UpdateClient {
         }) ?: throw Failure(FailureKind.PACKAGE)
         val current = packageInfo(context)
         if (incoming.packageName != context.packageName) throw Failure(FailureKind.PACKAGE)
-        if (incoming.longVersionCode <= current.longVersionCode) throw Failure(FailureKind.VERSION)
+        val expectedVersion = ReleaseVersion.parse(tag) ?: throw Failure(FailureKind.VERSION)
+        val currentVersion = ReleaseVersion.parse(current.versionName.orEmpty()) ?: throw Failure(FailureKind.VERSION)
+        if (incoming.longVersionCode <= current.longVersionCode || expectedVersion <= currentVersion ||
+            ReleaseVersion.parse(incoming.versionName.orEmpty()) != expectedVersion)
+            throw Failure(FailureKind.VERSION)
         val old = signatures(current)
         val next = signatures(incoming)
         if (old.isEmpty() || next.isEmpty() || old != next) throw Failure(FailureKind.SIGNER)
+        if (abi !in Build.SUPPORTED_ABIS || !UpdatePolicy.hasExactlyNativeAbi(apk, abi))
+            throw Failure(FailureKind.ABI)
     }
 
     private fun signatures(info: PackageInfo): Set<String> =
