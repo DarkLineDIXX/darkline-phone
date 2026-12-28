@@ -11,8 +11,8 @@
   "signing_authorized": false,
   "publication_authorized": false,
   "public_release_approved": false,
-  "attempt": 6,
-  "previous_source": "48a0563e59da4bec3c7a14f6065b0c074021c8ee",
-  "previous_engineering_run_id": "52247525114",
-  "reason": "Actual clean payload mismatch was solely optional AGP Git-derived version-control-info.textproto; all DEX/native/assets/manifest/resources and runtime graph exactly matched. Disable optional metadata identically and require absence plus exact full payload equality."
+  "attempt": 7,
+  "previous_source": "17da6a8f6dc13bb9c34f1d521cde1957ee716809",
+  "previous_engineering_run_id": "52248954405",
+  "reason": "Actual held run 52261375732 failed the API37.2 AMOLED real erase accessibility action after suggestion selection; exact fictional dial text did not shorten. Replace erase/clear virtual action with existing native accessible adapter and require two distinct single erase actions, one labeled clear, and pointer erase without retry. No production call or publication."
 }

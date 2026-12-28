@@ -28,12 +28,12 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$(git rev-parse HEAD)" == "$SOURCE_SHA" ]]
-          [[ "$(git rev-parse HEAD^)" == fc96e58dfab2004517f030c4598a0f2253088317 ]]
+          [[ "$(git rev-parse HEAD^)" == 37bfa2baeaa943403fb5aae8fc51441fbb3cc31d ]]
           r=docs/RELEASE-1.1-LEAN-ENGINEERING-REQUEST.json
           [[ "$(git diff --diff-filter=M --name-only HEAD^ HEAD -- "$r")" == "$r" ]]
           python3 -B - "$r" <<'PY'
           import json,sys
-          assert json.load(open(sys.argv[1]))=={"schema":"darkline-1.1-lean-app-engineering-request-v1","version":"1.1.0","version_code":2,"universal_apk":True,"sip_removed":True,"google_meet_external_handoff_only":True,"native_sdk_rebuild_or_reuse":False,"verification_only":True,"app_build_authorized":True,"signing_authorized":False,"publication_authorized":False,"public_release_approved":False,"attempt":6,"previous_source":"48a0563e59da4bec3c7a14f6065b0c074021c8ee","previous_engineering_run_id":"52247525114","reason":"Actual clean payload mismatch was solely optional AGP Git-derived version-control-info.textproto; all DEX/native/assets/manifest/resources and runtime graph exactly matched. Disable optional metadata identically and require absence plus exact full payload equality."}
+          assert json.load(open(sys.argv[1]))==json.loads("{\"schema\":\"darkline-1.1-lean-app-engineering-request-v1\",\"version\":\"1.1.0\",\"version_code\":2,\"universal_apk\":true,\"sip_removed\":true,\"google_meet_external_handoff_only\":true,\"native_sdk_rebuild_or_reuse\":false,\"verification_only\":true,\"app_build_authorized\":true,\"signing_authorized\":false,\"publication_authorized\":false,\"public_release_approved\":false,\"attempt\":7,\"previous_source\":\"17da6a8f6dc13bb9c34f1d521cde1957ee716809\",\"previous_engineering_run_id\":\"52248954405\",\"reason\":\"Actual held run 52261375732 failed the API37.2 AMOLED real erase accessibility action after suggestion selection; exact fictional dial text did not shorten. Replace erase/clear virtual action with existing native accessible adapter and require two distinct single erase actions, one labeled clear, and pointer erase without retry. No production call or publication.\"}")
           PY
           python3 -B scripts/release11/test_lean_release.py
           python3 -B scripts/release11/test_emulator_failure11.py
