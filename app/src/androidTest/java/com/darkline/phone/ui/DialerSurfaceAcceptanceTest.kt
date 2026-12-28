@@ -175,7 +175,7 @@ class DialerSurfaceAcceptanceTest {
                 awaitNavState(R.string.ui_contacts, selected = true)
                 awaitNavState(R.string.ui_recent, selected = false)
                 awaitNode("native touch opens contact directory") {
-                    it.isClickable && nodeContains(it, syntheticName)
+                    it.isClickable && nodeContains(it, "Alex Demo")
                 }
                 evidence += "native_tab_pointer_route=true"
                 instrumentation.setInTouchMode(false)
@@ -280,9 +280,15 @@ class DialerSurfaceAcceptanceTest {
                 awaitNavState(R.string.ui_contact_add, selected = false)
                 awaitAbsent("keypad action replaced by add contact") { it.contentDescription?.toString() == context.getString(R.string.ui_keypad) }
                 evidence += "contacts_selected_add_actionable=true"
-                val firstContact = awaitNode("visible synthetic contact") { nodeContains(it, syntheticName) && it.isClickable }
-                assertTrue(firstContact.isVisibleToUser)
+                val favoriteContact = awaitNode("visible favorite synthetic contact") { nodeContains(it, "Alex Demo") && it.isClickable }
+                assertTrue(favoriteContact.isVisibleToUser)
                 evidence += capture(scenario, output, "contacts")
+                val jumpLabel = context.getString(R.string.ui11_jump_letter, "D")
+                val indexAction = awaitNode("accessible contact letter jump") { it.isClickable && nodeContains(it, jumpLabel) }
+                assertTrue(indexAction.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                val firstContact = awaitNode("visible synthetic contact after letter jump") { nodeContains(it, syntheticName) && it.isClickable }
+                assertTrue(firstContact.isVisibleToUser)
+                evidence += "contact_index_jump=true"
                 val search = awaitNode("accessible contact search") {
                     it.isClickable && it.contentDescription?.toString() == context.getString(R.string.ui_search)
                 }

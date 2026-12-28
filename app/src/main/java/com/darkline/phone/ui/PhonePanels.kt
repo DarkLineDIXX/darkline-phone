@@ -227,7 +227,12 @@ internal fun ContactsPane(
             filtered.filter { contactSection(it.name, locale) == "#" }.asReversed()
     }
     val favorites = remember(grouped, search) { if (search.isBlank()) grouped.filter { it.starred } else emptyList() }
-    val sections = remember(grouped, locale) { grouped.groupBy { contactSection(it.name, locale) } }
+    val sections = remember(grouped, favorites, locale) {
+        // Favorites already have their own visible section. Do not repeat the
+        // same contact again below it; the index targets actual list positions.
+        val favoriteIds = favorites.mapTo(hashSetOf()) { it.contactId }
+        grouped.filter { it.contactId !in favoriteIds }.groupBy { contactSection(it.name, locale) }
+    }
     val state = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val hasDuplicates = allGroups.hiddenIds.isNotEmpty()

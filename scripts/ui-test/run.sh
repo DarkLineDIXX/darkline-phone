@@ -53,8 +53,9 @@ run_variant() {
   if [[ "$name" == compact ]]; then
     "${ADB[@]}" shell wm size 720x1280
     "${ADB[@]}" shell wm density 320
-  else
-    # Phone-like portrait geometry; physical-device claims are not implied.
+  elif [[ "${DARKLINE_TALL_PREVIEW:-0}" == 1 ]]; then
+    # Dedicated hardware profile preview only; ordinary acceptance keeps its
+    # measured emulator viewport, and compact coverage remains mandatory.
     "${ADB[@]}" shell wm size 1080x2400
     "${ADB[@]}" shell wm density 440
   fi

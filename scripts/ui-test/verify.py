@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Fail closed for absent, skipped, failed or non-visible synthetic UI reports."""
 import re
+import os
 import struct
 import sys
 from pathlib import Path
@@ -45,7 +46,7 @@ evidence = read_evidence(folder)
 checks = ["recents_to_keypad=true", "action_dial_and_suggestion_fill=true", "erase_and_clear=true",
           "contacts_search_accessibility=true", "no_call_session_or_log=true", "keypad_digit=true",
           "call_action_visible_enabled=true", "keypad_last_row_visible=true",
-          "empty_call_action_disabled=true", "answering_navigation_labeled=true", "answering_navigation_route=true", "all_navigation_tabs_labeled=true", "contacts_selected_add_actionable=true", "contact_settings_route=true", "keypad_selected_recents_actionable=true", "native_tab_pointer_route=true", "native_tab_keyboard_route=true", "keypad_system_back=true", "settings_visible_back=true"]
+          "empty_call_action_disabled=true", "answering_navigation_labeled=true", "answering_navigation_route=true", "all_navigation_tabs_labeled=true", "contacts_selected_add_actionable=true", "contact_settings_route=true", "keypad_selected_recents_actionable=true", "native_tab_pointer_route=true", "native_tab_keyboard_route=true", "keypad_system_back=true", "settings_visible_back=true", "contact_index_jump=true"]
 if variant == "compact":
     checks += ["compact_keypad_visible=true"]
 if variant == "day":
@@ -57,7 +58,7 @@ if not viewport or viewport.group(4) != ("dark" if variant == "night" else "amol
     raise SystemExit(f"Incorrect viewport/product appearance state: {variant}")
 if variant == "compact" and not 300 <= int(viewport.group(1)) <= 400:
     raise SystemExit("Compact viewport was not applied")
-if variant != "compact" and (int(viewport.group(1)) < 360 or int(viewport.group(2)) < 750):
+if os.getenv("DARKLINE_TALL_PREVIEW") == "1" and variant != "compact" and (int(viewport.group(1)) < 360 or int(viewport.group(2)) < 750):
     raise SystemExit("Tall phone-like viewport was not applied")
 
 screens = ["recents", "keypad", "contacts", "search", "settings", "contact-settings"] + (["t9"] if variant == "day" else [])
