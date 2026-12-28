@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""Only synthetic fixtures. No actual release approval or network calls."""
+import copy
+import datetime as dt
+import json
+import unittest
+import hashlib
+import held11_lean_binding as b
+import held11_lean_evidence as e
+
+NOW=dt.datetime(2030,1,1,12,0,tzinfo=dt.timezone.utc)
+SRC="1"*40
+TARGET="2"*40
+STAMP=lambda x:x.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+class BindingTests(unittest.TestCase):
+    def fixture(self):
+        c={"schema":"darkline-held-lean-release11-challenge-v1","repo":b.REPO,"repository_id":e.RID,
+           "source_commit":SRC,"control_commit":TARGET,"release_target_commit":TARGET,
+           "run_id":"100","attempt":"1","job_id":"200","nonce":"a"*64,
+           "opened_utc":STAMP(NOW-dt.timedelta(minutes=1)),"expires_utc":STAMP(NOW+dt.timedelta(minutes=44)),
+           "signed_receipt_sha256":"b"*64,"certificate_sha256":e.CERT,"release_notes_sha256":"c"*64,
+           "assets":{n:{"size":1,"sha256":"d"*64} for n in b.ASSETS},
+           "publication_authorized":False,"public_release_approved":False}
+        raw=json.dumps(c).encode()
+        r={"schema":"darkline-post-verification-publication11-lean-authorization-v1","decision":"publish-exact-held-assets",
+           "challenge_sha256":hashlib.sha256(raw).hexdigest(),"hold_artifact_id":"333","hold_artifact_sha256":"e"*64}
+        for k in ("run_id","attempt","job_id","source_commit","control_commit","release_target_commit","nonce","certificate_sha256","assets","expires_utc","release_notes_sha256"):
+            r[k]=c[k]
+        a={"id":333,"name":b.HOLD_ARTIFACT,"expired":False,"digest":"sha256:"+"e"*64,"created_at":STAMP(NOW),
+           "workflow_run":{"id":100,"repository_id":int(e.RID),"head_repository_id":int(e.RID),"head_branch":"main","head_sha":TARGET}}
+        return c,raw,r,a
+
+    def test_exact_fixture(self):
+        c,raw,r,a=self.fixture()
+        self.assertEqual(len(c["assets"]),6)
+        b.validate_record(c,raw,r,a,NOW)
+        self.assertEqual(b.branch(c),"release11-lean-authorization/100-1")
+
+    def test_mismatch_one_abi(self):
+        c,raw,r,a=self.fixture();r=copy.deepcopy(r)
+        r["assets"]["DarkLine-Phone.apk"]["sha256"]="f"*64
+        with self.assertRaises(b.Denied):b.validate_record(c,raw,r,a,NOW)
+
+    def test_old_version_schema_replay_and_target(self):
+        for change in ({"schema":"darkline-post-verification-publication-authorization-v1"},{"attempt":"2"},{"release_target_commit":SRC},{"nonce":"f"*64}):
+            c,raw,r,a=self.fixture();r.update(change)
+            with self.assertRaises(b.Denied):b.validate_record(c,raw,r,a,NOW)
+
+    def test_expired(self):
+        c,raw,r,a=self.fixture()
+        with self.assertRaises(b.Denied):b.validate_record(c,raw,r,a,NOW+dt.timedelta(minutes=45))
+
+    def test_extra_or_missing_asset_and_early_flags(self):
+        c,raw,r,a=self.fixture();c["assets"]["unexpected.apk"]={"size":1,"sha256":"d"*64}
+        with self.assertRaises(b.Denied):b.validate_challenge(c,NOW)
+        c,raw,r,a=self.fixture();c["public_release_approved"]=True
+        with self.assertRaises(b.Denied):b.validate_challenge(c,NOW)
+
+    def test_wait_timeout_or_invalid(self):
+        tick=[0]
+        def sleep(x):tick[0]+=x
+        with self.assertRaises(b.Denied):b.wait_bounded(lambda:None,lambda:tick[0],sleep,3,1)
+        tick[0]=0
+        def invalid():raise b.Denied("bad approval")
+        with self.assertRaises(b.Denied):b.wait_bounded(invalid,lambda:tick[0],sleep,3,1)
+
+
+class UpgradeProofTests(unittest.TestCase):
+    def fixture(self):
+        new={"size":1234,"sha256":"d"*64}
+        p={"schema":"darkline-signed-higher-version-upgrade-v1","api":"29","source_commit":SRC,"certificate_sha256":e.CERT,
+           "application_id":"com.darkline.phone","old_version":"1.0.0","old_version_code":1,"old_apk":e.OLD,
+           "new_version":"1.1.0","new_version_code":2,"new_abi":"universal","new_apk":new,
+           "old_published_exact_installed":True,"signed_higher_version_upgrade_verified":True,"uid_retained":True,
+           "dialer_and_screening_role_retained":True,"ui_markers_seeded_and_verified_before_upgrade":True,
+           "ui_markers_verified_after_upgrade_reinstall_wrong_signer":True,"same_version_signed_reinstall_verified":True,
+           "wrong_signature_same_version_rejected":True,"uninstall_or_clear_used":False,"built_in_updater_installation_tested":False,
+           "physical_device_runtime_verified":False,"real_calls_made":False,"private_credentials_accessed":False,
+           "public_release_approved":False,"publication_authorized":False,
+           "ui_markers_preserved":["vibration preference","encrypted screening rule","encrypted local caller label","encrypted speed dial"],
+           "wrong_signature_certificate_sha256":"e"*64}
+        for k in ("installed_sha256_after_upgrade","installed_sha256_after_same_version_reinstall","installed_sha256_after_wrong_signer"):p[k]=new["sha256"]
+        return p,new
+
+    def test_exact_upgrade_fixture(self):
+        p,new=self.fixture();e.validate_upgrade(p,"29",SRC,new)
+
+    def test_failed_markers_or_role(self):
+        for change in ({"uid_retained":False},{"ui_markers_preserved":["vibration preference"]},{"dialer_and_screening_role_retained":False},{"uninstall_or_clear_used":True},{"installed_sha256_after_wrong_signer":"9"*64}):
+            p,new=self.fixture();p.update(change)
+            with self.assertRaises(b.Denied):e.validate_upgrade(p,"29",SRC,new)
+
+    def test_wrong_old_new_or_overclaim(self):
+        for change in ({"old_apk":{"size":1,"sha256":"f"*64}},{"new_abi":"arm64-v8a"},{"physical_device_runtime_verified":True},{"built_in_updater_installation_tested":True},{"wrong_signature_certificate_sha256":e.CERT}):
+            p,new=self.fixture();p.update(change)
+            with self.assertRaises(b.Denied):e.validate_upgrade(p,"29",SRC,new)
+
+
+class LeanSourceTests(unittest.TestCase):
+    def test_actual_source_and_no_publication_flags(self):
+        a={"size":12,"sha256":"a"*64};meta={"RELEASE-SOURCE-INVENTORY.json":"b"*64}
+        r={"schema":"darkline-1.1-lean-held-verification-request-v1","source_commit":SRC,"source_reviewed_after_actual_engineering":True,"verification_only":True,"verification_signing_authorized":True,"public_release_approved":False,"launch_stable_release":False,"publication_authorized":False,"source_archive":a,"metadata_sha256":meta}
+        p={"schema":"darkline-1.1-lean-source-preview-v1","app_commit":SRC,"source_archive":a,"metadata_sha256":meta,"deterministic_two_archives_verified":True,"independent_archive_reopened":True,"actual_native_count":4,"native_sdk_compiled_or_reused":False,"source_package_complete":False,"public_release_approved":False,"publication_authorized":False,"current_unsigned":a}
+        c={"schema":"darkline-1.1-lean-clean-rebuild-proof-v1","app_commit":SRC,"source_archive":a,"actual_archive_only_offline_build":True,"exact_zip_entry_payload_reproduced":True,"generated_vcs_metadata_absent_in_both":True,"exact_runtime_graph_and_selected_bytes_reproduced":True,"native_sdk_compiled_or_reused":False,"public_release_approved":False,"primary_unsigned":a}
+        e.validate_source(r,p,c)
+        for patch in ({"verification_signing_authorized":False},{"publication_authorized":True},{"source_reviewed_after_actual_engineering":False},{"metadata_sha256":{}}):
+            with self.assertRaises(b.Denied):e.validate_source(dict(r,**patch),p,c)
+        with self.assertRaises(b.Denied):e.validate_source(r,p,dict(c,exact_zip_entry_payload_reproduced=False))
+        with self.assertRaises(b.Denied):e.validate_source(r,p,dict(c,generated_vcs_metadata_absent_in_both=False))
+    def test_mandatory_actual_archive_status(self):
+        r={"schema":"darkline-1.1-lean-actual-emulator-v1","api":"29","source_commit":SRC,
+           "actual_baseline_diagnostics_privacy_passed":True,"actual_ui_four_variants_passed":True,"actual_backup_process_death_passed":True,"actual_legacy_archive_migration_passed":True,"actual_archived_message_state_migration_passed":True,"sip_runtime_in_scope":False,"external_meet_call_performed":False,"physical_device_runtime_verified":False,"public_release_approved":False}
+        base={"schema":"darkline-1.1-lean-baseline-proof-v1","actual_diagnostic_methods_passed":4,"actual_privacy_methods_passed":2,"actual_legacy_archive_migration_passed":True,"actual_archived_message_state_migration_passed":True,"baseline_passed":8,"public_release_approved":False}
+        e.validate_runtime(r,base,"29",SRC)
+        with self.assertRaises(b.Denied):e.validate_runtime(dict(r,actual_archived_message_state_migration_passed=False),base,"29",SRC)
+        with self.assertRaises(b.Denied):e.validate_runtime(r,dict(base,actual_diagnostic_methods_passed=3),"29",SRC)
+
+if __name__=="__main__":unittest.main()

@@ -1,0 +1,24 @@
+# Read-only independent owner exact-byte decision; no release write permission.
+name: Owner exact post-test 1.1 authorization validator
+on:
+  push:
+    branches: ['release11-lean-authorization/**']
+    paths: [docs/POST-VERIFICATION-PUBLICATION-1.1-LEAN-AUTHORIZATION.json]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  validate-owner-decision:
+    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.event.sender.id == 204783000 && github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Validate actual owner decision against held evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/release11/held11_lean_control.py owner
