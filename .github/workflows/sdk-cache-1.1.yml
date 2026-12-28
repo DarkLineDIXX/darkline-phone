@@ -1,0 +1,130 @@
+name: Exact public source SDK cache (1.1)
+# No automatic push trigger. A separate, reviewed new verification workflow may call it.
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: exact-public-sdk-9faa4b4
+  cancel-in-progress: false
+jobs:
+  seed:
+    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && (github.ref_name == 'work/1.1-release' || github.ref_name == 'main') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CACHE_AAR: ${{ github.workspace }}/.darkline-sdk-cache/linphone-sdk-android-5.5.52-dlp.1.aar
+      SDK_CACHE_KEY: darkline-sdk-source-verified-v1-9faa4b4e47cd51a5645ce2423cd2b442931ebe1f48504783ae96f9a9920711f7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cd900d80b9c6eaa7dfa5d683993578109c1f4867
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: release11-controls
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact prior publicly released source and notice bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://github.com/DarkLineDIXX/darkline-phone/releases/download/v1.0.0
+          d="$RUNNER_TEMP/reviewed-sdk10"
+          mkdir -m 700 "$d"
+          curl -fsSL --retry 2 --max-time 180 "$base/DarkLine-Phone-1.0.0-corresponding-source.tar.gz" -o "$d/source.tar.gz"
+          curl -fsSL --retry 2 --max-time 90 "$base/sdk-build-provenance.json" -o "$d/provenance.json"
+          curl -fsSL --retry 2 --max-time 90 "$base/THIRD_PARTY_NOTICES.txt" -o "$d/notices.txt"
+          echo "bb4bd4e6ecf6d085ecacd1f23c89a781f8b15c9869b83da443a620236f34ec13  $d/source.tar.gz" | sha256sum -c -
+          echo "df9f93444900d9be21db4313ca03b2fae20e892cfcfe4cec77b0cd9f516a52ff  $d/provenance.json" | sha256sum -c -
+          echo "0fe16c90e5d197e3451838af543e2919d76c5f5e1ac3b5e8146268a15cc1e725  $d/notices.txt" | sha256sum -c -
+      - name: Restore exact SDK-only cache (no fallback key)
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.CACHE_AAR }}
+          key: ${{ env.SDK_CACHE_KEY }}
+      - name: Verify source inventory and immutable build inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/reviewed-sdk10"
+          args=(--archive "$d/source.tar.gz" --provenance "$d/provenance.json" --notices "$d/notices.txt" --checkout release11-controls --commit "$GITHUB_SHA")
+          if [[ '${{ steps.cache.outputs.cache-hit }}' == true ]]; then
+            [[ -f "$CACHE_AAR" && ! -L "$CACHE_AAR" ]]
+            python3 -B release11-controls/scripts/release11/sdk_reuse.py "${args[@]}" --aar "$CACHE_AAR" --local-maven "$d/local-maven" --receipt "$d/reuse-receipt.json"
+          else
+            [[ ! -e "$CACHE_AAR" ]]
+            python3 -B release11-controls/scripts/release11/sdk_reuse.py "${args[@]}" --extract "$d/extracted" --receipt "$d/source-receipt.json"
+          fi
+      - uses: actions/setup-java@v4
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install same verified native toolchain and SDK as 1.0
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check cmake==4.5.1 ninja==1.13.2 pystache==0.6.8 six==1.17.0
+          pkg-config --exists openssl
+          mkdir -p "$RUNNER_TEMP/darkline-tools"
+          cd "$RUNNER_TEMP/darkline-tools"
+          curl --fail --location --retry 2 --max-time 600 https://dl.google.com/android/repository/android-ndk-r30-linux.zip -o ndk.zip
+          echo "5107f898313790e449e87eee2183d9a20602dee9  ndk.zip" | sha1sum -c -
+          unzip -q ndk.zip; rm ndk.zip
+          grep -F 'Pkg.Revision = 30.0.16248370' android-ndk-r30/source.properties
+          echo "ANDROID_NDK_HOME=$PWD/android-ndk-r30" >> "$GITHUB_ENV"
+          python3 -B "$GITHUB_WORKSPACE/release11-controls/scripts/download-pinned-doxygen.py" doxygen.tar.gz
+          echo "14fa81bdc34171edb5f1f02b1d60e74802f0439b77fa44e592565d517d72df90  doxygen.tar.gz" | sha256sum -c -
+          tar -xzf doxygen.tar.gz; rm doxygen.tar.gz
+          echo "$PWD/doxygen-1.18.0/bin" >> "$GITHUB_PATH"
+          test -n "${ANDROID_HOME:-}"
+          mkdir -p "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          if [ ! -f "$ANDROID_HOME/platforms/android-37.2/android.jar" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/platform-37.2_r02.zip -o "$RUNNER_TEMP/platform37.zip"
+            echo "d52b3062af96f7c4dfdca5a479cd1db33ae83762  $RUNNER_TEMP/platform37.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/platform37.zip" -d "$ANDROID_HOME/platforms"
+          fi
+          if [ ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/build-tools_r36_linux.zip -o "$RUNNER_TEMP/buildtools36.zip"
+            echo "b0b6376977657e8ad9b969bacf4093601da2c6fb  $RUNNER_TEMP/buildtools36.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/buildtools36.zip" -d "$ANDROID_HOME/build-tools"
+            mv "$ANDROID_HOME/build-tools/android-16" "$ANDROID_HOME/build-tools/36.0.0"
+          fi
+          test -s "$ANDROID_HOME/platforms/android-37.2/android.jar"
+      - uses: gradle/actions/wrapper-validation@v4
+        if: steps.cache.outputs.cache-hit != 'true'
+      - name: Seed SDK cache only after actual reviewed source build is byte-identical
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/reviewed-sdk10"
+          bash release11-controls/scripts/release11/build_sdk_seed.sh "$GITHUB_WORKSPACE" "$d/extracted" "$CACHE_AAR" "$d/seed-reports"
+          python3 -B release11-controls/scripts/release11/sdk_reuse.py --archive "$d/source.tar.gz" --provenance "$d/provenance.json" --notices "$d/notices.txt" --checkout release11-controls --commit "$GITHUB_SHA" --aar "$CACHE_AAR" --local-maven "$d/local-maven" --receipt "$d/reuse-receipt.json"
+      - name: Save only the exact public-source-derived SDK AAR, never app binaries or secrets
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.CACHE_AAR }}
+          key: ${{ env.SDK_CACHE_KEY }}
+      - name: Retain SDK seed/reuse text evidence only
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdk-cache-1.1-text-evidence
+          path: |
+            ${{ runner.temp }}/reviewed-sdk10/source-receipt.json
+            ${{ runner.temp }}/reviewed-sdk10/reuse-receipt.json
+            ${{ runner.temp }}/reviewed-sdk10/seed-reports/seed-sdk-proof.json
+            ${{ runner.temp }}/reviewed-sdk10/seed-reports/seed-receipt.json
+          if-no-files-found: error
+      - name: Delete local app-free build/evidence inputs and binaries
+        if: always()
+        shell: bash
+        run: |
+          rm -rf -- "$RUNNER_TEMP/reviewed-sdk10" "$GITHUB_WORKSPACE/.darkline-sdk-cache" "$GITHUB_WORKSPACE/sdk-matrix" "$GITHUB_WORKSPACE/sdk-matrix-source" "$GITHUB_WORKSPACE/reviewed-source-cache"
