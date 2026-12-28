@@ -47,6 +47,8 @@ jobs:
           path: release-approval
           fetch-depth: 2
           persist-credentials: false
+      - name: Check fail-closed signed APK toolchain proof parser
+        run: python3 -B release-approval/scripts/test_verify_signed_apk_toolchain.py
       - name: Validate verification-only request and exact successful clean rebuild evidence
         id: launch
         shell: bash
@@ -709,19 +711,11 @@ jobs:
           "$tool/apksigner" sign --ks "$scratch/key.p12" --ks-key-alias darkline-phone --ks-pass env:RELEASE_KEYSTORE_PASSWORD --key-pass env:RELEASE_KEYSTORE_PASSWORD --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false --out "$scratch/DarkLine-Phone.apk" "$scratch/aligned.apk"
           rm -f "$scratch/key.p12"
           unset RELEASE_KEYSTORE_PASSWORD
-          "$tool/apksigner" verify --verbose --print-certs "$scratch/DarkLine-Phone.apk" | tee "$scratch/cert.txt"
-          "$tool/zipalign" -c -P 16 4 "$scratch/DarkLine-Phone.apk"
-          "$tool/aapt2" dump badging "$scratch/DarkLine-Phone.apk" | grep -F "versionName='1.0.0'"
-          "$tool/aapt2" dump badging "$scratch/DarkLine-Phone.apk" | grep -F "sdkVersion:'29'"
-          certificate=$(python3 -B - "$scratch/cert.txt" <<'PY'
-          import pathlib,re,sys
-          text=pathlib.Path(sys.argv[1]).read_text()
-          matches=re.findall(r"^Signer #1 certificate SHA-256 digest: ([a-fA-F0-9]{64})$",text,re.M)
-          assert len(matches)==1 and "Number of signers: 1" in text
-          assert "Verified using v2 scheme (APK Signature Scheme v2): true" in text
-          print(matches[0].lower())
-          PY
-          )
+          expected_certificate=$(python3 -B -c 'import json; print(json.load(open("release-approval/docs/RELEASE-VERIFICATION-REQUEST.json"))["signing_certificate_sha256"])')
+          certificate=$(python3 -B release-approval/scripts/verify-signed-apk-toolchain.py \
+            --tools "$tool" --apk "$scratch/DarkLine-Phone.apk" --expected-certificate "$expected_certificate" \
+            --out "$scratch/signed-toolchain-proof.json")
+          [[ "$certificate" == "$expected_certificate" ]]
           python3 -B release-approval/scripts/release-source-gate-v2.py --verification-only --mode signed \
             --approval release-approval/docs --commit "$SOURCE_SHA" --source-run "$SOURCE_RUN_ID" \
             --approval-commit "$APPROVAL_SHA" --app "$PWD" --cache reviewed-source-cache \
@@ -793,6 +787,11 @@ jobs:
               assert type(e["synthetic_ordinary_dial_keyguard_hidden"]) is bool
               marker=e["vibration_setting_marker"];assert marker["before"] in ("true","false") and marker["changed"] in ("true","false") and marker["before"]!=marker["changed"] and marker["changed"]==marker["after_same_version_reinstall"]==marker["after_wrong_signature_attempt"] and marker["restored"]==marker["before"]
               results[api]=r
+          toolproof=scratch/"signed-toolchain-proof.json"
+          t=json.loads(toolproof.read_text())
+          assert t=={"schema":"darkline-signed-apk-toolchain-proof-v1","application_id":"com.darkline.phone","version_code":1,"version_name":"1.0.0","min_sdk":29,"signed_apk_sha256":h,"signed_apk_size":(scratch/"DarkLine-Phone.apk").stat().st_size,"signing_certificate_sha256":p["signing_certificate_sha256"],"normal_manifest_range_v3_verified":True,"v2_block_verification_range":[24,27],"v2_block_verified":True,"v2_v3_certificates_match":True,"zipalign_16k_verified":True,"api24_27_runtime_verified":False,"public_release_approved":False,"publication_authorized":False}
+          p["signed_apk_toolchain_proof"]=t
+          p["signed_apk_toolchain_proof_sha256"]=hashlib.sha256(toolproof.read_bytes()).hexdigest()
           p["signed_release_runtime_verified"]=True
           p["signed_release_runtime_scope"]="fresh signed install and visible UI, actual role revoke/reacquire, same-version signed reinstall real setting marker retention, wrong-signature same-version rejection and installed APK byte check on disposable x86_64 API29 and API37.2; full suite and isolated stale DTMF/RECORD/active keyguard privacy overlay use same-source debug APK. Signed ordinary synthetic keyguard diagnostic only; no signed in-call redaction or higher-version update claim"
           p["signed_smoke_results"]=results
