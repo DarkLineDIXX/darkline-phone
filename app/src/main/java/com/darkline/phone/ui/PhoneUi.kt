@@ -37,6 +37,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import com.darkline.phone.R
 import java.text.DateFormat
 import java.util.Calendar
@@ -58,7 +60,7 @@ internal fun Glyph(
     Canvas(modifier) {
         val sx = size.width / 24
         val sy = size.height / 24
-        val stroke = minOf(sx, sy) * 1.75f
+        val stroke = minOf(sx, sy) * 1.65f
         fun o(x: Number, y: Number) = Offset(x.toFloat() * sx, y.toFloat() * sy)
         fun line(x1: Number, y1: Number, x2: Number, y2: Number) =
             drawLine(tint, o(x1, y1), o(x2, y2), stroke, StrokeCap.Round)
@@ -163,8 +165,8 @@ internal fun CallIcon(kind: CallKind, video: Boolean, modifier: Modifier = Modif
         CallKind.Voicemail -> PhoneGlyph.AnswerMachine to MaterialTheme.colorScheme.tertiary
         CallKind.Other -> PhoneGlyph.Call to MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Box(modifier.size(43.dp).background(tone.copy(alpha = 0.13f), CircleShape), contentAlignment = Alignment.Center) {
-        Glyph(if (video) PhoneGlyph.Video else glyph, Modifier.size(21.dp), tone)
+    Box(modifier.size(39.dp).background(tone.copy(alpha = 0.08f), CircleShape), contentAlignment = Alignment.Center) {
+        Glyph(if (video) PhoneGlyph.Video else glyph, Modifier.size(20.dp), tone)
     }
 }
 
@@ -206,17 +208,18 @@ internal fun durationLabel(seconds: Long): String {
 @Composable
 internal fun StateContent(glyph: PhoneGlyph, title: Int, body: Int? = null, button: Int? = null, onClick: (() -> Unit)? = null) {
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 36.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 46.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(11.dp),
     ) {
         Box(
-            Modifier.size(70.dp).background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(25.dp)),
+            Modifier.size(60.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Glyph(glyph, Modifier.size(31.dp), MaterialTheme.colorScheme.onSecondaryContainer)
+            Glyph(glyph, Modifier.size(27.dp), MaterialTheme.colorScheme.primary)
         }
-        Text(stringResource(title), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(title), textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium, letterSpacing = (-0.25).sp))
         body?.let {
             Text(stringResource(it), Modifier.widthIn(max = 385.dp), textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -254,7 +257,7 @@ internal fun PermissionCard(title: Int, details: Int, action: Int, onClick: () -
 @Composable
 internal fun SectionLabel(text: String, modifier: Modifier = Modifier, trailing: @Composable (RowScope.() -> Unit)? = null) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(text, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Text(text, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 0.sp, fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.onSurfaceVariant)
         trailing?.invoke(this)
     }
 }

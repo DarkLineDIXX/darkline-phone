@@ -58,7 +58,7 @@ class DialerSurfaceAcceptanceTest {
 
     @Test fun syntheticDialerSurfaces() {
         val variant = InstrumentationRegistry.getArguments().getString("darkline_ui_variant").orEmpty()
-        assumeTrue(variant in setOf("day", "night", "compact"))
+        assumeTrue(variant in setOf("day", "night", "amoled", "compact"))
         assertTrue("Only a disposable emulator may run this test", Build.HARDWARE in setOf("ranchu", "goldfish"))
         assertTrue("Dialer role must already be granted", context.getSystemService(RoleManager::class.java)!!.isRoleHeld(RoleManager.ROLE_DIALER))
         assertEquals(PackageManager.PERMISSION_GRANTED, context.checkSelfPermission(Manifest.permission.READ_CONTACTS))
@@ -75,7 +75,7 @@ class DialerSurfaceAcceptanceTest {
         val rawContacts = mutableListOf<Uri>()
         val themePreferences = MediaPreferences(context)
         val originalTheme = themePreferences.themeMode
-        val requestedTheme = if (variant == "night") "dark" else "light"
+        val requestedTheme = when (variant) { "night" -> "dark"; "amoled" -> "amoled"; else -> "light" }
         try {
             // Use the same real product preference as Settings > Appearance.
             // No system UI mode change or privileged setting is required.
@@ -85,8 +85,12 @@ class DialerSurfaceAcceptanceTest {
             withContactWritePermission {
                 rawContacts += addContact(syntheticName, listOf(firstNumber, secondNumber))
                 rawContacts += addContact(otherName, listOf(otherNumber))
+                rawContacts += addContact("Alex Demo", listOf("+12025550171"), favorite = true)
+                rawContacts += addContact("Zoe Demo", listOf("+12025550172"))
+                rawContacts += addContact("Анна — тест", listOf("+12025550173"))
+                rawContacts += addContact("Мира — тест", listOf("+12025550174"))
             }
-            awaitContactCount(2)
+            awaitContactCount(6)
 
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 scenario.onActivity { activity ->
@@ -358,11 +362,12 @@ class DialerSurfaceAcceptanceTest {
         try { block() } finally { automation.dropShellPermissionIdentity() }
     }
 
-    private fun addContact(name: String, numbers: List<String>): Uri {
+    private fun addContact(name: String, numbers: List<String>, favorite: Boolean = false): Uri {
         val ops = arrayListOf(
             ContentProviderOperation.newInsert(ContactsContract.RawContacts.CONTENT_URI)
                 .withValue(ContactsContract.RawContacts.ACCOUNT_NAME, null)
-                .withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, null).build(),
+                .withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, null)
+                .withValue(ContactsContract.RawContacts.STARRED, if (favorite) 1 else 0).build(),
             ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
                 .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
                 .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE)
@@ -523,10 +528,12 @@ class DialerSurfaceAcceptanceTest {
         assertTrue("Screenshot has no visible UI contrast", samples.maxOrNull()!! - samples.minOrNull()!! > 25)
         val averageLuminance = samples.average()
         if (screen == "keypad") {
-            val requested = if (InstrumentationRegistry.getArguments().getString("darkline_ui_variant") == "night") "dark" else "light"
+            val requested = when (InstrumentationRegistry.getArguments().getString("darkline_ui_variant")) {
+                "night" -> "dark"; "amoled" -> "amoled"; else -> "light"
+            }
             assertEquals("Actual keypad captured under product appearance", requested, MediaPreferences(context).themeMode)
             assertTrue("Actual rendered keypad luminance $averageLuminance for $requested theme",
-                if (requested == "dark") averageLuminance <= 100.0 else averageLuminance >= 150.0)
+                if (requested != "light") averageLuminance <= 100.0 else averageLuminance >= 150.0)
         }
         val width = image.width
         val height = image.height

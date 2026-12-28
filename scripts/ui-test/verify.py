@@ -15,7 +15,7 @@ def read_evidence(path):
 
 if variant == "compare":
     values = {}
-    for mode in ("day", "night", "compact"):
+    for mode in ("day", "night", "amoled", "compact"):
         evidence = read_evidence(folder / mode)
         match = re.search(r"^keypad=\d+x\d+; luminance=(\d+)$", evidence, re.M)
         if not match:
@@ -23,7 +23,7 @@ if variant == "compare":
         values[mode] = int(match.group(1))
     if values["day"] - values["night"] < 40:
         raise SystemExit(f"Day/night rendered palettes did not differ enough: {values}")
-    if values["day"] < 150 or values["compact"] < 150 or values["night"] > 100:
+    if values["day"] < 150 or values["compact"] < 150 or values["night"] > 100 or values["amoled"] > 100:
         raise SystemExit(f"Rendered keypad does not match explicit light/dark appearance: {values}")
     print(f"Verified actual day/night palette contrast and compact viewport: {values}")
     sys.exit(0)
@@ -52,11 +52,13 @@ if variant == "day":
     checks += ["t9_name_to_dial_target=true"]
 if not all(re.search(rf"^{re.escape(c)}$", evidence, re.M) for c in checks):
     raise SystemExit(f"Missing asserted UI state: {variant}")
-viewport = re.search(r"^viewport_dp=(\d+)x(\d+); system_night=(true|false); app_theme=(light|dark)$", evidence, re.M)
-if not viewport or viewport.group(4) != ("dark" if variant == "night" else "light"):
+viewport = re.search(r"^viewport_dp=(\d+)x(\d+); system_night=(true|false); app_theme=(light|dark|amoled)$", evidence, re.M)
+if not viewport or viewport.group(4) != ("dark" if variant == "night" else "amoled" if variant == "amoled" else "light"):
     raise SystemExit(f"Incorrect viewport/product appearance state: {variant}")
 if variant == "compact" and not 300 <= int(viewport.group(1)) <= 400:
     raise SystemExit("Compact viewport was not applied")
+if variant != "compact" and (int(viewport.group(1)) < 360 or int(viewport.group(2)) < 750):
+    raise SystemExit("Tall phone-like viewport was not applied")
 
 screens = ["recents", "keypad", "contacts", "search", "settings", "contact-settings"] + (["t9"] if variant == "day" else [])
 for screen in screens:
@@ -69,6 +71,6 @@ for screen in screens:
         raise SystemExit(f"Screenshot dimensions mismatch: {variant}/{screen}")
     if screen == "keypad":
         luminance = int(match.group(3))
-        if (variant == "night" and luminance > 100) or (variant != "night" and luminance < 150):
+        if (variant in {"night", "amoled"} and luminance > 100) or (variant not in {"night", "amoled"} and luminance < 150):
             raise SystemExit(f"Actual keypad palette inconsistent with product theme: {variant}, luminance={luminance}")
     print(f"Verified {variant}/{screen}: {width}x{height}")

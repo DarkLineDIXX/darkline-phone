@@ -15,6 +15,11 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
@@ -40,6 +45,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import com.darkline.phone.R
 import com.darkline.phone.data.PortableBackupRecovery
 import com.darkline.phone.media.AutoAnswerScreen
@@ -377,35 +384,11 @@ internal fun PhoneHome(activity: MainActivity) {
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    if (searchOpen && !detail && (panel == Panel.Contacts || panel == Panel.Recent)) {
-                        OutlinedTextField(
-                            value = search,
-                            onValueChange = { search = it.take(100) },
-                            modifier = Modifier.fillMaxWidth().focusRequester(searchFocus),
-                            singleLine = true,
-                            placeholder = {
-                                Text(
-                                    stringResource(if (panel == Panel.Contacts) R.string.ui_search_contacts else R.string.ui_search_history),
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                )
-                            },
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-                        )
-                    } else Text(stringResource(title), style = if (footerPanel != null) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                },
-                navigationIcon = {
-                    if (detail || panel == Panel.Settings || panel == Panel.ContactSettings || panel == Panel.Speed || searchOpen) {
-                        GlyphButton(PhoneGlyph.Back, stringResource(R.string.ui_back), ::back)
-                    }
-                },
-                actions = {
+    val headerActions: @Composable RowScope.() -> Unit = {
+
                     if (!detail && panel in listOf(Panel.Recent, Panel.Contacts)) {
-                        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = .92f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .8f))) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 GlyphButton(
                                     if (searchOpen) PhoneGlyph.Close else PhoneGlyph.Search,
@@ -427,18 +410,74 @@ internal fun PhoneHome(activity: MainActivity) {
                             }
                         }
                     }
+    }
+
+    Scaffold(
+        topBar = {
+            // Large, quiet title and separate utility capsule on browsing pages.
+            // A compact header when dialing leaves the full 3×4 keypad reachable.
+            Column(Modifier.fillMaxWidth().animateContentSize(tween(160))) {
+                if (footerPanel != null && !searchOpen && !dialpadVisible) {
+                    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).statusBarsPadding()
+                        .padding(start = 20.dp, end = 16.dp, top = 3.dp, bottom = 12.dp)) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically, content = headerActions)
+                        Text(
+                            stringResource(title),
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                            style = MaterialTheme.typography.headlineLarge.copy(fontSize = 34.sp, lineHeight = 39.sp,
+                                fontWeight = FontWeight.SemiBold, letterSpacing = (-0.7).sp),
+                            maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                } else TopAppBar(
+                title = {
+                    if (searchOpen && !detail && (panel == Panel.Contacts || panel == Panel.Recent)) {
+                        TextField(
+                            value = search,
+                            onValueChange = { search = it.take(100) },
+                            modifier = Modifier.fillMaxWidth().focusRequester(searchFocus),
+                            singleLine = true,
+                            shape = RoundedCornerShape(18.dp),
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                                unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                            ),
+                            placeholder = {
+                                Text(
+                                    stringResource(if (panel == Panel.Contacts) R.string.ui_search_contacts else R.string.ui_search_history),
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+                        )
+                    } else Text(stringResource(title),
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.35).sp),
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
                 },
+                navigationIcon = {
+                    if (detail || panel == Panel.Settings || panel == Panel.ContactSettings || panel == Panel.Speed || searchOpen) {
+                        GlyphButton(PhoneGlyph.Back, stringResource(R.string.ui_back), ::back)
+                    }
+                },
+                actions = headerActions,
             )
+            }
         },
         bottomBar = {
             footerPanel?.let { active ->
                 Row(
-                    Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
+                    Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Surface(Modifier.weight(1f), shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                        Row(Modifier.padding(4.dp)) {
+                    Surface(Modifier.weight(1f), shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = .94f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .75f))) {
+                        Row(Modifier.padding(3.dp)) {
                             DialerNavTab(PhoneGlyph.History, R.string.ui_recent, active == Panel.Recent,
                                 actionable = active != Panel.Recent || dialpadVisible) { navigate(Panel.Recent) }
                             DialerNavTab(PhoneGlyph.Person, R.string.ui_contacts, active == Panel.Contacts) { navigate(Panel.Contacts) }
@@ -545,8 +584,9 @@ internal fun PhoneHome(activity: MainActivity) {
                 else -> BoxWithConstraints(Modifier.fillMaxSize()) {
                     val historyHeight = when {
                         !dialpadVisible -> maxHeight
+                        maxHeight >= 700.dp -> 180.dp
                         maxHeight >= 660.dp -> 148.dp
-                        maxHeight >= 570.dp -> 78.dp
+                        maxHeight >= 550.dp -> 72.dp
                         else -> 0.dp
                     }
                     Column(Modifier.fillMaxSize()) {
@@ -730,31 +770,34 @@ private fun RowScope.DialerNavTab(
     val colors = MaterialTheme.colorScheme
     val iconTint = if (isSelected) colors.primary else colors.onSurfaceVariant
     val labelTint = if (isSelected) colors.onSurface else colors.onSurfaceVariant
+    val selectionColor by animateColorAsState(
+        if (isSelected) colors.primary.copy(alpha = .12f) else androidx.compose.ui.graphics.Color.Transparent,
+        animationSpec = tween(140), label = "navigation selection",
+    )
     Box(
-        modifier = Modifier.weight(1f).heightIn(min = 58.dp)
+        modifier = Modifier.weight(1f).heightIn(min = 54.dp)
             .clip(CircleShape)
-            .background(if (isSelected) colors.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent),
+            .background(selectionColor),
     ) {
         // Preserve the Compose artwork and Material theme. This sibling is
         // purely decorative: it must not compete with the real native control.
         Column(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp)
+            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)
                 .clearAndSetSemantics { }
-                .padding(horizontal = 2.dp, vertical = 6.dp),
+                .padding(horizontal = 2.dp, vertical = 5.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
-                modifier = Modifier.widthIn(max = 64.dp).fillMaxWidth().height(32.dp)
-                    .background(if (isSelected) colors.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent, CircleShape),
+                modifier = Modifier.widthIn(max = 64.dp).fillMaxWidth().height(26.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Glyph(glyph, Modifier.size(24.dp), tint = iconTint)
+                Glyph(glyph, Modifier.size(23.dp), tint = iconTint)
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(2.dp))
             Text(
                 stringResource(visibleTitle),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp, fontWeight = FontWeight.Medium),
                 color = labelTint,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -814,7 +857,9 @@ private fun DockAction(glyph: PhoneGlyph, title: Int, active: Boolean, onClick: 
     val colors = MaterialTheme.colorScheme
     val label = stringResource(title)
     Box(
-        Modifier.size(60.dp).clip(CircleShape).background(if (active) colors.secondaryContainer else colors.surfaceContainerHigh),
+        Modifier.size(58.dp).clip(CircleShape)
+            .background(if (active) colors.primary.copy(alpha = .12f) else colors.surfaceContainerHigh.copy(alpha = .94f))
+            .border(BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .75f)), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Glyph(glyph, Modifier.size(26.dp).clearAndSetSemantics { }, tint = if (active) colors.primary else colors.onSurface)

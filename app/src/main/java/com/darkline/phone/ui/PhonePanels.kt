@@ -10,6 +10,8 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
@@ -47,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.darkline.phone.R
 import com.darkline.phone.telecom.DialAccount
 import java.util.Locale
@@ -116,7 +119,7 @@ internal fun HistoryPane(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            Text(stringResource(label), style = MaterialTheme.typography.titleMedium,
+                            Text(stringResource(label), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (filter == kind) FontWeight.SemiBold else FontWeight.Medium, letterSpacing = 0.sp),
                                 color = if (filter == kind) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(Modifier.height(5.dp))
                             Box(Modifier.width(28.dp).height(3.dp).background(
@@ -171,12 +174,13 @@ internal fun HistoryPane(
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surface,
                 ) {
-                    Row(Modifier.padding(start = 12.dp, end = 6.dp, top = 9.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.padding(start = 8.dp, end = 2.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         CallIcon(event.kind, event.video)
-                        Column(Modifier.weight(1f).padding(horizontal = 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium,
+                        Column(Modifier.weight(1f).padding(horizontal = 9.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium, letterSpacing = (-0.1).sp),
                                 color = if (event.kind == CallKind.Missed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-                            Text(metadata, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(metadata, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall.copy(letterSpacing = 0.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (number != null) {
                             GlyphButton(PhoneGlyph.Call, stringResource(R.string.ui_call), { onDial(number) })
@@ -232,7 +236,7 @@ internal fun ContactsPane(
         LazyColumn(
             state = state,
             modifier = Modifier.weight(1f).fillMaxHeight(),
-            contentPadding = PaddingValues(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 12.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 4.dp, top = 5.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             if (!allowed) item {
@@ -240,7 +244,7 @@ internal fun ContactsPane(
             } else {
                 item {
                     if (!directoryLoading) Text(stringResource(R.string.ui11_contact_count, grouped.size),
-                        Modifier.padding(start = 4.dp, bottom = 4.dp), style = MaterialTheme.typography.bodyMedium,
+                        Modifier.padding(start = 4.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyMedium.copy(letterSpacing = 0.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (hasDuplicates && search.isBlank()) item {
@@ -318,11 +322,13 @@ private fun ContactRow(contact: ContactNumber, onOpen: () -> Unit, onDial: () ->
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface,
     ) {
-        Row(Modifier.padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            ContactAvatar(contact.name, 42)
-            Column(Modifier.weight(1f).padding(horizontal = 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(contact.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(contact.number, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(Modifier.padding(start = 5.dp, end = 0.dp, top = 9.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+            ContactAvatar(contact.name, 40)
+            Column(Modifier.weight(1f).padding(start = 10.dp, end = 3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(contact.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium, letterSpacing = (-0.15).sp),
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(contact.number, style = MaterialTheme.typography.bodySmall.copy(letterSpacing = 0.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             GlyphButton(PhoneGlyph.Call, stringResource(R.string.ui_call), onDial)
         }
@@ -333,13 +339,18 @@ private fun ContactRow(contact: ContactNumber, onOpen: () -> Unit, onDial: () ->
 private fun ContactAvatar(name: String, diameter: Int) {
     val letters = name.split(Regex("\\s+")).filter { it.firstOrNull()?.isLetter() == true }
         .take(2).mapNotNull { it.firstOrNull()?.uppercase() }.joinToString("")
+    val colors = MaterialTheme.colorScheme
+    val tones = listOf(colors.tertiaryContainer to colors.onTertiaryContainer,
+        colors.primaryContainer to colors.onPrimaryContainer, colors.secondaryContainer to colors.onSecondaryContainer)
+    val tone = tones[Math.floorMod(name.hashCode(), tones.size)]
     Box(
-        Modifier.size(diameter.dp).background(MaterialTheme.colorScheme.tertiaryContainer, CircleShape),
+        Modifier.size(diameter.dp).background(tone.first, CircleShape)
+            .border(BorderStroke(1.dp, tone.second.copy(alpha = .07f)), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        if (letters.isBlank()) Glyph(PhoneGlyph.Person, tint = MaterialTheme.colorScheme.onTertiaryContainer)
+        if (letters.isBlank()) Glyph(PhoneGlyph.Person, Modifier.size(21.dp), tint = tone.second)
         else Text(letters, style = if (diameter > 50) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onTertiaryContainer, fontWeight = FontWeight.SemiBold)
+            color = tone.second, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -373,9 +384,9 @@ internal fun DialPad(
         // Keep conventional keypad dimensions on larger screens; at phone-sized
         // viewports use a compact density but retain >=48dp touch targets.
         val compact = maxHeight < 540.dp || maxWidth < 400.dp
-        val sidePadding = if (compact) 12.dp else 18.dp
-        val spacing = if (compact) 5.dp else 8.dp
-        val keyHeight = if (compact) 50.dp else 58.dp
+        val sidePadding = if (compact) 14.dp else 22.dp
+        val spacing = if (compact) 4.dp else 7.dp
+        val keyHeight = if (compact) 52.dp else 62.dp
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(),
@@ -387,9 +398,9 @@ internal fun DialPad(
                     Surface(
                         Modifier.widthIn(max = 500.dp).fillMaxWidth(),
                         shape = RoundedCornerShape(26.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
                     ) {
-                        Column(Modifier.padding(start = if (compact) 10.dp else 14.dp, end = 6.dp,
+                        Column(Modifier.padding(start = if (compact) 8.dp else 10.dp, end = 6.dp,
                             top = if (compact) 4.dp else 14.dp, bottom = if (compact) 4.dp else 8.dp)) {
                             if (!compact) SectionLabel(stringResource(R.string.ui_status_keypad)) {
                                 TextButton(onClick = onPaste) { Text(stringResource(R.string.ui_paste_number)) }
@@ -400,8 +411,8 @@ internal fun DialPad(
                                     Modifier.weight(1f),
                                     style = when {
                                         number.length > 18 -> MaterialTheme.typography.titleMedium
-                                        compact -> MaterialTheme.typography.titleLarge
-                                        else -> MaterialTheme.typography.headlineMedium
+                                        compact -> MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.5).sp)
+                                        else -> MaterialTheme.typography.headlineMedium.copy(fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.6).sp)
                                     },
                                     color = if (number.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                                     maxLines = 2,
@@ -430,7 +441,8 @@ internal fun DialPad(
                                         role = Role.Button, onClickLabel = insertLabel, onClick = { onSuggested(c) },
                                     ),
                                 shape = RoundedCornerShape(18.dp),
-                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .65f)),
                             ) {
                                 Column(Modifier.padding(horizontal = 13.dp, vertical = if (compact) 5.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)) {
                                     Text(c.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -441,10 +453,10 @@ internal fun DialPad(
                     }
                 }
                 item {
-                    Column(Modifier.widthIn(max = 408.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing)) {
+                    Column(Modifier.widthIn(max = 380.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing)) {
                         val all = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#")
                         all.chunked(3).forEach { trio ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 for (digit in trio) {
                                     val sub = if (digit == "0") "+" else digit.toIntOrNull()?.takeIf { it in 1..9 }?.let { letters[it - 1] }.orEmpty()
                                     val holdLabel = when {
@@ -453,20 +465,25 @@ internal fun DialPad(
                                         else -> null
                                     }
                                     Surface(
-                                        Modifier.weight(1f).heightIn(min = keyHeight).clip(RoundedCornerShape(22.dp))
+                                        Modifier.weight(1f).heightIn(min = keyHeight).clip(CircleShape)
                                             .combinedClickable(
                                                 role = Role.Button,
                                                 onClick = { onKey(digit) },
                                                 onLongClick = if (holdLabel != null) { { onDigitHold(digit) } } else null,
                                                 onLongClickLabel = holdLabel,
                                             ),
-                                        shape = RoundedCornerShape(22.dp),
+                                        shape = CircleShape,
                                         color = MaterialTheme.colorScheme.surfaceContainer,
                                     ) {
                                         Column(Modifier.padding(vertical = if (compact) 3.dp else 6.dp), horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.Center) {
-                                            Text(digit, style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Medium)
-                                            if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(digit, style = MaterialTheme.typography.headlineSmall.copy(
+                                                fontSize = if (compact) 26.sp else 30.sp,
+                                                lineHeight = if (compact) 29.sp else 34.sp,
+                                                fontWeight = FontWeight.Normal, letterSpacing = (-0.3).sp))
+                                            if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = 10.sp, lineHeight = 12.sp, letterSpacing = 0.85.sp, fontWeight = FontWeight.Medium),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
                                 }
@@ -541,11 +558,11 @@ private fun RowScope.PinnedCallAction(
     val background = if (enabled) colors.primary else colors.onSurface.copy(alpha = 0.12f)
     val foreground = if (enabled) colors.onPrimary else colors.onSurface.copy(alpha = 0.38f)
     Box(
-        modifier = Modifier.weight(1f).heightIn(min = 52.dp).clip(shape)
+        modifier = Modifier.weight(1f).heightIn(min = 54.dp).clip(shape)
             .background(background),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)
                 .clearAndSetSemantics { }
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.Center,
@@ -553,7 +570,7 @@ private fun RowScope.PinnedCallAction(
         ) {
             Glyph(PhoneGlyph.Call, Modifier.size(20.dp), tint = foreground)
             Spacer(Modifier.width(5.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge, color = foreground,
+            Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp), color = foreground,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // The native view is the single actionable accessibility target.
@@ -784,9 +801,9 @@ internal fun ContactSettingsPane(
         item {
             SettingsGroup {
                 ContactPreferenceToggle(R.string.ui11_favorites_only, favoritesOnly, setFavorites)
-                SettingsDivider()
+                SettingsDivider(inset = 16.dp)
                 ContactPreferenceToggle(R.string.ui11_hide_duplicates, hideDuplicates, setDuplicates)
-                SettingsDivider()
+                SettingsDivider(inset = 16.dp)
                 ContactPreferenceToggle(R.string.ui11_sort_ascending, ascending, setAscending)
             }
         }
@@ -817,7 +834,7 @@ internal fun ContactSettingsPane(
 private fun ContactPreferenceToggle(title: Int, enabled: Boolean, onToggle: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(title), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium, letterSpacing = (-0.1).sp))
         Switch(checked = enabled, onCheckedChange = onToggle)
     }
 }
@@ -825,29 +842,33 @@ private fun ContactPreferenceToggle(title: Int, enabled: Boolean, onToggle: (Boo
 @Composable
 private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .60f))) {
         Column(Modifier.fillMaxWidth(), content = content)
     }
 }
 
 @Composable
-private fun SettingsDivider() {
-    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+private fun SettingsDivider(inset: androidx.compose.ui.unit.Dp = 60.dp) {
+    HorizontalDivider(Modifier.padding(start = inset, end = 14.dp), thickness = .5.dp, color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 @Composable
 private fun PreferencesRow(glyph: PhoneGlyph, title: Int, subtitle: Int?, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().heightIn(min = 58.dp).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Glyph(glyph, tint = MaterialTheme.colorScheme.primary)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
-            subtitle?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Box(Modifier.size(32.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = .09f), RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.Center) {
+            Glyph(glyph, Modifier.size(19.dp), tint = MaterialTheme.colorScheme.primary)
         }
-        Glyph(PhoneGlyph.Chevron, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(stringResource(title), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium, letterSpacing = (-0.15).sp))
+            subtitle?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall.copy(letterSpacing = 0.sp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        Glyph(PhoneGlyph.Chevron, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .7f))
     }
 }
 
