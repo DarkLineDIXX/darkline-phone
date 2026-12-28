@@ -44,7 +44,7 @@ internal class DiagnosticPreferences(context: Context) {
         get() = runCatching { prefs.getBoolean("crash_prompt", true) }.getOrDefault(false)
         set(value) { prefs.edit().putBoolean("crash_prompt", value).apply() }
     var supportEmail: String
-        get() = runCatching { DiagnosticPrivacy.supportAddress(prefs.getString("support_email", "").orEmpty()).orEmpty() }
+        get() = runCatching { DiagnosticPrivacy.effectiveSupportRecipient(prefs.getString("support_email", null)) }
             .getOrDefault("")
         set(value) {
             val normalized = if (value.isBlank()) "" else requireNotNull(DiagnosticPrivacy.supportAddress(value))

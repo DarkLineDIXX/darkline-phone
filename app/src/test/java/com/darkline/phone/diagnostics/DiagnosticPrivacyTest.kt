@@ -69,6 +69,12 @@ class DiagnosticPrivacyTest {
 
     @Test fun recipientIsSingleAddressWithoutInjection() {
         assertEquals("support@example.test", DiagnosticPrivacy.supportAddress(" support@example.test "))
+        assertEquals("report_darklinedixx@outlook.com", DiagnosticPrivacy.DEFAULT_SUPPORT_EMAIL)
+        assertEquals(DiagnosticPrivacy.DEFAULT_SUPPORT_EMAIL, DiagnosticPrivacy.supportAddress(DiagnosticPrivacy.DEFAULT_SUPPORT_EMAIL))
+        assertEquals(DiagnosticPrivacy.DEFAULT_SUPPORT_EMAIL, DiagnosticPrivacy.effectiveSupportRecipient(null))
+        assertEquals("alternate@example.test", DiagnosticPrivacy.effectiveSupportRecipient(" alternate@example.test "))
+        assertEquals("", DiagnosticPrivacy.effectiveSupportRecipient(""))
+        assertEquals("", DiagnosticPrivacy.effectiveSupportRecipient("invalid\nrecipient@example.test"))
         for (raw in listOf("support@example.test\nbcc:other@example.test", "a@test,b@test", "a@x", "", "x..y@example.test", "Other <support@example.test>"))
             assertNull(raw, DiagnosticPrivacy.supportAddress(raw))
     }

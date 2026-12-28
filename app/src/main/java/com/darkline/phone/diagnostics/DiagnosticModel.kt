@@ -22,6 +22,8 @@ internal data class CrashRecord(val id: String, val time: Long, val onMainThread
  * messages, Intent data, contact/call providers, user prefs, phone identities, or network URLs.
  */
 internal object DiagnosticPrivacy {
+    // Public, dedicated DarkLine support mailbox approved by the project owner.
+    const val DEFAULT_SUPPORT_EMAIL = "report_darklinedixx@outlook.com"
     const val MAX_EVENTS = 24
     const val MAX_FAILURES = 3
     const val MAX_FRAMES = 12
@@ -72,6 +74,10 @@ internal object DiagnosticPrivacy {
             !it.substringBefore('@').startsWith('.') && !it.substringBefore('@').endsWith('.') &&
             !it.contains("..")
     }
+
+    /** No stored preference means the public default; a cleared/invalid override stays blank. */
+    fun effectiveSupportRecipient(stored: String?): String =
+        supportAddress(stored ?: DEFAULT_SUPPORT_EMAIL).orEmpty()
 
     /** Only explicit, optional user text. Show exactly this output to the author for review.
      * Pattern redaction is best-effort; arbitrary names/text cannot be reliably identified. */
