@@ -1,58 +1,13 @@
 name: Reviewed SDK source cache
+# Historical SIP SDK controls retained for 1.0 source provenance; current product removed SIP.
 on:
-  push:
-    branches: [main]
-    paths:
-      - app/**
-      - build.gradle.kts
-      - settings.gradle.kts
-      - gradle.properties
-      - gradle/**
-      - scripts/emulator-acceptance.sh
-      - scripts/test_emulator_acceptance.py
-      - scripts/sdk-source/baseline-privacy-evidence.py
-      - scripts/sdk-source/sdk-build-input-lock.json
-      - scripts/sdk-source/materialize-reviewed-lock.py
-      - scripts/sdk-source/build-source-lock.py
-      - scripts/sdk-source/mbedtls-full-reviewed.json
-      - scripts/sdk-source/opus-1.6.1-reviewed.json
-      - scripts/sdk-source/opus-1.6.1-source-provenance.json
-      - scripts/sdk-source/opus-1.6.1-acquire.py
-      - scripts/sdk-source/opus_161_http.py
-      - scripts/sdk-source/sqlite3-upstream-3550000.py
-      - scripts/sdk-source/sqlite3-upstream-3550000-lock.json
-      - scripts/sdk-source/build-host-grammars.sh
-      - scripts/sdk-source/configure-arm64-pilot.sh
-      - scripts/sdk-source/assemble-locked-native.py
-      - scripts/sdk-source/stage-optional-audio.py
-      - scripts/sdk-source/ms2-rnnoise-extension-provenance.json
-      - scripts/sdk-source/ms2-rnnoise-extension-lock.json
-      - scripts/sdk-source/attest-optional-audio.py
-      - scripts/sdk-source/attest-native-install.py
-      - scripts/sdk-source/configure-android-abi.sh
-      - .github/workflows/sdk-four-abi-engineering.yml
-      - scripts/sdk-source/local-aar-*
-      - scripts/sdk-source/prepare-local-aar.py
-      - scripts/sdk-source/verify-local-aar.py
-      - scripts/sdk-source/test_local_aar.py
-      - scripts/sdk-source/source-sdk-emulator-acceptance.sh
-      - scripts/sdk-source/source-sdk-runtime-proof.py
-      - scripts/sdk-source/test_source_sdk_runtime_proof.py
-      - scripts/sdk-source/inspect-resolved-runtime.py
-      - scripts/sdk-source/runtime-inventory.init.gradle
-      - scripts/sdk-source/test_inspect_resolved_runtime.py
-      - scripts/sdk-source/build-corresponding-source-candidate.py
-      - scripts/sdk-source/test_corresponding_source_candidate.py
-      - .github/workflows/sdk-local-aar-tests.yml
-      - scripts/sdk-source/*.patch
-      - .github/workflows/sdk-arm64-pilot.yml
-      - .github/workflows/sdk-source-cache.yml
   workflow_dispatch:
 permissions:
   contents: read
   actions: read
 jobs:
   reviewed-source:
+    if: ${{ false }} # retired after 1.0; never rebuild removed SIP backend automatically
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

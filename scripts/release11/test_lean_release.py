@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+import unittest, hashlib, struct
+from lean_apk import badging, aligned_elf
+from lean_source import source_subset, allowed
+BASIC="package: name='com.darkline.phone' versionCode='2' versionName='1.1.0'\nminSdkVersion:'29'\nnative-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'\n"
+class LeanTests(unittest.TestCase):
+    def test_universal_package(self):
+        self.assertEqual(badging(BASIC)["version_code"],2)
+        for bad in (BASIC.replace("2'","1'"),BASIC.replace("'x86' ",""),BASIC+"sdkVersion:'29'\n",BASIC.replace("package:","package: split='x'")):
+            with self.assertRaises(ValueError):badging(bad)
+    def test_no_sdk(self):
+        self.assertTrue(allowed("androidx.graphics:graphics-path:1.1.0"))
+        self.assertFalse(allowed("org.linphone:linphone-sdk:1"))
+        self.assertFalse(allowed("com.darkline.thirdparty:linphone:5"))
+        self.assertFalse(allowed("com.google.android.gms:play-services:1"))
+    def test_elf_alignment(self):
+        r=bytearray(128);r[:7]=b"\x7fELF\x02\x01\x01";struct.pack_into("<H",r,18,183);struct.pack_into("<Q",r,32,64);struct.pack_into("<HH",r,54,56,1);struct.pack_into("<I",r,64,1);struct.pack_into("<Q",r,112,16384)
+        aligned_elf(bytes(r),"arm64-v8a")
+        struct.pack_into("<Q",r,112,4096)
+        with self.assertRaises(ValueError):aligned_elf(bytes(r),"arm64-v8a")
+    def test_source_selected_only(self):
+        aid="g:a:1/a.jar/"+("a"*64);row={"sha256":"a"*64,"size":7}
+        rec={"artifact_id":aid,"artifact_sha256":row["sha256"],"artifact_size":7,"source_family":"org/test","notice_sha256":["b"*64]}
+        a={"id":"x","kind":"text","target":"m/a.kt","mode":420,"size":1,"sha256":"c"*64}
+        b={"id":"family-y","kind":"text","target":"upstream-family-license-texts/org/test/LICENSE","mode":420,"size":2,"sha256":"d"*64}
+        c=dict(b,id="family-other",target="upstream-family-license-texts/retired/sip/LICENSE")
+        lock={"artifact_bindings":{aid:{"binary_sha256":row["sha256"],"binary_size":7,"source_ids":["x"]}},"inputs":[a,b,c]}
+        bound,selected,expected,records,blocks=source_subset(lock,{"artifact_records":[rec]},{aid:row})
+        self.assertEqual({x["id"] for x in selected},{"x","family-y"})
+        self.assertEqual(set(expected),{"supplement/m/a.kt","supplement/upstream-family-license-texts/org/test/LICENSE"})
+        self.assertEqual(blocks,{"b"*64})
+        with self.assertRaises(ValueError):source_subset(lock,{"artifact_records":[rec]},{aid:dict(row,size=8)})
+if __name__=="__main__":unittest.main()

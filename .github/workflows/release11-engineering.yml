@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && (github.ref_name == 'work/1.1-release' || github.ref_name == 'work/1.1-integration' || github.ref_name == 'main') }}
+    if: ${{ false }} # superseded by lean no-SIP engineering
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:

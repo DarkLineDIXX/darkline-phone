@@ -11,18 +11,13 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Test fail-closed release and source provenance gates
+      - name: Test fail-closed lean release and emulator checks
         run: |
-          python3 scripts/test_release_source_gate.py
-          python3 -B scripts/test_release_source_gate_v2.py
-          python3 -B scripts/test_verify_stable_release_launch.py
+          python3 -B scripts/release11/test_lean_release.py
+          python3 -B scripts/release11/test_emulator_failure11.py
+          python3 -B scripts/test_emulator_acceptance.py
           python3 -B scripts/sdk-source/test_baseline_privacy_evidence.py
-          python3 -B scripts/test_materialize_release_supplement.py
-          python3 -B scripts/test_verify_installed_ndk_notices.py
-          python3 -B scripts/test_signed_release_ui_probe.py
-          python3 scripts/test_emulator_acceptance.py
-          python3 -m unittest discover -s scripts/sdk-source -p 'test_*.py'
-          python3 scripts/sdk-source/verify_sdk_source.py --help >/dev/null
+          python3 -B scripts/release11/test_signed_upgrade_acceptance.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -57,19 +52,12 @@ jobs:
           test -s "$apk"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$apk"
           "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$apk" > app/build/reports/apk-badging.txt
-          python3 - <<'PYFILE'
-          import pathlib, zipfile
-          apk = pathlib.Path('app/build/outputs/apk/debug/app-debug.apk')
-          with zipfile.ZipFile(apk) as z:
-              files = z.namelist()
-          demos = [n for n in files if pathlib.PurePosixPath(n).suffix.lower() in {'.mkv','.mp3','.wav','.ogg','.m4a','.flac','.aac','.webm','.mp4'}]
-          if demos:
-              raise SystemExit('Bundled media requires origin/rights review: ' + repr(demos))
-          abis = {n.split('/')[1] for n in files if n.startswith('lib/') and n.endswith('.so') and len(n.split('/')) > 2}
-          expected = {'arm64-v8a','armeabi-v7a','x86','x86_64'}
-          if not expected <= abis:
-              raise SystemExit(f'Native ABI coverage is incomplete: {abis}')
-          print(f'No bundled media; native ABI coverage: {sorted(abis)}')
+          python3 -B - "$apk" <<'PYFILE'
+          import sys,pathlib
+          sys.path.insert(0,"scripts/release11")
+          from lean_apk import payload
+          got,entries,native=payload(pathlib.Path(sys.argv[1]))
+          print("Lean universal debug native closure verified:",got["size"],"bytes",sorted(native))
           PYFILE
       - name: Upload test results only
         if: always()

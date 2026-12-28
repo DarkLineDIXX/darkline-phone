@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   review:
-    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.ref == 'refs/heads/work/1.1-integration' && github.event_name == 'push' && github.event.sender.id == 204783000 }}
+    if: ${{ false }} # retired SIP-based 1.1 engineering request
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

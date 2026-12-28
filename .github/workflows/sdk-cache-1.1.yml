@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   seed:
-    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && (github.ref_name == 'work/1.1-release' || github.ref_name == 'main') }}
+    if: ${{ false }} # retired SIP SDK cache, retained historical proof only
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:

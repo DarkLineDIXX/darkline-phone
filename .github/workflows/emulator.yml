@@ -47,11 +47,6 @@ jobs:
             unzip -q -o "$RUNNER_TEMP/buildtools36.zip" -d "$ANDROID_HOME/build-tools"
             mv "$ANDROID_HOME/build-tools/android-16" "$ANDROID_HOME/build-tools/36.0.0"
           fi
-      - name: Install isolated SIP test fixture dependency
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends asterisk
-          sudo systemctl stop asterisk || true
       - name: Smoke and instrumentation (synthetic emulator only)
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -72,7 +67,6 @@ jobs:
           path: |
             app/build/reports/androidTests/
             app/build/outputs/androidTest-results/
-            app/build/sip-test/
             app/build/backup-test/
             app/build/ui-test/
             app/build/acceptance/
