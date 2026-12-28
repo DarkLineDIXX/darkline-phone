@@ -37,6 +37,18 @@ MAX_JAR=64*1024*1024
 MAX_META=2*1024*1024
 MAX_ENTRIES=50000
 ANDROID="{http://schemas.android.com/apk/res/android}"
+# Exact observed empty packaging placeholders from the seven reviewed alias
+# binaries. No wildcard exemption: bind artifact SHA, outer path, size, bytes
+# and semantic emptiness. Other resources or rules remain runtime payload.
+EMPTY_RESOURCE=(63,"0aed495e21a70cab045e3b4792a02f2c7ad68fc1687d73474a09db0b269bc041","empty-resources")
+EMPTY_RULE=(80,"db29be5ef4f07d01dcee3de1e69ba80ce066af8280ca81cd91078d2d320cfaa3","comment-only-rules")
+REVIEWED_EMPTY_ALIAS_ENTRIES={
+    "193a7f28bfb54b8b7b39c241452b136c6c3bdaf68f2953c1176de4a05a2d1783":{"res/values/values.xml":EMPTY_RESOURCE},
+    "9b37dab1d25a6bf1e300740bde8772ecfda2d45fdfbc72382b1e0317b4b57b8d":{"res/values/values.xml":EMPTY_RESOURCE},
+    "9319f246bb273721a50cd03b50536cbb29f01694ce4df3c132787946dbb32070":{"res/values/values.xml":EMPTY_RESOURCE},
+    "1de99f31e90d55828e1f00f856274410e6e3e997605a40d478e7065c38b3252e":{"res/values/values.xml":EMPTY_RESOURCE},
+    "939b4a8697640e77d83e4e8b4c4a9d18f8130198c5961194af8dd9db9dc7c353":{"META-INF/proguard/androidx-collection-collection-ktx.pro":EMPTY_RULE},
+}
 
 def require(ok,msg):
     if not ok:raise ValueError(msg)
@@ -104,13 +116,36 @@ def metadata(z,e,scope):
     else:return None
     return {"entry":scope+n,"size":len(b),"sha256":sha(b)}
 
-def inspect_artifact(path):
+def reviewed_empty_alias_metadata(z,e,scope,alias_sha):
+    if scope or alias_sha is None:return None
+    spec=REVIEWED_EMPTY_ALIAS_ENTRIES.get(alias_sha,{}).get(e.filename)
+    if spec is None:return None
+    size,hh,kind=spec
+    if e.file_size!=size:return None
+    b,s=raw_text(z,e)
+    if sha(b)!=hh:return None
+    if kind=="empty-resources":
+        if b"<!DOCTYPE" in b.upper() or b"<!ENTITY" in b.upper():return None
+        root=ET.fromstring(b)
+        if root.tag!="resources" or root.attrib or list(root) or (root.text or "").strip() or (root.tail or "").strip():return None
+    elif kind=="comment-only-rules":
+        if not all(not line.strip() or line.lstrip().startswith("#") for line in s.splitlines()):return None
+    else:return None
+    return {"entry":e.filename,"size":size,"sha256":hh,"classification":kind,"reviewed_alias_artifact_sha256":alias_sha}
+
+def inspect_artifact(path,reviewed_alias_sha=None):
     """Observe local ZIP structure: no extracted classes/assets; inspect bounded nested JARs."""
+    if reviewed_alias_sha is not None:
+        require(HEX.fullmatch(reviewed_alias_sha) and digest(path)==reviewed_alias_sha,"alias classifier artifact identity differs")
     counts={"outer_classes":0,"nested_classes":0,"dex_entries":0,"native_entries":0,"resource_entries":0,"asset_entries":0,"unclassified_entries":0}
     metadata_rows=[];unclassified=[];nested_jars=[]
     def scan(z,scope,allow_nested):
         for e in entries(z):
             n=e.filename;low=n.lower()
+            placeholder=reviewed_empty_alias_metadata(z,e,scope,reviewed_alias_sha)
+            if placeholder is not None:
+                metadata_rows.append(placeholder)
+                continue
             if low.endswith(".class"):
                 with z.open(e) as f:require(e.file_size>=8 and f.read(4)==b"\xca\xfe\xba\xbe","invalid class header")
                 counts["nested_classes" if scope else "outer_classes"]+=1
@@ -205,7 +240,7 @@ def classify(raw,prior,lock,supplement,cases=CASES):
         counterpart_source=source_receipt(lock,supplement,counterpart_id,via[-1],c_hash,c_size,c_code)
         for aid,e in ((alias_id,alias_bin),(counterpart_id,counterpart_bin)):
             require(lock["artifact_bindings"][aid]["binary_size"]==e["size"],"source binding binary size differs")
-        ai=inspect_artifact(alias);ci=inspect_artifact(counterpart)
+        ai=inspect_artifact(alias,alias_bin["sha256"]);ci=inspect_artifact(counterpart)
         counterpart_classes=ci["outer_classes"]+ci["nested_classes"]
         ok=ai["own_runtime_payload_empty"] and counterpart_classes>0 and counterpart_source["source_code_member_count"]>0
         output.append({"alias":coord,"dependency_chain":chain,
@@ -234,7 +269,14 @@ def main():
          "scope":"Verified exact local artifact bytes, archive class/resource emptiness and actual counterpart dependency edges plus bound official source classifier. Not a byte-equivalent upstream rebuild or full class-to-source proof."}
     with a.output.open("x",encoding="utf8") as f:f.write(json.dumps(out,sort_keys=True,indent=2)+"\n")
     print("Reviewed AndroidX aliases:",len(rows),"with no own runtime payload and source counterpart:",sum(x["alias_empty_with_reviewed_counterpart"] for x in rows))
-    if not ok:raise ValueError("alias runtime/source correlation failed; inspect text report")
+    if not ok:
+        # Only fixed reviewed GAV and numeric payload counts; no paths/raw bytes.
+        for row in rows:
+            if not row["alias_empty_with_reviewed_counterpart"]:
+                ai=row["alias_inventory"]
+                summary={k:ai[k] for k in ("outer_classes","nested_classes","dex_entries","native_entries","resource_entries","asset_entries","unclassified_entries")}
+                print("Alias correlation failed:",row["alias"],json.dumps(summary,sort_keys=True),"counterpart_has_classes:",row["counterpart_has_classes"],file=sys.stderr)
+        raise ValueError("alias runtime/source correlation failed; inspect text report")
 if __name__=="__main__":
     try:main()
     except (ValueError,OSError,KeyError,TypeError,zipfile.BadZipFile,ET.ParseError,UnicodeError) as exc:

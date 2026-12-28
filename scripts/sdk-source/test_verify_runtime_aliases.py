@@ -100,4 +100,48 @@ class AliasProofTest(unittest.TestCase):
             with self.assertRaises(ValueError):M.source_receipt(lock,self.root,aid,c,"b"*64,101,0,"test/alias")
         finally:M.LICENSE_SHA=old
 
+
+    def test_exact_reviewed_placeholder_bytes_only(self):
+        empty=b'<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>'
+        rule=b'# Intentionally empty proguard rules to indicate this library is safe to shrink\n'
+        cases=[("193a7f28bfb54b8b7b39c241452b136c6c3bdaf68f2953c1176de4a05a2d1783","res/values/values.xml",empty,"empty-resources"),
+               ("939b4a8697640e77d83e4e8b4c4a9d18f8130198c5961194af8dd9db9dc7c353","META-INF/proguard/androidx-collection-collection-ktx.pro",rule,"comment-only-rules")]
+        for alias,path,payload,kind in cases:
+            with zipfile.ZipFile(io.BytesIO(jar({path:payload}))) as z:
+                e=z.getinfo(path)
+                self.assertEqual(M.reviewed_empty_alias_metadata(z,e,"",alias)["classification"],kind)
+                self.assertIsNone(M.reviewed_empty_alias_metadata(z,e,"","b"*64))
+                self.assertIsNone(M.reviewed_empty_alias_metadata(z,e,"classes.jar!/",alias))
+            with zipfile.ZipFile(io.BytesIO(jar({path:payload[:-1]+b" "}))) as z:
+                self.assertIsNone(M.reviewed_empty_alias_metadata(z,z.getinfo(path),"",alias))
+    def test_same_name_empty_resource_not_allowed_for_other_artifact(self):
+        p=self.put("unreviewed.aar",jar({"res/values/values.xml":b'<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>'}))
+        r=M.inspect_artifact(p,M.digest(p))
+        self.assertEqual(r["resource_entries"],1)
+        self.assertFalse(r["own_runtime_payload_empty"])
+        with self.assertRaises(ValueError):
+            M.inspect_artifact(p,"193a7f28bfb54b8b7b39c241452b136c6c3bdaf68f2953c1176de4a05a2d1783")
+    def test_semantic_resource_and_rules_rejection_even_with_synthetic_pin(self):
+        key="a"*64
+        fixtures=[("res/values/values.xml",b"<resources><string name='x'>value</string></resources>","empty-resources"),
+                  ("res/values/values.xml",b'<!DOCTYPE resources [<!ENTITY e "">]><resources>&e;</resources>',"empty-resources"),
+                  ("META-INF/proguard/androidx-collection-collection-ktx.pro",b"-keep class Foo { *; }\n","comment-only-rules")]
+        try:
+            for path,payload,kind in fixtures:
+                M.REVIEWED_EMPTY_ALIAS_ENTRIES[key]={path:(len(payload),sha(payload),kind)}
+                with zipfile.ZipFile(io.BytesIO(jar({path:payload}))) as z:
+                    self.assertIsNone(M.reviewed_empty_alias_metadata(z,z.getinfo(path),"",key))
+        finally:M.REVIEWED_EMPTY_ALIAS_ENTRIES.pop(key,None)
+    def test_pinned_placeholder_cannot_hide_other_payload(self):
+        empty=b'<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>'
+        fake=b"\xca\xfe\xba\xbe\0\0\0\x34"
+        p=self.put("synthetic.aar",jar({"res/values/values.xml":empty,"classes.jar":jar({"A.class":fake}),"res/values/other.xml":b"<resources/>"}))
+        key=M.digest(p)
+        try:
+            M.REVIEWED_EMPTY_ALIAS_ENTRIES[key]={"res/values/values.xml":M.EMPTY_RESOURCE}
+            r=M.inspect_artifact(p,key)
+            self.assertEqual((r["nested_classes"],r["resource_entries"]),(1,1))
+            self.assertFalse(r["own_runtime_payload_empty"])
+        finally:M.REVIEWED_EMPTY_ALIAS_ENTRIES.pop(key,None)
+
 if __name__=="__main__":unittest.main()

@@ -843,6 +843,14 @@ jobs:
             engineering-reports/release-sip-probe/37.2/privacy-probe-failure.json
           if-no-files-found: error
           retention-days: 7
+      - name: Retain failed alias correlation text only
+        if: ${{ failure() && hashFiles('engineering-reports/alias-class-source-correlation.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: non-publishing-alias-failure-diagnostics
+          path: engineering-reports/alias-class-source-correlation.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Remove all disposable build/signing outputs
         if: always()
         shell: bash
