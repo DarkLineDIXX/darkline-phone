@@ -5,12 +5,14 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.net.Uri
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontFamily
@@ -104,13 +107,14 @@ internal class DiagnosticViewModel : ViewModel() {
     var support by mutableStateOf("")
     var savedSupport by mutableStateOf("")
     var initialized by mutableStateOf(false)
+    var collectAttempt by mutableStateOf(0)
     var busy by mutableStateOf(false)
     var message by mutableStateOf<Int?>(null)
     var pendingSave: File? = null
 }
 
 private enum class ExportAction { MAIL, SAVE }
-private data class MailRequest(val payload: ExportPayload, val recipient: String, val targets: List<MailTarget>)
+private data class MailRequest(val payload: ExportPayload, val recipient: String, val consent: DiagnosticConsentReceipt, val targets: List<MailTarget>)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -122,8 +126,10 @@ private fun DiagnosticsScreen(activity: DiagnosticsActivity, model: DiagnosticVi
     var mailRequest by remember { mutableStateOf<MailRequest?>(null) }
     var discardCrash by remember { mutableStateOf(false) }
     var previewVisible by remember { mutableStateOf(false) }
+    var consentChecked by remember { mutableStateOf(false) }
+    var ownDataChecked by remember { mutableStateOf(false) }
 
-    LaunchedEffect(model) {
+    LaunchedEffect(model, model.collectAttempt) {
         if (!model.initialized) {
             model.shakeEnabled = prefs.shakeEnabled
             model.crashEnabled = prefs.crashEnabled
@@ -134,18 +140,20 @@ private fun DiagnosticsScreen(activity: DiagnosticsActivity, model: DiagnosticVi
                 val result = withContext(Dispatchers.IO) {
                     runCatching { DiagnosticExports.clean(activity.applicationContext) }
                     val crash = if (prefs.crashEnabled) runCatching { DiagnosticCrashStore.read(activity.applicationContext) }.getOrNull() else null
-                    val data = runCatching { DiagnosticsCollector.collect(activity.applicationContext, origin, crash) }
-                        .getOrElse { DiagnosticsCollector.minimal(origin, crash) }
+                    val data = collectDiagnosticWithFallback(
+                        { DiagnosticsCollector.collect(activity.applicationContext, origin, crash) },
+                        { DiagnosticsCollector.minimal(origin, crash) })
                     data to crash?.id
                 }
                 model.base = result.first
                 model.crashId = result.second
                 model.includeCrash = result.second != null
-                if (result.first.has("collection_error")) model.message = R.string.diagnostics_collect_failed
+                model.message = if (result.first.has("collection_error")) R.string.diagnostics_collect_failed else null
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (_: Exception) {
-                model.message = R.string.diagnostics_collect_failed
+                model.base = null
+                model.message = R.string.diagnostics_collect_total_failed
             }
             model.initialized = true
         }
@@ -219,13 +227,13 @@ private fun DiagnosticsScreen(activity: DiagnosticsActivity, model: DiagnosticVi
         }
     }
 
-    fun chooseMail(request: ExportPayload, recipient: String) {
+    fun chooseMail(request: ExportPayload, recipient: String, consent: DiagnosticConsentReceipt) {
         model.busy = true
         scope.launch {
             try {
                 val targets = withContext(Dispatchers.IO) { DiagnosticExports.mailTargets(activity.applicationContext) }
                 if (targets.isEmpty()) model.message = R.string.diagnostics_no_mail
-                else mailRequest = MailRequest(request, recipient, targets)
+                else mailRequest = MailRequest(request, recipient, consent, targets)
             } catch (cancel: CancellationException) { throw cancel }
             catch (_: Exception) { model.message = R.string.diagnostics_no_mail }
             finally { model.busy = false }
@@ -233,12 +241,14 @@ private fun DiagnosticsScreen(activity: DiagnosticsActivity, model: DiagnosticVi
     }
 
     fun launchMail(request: MailRequest, target: MailTarget) {
+        if (!DiagnosticConsent.mailAllowed(model.savedSupport) || model.savedSupport != request.recipient ||
+            !request.consent.matches(request.payload, request.recipient)) return
         model.busy = true
         scope.launch {
             try {
                 val outgoing = withContext(Dispatchers.IO) {
                     val file = DiagnosticExports.create(activity.applicationContext, request.payload)
-                    DiagnosticExports.mailIntent(activity.applicationContext, target, file, request.recipient, request.payload.reportId)
+                    DiagnosticExports.mailIntent(activity.applicationContext, target, file, request.recipient, request.payload, request.consent)
                 }
                 activity.startActivity(outgoing)
                 // A launched composer is not evidence of a sent message.
@@ -266,6 +276,15 @@ private fun DiagnosticsScreen(activity: DiagnosticsActivity, model: DiagnosticVi
     val supportValid = model.support.isBlank() || DiagnosticPrivacy.supportAddress(model.support) != null
     // Export only the exact text visible in the expanded preview, including explicit text redactions.
     val canExport = !model.busy && model.pendingSave == null && preview != null && previewVisible
+    val mailAllowed = DiagnosticConsent.mailAllowed(model.savedSupport)
+    // Consent never persists across recreation; any change to the exact report or recipient
+    // invalidates a pending confirmation. The receipt also binds the full payload digest.
+    LaunchedEffect(preview, screenshotAttached, model.savedSupport, previewVisible) {
+        consentChecked = false
+        ownDataChecked = false
+        confirm = null
+        if (mailRequest != null) mailRequest = null
+    }
 
     Scaffold(topBar = {
         TopAppBar(title = { Text(stringResource(R.string.diagnostics_title)) }, navigationIcon = {
@@ -363,6 +382,10 @@ private fun DiagnosticsScreen(activity: DiagnosticsActivity, model: DiagnosticVi
                     }
                 }
             }
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.diagnostics_step_review), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.diagnostics_review_help), style = MaterialTheme.typography.bodyMedium)
             if (preview != null) {
                 OutlinedButton(enabled = !model.busy, onClick = { previewVisible = !previewVisible },
                     modifier = Modifier.fillMaxWidth()) {
@@ -380,35 +403,110 @@ private fun DiagnosticsScreen(activity: DiagnosticsActivity, model: DiagnosticVi
                 }
             } else if (!model.initialized) {
                 Text(stringResource(R.string.diagnostics_loading))
+            } else {
+                Text(stringResource(R.string.diagnostics_collect_total_failed), color = MaterialTheme.colorScheme.error)
+                OutlinedButton(enabled = !model.busy, onClick = {
+                    model.initialized = false
+                    model.message = null
+                    previewVisible = false
+                    model.collectAttempt++
+                }) { Text(stringResource(R.string.diagnostics_collect_retry)) }
             }
-            Text(stringResource(R.string.diagnostics_retention), style = MaterialTheme.typography.bodySmall)
-            if (model.savedSupport.isBlank()) Text(stringResource(R.string.diagnostics_no_recipient),
-                style = MaterialTheme.typography.bodySmall)
-            model.message?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.onSurface) }
-            Button(enabled = canExport && model.savedSupport.isNotBlank(),
-                modifier = Modifier.fillMaxWidth(), onClick = { confirm = ExportAction.MAIL }) {
-                Text(stringResource(R.string.diagnostics_compose_mail))
+                }
             }
-            OutlinedButton(enabled = canExport, modifier = Modifier.fillMaxWidth(),
-                onClick = { confirm = ExportAction.SAVE }) { Text(stringResource(R.string.diagnostics_save_zip)) }
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.diagnostics_step_export), style = MaterialTheme.typography.titleMedium)
+                    val exportHint = when {
+                        model.busy || model.pendingSave != null -> R.string.diagnostics_export_busy
+                        preview == null && !model.initialized -> R.string.diagnostics_loading
+                        preview == null -> R.string.diagnostics_collect_total_failed
+                        !previewVisible -> R.string.diagnostics_export_review_required
+                        else -> R.string.diagnostics_export_review_ready
+                    }
+                    Text(stringResource(exportHint), style = MaterialTheme.typography.bodyMedium)
+                    if (!mailAllowed) Text(stringResource(
+                        if (model.savedSupport.isBlank()) R.string.diagnostics_no_recipient
+                        else if (!DiagnosticConsent.EXTERNAL_MAIL_AVAILABLE) R.string.diagnostics_mail_policy_pending
+                        else R.string.diagnostics_mail_recipient_unapproved
+                    ), style = MaterialTheme.typography.bodySmall)
+                    Button(enabled = canExport && mailAllowed,
+                        modifier = Modifier.fillMaxWidth(), onClick = {
+                            consentChecked = false
+                            ownDataChecked = false
+                            confirm = ExportAction.MAIL
+                        }) { Text(stringResource(R.string.diagnostics_compose_mail)) }
+                    OutlinedButton(enabled = canExport, modifier = Modifier.fillMaxWidth(),
+                        onClick = { confirm = ExportAction.SAVE }) { Text(stringResource(R.string.diagnostics_save_zip)) }
+                    Text(stringResource(R.string.diagnostics_retention), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            model.message?.takeUnless { it == R.string.diagnostics_collect_total_failed }?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.onSurface) }
         }
     }
     confirm?.let { action ->
-        AlertDialog(onDismissRequest = { confirm = null },
-            title = { Text(stringResource(R.string.diagnostics_confirm_title)) },
+        val isMail = action == ExportAction.MAIL
+        val request = payload()
+        val recipient = model.savedSupport
+        var linkFailed by remember(action) { mutableStateOf(false) }
+        val dismiss = { consentChecked = false; ownDataChecked = false; confirm = null }
+        AlertDialog(onDismissRequest = dismiss,
+            title = { Text(stringResource(if (isMail) R.string.diagnostics_consent_title else R.string.diagnostics_confirm_title)) },
             text = {
-                Text(if (action == ExportAction.MAIL)
-                    stringResource(R.string.diagnostics_confirm_mail, model.savedSupport)
-                else stringResource(R.string.diagnostics_confirm_save))
+                Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (isMail) {
+                        Text(stringResource(R.string.diagnostics_confirm_mail, recipient))
+                        Text(stringResource(R.string.diagnostics_consent_scope,
+                            stringResource(if (model.includeCrash && model.crashId != null) R.string.diagnostics_scope_yes else R.string.diagnostics_scope_no),
+                            stringResource(if (sanitized.isNotEmpty()) R.string.diagnostics_scope_yes else R.string.diagnostics_scope_no),
+                            stringResource(if (screenshotAttached) R.string.diagnostics_scope_yes else R.string.diagnostics_scope_no)),
+                            style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.diagnostics_consent_warning), style = MaterialTheme.typography.bodyMedium)
+                        TextButton(onClick = {
+                            runCatching {
+                                activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(DiagnosticConsent.DOCUMENT_URL)))
+                            }.onFailure { linkFailed = true }
+                        }) { Text(stringResource(R.string.diagnostics_consent_link)) }
+                        if (linkFailed) Text(stringResource(R.string.diagnostics_consent_link_failed),
+                            color = MaterialTheme.colorScheme.error)
+                        val ownDataLabel = stringResource(R.string.diagnostics_test_data_check)
+                        Row(Modifier.fillMaxWidth().toggleable(value = ownDataChecked, role = Role.Checkbox,
+                            onValueChange = { ownDataChecked = it }),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = ownDataChecked, onCheckedChange = null)
+                            Text(ownDataLabel, Modifier.padding(start = 8.dp))
+                        }
+                        val label = stringResource(R.string.diagnostics_consent_check)
+                        Row(Modifier.fillMaxWidth().toggleable(value = consentChecked, role = Role.Checkbox,
+                            onValueChange = { consentChecked = it }),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = consentChecked, onCheckedChange = null)
+                            Text(label, Modifier.padding(start = 8.dp))
+                        }
+                    } else {
+                        Text(stringResource(R.string.diagnostics_confirm_save))
+                    }
+                }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    confirm = null
-                    val request = payload() ?: return@TextButton
-                    if (action == ExportAction.MAIL) chooseMail(request, model.savedSupport) else prepareSave(request)
+                TextButton(enabled = canExport && request != null &&
+                    (!isMail || (mailAllowed && ownDataChecked && consentChecked && !linkFailed)), onClick = {
+                    val exact = payload() ?: return@TextButton
+                    if (!canExport || !model.savedSupport.equals(recipient)) return@TextButton
+                    if (isMail) {
+                        val snapshot = exact.copy(screenshotPng = exact.screenshotPng?.copyOf())
+                        val receipt = DiagnosticConsent.accept(snapshot, recipient, consentChecked, ownDataChecked)
+                            ?: return@TextButton
+                        dismiss()
+                        chooseMail(snapshot, recipient, receipt)
+                    } else {
+                        dismiss()
+                        prepareSave(exact)
+                    }
                 }) { Text(stringResource(R.string.diagnostics_continue)) }
             },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.diagnostics_cancel)) } })
+            dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.diagnostics_cancel)) } })
     }
     mailRequest?.let { request ->
         AlertDialog(onDismissRequest = { mailRequest = null },

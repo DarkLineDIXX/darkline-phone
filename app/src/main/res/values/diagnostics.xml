@@ -53,4 +53,23 @@
     <string name="diagnostics_email_subject">DarkLine Phone report %1$s</string>
     <string name="diagnostics_email_body">I reviewed the attached diagnostic report. Please see report.json and any explicitly included screenshot.</string>
     <string name="diagnostics_delete_failed">Could not remove the archived crash summary. Try again later.</string>
+    <string name="diagnostics_step_review">1. Review report</string>
+    <string name="diagnostics_review_help">Open the exact contents and check the selected data. Export becomes available while this preview is open.</string>
+    <string name="diagnostics_step_export">2. Choose what to do</string>
+    <string name="diagnostics_export_busy">Finishing the previous action. Please wait.</string>
+    <string name="diagnostics_export_review_required">Open the report preview in step 1 to enable export.</string>
+    <string name="diagnostics_export_review_ready">Report ready. Saving a local ZIP does not require consent to send.</string>
+    <string name="diagnostics_collect_total_failed">The report could not be prepared. No data was exported. Try collecting again.</string>
+    <string name="diagnostics_collect_retry">Retry preparation</string>
+    <string name="diagnostics_mail_policy_pending">Email submission is temporarily unavailable. You can still review and save a local ZIP.</string>
+    <string name="diagnostics_mail_recipient_unapproved">Email submission is available only to the verified DarkLine support mailbox. Save a local ZIP instead.</string>
+    <string name="diagnostics_consent_title">Consent to submit a voluntary test report</string>
+    <string name="diagnostics_consent_scope">Included: app/device diagnostics. Crash summary: %1$s; description: %2$s; screenshot: %3$s.</string>
+    <string name="diagnostics_scope_yes">included</string>
+    <string name="diagnostics_scope_no">not included</string>
+    <string name="diagnostics_consent_warning">This is for voluntary test reports only: use synthetic examples and minimal technical information of your own, never personal data of others. Your mail app/provider and Outlook may process messages, attachments and sender metadata outside Uzbekistan. Compliance of external processing has not been confirmed; keep identifying material local. You may cancel or save locally. Consent is report-specific, not an electronic signature.</string>
+    <string name="diagnostics_consent_link">Read DP-DIAG-6 · revision 6, 28 Dec 2026</string>
+    <string name="diagnostics_consent_link_failed">Unable to open the consent document. Cancel and review it in your browser before agreeing.</string>
+    <string name="diagnostics_consent_check">I have read form DP-DIAG-6 (revision 6, 28 December 2026) and voluntarily consent to the processing of my own supplied data for diagnostics and a reply. My test report contains no third-party personal data.</string>
+    <string name="diagnostics_test_data_check">I confirm this is a voluntary test report with synthetic examples and only my own minimal data and technical information, without third-party personal data.</string>
 </resources>

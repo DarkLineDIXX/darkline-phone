@@ -66,7 +66,7 @@ import kotlinx.coroutines.withContext
 
 // Keep old serialized enum values only so Android can restore an activity after an upgrade.
 // No visible route launches an old SIP/answer configuration screen.
-private enum class Panel { Recent, Contacts, ContactSettings, ArchivedMessages, Keypad, Settings, PhoneSettings, Screening, Speed, Sip, AutoAnswer }
+private enum class Panel { Recent, Contacts, ContactSettings, ArchivedMessages, Keypad, Settings, PhoneSettings, Screening, Speed, Sip, AutoAnswer, Legal }
 private val recoveryGatedPanels = setOf(Panel.PhoneSettings, Panel.Screening, Panel.ArchivedMessages)
 private data class PendingCall(val number: String)
 private data class ExportRequest(val format: ExportFormat, val rows: List<HistoryEvent>)
@@ -94,6 +94,9 @@ internal fun PhoneHome(activity: MainActivity) {
         }
     }
     var panel by rememberSaveable { mutableStateOf(Panel.Recent) }
+    var legalAcknowledged by remember { mutableStateOf(!LegalAcknowledgement.needsAcknowledgement(
+        LegalAcknowledgement.currentRevision(activity), fromDialIntent = false)) }
+    var legalDeferred by rememberSaveable { mutableStateOf(false) }
     // The keypad is a sheet over Recents, never a separate content destination.
     var dialpadVisible by rememberSaveable { mutableStateOf(false) }
     var settingsParent by rememberSaveable { mutableStateOf(Panel.Recent) }
@@ -335,7 +338,7 @@ internal fun PhoneHome(activity: MainActivity) {
             openContact != null -> openContact = null
             dialpadVisible -> { dialpadVisible = false }
             searchOpen -> { searchOpen = false; search = "" }
-            panel in listOf(Panel.PhoneSettings, Panel.Screening, Panel.Speed) -> navigate(Panel.Settings)
+            panel in listOf(Panel.PhoneSettings, Panel.Screening, Panel.Speed, Panel.Legal) -> navigate(Panel.Settings)
             panel == Panel.ContactSettings -> navigate(Panel.Contacts)
             panel == Panel.Settings -> navigate(settingsParent)
             else -> navigate(Panel.Recent)
@@ -384,6 +387,7 @@ internal fun PhoneHome(activity: MainActivity) {
         openContact != null -> R.string.ui_contact_details
         panel == Panel.ContactSettings -> R.string.ui11_contact_settings
         panel == Panel.Settings -> R.string.ui_settings
+        panel == Panel.Legal -> R.string.legal_title
         panel == Panel.Speed -> R.string.ui_speed_setup
         panel == Panel.Contacts -> R.string.ui_contacts
         panel == Panel.ArchivedMessages -> R.string.ui11_answer_tab
@@ -470,7 +474,7 @@ internal fun PhoneHome(activity: MainActivity) {
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                 },
                 navigationIcon = {
-                    if (detail || panel == Panel.Settings || panel == Panel.ContactSettings || panel == Panel.Speed || searchOpen) {
+                    if (detail || panel == Panel.Settings || panel == Panel.ContactSettings || panel == Panel.Speed || panel == Panel.Legal || searchOpen) {
                         GlyphButton(PhoneGlyph.Back, stringResource(R.string.ui_back), ::back)
                     }
                 },
@@ -546,11 +550,13 @@ internal fun PhoneHome(activity: MainActivity) {
                     onSpeed = { navigate(Panel.Speed) },
                     onExportHistory = { exportMenu = true },
                     onDiagnostics = { DiagnosticsActivity.open(activity) },
+                    onLegal = { navigate(Panel.Legal) },
                     onSource = {
                         if (!activity.launch(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/DarkLineDIXX/darkline-phone"))))
                             notify(R.string.ui_app_unavailable)
                     },
                 )
+                panel == Panel.Legal -> LegalInformationPane(activity)
                 panel == Panel.Speed -> SpeedList(speedValues) { speedSlot = it }
                 panel == Panel.ContactSettings -> ContactSettingsPane(
                     ascending = ascendingContacts,
@@ -677,6 +683,14 @@ internal fun PhoneHome(activity: MainActivity) {
                 }
             }
         }
+    }
+
+    // Informational only: never gate Telecom, InCallActivity, or an ACTION_DIAL
+    // launch (including a dial intent delivered while this dialog is open).
+    // Back/Later permit use of the phone without storing an acknowledgement.
+    if (!legalAcknowledged && !legalDeferred && activity.intent?.action != Intent.ACTION_DIAL &&
+        activity.dialIntent == null && panel == Panel.Recent && !dialpadVisible && !detail && !searchOpen) {
+        LegalWelcomeDialog(activity, onAcknowledged = { legalAcknowledged = true }, onLater = { legalDeferred = true })
     }
 
     if (exportMenu) {

@@ -43,10 +43,16 @@ valid = (codes.count("1") == 1 and codes.count("0") == 1 and all(c in {"1", "0"}
 if not valid:
     raise SystemExit(f"Missing, skipped or failing production UI test: {variant}")
 evidence = read_evidence(folder)
+if variant == "legal-font":
+    observed = re.search(r"^font_scale=(\d+(?:\.\d+)?)$", evidence, re.M)
+    if not observed or float(observed.group(1)) < 1.25 or not all(re.search(rf"^{key}=true$", evidence, re.M) for key in ("legal_controls_reachable", "legal_large_font_ack")):
+        raise SystemExit("Missing actual enlarged font legal acceptance")
+    print(f"Verified legal modal at actual font scale {observed.group(1)}")
+    sys.exit(0)
 checks = ["recents_to_keypad=true", "action_dial_and_suggestion_fill=true", "erase_and_clear=true",
           "contacts_search_accessibility=true", "no_call_session_or_log=true", "keypad_digit=true",
           "call_action_visible_enabled=true", "keypad_last_row_visible=true",
-          "empty_call_action_disabled=true", "archive_messages_navigation_labeled=true", "archive_messages_navigation_route=true", "backup_settings_only_route=true", "all_navigation_tabs_labeled=true", "contacts_selected_add_actionable=true", "contact_settings_route=true", "keypad_selected_recents_actionable=true", "native_tab_pointer_route=true", "native_tab_keyboard_route=true", "keypad_system_back=true", "settings_visible_back=true", "contact_index_jump=true"]
+          "empty_call_action_disabled=true", "archive_messages_navigation_labeled=true", "archive_messages_navigation_route=true", "backup_settings_only_route=true", "legal_later_no_ack=true", "legal_back_no_ack=true", "legal_warm_dial_intent_without_ack=true", "legal_dial_intent_without_ack=true", "legal_ack_persisted=true", "legal_settings_route=true", "legal_fixed_https_links=true", "all_navigation_tabs_labeled=true", "contacts_selected_add_actionable=true", "contact_settings_route=true", "keypad_selected_recents_actionable=true", "native_tab_pointer_route=true", "native_tab_keyboard_route=true", "keypad_system_back=true", "settings_visible_back=true", "contact_index_jump=true"]
 if variant == "compact":
     checks += ["compact_keypad_visible=true"]
 if variant == "day":
@@ -61,7 +67,7 @@ if variant == "compact" and not 300 <= int(viewport.group(1)) <= 400:
 if os.getenv("DARKLINE_TALL_PREVIEW") == "1" and variant != "compact" and (int(viewport.group(1)) < 360 or int(viewport.group(2)) < 750):
     raise SystemExit("Tall phone-like viewport was not applied")
 
-screens = ["recents", "keypad", "contacts", "search", "settings", "contact-settings"] + (["t9"] if variant == "day" else [])
+screens = ["recents", "keypad", "contacts", "search", "settings", "contact-settings", "legal"] + (["t9"] if variant == "day" else [])
 for screen in screens:
     data = (folder / f"{screen}.png").read_bytes()
     if len(data) < 512 or data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR":

@@ -30,11 +30,20 @@ token=$(date +%s%N)
 # ordinary product preference. Do not alter system night mode or secure setup.
 orig_size=$("${ADB[@]}" shell wm size | tr -d '\r' | sed -n 's/^Override size: //p' | head -1)
 orig_density=$("${ADB[@]}" shell wm density | tr -d '\r' | sed -n 's/^Override density: //p' | head -1)
+orig_font=$("${ADB[@]}" shell settings get system font_scale | tr -d '\r\n')
+font_changed=0
 restore() {
   local status=$?
   trap - EXIT
   set +e
   restore_fail=0
+  if [[ "$font_changed" == 1 ]]; then
+    if [[ "$orig_font" == null || -z "$orig_font" ]]; then
+      "${ADB[@]}" shell settings delete system font_scale >/dev/null || restore_fail=1
+    else
+      "${ADB[@]}" shell settings put system font_scale "$orig_font" >/dev/null || restore_fail=1
+    fi
+  fi
   "${ADB[@]}" shell wm size "${orig_size:-reset}" >/dev/null || restore_fail=1
   "${ADB[@]}" shell wm density "${orig_density:-reset}" >/dev/null || restore_fail=1
   if [[ "$restore_fail" == 1 && "$status" == 0 ]]; then status=1; fi
@@ -63,7 +72,7 @@ run_variant() {
   "${ADB[@]}" shell am instrument -w -r \
     -e class "$cls#$method" -e darkline_ui_variant "$name" -e darkline_ui_token "$token" "$runner" | tee "$report/instrumentation.txt"
   # Copy only exact fixture report files from private cache, not arbitrary app data.
-  local files=(recents.png keypad.png contacts.png search.png settings.png contact-settings.png evidence.txt)
+  local files=(recents.png keypad.png contacts.png search.png settings.png contact-settings.png legal.png evidence.txt)
   if [[ "$name" == day ]]; then files+=(t9.png); fi
   for f in "${files[@]}"; do
     "${ADB[@]}" exec-out run-as "$app" cat "$remote/$f" > "$report/$f"
@@ -77,3 +86,17 @@ run_variant night
 run_variant amoled
 run_variant compact
 python3 scripts/ui-test/verify.py "$out" compare
+
+# Separate actual enlarged-system-font validation of the legal modal on the
+# disposable compact viewport. Do not change ordinary keypad test geometry.
+font_changed=1
+"${ADB[@]}" shell settings put system font_scale 1.30
+sleep 2
+"${ADB[@]}" shell am force-stop "$app"
+font_report="$out/legal-font"
+mkdir -p "$font_report"
+"${ADB[@]}" shell am instrument -w -r -e class "$cls#legalLargeFontAcceptance" \
+  -e darkline_legal_font_scale 1 -e darkline_ui_token "$token" "$runner" | tee "$font_report/instrumentation.txt"
+"${ADB[@]}" exec-out run-as "$app" cat "cache/darkline-ui-legal-font-$token/evidence.txt" > "$font_report/evidence.txt"
+python3 scripts/ui-test/verify.py "$font_report" legal-font "$cls" legalLargeFontAcceptance
+"${ADB[@]}" shell run-as "$app" rm -r "cache/darkline-ui-legal-font-$token"

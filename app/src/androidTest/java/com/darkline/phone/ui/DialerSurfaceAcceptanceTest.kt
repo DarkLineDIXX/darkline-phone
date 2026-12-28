@@ -75,6 +75,9 @@ class DialerSurfaceAcceptanceTest {
         val rawContacts = mutableListOf<Uri>()
         val themePreferences = MediaPreferences(context)
         val originalTheme = themePreferences.themeMode
+        val legalPrefs = context.getSharedPreferences(LegalAcknowledgement.PREFS, android.content.Context.MODE_PRIVATE)
+        val originalLegalRevision = LegalAcknowledgement.currentRevision(context)
+        val hadLegalRevision = legalPrefs.contains(LegalAcknowledgement.KEY)
         val requestedTheme = when (variant) { "night" -> "dark"; "amoled" -> "amoled"; else -> "light" }
         try {
             // Use the same real product preference as Settings > Appearance.
@@ -92,7 +95,10 @@ class DialerSurfaceAcceptanceTest {
             }
             awaitContactCount(6)
 
+            exerciseLegalWelcome(legalPrefs, evidence)
+
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                assertLegalReopen(evidence)
                 scenario.onActivity { activity ->
                     val cfg = activity.resources.configuration
                     val dark = cfg.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
@@ -134,6 +140,7 @@ class DialerSurfaceAcceptanceTest {
                     it.isClickable && nodeContains(it, context.getString(R.string.ui_export_history))
                 }
                 evidence += capture(scenario, output, "settings")
+                exerciseLegalSettings(scenario, output, evidence)
                 val preferences = awaitNode("Phone preferences in Settings") {
                     it.isClickable && nodeContains(it, context.getString(R.string.ui_preferences))
                 }
@@ -378,9 +385,199 @@ class DialerSurfaceAcceptanceTest {
             } finally {
                 themePreferences.themeMode = originalTheme
                 assertEquals("Original product appearance restored", originalTheme, themePreferences.themeMode)
+                val restoreLegal = legalPrefs.edit()
+                if (hadLegalRevision) restoreLegal.putInt(LegalAcknowledgement.KEY, originalLegalRevision)
+                else restoreLegal.remove(LegalAcknowledgement.KEY)
+                assertTrue("Restore synthetic legal acknowledgement fixture", restoreLegal.commit())
             }
         }
         awaitContactCount(0)
+    }
+
+    /** Targeted patch acceptance: only legal disclosure, acknowledgement and link UI. */
+    @Test fun legalSurfaceAcceptance() {
+        val variant = InstrumentationRegistry.getArguments().getString("darkline_legal_variant").orEmpty()
+        assumeTrue(variant in setOf("day", "night", "amoled", "compact"))
+        assertTrue("Only a disposable emulator", Build.HARDWARE in setOf("ranchu", "goldfish"))
+        assertEquals(PackageManager.PERMISSION_GRANTED, context.checkSelfPermission(Manifest.permission.READ_CONTACTS))
+        assertEquals(PackageManager.PERMISSION_GRANTED, context.checkSelfPermission(Manifest.permission.READ_CALL_LOG))
+        assertEquals("No private contacts in the synthetic fixture", 0, rowCount(ContactsContract.Contacts.CONTENT_URI, ContactsContract.Contacts._ID))
+        assertEquals("No private call history in the synthetic fixture", 0, rowCount(CallLog.Calls.CONTENT_URI, CallLog.Calls._ID))
+        assertFalse("No active telephone session", context.getSystemService(TelecomManager::class.java)!!.isInCall)
+        val token = InstrumentationRegistry.getArguments().getString("darkline_ui_token").orEmpty()
+        assertTrue(token.matches(Regex("[0-9]{10,24}")))
+        val output = File(context.cacheDir, "darkline-legal-$variant-$token")
+        assertTrue(output.mkdir())
+        val evidence = mutableListOf<String>()
+        val theme = MediaPreferences(context)
+        val originalTheme = theme.themeMode
+        val requested = when (variant) { "night" -> "dark"; "amoled" -> "amoled"; else -> "light" }
+        val prefs = context.getSharedPreferences(LegalAcknowledgement.PREFS, android.content.Context.MODE_PRIVATE)
+        val had = prefs.contains(LegalAcknowledgement.KEY)
+        val original = LegalAcknowledgement.currentRevision(context)
+        try {
+            theme.themeMode = requested
+            assertEquals(requested, theme.themeMode)
+            exerciseLegalWelcome(prefs, evidence)
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                assertLegalReopen(evidence)
+                scenario.onActivity { activity ->
+                    val cfg = activity.resources.configuration
+                    val dark = cfg.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+                    assertEquals(requested, theme.themeMode)
+                    if (variant == "compact") assertTrue("Compact viewport", cfg.screenWidthDp in 300..400)
+                    evidence += "viewport_dp=${cfg.screenWidthDp}x${cfg.screenHeightDp}; system_night=$dark; app_theme=$requested"
+                }
+                val settings = awaitNode("Settings entry") {
+                    it.isClickable && it.contentDescription?.toString() == context.getString(R.string.ui_settings)
+                }
+                assertTrue(settings.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                exerciseLegalSettings(scenario, output, evidence)
+            }
+            assertFalse("No call was started", context.getSystemService(TelecomManager::class.java)!!.isInCall)
+            assertEquals("No call log created", 0, rowCount(CallLog.Calls.CONTENT_URI, CallLog.Calls._ID))
+            evidence += "no_call_session_or_log=true"
+            File(output, "evidence.txt").writeText(evidence.joinToString("\n", postfix = "\n"))
+        } finally {
+            theme.themeMode = originalTheme
+            assertEquals(originalTheme, theme.themeMode)
+            val restore = prefs.edit()
+            if (had) restore.putInt(LegalAcknowledgement.KEY, original) else restore.remove(LegalAcknowledgement.KEY)
+            assertTrue(restore.commit())
+        }
+    }
+
+    private fun exerciseLegalWelcome(legalPrefs: android.content.SharedPreferences, evidence: MutableList<String>) {
+        // Only the isolated synthetic preference is reset; actual product UI performs
+        // acknowledgement. No live URL, diagnostic report, consent or call is opened.
+        assertTrue(legalPrefs.edit().remove(LegalAcknowledgement.KEY).commit())
+        ActivityScenario.launch(MainActivity::class.java).use {
+            awaitText(R.string.legal_welcome_title)
+            assertTrue(legalButton(R.string.legal_later).performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            awaitText(R.string.ui_recent)
+            assertEquals("Later does not record acknowledgement", 0, LegalAcknowledgement.currentRevision(context))
+            evidence += "legal_later_no_ack=true"
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            awaitText(R.string.legal_welcome_title)
+            assertTrue(automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+            awaitText(R.string.ui_recent)
+            assertEquals("Back does not record acknowledgement", 0, LegalAcknowledgement.currentRevision(context))
+            evidence += "legal_back_no_ack=true"
+        }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            awaitText(R.string.legal_welcome_title)
+            scenario.onActivity { activity ->
+                activity.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:2025550100"), activity, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            }
+            awaitExact("2025550100")
+            awaitAbsent("warm ACTION_DIAL dismisses informational modal") { nodeContains(it, context.getString(R.string.legal_welcome_title)) }
+            assertEquals("Warm dial intent never records acknowledgement", 0, LegalAcknowledgement.currentRevision(context))
+            evidence += "legal_warm_dial_intent_without_ack=true"
+        }
+        val directDial = Intent(Intent.ACTION_DIAL, Uri.parse("tel:2025550100"), context, MainActivity::class.java)
+        ActivityScenario.launch<MainActivity>(directDial).use {
+            awaitExact("2025550100")
+            awaitAbsent("legal welcome must not cover ACTION_DIAL") { nodeContains(it, context.getString(R.string.legal_welcome_title)) }
+            assertEquals("A dial intent never records acknowledgement", 0, LegalAcknowledgement.currentRevision(context))
+            evidence += "legal_dial_intent_without_ack=true"
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            awaitText(R.string.legal_welcome_title)
+            assertTrue(legalButton(R.string.legal_ack_continue).performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            awaitText(R.string.ui_recent)
+            assertEquals("Acknowledgement persisted", LegalAcknowledgement.REVISION, LegalAcknowledgement.currentRevision(context))
+        }
+        assertTrue(LegalAcknowledgement.needsAcknowledgement(LegalAcknowledgement.REVISION - 1, fromDialIntent = false))
+        assertFalse(LegalAcknowledgement.needsAcknowledgement(LegalAcknowledgement.REVISION, fromDialIntent = false))
+        assertFalse(LegalAcknowledgement.needsAcknowledgement(0, fromDialIntent = true))
+        val expectedLegalLinks = setOf(
+            "https://github.com/DarkLineDIXX/darkline-phone/blob/main/docs/legal/terms.md",
+            "https://github.com/DarkLineDIXX/darkline-phone/blob/main/docs/legal/privacy.md",
+            "https://github.com/DarkLineDIXX/darkline-phone/blob/main/docs/legal/diagnostics-consent.md",
+            "https://github.com/DarkLineDIXX/darkline-phone/blob/main/LICENSE",
+            "https://github.com/DarkLineDIXX/darkline-phone",
+        )
+        assertEquals(expectedLegalLinks, LegalDocument.entries.map { it.url }.toSet())
+        assertTrue(LegalDocument.entries.all { doc -> doc.intent().action == Intent.ACTION_VIEW &&
+            doc.intent().data?.toString() == doc.url && doc.intent().hasCategory(Intent.CATEGORY_BROWSABLE) })
+        evidence += "legal_fixed_https_links=true"
+
+    }
+
+    private fun assertLegalReopen(evidence: MutableList<String>) {
+        awaitText(R.string.ui_recent)
+        awaitAbsent("acknowledged user is not interrupted on later launch") {
+            it.text?.toString() == context.getString(R.string.legal_welcome_title)
+        }
+        evidence += "legal_ack_persisted=true"
+    }
+
+    private fun exerciseLegalSettings(scenario: ActivityScenario<MainActivity>, output: File, evidence: MutableList<String>) {
+        val legal = awaitNode("Legal information inside Settings") {
+            it.isClickable && nodeContains(it, context.getString(R.string.legal_title))
+        }
+        assertTrue(legal.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        awaitText(R.string.legal_title)
+        awaitNode("Terms external link card") {
+            it.isClickable && nodeContains(it, context.getString(R.string.legal_terms)) &&
+                nodeContains(it, context.getString(R.string.legal_external_link))
+        }
+        awaitNode("Privacy external link card") {
+            it.isClickable && nodeContains(it, context.getString(R.string.legal_privacy))
+        }
+        evidence += capture(scenario, output, "legal")
+        evidence += "legal_settings_route=true"
+        assertTrue(automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+        awaitNode("Settings after legal information") {
+            it.isClickable && nodeContains(it, context.getString(R.string.ui_preferences))
+        }
+    }
+
+    /** Real user font scale on the disposable emulator, independent of keypad geometry. */
+    @Test fun legalLargeFontAcceptance() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("darkline_legal_font_scale") == "1")
+        assertTrue("Only a disposable emulator", Build.HARDWARE in setOf("ranchu", "goldfish"))
+        assertEquals("Synthetic call history must be empty", 0, rowCount(CallLog.Calls.CONTENT_URI, CallLog.Calls._ID))
+        val token = InstrumentationRegistry.getArguments().getString("darkline_ui_token").orEmpty()
+        assertTrue(token.matches(Regex("[0-9]{10,24}")))
+        val output = File(context.cacheDir, "darkline-ui-legal-font-$token")
+        assertTrue(output.mkdir())
+        val prefs = context.getSharedPreferences(LegalAcknowledgement.PREFS, android.content.Context.MODE_PRIVATE)
+        val had = prefs.contains(LegalAcknowledgement.KEY)
+        val original = LegalAcknowledgement.currentRevision(context)
+        var observedScale = 0f
+        try {
+            assertTrue(prefs.edit().remove(LegalAcknowledgement.KEY).commit())
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                scenario.onActivity { activity ->
+                    observedScale = activity.resources.configuration.fontScale
+                    assertTrue("Actual system font scale must be enlarged", observedScale >= 1.25f)
+                }
+                awaitText(R.string.legal_welcome_title)
+                assertTrue(legalButton(R.string.legal_later).performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                awaitText(R.string.ui_recent)
+                assertEquals(0, LegalAcknowledgement.currentRevision(context))
+            }
+            ActivityScenario.launch(MainActivity::class.java).use {
+                awaitText(R.string.legal_welcome_title)
+                assertTrue(legalButton(R.string.legal_ack_continue).performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                awaitText(R.string.ui_recent)
+                assertEquals(LegalAcknowledgement.REVISION, LegalAcknowledgement.currentRevision(context))
+            }
+            assertTrue("No call or report was started", !context.getSystemService(TelecomManager::class.java)!!.isInCall)
+            File(output, "evidence.txt").writeText("font_scale=$observedScale\nlegal_controls_reachable=true\nlegal_large_font_ack=true\n")
+        } finally {
+            val restore = prefs.edit()
+            if (had) restore.putInt(LegalAcknowledgement.KEY, original) else restore.remove(LegalAcknowledgement.KEY)
+            assertTrue(restore.commit())
+        }
+    }
+
+    private fun legalButton(id: Int): AccessibilityNodeInfo = awaitNode("legal acknowledgement button") {
+        it.refresh() && it.isVisibleToUser && it.isEnabled && it.isClickable && nodeContains(it, context.getString(id)) &&
+            it.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_CLICK }
     }
 
     private fun rowCount(uri: Uri, id: String): Int =

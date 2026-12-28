@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="legal_title">Legal information</string>
+    <string name="legal_settings_row_detail">Terms, privacy, report information and open-source rights</string>
+    <string name="legal_welcome_title">Legal information</string>
+    <string name="legal_welcome_intro">Before using DarkLine Phone, explore the information below. The latest documents are hosted on our public GitHub repository.</string>
+    <string name="legal_settings_intro">Open each document in your browser or GitHub app. The repository contains the current documents and supported language versions.</string>
+    <string name="legal_terms">Terms &amp; liability</string>
+    <string name="legal_terms_detail">Use of the app, limitations and the AS IS notice.</string>
+    <string name="legal_privacy">Privacy policy</string>
+    <string name="legal_privacy_detail">What the app handles, stores or shares.</string>
+    <string name="legal_diagnostics">Diagnostic reports</string>
+    <string name="legal_diagnostics_detail">How report consent works. You decide separately when sending a report.</string>
+    <string name="legal_license">GPLv3 license</string>
+    <string name="legal_license_detail">Your open-source rights, including modification and redistribution.</string>
+    <string name="legal_source">Source code</string>
+    <string name="legal_source_detail">Public repository, updates and project documentation.</string>
+    <string name="legal_external_link">Open on GitHub ↗</string>
+    <string name="legal_external_unavailable">No app can open this link. You can visit the DarkLine Phone repository later.</string>
+    <string name="legal_ack_title">Acknowledgement only</string>
+    <string name="legal_ack_explanation">Continue acknowledges this information screen only. It is not consent to diagnostics, a digital signature or a waiver of your rights. No internet connection is required to continue.</string>
+    <string name="legal_ack_continue">Reviewed / Continue</string>
+    <string name="legal_later">Later / Open phone</string>
+    <string name="legal_ack_failed">Could not save the acknowledgement. Retry or open the phone without it.</string>
+</resources>

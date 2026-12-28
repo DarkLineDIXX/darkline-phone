@@ -1,0 +1,18 @@
+{
+  "schema": "darkline-legal-release-policy-v1",
+  "version": "1.1.1",
+  "legal_notice_revision": 1,
+  "diagnostics_policy_version": "DP-DIAG-6",
+  "publication_status": "reviewed-versioned-release",
+  "external_mail_mode": "reviewed-voluntary-test-report-outlook-no-third-party-data",
+  "diagnostics_external_handoff_enabled": true,
+  "diagnostics_document_url": "https://github.com/DarkLineDIXX/darkline-phone/blob/54e03568967d4842d0fb9cfe157359589201daeb/docs/legal/diagnostics-consent-v6.md",
+  "legal_document_sha256": {
+    "docs/legal/README.md": "24f0530aa4b5a17cecd36ece6ba37d5aee888699df62ee938dcbfc832a7ed8f1",
+    "docs/legal/terms.md": "0270eb970fd2e1871e98edba4c2bbecd62ee2f4c99ea5a60b1050801a5d30fb5",
+    "docs/legal/privacy.md": "50e0d6a0879ce13ad71bc8e19f46ba36068fc43f284d54e2cda07169f54ec755",
+    "docs/legal/diagnostics-consent.md": "824c573e4dbc82291c44ed5bb305afb4728541bf921ff49a3d5ad92209a611a6",
+    "docs/legal/diagnostics-consent-v6.md": "0672860de983a004b351ec758dbf97bc00ea63c99fb7ba23d0931feb4cac0568"
+  },
+  "legal_clearance_asserted": false
+}

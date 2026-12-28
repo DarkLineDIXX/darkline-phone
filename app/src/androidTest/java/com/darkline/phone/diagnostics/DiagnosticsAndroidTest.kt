@@ -6,6 +6,10 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.view.WindowManager
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.core.content.FileProvider
@@ -43,6 +47,36 @@ class DiagnosticsAndroidTest {
             // without disabling secure capture or providing a test-only screen.
             compose.onNodeWithText(context.getString(R.string.diagnostics_title)).assertIsDisplayed()
             compose.onNodeWithText(context.getString(R.string.diagnostics_privacy)).assertIsDisplayed()
+            val review = context.getString(R.string.diagnostics_show_preview)
+            val zip = context.getString(R.string.diagnostics_save_zip)
+            val email = context.getString(R.string.diagnostics_compose_mail)
+            compose.waitUntil(10_000L) { compose.onAllNodes(androidx.compose.ui.test.hasText(review)).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(zip).performScrollTo().assertIsNotEnabled()
+            compose.onNodeWithText(email).assertIsNotEnabled()
+            compose.onNodeWithText(review).performScrollTo().performClick()
+            compose.onNodeWithText(zip).performScrollTo().assertIsEnabled()
+            assertTrue("Approved test-report destination must be available",
+                DiagnosticConsent.mailAllowed(DiagnosticPreferences(context).supportEmail))
+            run {
+                val continueText = context.getString(R.string.diagnostics_continue)
+                val consentText = context.getString(R.string.diagnostics_consent_check)
+                val ownDataText = context.getString(R.string.diagnostics_test_data_check)
+                repeat(2) {
+                    compose.onNodeWithText(email).performScrollTo().assertIsEnabled().performClick()
+                    compose.onNodeWithText(context.getString(R.string.diagnostics_consent_title)).assertIsDisplayed()
+                    compose.onNodeWithText(continueText).assertIsNotEnabled()
+                    compose.onNodeWithText(consentText).performScrollTo().performClick()
+                    compose.onNodeWithText(continueText).assertIsNotEnabled()
+                    compose.onNodeWithText(ownDataText).performScrollTo().performClick()
+                    compose.onNodeWithText(continueText).assertIsEnabled()
+                    compose.onNodeWithText(consentText).performScrollTo().performClick()
+                    compose.onNodeWithText(continueText).assertIsNotEnabled()
+                    // Never click through to another mail application in acceptance tests.
+                    compose.onNodeWithText(context.getString(R.string.diagnostics_cancel)).performClick()
+                }
+            }
+            compose.onNodeWithText(context.getString(R.string.diagnostics_hide_preview)).performScrollTo().performClick()
+            compose.onNodeWithText(zip).performScrollTo().assertIsNotEnabled()
             scenario.onActivity {
                 assertTrue("Secure preview remains protected",
                     it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
@@ -77,10 +111,19 @@ class DiagnosticsAndroidTest {
             assertThrows(IllegalArgumentException::class.java) {
                 FileProvider.getUriForFile(context, uri.authority!!, outside)
             }
+            val actual = org.json.JSONObject(report).put("screenshot_attached", false)
+            val payload = ExportPayload(actual.getString("report_id"), actual.toString(), null)
+            val recipient = DiagnosticPrivacy.DEFAULT_SUPPORT_EMAIL
+            val receipt = requireNotNull(DiagnosticConsent.accept(payload, recipient, true, true, System.currentTimeMillis()))
             assertThrows(IllegalArgumentException::class.java) {
                 DiagnosticExports.mailIntent(context, MailTarget("synthetic invalid client",
                     ComponentName("example.invalid", "example.invalid.Client")), file,
-                    "support@example.test", id)
+                    recipient, payload, receipt)
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                DiagnosticExports.mailIntent(context, MailTarget("synthetic invalid client",
+                    ComponentName("example.invalid", "example.invalid.Client")), file,
+                    "support@example.test", payload, receipt)
             }
         } finally { file.delete(); outside.delete() }
     }

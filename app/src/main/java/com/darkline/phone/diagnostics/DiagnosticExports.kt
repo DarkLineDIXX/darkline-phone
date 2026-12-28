@@ -92,15 +92,19 @@ internal object DiagnosticExports {
 
     /** User has already reviewed the exact payload and chosen this explicit client.
      * The client, not DarkLine, controls sending and offline delivery. */
-    fun mailIntent(context: Context, target: MailTarget, file: File, rawRecipient: String, reportId: String): Intent {
-        require(DiagnosticPrivacy.safeId(reportId) != null)
+    fun mailIntent(context: Context, target: MailTarget, file: File, rawRecipient: String,
+                   payload: ExportPayload, consent: DiagnosticConsentReceipt): Intent {
         val recipient = requireNotNull(DiagnosticPrivacy.supportAddress(rawRecipient))
+        require(DiagnosticConsent.mailAllowed(recipient) && consent.matches(payload, recipient))
+        val reportId = payload.reportId
         require(mailTargets(context).any { it.component == target.component })
         val uri = uri(context, file)
         return Intent(Intent.ACTION_SEND).setType("application/zip").setComponent(target.component)
             .putExtra(Intent.EXTRA_EMAIL, arrayOf(recipient))
             .putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.diagnostics_email_subject, reportId))
-            .putExtra(Intent.EXTRA_TEXT, context.getString(R.string.diagnostics_email_body))
+            .putExtra(Intent.EXTRA_TEXT, context.getString(R.string.diagnostics_email_body) + "\n\n" +
+                context.getString(R.string.diagnostics_test_data_check) + "\n" +
+                context.getString(R.string.diagnostics_consent_check) + "\n" + consent.evidence())
             .putExtra(Intent.EXTRA_STREAM, uri)
             .apply {
                 clipData = ClipData.newUri(context.contentResolver, "diagnostic.zip", uri)

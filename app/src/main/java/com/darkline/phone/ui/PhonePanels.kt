@@ -845,6 +845,7 @@ private fun NumberActions(raw: String, onDial: (String) -> Unit, onCopy: (String
 internal fun SettingsHub(
     onPhone: () -> Unit, onScreening: () -> Unit, onSpeed: () -> Unit,
     onExportHistory: () -> Unit, onSource: () -> Unit,
+    onLegal: () -> Unit,
     onDiagnostics: (() -> Unit)? = null,
 ) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -864,6 +865,8 @@ internal fun SettingsHub(
         }
         item {
             SettingsGroup {
+                PreferencesRow(PhoneGlyph.Shield, R.string.legal_title, R.string.legal_settings_row_detail, onLegal)
+                SettingsDivider()
                 PreferencesRow(PhoneGlyph.Link, R.string.ui_app_source, null, onSource)
                 if (onDiagnostics != null) {
                     SettingsDivider()
