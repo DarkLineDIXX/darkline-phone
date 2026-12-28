@@ -1,0 +1,43 @@
+name: One-time exact 1.0 source SDK cache seed
+# This specific new request invokes only the SDK cache workflow. No app/sign/release.
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/SDK-CACHE-SEED-1.1-REQUEST.json
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: darkline-sdk-cache-seed-request-1-1
+  cancel-in-progress: false
+jobs:
+  review:
+    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.ref == 'refs/heads/main' && github.event_name == 'push' && github.event.sender.id == 204783000 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Require explicit newly added non-publishing SDK seed request
+        shell: bash
+        run: |
+          set -euo pipefail
+          request=docs/SDK-CACHE-SEED-1.1-REQUEST.json
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          [[ "$(git diff --diff-filter=A --name-only HEAD^ HEAD -- "$request")" == "$request" ]]
+          python3 -B - "$request" <<'PY'
+          import json,pathlib,sys
+          p=json.loads(pathlib.Path(sys.argv[1]).read_text())
+          assert p=={"schema":"darkline-public-sdk-cache-seed-request-v1","release_id":"500353477","native_source_commit":"cd900d80b9c6eaa7dfa5d683993578109c1f4867","sdk_aar_sha256":"9faa4b4e47cd51a5645ce2423cd2b442931ebe1f48504783ae96f9a9920711f7","source_bundle_sha256":"bb4bd4e6ecf6d085ecacd1f23c89a781f8b15c9869b83da443a620236f34ec13","seed_sdk_only":True,"app_build_authorized":False,"signing_authorized":False,"publication_authorized":False,"public_release_approved":False}
+          PY
+          python3 -B scripts/release11/test_release11.py
+  seed:
+    needs: review
+    uses: ./.github/workflows/sdk-cache-1.1.yml
+    permissions:
+      contents: read
+      actions: read

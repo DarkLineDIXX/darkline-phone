@@ -1,0 +1,12 @@
+{
+  "schema": "darkline-public-sdk-cache-seed-request-v1",
+  "release_id": "500353477",
+  "native_source_commit": "cd900d80b9c6eaa7dfa5d683993578109c1f4867",
+  "sdk_aar_sha256": "9faa4b4e47cd51a5645ce2423cd2b442931ebe1f48504783ae96f9a9920711f7",
+  "source_bundle_sha256": "bb4bd4e6ecf6d085ecacd1f23c89a781f8b15c9869b83da443a620236f34ec13",
+  "seed_sdk_only": true,
+  "app_build_authorized": false,
+  "signing_authorized": false,
+  "publication_authorized": false,
+  "public_release_approved": false
+}
