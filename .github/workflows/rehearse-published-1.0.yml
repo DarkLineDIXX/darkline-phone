@@ -1,0 +1,70 @@
+name: Published 1.0 fixture rehearsal
+on:
+  push:
+    branches: ['work/1.1-upgrade-test']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  old-seed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ['29', '37.2']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Test pure upgrade parser gates
+        run: python3 -B scripts/release11/test_signed_upgrade_acceptance.py
+      - name: Enable KVM on hosted runner
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Obtain exact public signed 1.0 APK and verified build tools (no secrets)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -m 700 "$RUNNER_TEMP/dlp-1.0-rehearsal"
+          apk="$RUNNER_TEMP/dlp-1.0-rehearsal/DarkLine-Phone.apk"
+          curl --fail --location --retry 3 --max-time 300 https://github.com/DarkLineDIXX/darkline-phone/releases/download/v1.0.0/DarkLine-Phone.apk -o "$apk"
+          test "$(stat -c %s "$apk")" = 599179668
+          echo "ae9e7dff4e08a99864d3c21420b242930fdd1e41fa1b65aed1962db009950edb  $apk" | sha256sum -c -
+          mkdir -p "$ANDROID_HOME/build-tools"
+          if [ ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/build-tools_r36_linux.zip -o "$RUNNER_TEMP/buildtools36.zip"
+            echo "b0b6376977657e8ad9b969bacf4093601da2c6fb  $RUNNER_TEMP/buildtools36.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/buildtools36.zip" -d "$ANDROID_HOME/build-tools"
+            mv "$ANDROID_HOME/build-tools/android-16" "$ANDROID_HOME/build-tools/36.0.0"
+          fi
+      - name: Rehearse real 1.0 synthetic fixture seeding and readback
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: '37.2'
+          system-image-api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          avd-name: darkline-old-rehearse-${{ matrix.api }}
+          force-avd-creation: true
+          disable-animations: true
+          emulator-boot-timeout: 900
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: python3 -B scripts/release11/rehearse_old_upgrade_seed.py --api '${{ matrix.api }}' --apk "$RUNNER_TEMP/dlp-1.0-rehearsal/DarkLine-Phone.apk" --tools "$ANDROID_HOME/build-tools/36.0.0" --output "$RUNNER_TEMP/old-seed-${{ matrix.api }}.json"
+      - name: Retain only actual old-seed text evidence
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: published-1.0-seed-api-${{ matrix.api }}
+          path: ${{ runner.temp }}/old-seed-${{ matrix.api }}.json
+          if-no-files-found: error
+      - name: Remove temporary public APK
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/dlp-1.0-rehearsal"
