@@ -14,12 +14,12 @@ def iso(s):
 def setup():
     assets={n:{"size":i+1,"sha256":"a"*64} for i,n in enumerate(sorted(m.ASSETS))}
     c={"schema":"darkline-held-release-challenge-v1","repo":m.REPO,"repository_id":"123",
-       "source_commit":"a"*40,"control_commit":"b"*40,"run_id":"999","attempt":"1","job_id":"888",
+       "source_commit":"a"*40,"control_commit":"b"*40,"release_target_commit":"b"*40,"run_id":"999","attempt":"1","job_id":"888",
        "nonce":"f"*64,"opened_utc":"2026-01-01T00:00:00Z","expires_utc":"2026-01-01T00:45:00Z",
        "signed_receipt_sha256":"b"*64,"certificate_sha256":"c"*64,"release_notes_sha256":"d"*64,"assets":assets,
        "publication_authorized":False,"public_release_approved":False}
     rr={"schema":"darkline-held-release-verified-evidence-v1","source_commit":c["source_commit"],
-        "verification_control_commit":c["control_commit"],"verification_run_id":c["run_id"],
+        "verification_control_commit":c["control_commit"],"release_target_commit":c["release_target_commit"],"verification_run_id":c["run_id"],
         "verification_run_attempt":c["attempt"],"signing_certificate_sha256":c["certificate_sha256"],
         "verified_exact_bytes":assets,"signed_emulator_verification_passed":True,"source_bundle_digest_verified":True,
         "verification_only":True,"public_release_approved":False,"launch_stable_release":False,"publication_authorized":False,
@@ -27,7 +27,7 @@ def setup():
     rb=json.dumps(rr).encode(); c["signed_receipt_sha256"]=sha256(rb).hexdigest()
     b=json.dumps(c).encode()
     # Hypothetical test record exists only in process memory; not user approval.
-    r={k:copy.deepcopy(c[k]) for k in ("run_id","attempt","job_id","source_commit","control_commit","nonce","certificate_sha256","assets","expires_utc","release_notes_sha256")}
+    r={k:copy.deepcopy(c[k]) for k in ("run_id","attempt","job_id","source_commit","control_commit","release_target_commit","nonce","certificate_sha256","assets","expires_utc","release_notes_sha256")}
     r.update({"schema":"darkline-post-verification-publication-authorization-v1",
               "decision":"publish-exact-held-assets","challenge_sha256":sha256(b).hexdigest(),
               "hold_artifact_id":"777","hold_artifact_sha256":"d"*64})
@@ -61,7 +61,7 @@ class DraftBindingTests(unittest.TestCase):
 
     def test_mismatch_nonce_hash_source_attempt_and_approval_absence(self):
         for k,v in (("nonce","0"*64),("challenge_sha256","0"*64),("source_commit","0"*40),
-                    ("control_commit","0"*40),("attempt","2"),("job_id","987"),("certificate_sha256","0"*64),
+                    ("control_commit","0"*40),("release_target_commit","0"*40),("attempt","2"),("job_id","987"),("certificate_sha256","0"*64),
                     ("decision","deny"),("decision",None),("hold_artifact_sha256","0"*64)):
             with self.subTest(k=k):
                 x=setup();x[3][k]=v

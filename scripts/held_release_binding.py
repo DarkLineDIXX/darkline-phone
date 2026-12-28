@@ -65,11 +65,11 @@ def strict_json(data):
         raise Denied("invalid JSON") from e
 
 
-CHALLENGE_KEYS = {"schema","repo","repository_id","source_commit","control_commit","run_id","attempt","job_id",
+CHALLENGE_KEYS = {"schema","repo","repository_id","source_commit","control_commit","release_target_commit","run_id","attempt","job_id",
                   "nonce","opened_utc","expires_utc","signed_receipt_sha256","certificate_sha256","release_notes_sha256","assets",
                   "publication_authorized","public_release_approved"}
 RECORD_KEYS = {"schema","decision","challenge_sha256","hold_artifact_id","hold_artifact_sha256",
-               "run_id","attempt","job_id","source_commit","control_commit","nonce","certificate_sha256",
+               "run_id","attempt","job_id","source_commit","control_commit","release_target_commit","nonce","certificate_sha256",
                "assets","expires_utc","release_notes_sha256"}
 
 
@@ -78,11 +78,11 @@ def validate_challenge(c, now):
     need(c["schema"] == "darkline-held-release-challenge-v1" and c["repo"] == REPO, "challenge identity")
     for key in ("repository_id","run_id","attempt","job_id"):
         need(idstr(c[key]), "challenge numeric identity")
-    for key in ("source_commit","control_commit"):
+    for key in ("source_commit","control_commit","release_target_commit"):
         need(hexstr(c[key],40), "challenge Git identity")
     for key in ("nonce","signed_receipt_sha256","certificate_sha256","release_notes_sha256"):
         need(hexstr(c[key],64), "challenge SHA/nonce")
-    need(c["source_commit"] != c["control_commit"], "distinct source and controls")
+    need(c["source_commit"] != c["control_commit"] and c["release_target_commit"] == c["control_commit"], "distinct app source and exact combined release controls target")
     need(c["publication_authorized"] is False and c["public_release_approved"] is False, "challenge may not approve publication")
     start,end=utc(c["opened_utc"]),utc(c["expires_utc"])
     need(start <= now < end and timedelta(0) < end-start <= MAX_HOLD, "hold not active or too long")
@@ -97,7 +97,7 @@ def validate_hold_receipt(c, raw):
     need(sha256(raw).hexdigest() == c["signed_receipt_sha256"], "signed receipt bytes changed")
     r=strict_json(raw)
     need(r["schema"]=="darkline-held-release-verified-evidence-v1", "signed receipt schema")
-    for key, other in (("source_commit","source_commit"),("verification_control_commit","control_commit"),
+    for key, other in (("source_commit","source_commit"),("verification_control_commit","control_commit"),("release_target_commit","release_target_commit"),
                        ("verification_run_id","run_id"),("verification_run_attempt","attempt"),
                        ("signing_certificate_sha256","certificate_sha256")):
         need(r.get(key) == c[other], "receipt binding "+key)
@@ -122,7 +122,7 @@ def validate_record(c, raw_challenge, record, artifact, now):
     # A hypothetical value recognized after independent owner review; never emitted here.
     need(record["decision"]=="publish-exact-held-assets", "no affirmative exact-byte decision")
     need(record["challenge_sha256"]==sha256(raw_challenge).hexdigest(), "challenge bytes differ")
-    for key in ("run_id","attempt","job_id","source_commit","control_commit","nonce","certificate_sha256","assets","expires_utc","release_notes_sha256"):
+    for key in ("run_id","attempt","job_id","source_commit","control_commit","release_target_commit","nonce","certificate_sha256","assets","expires_utc","release_notes_sha256"):
         need(record[key]==c[key], "decision mismatch "+key)
     need(idstr(record["hold_artifact_id"]) and hexstr(record["hold_artifact_sha256"],64), "artifact identity")
     need(str(artifact.get("id"))==record["hold_artifact_id"] and artifact.get("name")==HOLD_ARTIFACT, "artifact metadata")

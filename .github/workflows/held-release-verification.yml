@@ -58,7 +58,7 @@ jobs:
             # A normal push/code change may not reuse an existing approval. The final commit
             # must deliberately add or change the independent approval file, not remove it.
             git -C release-approval diff --diff-filter=AM --name-only HEAD^ HEAD -- docs/RELEASE-HOLD-REQUEST.json | grep -Fxq "docs/RELEASE-HOLD-REQUEST.json"
-            python3 -B -c 'import json; p=json.load(open("release-approval/docs/RELEASE-HOLD-REQUEST.json")); assert p=={"schema":"darkline-held-verification-request-v1","previous_verification_run":"52204848491","previous_artifact_id":"18016745093","previous_artifact_sha256":"1b1dced9c36bc36650bf8e5b2fc89bb9a887e6449de014bee7a0686394555bfe","verification_only":True,"public_release_approved":False,"publication_authorized":False,"launch_stable_release":False}'
+            python3 -B -c 'import json; p=json.load(open("release-approval/docs/RELEASE-HOLD-REQUEST.json")); assert p=={"schema":"darkline-held-verification-request-v1","previous_verification_run":"52204848491","previous_artifact_id":"18016745093","previous_artifact_sha256":"1b1dced9c36bc36650bf8e5b2fc89bb9a887e6449de014bee7a0686394555bfe","verification_only":True,"public_release_approved":False,"publication_authorized":False,"launch_stable_release":False,"retry_attempt":2,"release_target_mode":"exact-combined-reviewed-default-control-commit"}'
           fi
           controls=release-approval/scripts/verify-stable-release-launch.py
           args=(--verification-only --approval release-approval/docs --event "$GITHUB_EVENT_NAME" --ref "$GITHUB_REF" --accepted "$MANUAL_ACCEPTED" --manual-source "$MANUAL_SOURCE" --manual-arm "$MANUAL_ARM")
@@ -303,6 +303,10 @@ jobs:
           stable=stable.replace(verified_transport,previous_transport)
           assert engineering==stable,"Engineering/release build step drift outside exact test-only overlay"
           PY
+      - name: Read-only release target and draft preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B release-approval/scripts/held-release-control.py preflight
       - uses: actions/download-artifact@v4
         with:
           name: reviewed-sdk-source-cache-${{ needs.gate.outputs.source_sha }}

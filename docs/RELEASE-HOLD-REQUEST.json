@@ -6,5 +6,7 @@
   "verification_only": true,
   "public_release_approved": false,
   "publication_authorized": false,
-  "launch_stable_release": false
+  "launch_stable_release": false,
+  "retry_attempt": 2,
+  "release_target_mode": "exact-combined-reviewed-default-control-commit"
 }
