@@ -1,0 +1,10 @@
+{
+  "schema": "darkline-held-verification-request-v1",
+  "previous_verification_run": "52204848491",
+  "previous_artifact_id": "18016745093",
+  "previous_artifact_sha256": "1b1dced9c36bc36650bf8e5b2fc89bb9a887e6449de014bee7a0686394555bfe",
+  "verification_only": true,
+  "public_release_approved": false,
+  "publication_authorized": false,
+  "launch_stable_release": false
+}

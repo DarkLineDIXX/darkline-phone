@@ -1,0 +1,24 @@
+name: Owner post-test exact-byte authorization
+on:
+  push:
+    branches:
+      - 'release-authorization/**'
+    paths:
+      - docs/POST-VERIFICATION-PUBLICATION-AUTHORIZATION.json
+permissions:
+  contents: read
+  actions: read
+jobs:
+  validate-owner-decision:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Validate actual owner decision against held evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/held-release-control.py owner
