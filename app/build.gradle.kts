@@ -39,6 +39,12 @@ configurations.configureEach {
     }
 }
 dependencies {
+    // Maintain the already source-reviewed AndroidX annotation metadata/JVM pair
+    // after the retired SIP dependency no longer supplies this transitive constraint.
+    constraints {
+        implementation("androidx.annotation:annotation:1.11.0")
+        implementation("androidx.annotation:annotation-jvm:1.11.0")
+    }
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
