@@ -6,6 +6,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -95,5 +97,41 @@ class UpdateClientTest {
             malformed.writeText("not an APK")
             assertFalse(UpdatePolicy.hasExactlyNativeAbi(malformed, "arm64-v8a"))
         } finally { malformed.delete() }
+    }
+
+    @Test fun manualAndScheduledChecksUseExactReleaseAssetMetadata() {
+        val tag = "v1.2.0"
+        val digest = "a".repeat(64)
+        val arm64 = "DarkLine-Phone-arm64-v8a.apk"
+        val arm32 = "DarkLine-Phone-armeabi-v7a.apk"
+        val x64 = "DarkLine-Phone-x86_64.apk"
+        val device = listOf("arm64-v8a", "armeabi-v7a")
+        fun asset(name: String, size: Long = 100, sha: String? = digest,
+                  state: String = "uploaded", host: String = "github.com") =
+            JSONObject().put("name", name).put("state", state).put("size", size)
+                .put("browser_download_url", "https://$host/DarkLineDIXX/darkline-phone/releases/download/$tag/$name")
+                .apply { if (sha != null) put("digest", "sha256:$sha") }
+        fun release(vararg assets: JSONObject, draft: Boolean = false, preview: Boolean = false): String =
+            JSONObject().put("tag_name", tag).put("draft", draft).put("prerelease", preview)
+                .put("assets", JSONArray(assets.toList())).toString()
+        val valid = UpdateClient.parseRelease(release(asset(arm32), asset(x64), asset(arm64)), device)!!
+        assertEquals(arm64, valid.apk?.name)
+        assertEquals(digest, valid.apk?.digest)
+        assertNull(valid.checksumAsset)
+        val oldUpdaterStyle = UpdateClient.parseRelease(release(asset("DarkLine-Phone.apk"), asset(x64)), device)!!
+        assertNull(oldUpdaterStyle.apk)
+        assertNull(UpdateClient.parseRelease(release(asset(arm64), draft = true), device))
+        assertNull(UpdateClient.parseRelease(release(asset(arm64), preview = true), device))
+        assertNull(UpdateClient.parseRelease(release(asset(arm64), asset(arm64), asset(arm32)), device)?.apk)
+        assertNull(UpdateClient.parseRelease(release(asset(arm64, UpdatePolicy.maxApkBytes + 1), asset(arm32)), device)?.apk)
+        assertNull(UpdateClient.parseRelease(release(asset(arm64, host = "github.com.example.org")), device)?.apk)
+        assertNull(UpdateClient.parseRelease(release(asset(arm64, state = "new")), device)?.apk)
+        val noDigest = UpdateClient.parseRelease(release(asset(arm64, sha = null), asset("$arm64.sha256")), device)!!
+        assertEquals(arm64, noDigest.apk?.name)
+        assertEquals("$arm64.sha256", noDigest.checksumAsset?.name)
+        val fallback = UpdateClient.parseRelease(release(asset(arm64, sha = null), asset("SHA256SUMS")), device)!!
+        assertEquals("SHA256SUMS", fallback.checksumAsset?.name)
+        val wrongChecksum = UpdateClient.parseRelease(release(asset(arm64, sha = null), asset("$x64.sha256")), device)!!
+        assertNull(wrongChecksum.checksumAsset)
     }
 }

@@ -39,9 +39,14 @@ internal object UpdateClient {
 
     fun latestRelease(): Release? {
         val text = getText(latest, setOf("api.github.com"), maxMetadataBytes, allowNotFound = true) ?: return null
+        return parseRelease(text, Build.SUPPORTED_ABIS.toList())
+    }
+
+    // The exact same metadata parser is used by manual checks and scheduled checks.
+    internal fun parseRelease(text: String, supportedAbis: List<String>): Release? {
         val data = JSONObject(text)
         val tag = data.optString("tag_name")
-        if (data.optBoolean("draft") || data.optBoolean("prerelease") || ReleaseVersion.parse(tag) == null)
+        if (data.optBoolean("draft", true) || data.optBoolean("prerelease", true) || ReleaseVersion.parse(tag) == null)
             return null
         val assets = data.getJSONArray("assets")
         val candidates = (0 until assets.length()).mapNotNull { i ->
@@ -49,17 +54,17 @@ internal object UpdateClient {
             val name = spec.optString("name")
             val url = spec.optString("browser_download_url")
             val size = spec.optLong("size", -1)
-            if (size <= 0 || !UpdatePolicy.isReleaseAsset(url, tag, name)) null
+            if (size <= 0 || spec.optString("state") != "uploaded" || !UpdatePolicy.isReleaseAsset(url, tag, name)) null
             else Asset(name, url, size, spec.optString("digest").takeIf { it.startsWith("sha256:") }
                 ?.removePrefix("sha256:")?.takeIf(UpdatePolicy.sha256::matches)?.lowercase())
         }
-        val apkName = UpdatePolicy.selectApkName(Build.SUPPORTED_ABIS.toList(), candidates.map { it.name })
+        val apkName = UpdatePolicy.selectApkName(supportedAbis, candidates.map { it.name })
         // If preferred ABI exists but its size or metadata is invalid, do not substitute
         // a different artifact. No generic or universal APK may be selected.
         val apk = candidates.singleOrNull { it.name == apkName }?.takeIf { it.size <= maxApkBytes }
         val checksumAsset = if (apk == null || apk.digest != null) null else
-            candidates.firstOrNull { it.name == "${apk.name}.sha256" && it.size <= 65536 } ?:
-            candidates.firstOrNull { it.name == "SHA256SUMS" && it.size <= 65536 }
+            candidates.singleOrNull { it.name == "${apk.name}.sha256" && it.size <= 65536 } ?:
+            candidates.singleOrNull { it.name == "SHA256SUMS" && it.size <= 65536 }
         return Release(tag, data.optString("body").take(12000), apk, checksumAsset)
     }
 
