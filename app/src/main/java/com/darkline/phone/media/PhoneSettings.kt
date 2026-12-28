@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -90,17 +92,27 @@ fun PhoneSettings(onBack: () -> Unit) {
         "updates" -> UpdateSettings(back)
         "about" -> AboutPhone(back)
         else -> SettingsLayout(t(russian, "Settings", "Настройки"), onBack) {
-            LinkRow(t(russian, "Call recording", "Запись звонков"),
-                t(russian, "SIP rules and protected local archive", "Правила SIP и защищённый локальный архив")) { page = "recordings" }
-            LinkRow(t(russian, "Answering machine", "Автоответчик"),
-                t(russian, "Greeting, schedule and messages", "Приветствие, расписание и сообщения")) { page = "answer" }
-            LinkRow(t(russian, "Incoming video", "Видеозаставка"),
-                t(russian, "Import and preview a local video", "Импорт и просмотр локального видео")) { page = "video" }
-            LinkRow(t(russian, "Sound, vibration and appearance", "Звук, вибрация и оформление"),
-                t(russian, "Call announcements, noise handling and theme", "Оповещения, шумоподавление и тема")) { page = "alerts" }
-            LinkRow(t(russian, "Backups", "Резервные копии")) { page = "backup" }
-            LinkRow(t(russian, "Updates", "Обновления")) { page = "updates" }
-            LinkRow(t(russian, "About and licenses", "О приложении и лицензиях")) { page = "about" }
+            PhoneSettingsGroup {
+                LinkRow(t(russian, "Call recording", "Запись звонков"),
+                    t(russian, "SIP rules and protected local archive", "Правила SIP и защищённый локальный архив")) { page = "recordings" }
+                SettingsRule()
+                LinkRow(t(russian, "Answering machine", "Автоответчик"),
+                    t(russian, "Greeting, schedule and messages", "Приветствие, расписание и сообщения")) { page = "answer" }
+            }
+            PhoneSettingsGroup {
+                LinkRow(t(russian, "Incoming video", "Видеозаставка"),
+                    t(russian, "Import and preview a local video", "Импорт и просмотр локального видео")) { page = "video" }
+                SettingsRule()
+                LinkRow(t(russian, "Sound, vibration and appearance", "Звук, вибрация и оформление"),
+                    t(russian, "Call announcements, noise handling and theme", "Оповещения, шумоподавление и тема")) { page = "alerts" }
+            }
+            PhoneSettingsGroup {
+                LinkRow(t(russian, "Backups", "Резервные копии")) { page = "backup" }
+                SettingsRule()
+                LinkRow(t(russian, "Updates", "Обновления")) { page = "updates" }
+                SettingsRule()
+                LinkRow(t(russian, "About and licenses", "О приложении и лицензиях")) { page = "about" }
+            }
         }
     }
 }
@@ -862,8 +874,21 @@ private fun SettingsLayout(title: String, onBack: () -> Unit, body: @Composable 
 }
 
 @Composable
+private fun PhoneSettingsGroup(body: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Column(Modifier.fillMaxWidth(), content = body)
+    }
+}
+
+@Composable
+private fun SettingsRule() {
+    HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = MaterialTheme.colorScheme.outlineVariant)
+}
+
+@Composable
 private fun LinkRow(label: String, description: String? = null, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp),
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.titleMedium)
@@ -876,7 +901,7 @@ private fun LinkRow(label: String, description: String? = null, onClick: () -> U
 
 @Composable
 private fun Toggle(label: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, modifier = Modifier.weight(1f).padding(end = 16.dp))
         Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
     }

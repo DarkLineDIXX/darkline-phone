@@ -100,21 +100,29 @@ class DialerSurfaceAcceptanceTest {
                 }
                 awaitText(R.string.ui_recent)
                 awaitText(R.string.ui_history_empty)
-                val tabs = listOf(R.string.ui_recent, R.string.ui_contacts, R.string.ui_autoanswer, R.string.ui_keypad)
+                val tabs = listOf(R.string.ui_recent, R.string.ui_contacts, R.string.ui_keypad)
                     .associateWith { title -> awaitNavState(title, selected = title == R.string.ui_recent) }
                 val tabBounds = tabs.values.map { node -> Rect().apply { node.getBoundsInScreen(this) } }
-                assertEquals("Four distinct nonempty navigation touch targets", 4, tabBounds.distinct().size)
+                assertEquals("Two destinations and independent keypad touch target", 3, tabBounds.distinct().size)
                 assertTrue(tabBounds.all { !it.isEmpty && it.width() > 0 && it.height() > 0 })
-                val answeringTab = tabs.getValue(R.string.ui_autoanswer)
                 evidence += "all_navigation_tabs_labeled=true"
-                evidence += "answering_navigation_labeled=true"
                 evidence += capture(scenario, output, "recents")
-                assertTrue("Answering tab action must open its own screen",
-                    answeringTab.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                val settings = awaitNode("Settings entry") {
+                    it.isClickable && it.contentDescription?.toString() == context.getString(R.string.ui_settings)
+                }
+                assertTrue(settings.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                val answeringEntry = awaitNode("Answering machine settings entry") {
+                    it.isClickable && nodeContains(it, context.getString(R.string.ui_autoanswer))
+                }
+                evidence += "answering_navigation_labeled=true"
+                assertTrue("Answering settings action must open its own screen",
+                    answeringEntry.performAction(AccessibilityNodeInfo.ACTION_CLICK))
                 // The navigation item is gone; the actual destination heading must render.
                 awaitNode("answering-machine destination title") {
                     !it.isClickable && it.text?.toString() == context.getString(R.string.ui_autoanswer)
                 }
+                assertTrue(automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+                awaitNode("settings after answering") { it.isClickable && nodeContains(it, context.getString(R.string.ui_autoanswer)) }
                 assertTrue(automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
                 awaitText(R.string.ui_history_empty)
                 evidence += "answering_navigation_route=true"
@@ -122,8 +130,8 @@ class DialerSurfaceAcceptanceTest {
                 clickText(R.string.ui_keypad)
                 awaitText(R.string.ui_number_hint)
                 evidence += "recents_to_keypad=true"
-                awaitNavState(R.string.ui_keypad, selected = true)
-                val recentsTab = awaitNavState(R.string.ui_recent, selected = false)
+                awaitNavState(R.string.ui_keypad, selected = true, actionable = true)
+                val recentsTab = awaitNavState(R.string.ui_recent, selected = true, actionable = true)
                 evidence += "keypad_selected_recents_actionable=true"
                 assertTrue("Return to Recents via labelled navigation", recentsTab.performAction(AccessibilityNodeInfo.ACTION_CLICK))
                 awaitText(R.string.ui_history_empty)
@@ -175,9 +183,8 @@ class DialerSurfaceAcceptanceTest {
                 val lastKey = awaitNode("fully visible last keypad row") {
                     it.isVisibleToUser && it.isClickable && nodeText(it).trim() == "#"
                 }
-                // The current keypad tab is selected, hence Android intentionally
-                // does not expose a click action. Locate its actual selected bounds.
-                val nav = awaitNavState(R.string.ui_keypad, selected = true)
+                // The independent keypad control remains actionable while open so it can close the sheet.
+                val nav = awaitNavState(R.string.ui_keypad, selected = true, actionable = true)
                 val callBounds = Rect().apply { callAction.getBoundsInScreen(this) }
                 val lastBounds = Rect().apply { lastKey.getBoundsInScreen(this) }
                 val navBounds = Rect().apply { nav.getBoundsInScreen(this) }
@@ -240,8 +247,9 @@ class DialerSurfaceAcceptanceTest {
 
                 clickText(R.string.ui_contacts)
                 awaitNavState(R.string.ui_contacts, selected = true)
-                awaitNavState(R.string.ui_keypad, selected = false)
-                evidence += "contacts_selected_keypad_actionable=true"
+                awaitNavState(R.string.ui_contact_add, selected = false)
+                awaitAbsent("keypad action replaced by add contact") { it.contentDescription?.toString() == context.getString(R.string.ui_keypad) }
+                evidence += "contacts_selected_add_actionable=true"
                 val firstContact = awaitNode("visible synthetic contact") { nodeContains(it, syntheticName) && it.isClickable }
                 assertTrue(firstContact.isVisibleToUser)
                 evidence += capture(scenario, output, "contacts")
@@ -408,14 +416,14 @@ class DialerSurfaceAcceptanceTest {
         return target
     }
 
-    private fun awaitNavState(id: Int, selected: Boolean): AccessibilityNodeInfo {
+    private fun awaitNavState(id: Int, selected: Boolean, actionable: Boolean = !selected): AccessibilityNodeInfo {
         val label = context.getString(id)
         val target = awaitNode("native navigation $label selected=$selected") { node ->
             node.contentDescription?.toString() == label &&
                 node.refresh() && node.isVisibleToUser && node.isEnabled &&
                 node.className?.toString() == "android.widget.Button" &&
                 node.contentDescription?.toString() == label && node.isSelected == selected &&
-                if (selected) !node.isClickable &&
+                if (!actionable) !node.isClickable &&
                     node.actionList.none { it.id == AccessibilityNodeInfo.ACTION_CLICK }
                 else node.isClickable &&
                     node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK }

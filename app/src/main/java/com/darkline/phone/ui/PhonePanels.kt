@@ -12,15 +12,27 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import com.darkline.phone.R
 import com.darkline.phone.telecom.DialAccount
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun HistoryPane(
@@ -61,6 +74,7 @@ internal fun HistoryPane(
     onOpen: (HistoryGroup) -> Unit,
     onDial: (String) -> Unit,
     onRetry: () -> Unit,
+    modifier: Modifier = Modifier.fillMaxSize(),
 ) {
     val options = listOf(
         null to R.string.ui_kind_all,
@@ -73,9 +87,9 @@ internal fun HistoryPane(
         CallKind.Other to R.string.ui_kind_other,
     )
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (!isDialer) item {
             PermissionCard(R.string.ui_dialer_role_title, R.string.ui_dialer_role_body, R.string.ui_dialer_role_action, onDefault)
@@ -94,14 +108,39 @@ internal fun HistoryPane(
         }
         if (canRead) {
             item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(options) { (kind, label) ->
-                        FilterChip(selected = filter == kind, onClick = { onFilter(kind) }, label = { Text(stringResource(label)) })
+                var more by remember { mutableStateOf(false) }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    options.take(2).forEach { (kind, label) ->
+                        Column(
+                            Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Tab) { onFilter(kind) },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text(stringResource(label), style = MaterialTheme.typography.titleMedium,
+                                color = if (filter == kind) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.height(5.dp))
+                            Box(Modifier.width(28.dp).height(3.dp).background(
+                                if (filter == kind) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent,
+                                CircleShape))
+                        }
+                    }
+                    Box {
+                        GlyphButton(PhoneGlyph.More, stringResource(R.string.ui11_more_filters), { more = true })
+                        DropdownMenu(more, { more = false }) {
+                            options.drop(2).forEach { (kind, label) ->
+                                DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = {
+                                    more = false
+                                    onFilter(kind)
+                                })
+                            }
+                        }
                     }
                 }
-            }
-            item {
-                SectionLabel(stringResource(R.string.ui_status_history), Modifier.padding(start = 4.dp, top = 6.dp, bottom = 1.dp))
+                if (filter != null && filter != CallKind.Missed) {
+                    FilterChip(selected = true, onClick = { onFilter(null) },
+                        label = { Text(stringResource(options.first { it.first == filter }.second)) },
+                        trailingIcon = { Glyph(PhoneGlyph.Close, Modifier.size(16.dp)) })
+                }
             }
         }
         when {
@@ -129,13 +168,14 @@ internal fun HistoryPane(
                 Surface(
                     onClick = { onOpen(group) },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(21.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surface,
                 ) {
                     Row(Modifier.padding(start = 12.dp, end = 6.dp, top = 9.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                         CallIcon(event.kind, event.video)
                         Column(Modifier.weight(1f).padding(horizontal = 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                            Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium,
+                                color = if (event.kind == CallKind.Missed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
                             Text(metadata, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (number != null) {
@@ -151,6 +191,7 @@ internal fun HistoryPane(
 @Composable
 internal fun ContactsPane(
     rows: List<ContactNumber>,
+    allRows: List<ContactNumber> = rows,
     search: String,
     allowed: Boolean,
     loading: Boolean,
@@ -161,45 +202,102 @@ internal fun ContactsPane(
     onPermission: () -> Unit,
     onAppSettings: () -> Unit,
     onRetry: () -> Unit,
+    region: String?,
 ) {
-    val grouped = remember(rows) { rows.distinctBy { it.contactId } }
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    val presentation by produceState<Triple<List<ContactNumber>, Pair<String?, Locale>, ContactPresentation>?>(null, allRows, region, locale) {
+        value = withContext(Dispatchers.Default) { Triple(allRows, region to locale, contactPresentation(allRows, region, locale)) }
+    }
+    val currentPresentation = presentation?.takeIf { it.first == allRows && it.second == (region to locale) }?.third
+    val allGroups = currentPresentation ?: ContactPresentation(emptyList(), emptySet())
+    val directoryLoading = loading || currentPresentation == null
+    var hideDuplicates by rememberSaveable { mutableStateOf(false) }
+    val grouped = remember(rows, allGroups, hideDuplicates, search) {
+        val visibleIds = rows.mapTo(hashSetOf()) { it.contactId }
+        allGroups.contacts.filter { it.contactId in visibleIds && (!hideDuplicates || search.isNotBlank() || it.contactId !in allGroups.hiddenIds) }
+    }
     val favorites = remember(grouped, search) { if (search.isBlank()) grouped.filter { it.starred } else emptyList() }
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        if (!allowed) item { PermissionCard(R.string.ui_permission_title, R.string.ui_permission_body, R.string.ui_permission_contacts, onPermission, onAppSettings) }
-        else {
-            item {
-                SectionLabel(stringResource(R.string.ui_status_contacts), Modifier.padding(start = 4.dp)) {
-                    TextButton(onClick = onAdd) { Glyph(PhoneGlyph.Add, Modifier.size(18.dp)); Spacer(Modifier.width(5.dp)); Text(stringResource(R.string.ui_contact_add)) }
+    val sections = remember(grouped, locale) { grouped.groupBy { contactSection(it.name, locale) } }
+    val state = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val hasDuplicates = allGroups.hiddenIds.isNotEmpty()
+    val headerCount = 1 + (if (hasDuplicates && search.isBlank()) 1 else 0) + (if (favorites.isNotEmpty()) 1 + favorites.size else 0)
+    Row(Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = state,
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+            contentPadding = PaddingValues(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (!allowed) item {
+                PermissionCard(R.string.ui_permission_title, R.string.ui_permission_body, R.string.ui_permission_contacts, onPermission, onAppSettings)
+            } else {
+                item {
+                    if (!directoryLoading) Text(stringResource(R.string.ui11_contact_count, grouped.size),
+                        Modifier.padding(start = 4.dp, bottom = 4.dp), style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-            }
-            when {
-                loading -> item { LoadingIndicator() }
-                failed -> item { StateContent(PhoneGlyph.Person, R.string.ui_contact_error, button = R.string.ui_retry, onClick = onRetry) }
-                grouped.isEmpty() -> item {
-                    StateContent(
-                        if (search.isBlank()) PhoneGlyph.Person else PhoneGlyph.Search,
-                        if (search.isBlank()) R.string.ui_contact_empty else R.string.ui_no_results,
-                        if (search.isBlank()) R.string.ui_contact_empty_note else R.string.ui_no_results_note,
-                    )
-                }
-                else -> {
-                    if (favorites.isNotEmpty()) item {
-                        SectionLabel(stringResource(R.string.ui_contact_favorites), Modifier.padding(start = 4.dp, bottom = 6.dp))
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(favorites, key = { it.contactId }) { row ->
-                                FilledTonalButton({ onContact(row) }, modifier = Modifier.widthIn(max = 200.dp)) {
-                                    Text(row.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
+                if (hasDuplicates && search.isBlank()) item {
+                    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(stringResource(R.string.ui11_duplicates_title, allGroups.hiddenIds.size),
+                                style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.ui11_duplicates_note), style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            TextButton(onClick = { hideDuplicates = !hideDuplicates }) {
+                                Text(stringResource(if (hideDuplicates) R.string.ui11_show_duplicates else R.string.ui11_hide_duplicates))
                             }
                         }
                     }
-                    items(grouped, key = { it.contactId }) { row ->
-                        ContactRow(row, onOpen = { onContact(row) }, onDial = { onDial(row.suggestedDialString() ?: row.number) })
+                }
+                when {
+                    directoryLoading -> item { LoadingIndicator() }
+                    failed -> item { StateContent(PhoneGlyph.Person, R.string.ui_contact_error, button = R.string.ui_retry, onClick = onRetry) }
+                    grouped.isEmpty() -> item {
+                        StateContent(
+                            if (search.isBlank()) PhoneGlyph.Person else PhoneGlyph.Search,
+                            if (search.isBlank()) R.string.ui_contact_empty else R.string.ui_no_results,
+                            if (search.isBlank()) R.string.ui_contact_empty_note else R.string.ui_no_results_note,
+                        )
                     }
+                    else -> {
+                        if (favorites.isNotEmpty()) {
+                            item { SectionLabel(stringResource(R.string.ui_contact_favorites), Modifier.padding(start = 4.dp, top = 8.dp)) }
+                            items(favorites, key = { "favorite-${it.contactId}" }) { row ->
+                                ContactRow(row, { onContact(row) }, { onDial(row.suggestedDialString() ?: row.number) })
+                            }
+                        }
+                        sections.forEach { (letter, contacts) ->
+                            item(key = "section-$letter") {
+                                Text(letter, Modifier.padding(start = 10.dp, top = 8.dp, bottom = 3.dp),
+                                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            items(contacts, key = { "contact-${it.contactId}" }) { row ->
+                                ContactRow(row, { onContact(row) }, { onDial(row.suggestedDialString() ?: row.number) })
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // Compact visual rail. Each letter retains a 48dp button and a scrollable
+        // list on touch or accessibility; callers jump only to existing sections.
+        if (allowed && !directoryLoading && !failed && search.isBlank() && sections.isNotEmpty()) {
+            Column(
+                Modifier.width(48.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                var index = headerCount
+                sections.forEach { (letter, contacts) ->
+                    val target = index
+                    val jumpLabel = stringResource(R.string.ui11_jump_letter, letter)
+                    TextButton(onClick = { scope.launch { state.scrollToItem(target) } },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics {
+                            contentDescription = jumpLabel
+                        }, contentPadding = PaddingValues(0.dp)) {
+                        Text(letter, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                    }
+                    index += contacts.size + 1
                 }
             }
         }
@@ -211,8 +309,8 @@ private fun ContactRow(contact: ContactNumber, onOpen: () -> Unit, onDial: () ->
     Surface(
         onClick = onOpen,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
     ) {
         Row(Modifier.padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             ContactAvatar(contact.name, 42)
@@ -257,6 +355,7 @@ internal fun DialPad(
     onChat: (Boolean) -> Unit,
     onContact: () -> Unit,
     onSip: () -> Unit,
+    modifier: Modifier = Modifier.fillMaxSize(),
 ) {
     val valid = dialString(number) != null
     val basic = accounts.take(2)
@@ -264,13 +363,13 @@ internal fun DialPad(
     val ru = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]?.language == "ru"
     val letters = if (ru) listOf("", "АБВГ", "ДЕЖЗ", "ИЙКЛ", "МНОП", "РСТУ", "ФХЦЧ", "ШЩЪЫ", "ЬЭЮЯ")
     else listOf("", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ")
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier) {
         // Keep conventional keypad dimensions on larger screens; at phone-sized
         // viewports use a compact density but retain >=48dp touch targets.
         val compact = maxHeight < 540.dp || maxWidth < 400.dp
         val sidePadding = if (compact) 12.dp else 18.dp
         val spacing = if (compact) 5.dp else 8.dp
-        val keyHeight = if (compact) 52.dp else 65.dp
+        val keyHeight = if (compact) 50.dp else 58.dp
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(),
@@ -393,20 +492,21 @@ internal fun DialPad(
             }
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.surface,
+                color = MaterialTheme.colorScheme.surfaceContainer,
             ) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Row(
                         modifier = Modifier.widthIn(max = 444.dp).fillMaxWidth()
                             .padding(horizontal = sidePadding, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (basic.size == 2) 1.dp else 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         val callLabel = stringResource(R.string.ui_call)
                         if (basic.size == 2) {
-                            basic.forEach { account ->
+                            basic.forEachIndexed { idx, account ->
                                 val label = lineLabel(account)
-                                PinnedCallAction(label, "$callLabel • $label", valid) { onDial(account, false) }
+                                val shape = if (idx == 0) RoundedCornerShape(50, 0, 0, 50) else RoundedCornerShape(0, 50, 50, 0)
+                                PinnedCallAction(label, "$callLabel • $label", valid, shape) { onDial(account, false) }
                             }
                         } else {
                             PinnedCallAction(callLabel, callLabel, valid) { onDial(basic.singleOrNull(), false) }
@@ -428,13 +528,14 @@ private fun RowScope.PinnedCallAction(
     label: String,
     accessibleLabel: String,
     enabled: Boolean,
+    shape: androidx.compose.ui.graphics.Shape = CircleShape,
     onCall: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val background = if (enabled) colors.primary else colors.onSurface.copy(alpha = 0.12f)
     val foreground = if (enabled) colors.onPrimary else colors.onSurface.copy(alpha = 0.38f)
     Box(
-        modifier = Modifier.weight(1f).heightIn(min = 52.dp).clip(CircleShape)
+        modifier = Modifier.weight(1f).heightIn(min = 52.dp).clip(shape)
             .background(background),
     ) {
         Row(
@@ -625,26 +726,66 @@ private fun NumberActions(raw: String, onDial: (String) -> Unit, onCopy: (String
 }
 
 @Composable
-internal fun SettingsHub(onPhone: () -> Unit, onScreening: () -> Unit, onSip: () -> Unit, onSpeed: () -> Unit, onSource: () -> Unit) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { PreferencesRow(PhoneGlyph.Tune, R.string.ui_preferences, R.string.ui_preferences_note, onPhone) }
-        item { PreferencesRow(PhoneGlyph.Shield, R.string.ui_screening, R.string.ui_screening_note, onScreening) }
-        item { PreferencesRow(PhoneGlyph.Link, R.string.ui_sip, R.string.ui_sip_note, onSip) }
-        item { PreferencesRow(PhoneGlyph.Keypad, R.string.ui_speed_setup, R.string.ui_speed_details, onSpeed) }
-        item { PreferencesRow(PhoneGlyph.Link, R.string.ui_app_source, null, onSource) }
+internal fun SettingsHub(
+    onPhone: () -> Unit, onScreening: () -> Unit, onSip: () -> Unit, onSpeed: () -> Unit,
+    onAutoAnswer: () -> Unit, onSource: () -> Unit,
+    onDiagnostics: (() -> Unit)? = null,
+) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        item {
+            SettingsGroup {
+                PreferencesRow(PhoneGlyph.Tune, R.string.ui_preferences, R.string.ui_preferences_note, onPhone)
+                SettingsDivider()
+                PreferencesRow(PhoneGlyph.AnswerMachine, R.string.ui_autoanswer, null, onAutoAnswer)
+                SettingsDivider()
+                PreferencesRow(PhoneGlyph.Link, R.string.ui_sip, R.string.ui_sip_note, onSip)
+            }
+        }
+        item {
+            SettingsGroup {
+                PreferencesRow(PhoneGlyph.Shield, R.string.ui_screening, R.string.ui_screening_note, onScreening)
+                SettingsDivider()
+                PreferencesRow(PhoneGlyph.Keypad, R.string.ui_speed_setup, R.string.ui_speed_details, onSpeed)
+            }
+        }
+        item {
+            SettingsGroup {
+                PreferencesRow(PhoneGlyph.Link, R.string.ui_app_source, null, onSource)
+                if (onDiagnostics != null) {
+                    SettingsDivider()
+                    PreferencesRow(PhoneGlyph.Tune, R.string.ui11_diagnostics, null, onDiagnostics)
+                }
+            }
+        }
     }
 }
 
 @Composable
+private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Column(Modifier.fillMaxWidth(), content = content)
+    }
+}
+
+@Composable
+private fun SettingsDivider() {
+    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+}
+
+@Composable
 private fun PreferencesRow(glyph: PhoneGlyph, title: Int, subtitle: Int?, onClick: () -> Unit) {
-    Surface(onClick, Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-        ListItem(
-            headlineContent = { Text(stringResource(title)) },
-            supportingContent = subtitle?.let { id -> { Text(stringResource(id)) } },
-            leadingContent = { Glyph(glyph, tint = MaterialTheme.colorScheme.primary) },
-            trailingContent = { Glyph(PhoneGlyph.Chevron, Modifier.size(20.dp)) },
-            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        )
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Glyph(glyph, tint = MaterialTheme.colorScheme.primary)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+            subtitle?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        Glyph(PhoneGlyph.Chevron, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

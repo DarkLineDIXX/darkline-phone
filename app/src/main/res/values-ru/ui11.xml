@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui11_more_filters">Другие фильтры вызовов</string>
+    <string name="ui11_contact_count">Контактов: %1$d</string>
+    <string name="ui11_duplicates_title">Возможных дубликатов: %1$d</string>
+    <string name="ui11_duplicates_note">У этих контактов совпадают имя и все номера. Можно скрыть их только в этом списке; ничего не будет удалено или объединено.</string>
+    <string name="ui11_hide_duplicates">Скрыть дубликаты</string>
+    <string name="ui11_show_duplicates">Показать дубликаты</string>
+    <string name="ui11_jump_letter">Перейти к букве %1$s</string>
+    <string name="ui11_diagnostics">DarkLine Diagnostics</string>
+</resources>

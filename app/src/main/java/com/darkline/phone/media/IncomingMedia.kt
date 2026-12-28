@@ -58,13 +58,54 @@ fun DarkLinePhoneTheme(content: @Composable () -> Unit) {
         onDispose { preferences.prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     val dark = when (mode) { "light" -> false; "dark", "amoled" -> true; else -> isSystemInDarkTheme() }
-    val base = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && dark -> dynamicDarkColorScheme(context)
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> dynamicLightColorScheme(context)
-        dark -> darkColorScheme()
-        else -> lightColorScheme()
-    }
-    val colors = if (mode == "amoled") base.copy(background = Color.Black, surface = Color.Black) else base
+    // A deliberate high-contrast dialer palette. User-controlled theme modes
+    // remain independent of the OS default, and AMOLED keeps true black.
+    val colors = if (dark) darkColorScheme(
+        primary = Color(0xFF65E5AE),
+        onPrimary = Color(0xFF003824),
+        primaryContainer = Color(0xFF133E2D),
+        onPrimaryContainer = Color(0xFFBCF9D9),
+        secondary = Color(0xFF9ED7BF),
+        onSecondary = Color(0xFF14372B),
+        secondaryContainer = Color(0xFF21362C),
+        onSecondaryContainer = Color(0xFFC6EAD8),
+        tertiaryContainer = Color(0xFF29394D),
+        onTertiaryContainer = Color(0xFFD6E7FF),
+        background = if (mode == "amoled") Color.Black else Color(0xFF101112),
+        surface = if (mode == "amoled") Color.Black else Color(0xFF101112),
+        onBackground = Color(0xFFF2F2F2),
+        onSurface = Color(0xFFF2F2F2),
+        onSurfaceVariant = Color(0xFFB6B8B6),
+        surfaceVariant = Color(0xFF242826),
+        surfaceContainerLowest = Color(0xFF090A0A),
+        surfaceContainerLow = Color(0xFF161817),
+        surfaceContainer = Color(0xFF191C1B),
+        surfaceContainerHigh = Color(0xFF242725),
+        surfaceContainerHighest = Color(0xFF303331),
+        outline = Color(0xFF898F8B),
+        outlineVariant = Color(0xFF3A403C),
+        error = Color(0xFFFF777D),
+    ) else lightColorScheme(
+        primary = Color(0xFF006C43),
+        onPrimary = Color.White,
+        primaryContainer = Color(0xFFC6F4DE),
+        onPrimaryContainer = Color(0xFF003824),
+        secondary = Color(0xFF316B53),
+        secondaryContainer = Color(0xFFDCEDE4),
+        onSecondaryContainer = Color(0xFF14372B),
+        background = Color(0xFFF8FAF8),
+        surface = Color(0xFFF8FAF8),
+        onBackground = Color(0xFF17201B),
+        onSurface = Color(0xFF17201B),
+        onSurfaceVariant = Color(0xFF48534D),
+        surfaceVariant = Color(0xFFE4EBE6),
+        surfaceContainerLow = Color(0xFFF1F5F1),
+        surfaceContainer = Color(0xFFEFF3EF),
+        surfaceContainerHigh = Color(0xFFE6ECE7),
+        surfaceContainerHighest = Color(0xFFDFE7E0),
+        outlineVariant = Color(0xFFC3CDC6),
+        error = Color(0xFFB32632),
+    )
     MaterialTheme(colorScheme = colors, content = content)
 }
 

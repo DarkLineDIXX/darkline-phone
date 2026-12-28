@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui11_more_filters">More call filters</string>
+    <string name="ui11_contact_count">Contacts: %1$d</string>
+    <string name="ui11_duplicates_title">Possible duplicate contacts: %1$d</string>
+    <string name="ui11_duplicates_note">These contacts have the same name and all the same phone numbers. Hide duplicates in this list only; nothing is deleted or merged.</string>
+    <string name="ui11_hide_duplicates">Hide duplicates</string>
+    <string name="ui11_show_duplicates">Show duplicates</string>
+    <string name="ui11_jump_letter">Jump to letter %1$s</string>
+    <string name="ui11_diagnostics">DarkLine Diagnostics</string>
+</resources>
