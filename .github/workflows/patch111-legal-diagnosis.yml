@@ -24,7 +24,7 @@ jobs:
           python3 -B - <<'PY'
           import json,os
           q=json.load(open("diagnostic-controls/docs/RELEASE-1.1.1-TARGET-DIAGNOSIS.json"))
-          assert q=={"schema":"darkline-patch111-legal-diagnosis-only-v1","source_commit":os.environ["SOURCE_SHA"],"diagnostic_only":True,"signing_authorized":False,"publication_authorized":False}
+          assert q=={"schema":"darkline-patch111-legal-diagnosis-only-v1","source_commit":os.environ["SOURCE_SHA"],"diagnostic_only":True,"signing_authorized":False,"publication_authorized":False,"attempt":2}
           PY
       - uses: actions/checkout@v4
         with:

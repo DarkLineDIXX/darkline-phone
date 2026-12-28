@@ -74,8 +74,39 @@ def run(api,source,out):
     for args in ((str(apk),),("-t",str(test))):
         need(b"Success" in adb("install",*args,timeout=240).stdout.splitlines(),"fixture APK installed")
     need(("instrumentation:"+RUNNER+" (target="+PKG+")") in shell("pm","list","instrumentation").stdout.decode().splitlines(),"exact instrumentation runner")
+    role_help=shell("cmd","role","help",ok=False).stdout.decode("utf-8","replace")
+    def held(role):
+        if "get-role-holders" in role_help:
+            r=shell("cmd","role","get-role-holders","--user","0",role,ok=False)
+            return r.returncode==0 and PKG in {x.strip() for x in re.split(r"[;\r\n]",r.stdout.decode("utf-8","replace"))}
+        r=shell("dumpsys","role",ok=False)
+        if r.returncode!=0:return False
+        user=right=found=False;own=False
+        for line in r.stdout.decode("utf-8","replace").splitlines():
+            line=line.strip()
+            if re.match(r"^user_id\s*[:=]",line):
+                user=re.sub(r"^user_id\s*[:=]\s*","",line)=="0";right=False
+            elif re.match(r"^name\s*[:=]",line):
+                right=user and re.sub(r"^name\s*[:=]\s*","",line)==role
+                found |= right
+            elif re.match(r"^holders\s*[:=]",line) and right:
+                own |= re.sub(r"^holders\s*[:=]\s*","",line)==PKG
+        return found and own
     for role in ("android.app.role.DIALER","android.app.role.CALL_SCREENING"):
-        shell("cmd","role","add-role-holder","--user","0",role,PKG,timeout=30)
+        for attempt in range(1,4):
+            if held(role):break
+            try:
+                r=shell("cmd","role","add-role-holder","--user","0",role,PKG,timeout=18,ok=False)
+                category="command_completed" if r.returncode==0 else "command_nonzero"
+            except subprocess.TimeoutExpired:
+                category="command_timeout"
+            print("Synthetic role setup",role,"attempt",attempt,category,flush=True)
+            for _ in range(8):
+                if held(role):break
+                time.sleep(1)
+        result=held(role)
+        print("Synthetic role readback",role,"held",result,flush=True)
+        need(result,"initial synthetic role assignment failed: "+role)
     for permission in ("android.permission.READ_CONTACTS","android.permission.READ_CALL_LOG"):
         shell("pm","grant",PKG,permission)
     # No real contacts, calls, external providers or diagnostic messages.
