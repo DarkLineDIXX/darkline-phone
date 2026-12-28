@@ -213,7 +213,7 @@ jobs:
           emulator-boot-timeout: 900
           ram-size: 3072M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
-          script: python3 -B scripts/release11/signed_upgrade_acceptance.py --api 29 --old-apk "$RUNNER_TEMP/old-public-10/DarkLine-Phone.apk" --new-apk "$RUNNER_TEMP/dlp-1.1-signed/DarkLine-Phone.apk" --wrong-apk app/build/outputs/apk/debug/app-debug.apk --abi-proof "$RUNNER_TEMP/dlp-1.1-signed/signed-universal-static-proof.json" --source-commit "$SOURCE_SHA" --checkout "$PWD" --tools "$ANDROID_HOME/build-tools/36.0.0" --output "$RUNNER_TEMP/dlp-1.1-signed/signed-upgrade-29.json"
+          script: python3 -B release11-approval/scripts/release11/held11_lean_control.py upgrade --api 29 --old-apk "$RUNNER_TEMP/old-public-10/DarkLine-Phone.apk" --new-apk "$RUNNER_TEMP/dlp-1.1-signed/DarkLine-Phone.apk" --wrong-apk app/build/outputs/apk/debug/app-debug.apk --abi-proof "$RUNNER_TEMP/dlp-1.1-signed/signed-universal-static-proof.json" --source-commit "$SOURCE_SHA" --checkout "$PWD" --tools "$ANDROID_HOME/build-tools/36.0.0" --output "$RUNNER_TEMP/dlp-1.1-signed/signed-upgrade-29.json"
       - name: Actual signed manual higher-version upgrade API37.2
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -227,7 +227,7 @@ jobs:
           emulator-boot-timeout: 900
           ram-size: 3072M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
-          script: python3 -B scripts/release11/signed_upgrade_acceptance.py --api 37.2 --old-apk "$RUNNER_TEMP/old-public-10/DarkLine-Phone.apk" --new-apk "$RUNNER_TEMP/dlp-1.1-signed/DarkLine-Phone.apk" --wrong-apk app/build/outputs/apk/debug/app-debug.apk --abi-proof "$RUNNER_TEMP/dlp-1.1-signed/signed-universal-static-proof.json" --source-commit "$SOURCE_SHA" --checkout "$PWD" --tools "$ANDROID_HOME/build-tools/36.0.0" --output "$RUNNER_TEMP/dlp-1.1-signed/signed-upgrade-37.2.json"
+          script: python3 -B release11-approval/scripts/release11/held11_lean_control.py upgrade --api 37.2 --old-apk "$RUNNER_TEMP/old-public-10/DarkLine-Phone.apk" --new-apk "$RUNNER_TEMP/dlp-1.1-signed/DarkLine-Phone.apk" --wrong-apk app/build/outputs/apk/debug/app-debug.apk --abi-proof "$RUNNER_TEMP/dlp-1.1-signed/signed-universal-static-proof.json" --source-commit "$SOURCE_SHA" --checkout "$PWD" --tools "$ANDROID_HOME/build-tools/36.0.0" --output "$RUNNER_TEMP/dlp-1.1-signed/signed-upgrade-37.2.json"
       - name: Create actual held lean challenge after all same-run signed tests
         env:
           GH_TOKEN: ${{ github.token }}

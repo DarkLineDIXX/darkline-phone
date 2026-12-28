@@ -7,6 +7,9 @@ import unittest
 import hashlib
 import held11_lean_binding as b
 import held11_lean_evidence as e
+import held11_lean_control as control
+from types import SimpleNamespace
+from pathlib import Path
 
 NOW=dt.datetime(2030,1,1,12,0,tzinfo=dt.timezone.utc)
 SRC="1"*40
@@ -116,5 +119,44 @@ class LeanSourceTests(unittest.TestCase):
         e.validate_runtime(r,base,"29",SRC)
         with self.assertRaises(b.Denied):e.validate_runtime(dict(r,actual_archived_message_state_migration_passed=False),base,"29",SRC)
         with self.assertRaises(b.Denied):e.validate_runtime(r,dict(base,actual_diagnostic_methods_passed=3),"29",SRC)
+
+
+class ResumeChecks(unittest.TestCase):
+    class Device:
+        def __init__(self,states,start="Status: ok\n",events=None):
+            self.states=iter(states);self.events=iter(events or [""]*100)
+            self.start=start;self.launches=0;self.stops=0
+        def adb(self,*args,**kwargs):return SimpleNamespace(stdout=next(self.events,""))
+        def shell(self,*args,**kwargs):
+            if args[:2]==("am","force-stop"):self.stops+=1;return SimpleNamespace(stdout="",stderr="")
+            if args[:2]==("am","start"):self.launches+=1;return SimpleNamespace(stdout=self.start,stderr="")
+            return SimpleNamespace(stdout=next(self.states,""))
+    def run_device(self,device):
+        t=[0.]
+        control.resume_main_activity(device,clock=lambda:t[0],sleep=lambda sec:t.__setitem__(0,t[0]+sec))
+    def test_delayed_exact_main_activity(self):
+        d=self.Device(["mResumedActivity: ActivityRecord{99 u0 com.android.launcher/.Launcher t1}",
+                       "topResumedActivity=ActivityRecord{ab u0 com.darkline.phone/.ui.MainActivity t2}"])
+        self.run_device(d);self.assertEqual((d.launches,d.stops),(1,1))
+    def test_actual_old_style_resume(self):
+        d=self.Device(["mResumedActivity: ActivityRecord{ab u0 com.darkline.phone/.ui.MainActivity t2}"])
+        self.run_device(d);self.assertEqual(d.launches,1)
+    def test_never_accept_other_activity_or_package(self):
+        d=self.Device(["mResumedActivity: ActivityRecord{ab u0 com.darkline.phone/.ui.OtherActivity t2}"]*70)
+        with self.assertRaises(b.Denied):self.run_device(d)
+        self.assertEqual((d.launches,d.stops),(1,1))
+    def test_start_error_rejected(self):
+        d=self.Device([],start="Status: timeout\n")
+        with self.assertRaises(b.Denied):self.run_device(d)
+    def test_new_app_crash_rejected_even_if_resumed(self):
+        d=self.Device(["mResumedActivity: ActivityRecord{ab u0 com.darkline.phone/.ui.MainActivity t2}"],
+                      events=["","I am_crash: [0,123,com.darkline.phone,42,java.lang.Error]"])
+        with self.assertRaises(b.Denied):self.run_device(d)
+    def test_other_package_crash_not_confused(self):
+        d=self.Device(["mResumedActivity: ActivityRecord{ab u0 com.darkline.phone/.ui.MainActivity t2}"],
+                      events=["","I am_crash: [0,123,com.android.other,42,java.lang.Error]"])
+        self.run_device(d)
+    def test_immutable_harness_hash(self):
+        control.upgrade_harness_bytes(Path(control.UPGRADE_HARNESS))
 
 if __name__=="__main__":unittest.main()

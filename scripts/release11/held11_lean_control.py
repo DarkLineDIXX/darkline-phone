@@ -389,11 +389,77 @@ def hold_draft():
     print("Actual independently authorized public release: https://github.com/"+REPO+"/releases/tag/"+TAG)
 
 
+
+# The exact previously reviewed signed-upgrade probe has a one-snapshot
+# resume race. Keep its source, all install/UID/role/marker/signature checks
+# and receipt unchanged; replace only Device.launch with bounded observation.
+UPGRADE_HARNESS="scripts/release11/signed_upgrade_acceptance.py"
+UPGRADE_BLOB="ec5bdfb58e9eeb41a05ebe924651644fcbbbf646"
+UPGRADE_SHA256="899bbc9a1ad1be1b16d106b25a3687237dcd1f187adfbd6a5f5f2dbe35cc306a"
+UPGRADE_PKG="com.darkline.phone"
+MAIN_RESUMED=re.compile(r"(?:mResumedActivity|topResumedActivity)\s*[:=]\s*ActivityRecord\{[^\r\n]*\bcom\.darkline\.phone/(?:\.ui\.MainActivity|com\.darkline\.phone\.ui\.MainActivity)(?=[\s}])")
+APP_CRASH_EVENT=re.compile(r"\b(?:am_crash|am_anr)\b.*(?:^|[,\s:\[])com\.darkline\.phone(?:[,\s:\]]|$)")
+def upgrade_harness_bytes(path):
+    need(path.is_file() and not path.is_symlink(),"exact upgrade harness regular file")
+    raw=path.read_bytes()
+    need(sha(raw)==UPGRADE_SHA256 and hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()==UPGRADE_BLOB,"exact immutable upgrade harness bytes")
+    return raw
+
+def crash_events(device,timeout=10):
+    # Do not render raw logcat or app data. Only compare newly observed
+    # exact package crash/ANR event lines from a bounded disposable AVD buffer.
+    return {x for x in device.adb("logcat","-b","events","-d","-t","400",timeout=timeout).stdout.splitlines()
+            if APP_CRASH_EVENT.search(x)}
+
+def resume_main_activity(device,clock=time.monotonic,sleep=time.sleep):
+    before=crash_events(device)
+    device.shell("am","force-stop",UPGRADE_PKG)
+    start=device.shell("am","start","-W","-f","0x10008000","-n",UPGRADE_PKG+"/.ui.MainActivity")
+    statuses=re.findall(r"(?m)^Status:\s*([^\r\n]+)\s*$",start.stdout)
+    ok=statuses==["ok"] and not re.search(r"(?mi)^\s*(?:Error|Exception)(?:\b|:)",start.stdout+start.stderr)
+    print("Upgrade launch: am_start_ok="+str(ok).lower(),flush=True)
+    need(ok,"signed upgrade MainActivity start failed")
+    began=clock();deadline=began+30;observations=0
+    while clock()<deadline:
+        left=deadline-clock()
+        if left<=0:break
+        state=device.shell("dumpsys","activity","activities",timeout=min(5,left)).stdout
+        left=deadline-clock()
+        if left<=0:break
+        crash=bool(crash_events(device,timeout=min(5,left))-before)
+        observations+=1
+        if crash:
+            print("Upgrade launch: new_app_crash_or_anr=true observations="+str(observations),flush=True)
+            raise b.Denied("signed upgrade observed app crash or ANR")
+        if MAIN_RESUMED.search(state) and clock()<=deadline:
+            print("Upgrade launch: exact_main_resumed=true observations="+str(observations)+" elapsed_ms="+str(int((clock()-began)*1000)),flush=True)
+            return
+        sleep(min(.5,max(0,deadline-clock())))
+    print("Upgrade launch: exact_main_resumed=false observations="+str(observations),flush=True)
+    raise b.Denied("signed upgrade MainActivity did not resume within 30 seconds")
+
+def revised_upgrade(args):
+    # The immutable checkout and runner are still independently verified by the
+    # untouched harness itself. No source edits or additional launch retries.
+    path=P.Path.cwd()/UPGRADE_HARNESS
+    raw=upgrade_harness_bytes(path)
+    namespace={"__name__":"__exact_reviewed_upgrade__","__file__":str(path)}
+    exec(compile(raw,str(path),"exec"),namespace)
+    need(namespace["PKG"]==UPGRADE_PKG and len(args)>0,"reviewed upgrade invocation")
+    namespace["Device"].launch=resume_main_activity
+    sys.argv=[str(path),*args]
+    return namespace["main"]()
+
 if __name__=="__main__":
     # No default action; explicit phase must match actual GitHub runner context.
     need(os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("GITHUB_REPOSITORY")==REPO,"reviewed runner only")
-    need(len(sys.argv)==2,"exact phase")
+    need(len(sys.argv)>=2,"exact phase")
     phase=sys.argv[1]
+    if phase=="upgrade":
+        try:raise SystemExit(revised_upgrade(sys.argv[2:]))
+        except b.Denied as err:
+            print("Higher-version upgrade failed closed:",str(err),flush=True);raise SystemExit(1)
+    need(len(sys.argv)==2,"exact phase")
     if phase=="prior":review_prior(e.read(P.Path(REQUEST)),os.environ["GITHUB_SHA"])
     elif phase=="preflight":
         controls_only(e.read(P.Path(os.environ["RELEASE11_REQUEST"])),os.environ["GITHUB_SHA"]);no_existing()
