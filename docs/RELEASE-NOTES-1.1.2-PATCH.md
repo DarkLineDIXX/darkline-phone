@@ -26,6 +26,8 @@
 
 Локаль теста микрофона теперь читается из конфигурации Compose; при ошибке Lint сборка выводит только идентификаторы и расположение замечаний, сохраняя остановку проверки.
 
+Лаборатория ожидает подтверждённого отсутствия реального вызова до запуска симуляции; ненаблюдаемое состояние не открывает тестовый звонок.
+
 ## English
 
 - Local reserved keypad code **123456789** opens the debug lab, never a real call; 21 synthetic call UI scenarios, editable default test contacts, 0–300s foreground countdown, isolated local controls and priority for real calls.
