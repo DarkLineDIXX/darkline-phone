@@ -58,7 +58,7 @@ class DialerSurfaceAcceptanceTest {
 
     @Test fun syntheticDialerSurfaces() {
         val variant = InstrumentationRegistry.getArguments().getString("darkline_ui_variant").orEmpty()
-        assumeTrue(variant in setOf("day", "night", "compact"))
+        assumeTrue(variant in setOf("day", "night", "amoled", "compact"))
         assertTrue("Only a disposable emulator may run this test", Build.HARDWARE in setOf("ranchu", "goldfish"))
         assertTrue("Dialer role must already be granted", context.getSystemService(RoleManager::class.java)!!.isRoleHeld(RoleManager.ROLE_DIALER))
         assertEquals(PackageManager.PERMISSION_GRANTED, context.checkSelfPermission(Manifest.permission.READ_CONTACTS))
@@ -75,7 +75,7 @@ class DialerSurfaceAcceptanceTest {
         val rawContacts = mutableListOf<Uri>()
         val themePreferences = MediaPreferences(context)
         val originalTheme = themePreferences.themeMode
-        val requestedTheme = if (variant == "night") "dark" else "light"
+        val requestedTheme = when (variant) { "night" -> "dark"; "amoled" -> "amoled"; else -> "light" }
         try {
             // Use the same real product preference as Settings > Appearance.
             // No system UI mode change or privileged setting is required.
@@ -85,8 +85,12 @@ class DialerSurfaceAcceptanceTest {
             withContactWritePermission {
                 rawContacts += addContact(syntheticName, listOf(firstNumber, secondNumber))
                 rawContacts += addContact(otherName, listOf(otherNumber))
+                rawContacts += addContact("Alex Demo", listOf("+12025550171"), favorite = true)
+                rawContacts += addContact("Zoe Demo", listOf("+12025550172"))
+                rawContacts += addContact("Анна — тест", listOf("+12025550173"))
+                rawContacts += addContact("Мира — тест", listOf("+12025550174"))
             }
-            awaitContactCount(2)
+            awaitContactCount(6)
 
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 scenario.onActivity { activity ->
@@ -100,36 +104,70 @@ class DialerSurfaceAcceptanceTest {
                 }
                 awaitText(R.string.ui_recent)
                 awaitText(R.string.ui_history_empty)
-                val tabs = listOf(R.string.ui_recent, R.string.ui_contacts, R.string.ui_autoanswer, R.string.ui_keypad)
+                val tabs = listOf(R.string.ui_recent, R.string.ui_contacts, R.string.ui_keypad)
                     .associateWith { title -> awaitNavState(title, selected = title == R.string.ui_recent) }
                 val tabBounds = tabs.values.map { node -> Rect().apply { node.getBoundsInScreen(this) } }
-                assertEquals("Four distinct nonempty navigation touch targets", 4, tabBounds.distinct().size)
+                assertEquals("Two destinations and independent keypad touch target", 3, tabBounds.distinct().size)
                 assertTrue(tabBounds.all { !it.isEmpty && it.width() > 0 && it.height() > 0 })
-                val answeringTab = tabs.getValue(R.string.ui_autoanswer)
                 evidence += "all_navigation_tabs_labeled=true"
-                evidence += "answering_navigation_labeled=true"
                 evidence += capture(scenario, output, "recents")
-                assertTrue("Answering tab action must open its own screen",
-                    answeringTab.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                val settings = awaitNode("Settings entry") {
+                    it.isClickable && it.contentDescription?.toString() == context.getString(R.string.ui_settings)
+                }
+                assertTrue(settings.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                val answeringEntry = awaitNode("Answering machine settings entry") {
+                    it.isClickable && nodeContains(it, context.getString(R.string.ui_autoanswer))
+                }
+                evidence += "answering_navigation_labeled=true"
+                evidence += capture(scenario, output, "settings")
+                assertTrue("Answering settings action must open its own screen",
+                    answeringEntry.performAction(AccessibilityNodeInfo.ACTION_CLICK))
                 // The navigation item is gone; the actual destination heading must render.
                 awaitNode("answering-machine destination title") {
                     !it.isClickable && it.text?.toString() == context.getString(R.string.ui_autoanswer)
                 }
                 assertTrue(automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+                awaitNode("settings after answering") { it.isClickable && nodeContains(it, context.getString(R.string.ui_autoanswer)) }
+                // Android's global Back is asynchronous. Wait for the nested answering
+                // destination's BackHandler to be disposed and the parent registration
+                // to become idle before issuing a second distinct system Back.
+                instrumentation.waitForIdleSync()
+                automation.waitForIdle(300, 5000)
+                assertTrue(automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
                 awaitText(R.string.ui_history_empty)
                 evidence += "answering_navigation_route=true"
+                val settingsAgain = awaitNode("Settings entry re-open") {
+                    it.isClickable && it.contentDescription?.toString() == context.getString(R.string.ui_settings)
+                }
+                assertTrue(settingsAgain.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                val settingsBack = awaitNode("Visible settings Back control") {
+                    it.isClickable && it.contentDescription?.toString() == context.getString(R.string.ui_back)
+                }
+                assertTrue(settingsBack.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                awaitText(R.string.ui_history_empty)
+                evidence += "settings_visible_back=true"
                 // Footer navigation is a genuine clickable accessible node, not a screenshot assertion.
                 clickText(R.string.ui_keypad)
                 awaitText(R.string.ui_number_hint)
                 evidence += "recents_to_keypad=true"
-                awaitNavState(R.string.ui_keypad, selected = true)
-                val recentsTab = awaitNavState(R.string.ui_recent, selected = false)
+                awaitNavState(R.string.ui_keypad, selected = true, actionable = true)
+                val recentsTab = awaitNavState(R.string.ui_recent, selected = true, actionable = true)
                 evidence += "keypad_selected_recents_actionable=true"
                 assertTrue("Return to Recents via labelled navigation", recentsTab.performAction(AccessibilityNodeInfo.ACTION_CLICK))
                 awaitText(R.string.ui_history_empty)
                 awaitNavState(R.string.ui_recent, selected = true)
                 awaitNavState(R.string.ui_keypad, selected = false)
                 evidence += "recents_selected_keypad_actionable=true"
+                clickText(R.string.ui_keypad)
+                awaitText(R.string.ui_number_hint)
+                instrumentation.waitForIdleSync()
+                automation.waitForIdle(300, 5000)
+                assertTrue("System Back closes keypad sheet without leaving phone",
+                    automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+                awaitText(R.string.ui_history_empty)
+                awaitNavState(R.string.ui_recent, selected = true)
+                awaitNavState(R.string.ui_keypad, selected = false)
+                evidence += "keypad_system_back=true"
 
                 // Exercise actual native pointer and keyboard input, not merely
                 // the accessibility click path. Targets are exact named tabs.
@@ -137,7 +175,7 @@ class DialerSurfaceAcceptanceTest {
                 awaitNavState(R.string.ui_contacts, selected = true)
                 awaitNavState(R.string.ui_recent, selected = false)
                 awaitNode("native touch opens contact directory") {
-                    it.isClickable && nodeContains(it, syntheticName)
+                    it.isClickable && nodeContains(it, "Alex Demo")
                 }
                 evidence += "native_tab_pointer_route=true"
                 instrumentation.setInTouchMode(false)
@@ -175,9 +213,8 @@ class DialerSurfaceAcceptanceTest {
                 val lastKey = awaitNode("fully visible last keypad row") {
                     it.isVisibleToUser && it.isClickable && nodeText(it).trim() == "#"
                 }
-                // The current keypad tab is selected, hence Android intentionally
-                // does not expose a click action. Locate its actual selected bounds.
-                val nav = awaitNavState(R.string.ui_keypad, selected = true)
+                // The independent keypad control remains actionable while open so it can close the sheet.
+                val nav = awaitNavState(R.string.ui_keypad, selected = true, actionable = true)
                 val callBounds = Rect().apply { callAction.getBoundsInScreen(this) }
                 val lastBounds = Rect().apply { lastKey.getBoundsInScreen(this) }
                 val navBounds = Rect().apply { nav.getBoundsInScreen(this) }
@@ -240,11 +277,25 @@ class DialerSurfaceAcceptanceTest {
 
                 clickText(R.string.ui_contacts)
                 awaitNavState(R.string.ui_contacts, selected = true)
-                awaitNavState(R.string.ui_keypad, selected = false)
-                evidence += "contacts_selected_keypad_actionable=true"
-                val firstContact = awaitNode("visible synthetic contact") { nodeContains(it, syntheticName) && it.isClickable }
-                assertTrue(firstContact.isVisibleToUser)
+                awaitNavState(R.string.ui_contact_add, selected = false)
+                awaitAbsent("keypad action replaced by add contact") { it.contentDescription?.toString() == context.getString(R.string.ui_keypad) }
+                evidence += "contacts_selected_add_actionable=true"
+                val favoriteContact = awaitNode("visible favorite synthetic contact") { nodeContains(it, "Alex Demo") && it.isClickable }
+                assertTrue(favoriteContact.isVisibleToUser)
                 evidence += capture(scenario, output, "contacts")
+                val jumpLabel = context.getString(R.string.ui11_jump_letter, "D")
+                val indexAction = awaitNode("native accessible contact letter jump") {
+                    it.contentDescription?.toString() == jumpLabel && it.refresh() && it.isVisibleToUser &&
+                        it.className?.toString() == "android.widget.Button" && it.isEnabled && it.isClickable &&
+                        it.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_CLICK }
+                }
+                val indexBounds = Rect().apply { indexAction.getBoundsInScreen(this) }
+                assertTrue("Contact index has a real visible touch target", !indexBounds.isEmpty)
+                assertTrue("Native contact letter jump action must succeed",
+                    indexAction.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                val firstContact = awaitNode("visible synthetic contact after letter jump") { nodeContains(it, syntheticName) && it.isClickable }
+                assertTrue(firstContact.isVisibleToUser)
+                evidence += "contact_index_jump=true"
                 val search = awaitNode("accessible contact search") {
                     it.isClickable && it.contentDescription?.toString() == context.getString(R.string.ui_search)
                 }
@@ -258,6 +309,17 @@ class DialerSurfaceAcceptanceTest {
                 awaitAbsent("unrelated contact after filter") { nodeContains(it, otherName) }
                 evidence += capture(scenario, output, "search")
                 evidence += "contacts_search_accessibility=true"
+                val clearSearch = awaitNode("Close contact search") {
+                    it.isClickable && it.contentDescription?.toString() == context.getString(R.string.ui_clear_search)
+                }
+                assertTrue(clearSearch.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                val contactSettings = awaitNode("Open contact settings") {
+                    it.isClickable && it.contentDescription?.toString() == context.getString(R.string.ui_settings)
+                }
+                assertTrue(contactSettings.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                awaitText(R.string.ui11_contact_settings)
+                evidence += capture(scenario, output, "contact-settings")
+                evidence += "contact_settings_route=true"
                 assertFalse("UI must never start a telephone session", context.getSystemService(TelecomManager::class.java)!!.isInCall)
             }
             if (variant == "day") {
@@ -313,11 +375,12 @@ class DialerSurfaceAcceptanceTest {
         try { block() } finally { automation.dropShellPermissionIdentity() }
     }
 
-    private fun addContact(name: String, numbers: List<String>): Uri {
+    private fun addContact(name: String, numbers: List<String>, favorite: Boolean = false): Uri {
         val ops = arrayListOf(
             ContentProviderOperation.newInsert(ContactsContract.RawContacts.CONTENT_URI)
                 .withValue(ContactsContract.RawContacts.ACCOUNT_NAME, null)
-                .withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, null).build(),
+                .withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, null)
+                .withValue(ContactsContract.RawContacts.STARRED, if (favorite) 1 else 0).build(),
             ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
                 .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
                 .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE)
@@ -408,14 +471,14 @@ class DialerSurfaceAcceptanceTest {
         return target
     }
 
-    private fun awaitNavState(id: Int, selected: Boolean): AccessibilityNodeInfo {
+    private fun awaitNavState(id: Int, selected: Boolean, actionable: Boolean = !selected): AccessibilityNodeInfo {
         val label = context.getString(id)
         val target = awaitNode("native navigation $label selected=$selected") { node ->
             node.contentDescription?.toString() == label &&
                 node.refresh() && node.isVisibleToUser && node.isEnabled &&
                 node.className?.toString() == "android.widget.Button" &&
                 node.contentDescription?.toString() == label && node.isSelected == selected &&
-                if (selected) !node.isClickable &&
+                if (!actionable) !node.isClickable &&
                     node.actionList.none { it.id == AccessibilityNodeInfo.ACTION_CLICK }
                 else node.isClickable &&
                     node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK }
@@ -478,10 +541,12 @@ class DialerSurfaceAcceptanceTest {
         assertTrue("Screenshot has no visible UI contrast", samples.maxOrNull()!! - samples.minOrNull()!! > 25)
         val averageLuminance = samples.average()
         if (screen == "keypad") {
-            val requested = if (InstrumentationRegistry.getArguments().getString("darkline_ui_variant") == "night") "dark" else "light"
+            val requested = when (InstrumentationRegistry.getArguments().getString("darkline_ui_variant")) {
+                "night" -> "dark"; "amoled" -> "amoled"; else -> "light"
+            }
             assertEquals("Actual keypad captured under product appearance", requested, MediaPreferences(context).themeMode)
             assertTrue("Actual rendered keypad luminance $averageLuminance for $requested theme",
-                if (requested == "dark") averageLuminance <= 100.0 else averageLuminance >= 150.0)
+                if (requested != "light") averageLuminance <= 100.0 else averageLuminance >= 150.0)
         }
         val width = image.width
         val height = image.height

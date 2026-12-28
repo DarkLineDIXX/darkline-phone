@@ -53,12 +53,17 @@ run_variant() {
   if [[ "$name" == compact ]]; then
     "${ADB[@]}" shell wm size 720x1280
     "${ADB[@]}" shell wm density 320
+  elif [[ "${DARKLINE_TALL_PREVIEW:-0}" == 1 ]]; then
+    # Dedicated hardware profile preview only; ordinary acceptance keeps its
+    # measured emulator viewport, and compact coverage remains mandatory.
+    "${ADB[@]}" shell wm size 1080x2400
+    "${ADB[@]}" shell wm density 440
   fi
   "${ADB[@]}" shell am force-stop "$app"
   "${ADB[@]}" shell am instrument -w -r \
     -e class "$cls#$method" -e darkline_ui_variant "$name" -e darkline_ui_token "$token" "$runner" | tee "$report/instrumentation.txt"
   # Copy only exact fixture report files from private cache, not arbitrary app data.
-  local files=(recents.png keypad.png contacts.png search.png evidence.txt)
+  local files=(recents.png keypad.png contacts.png search.png settings.png contact-settings.png evidence.txt)
   if [[ "$name" == day ]]; then files+=(t9.png); fi
   for f in "${files[@]}"; do
     "${ADB[@]}" exec-out run-as "$app" cat "$remote/$f" > "$report/$f"
@@ -69,5 +74,6 @@ run_variant() {
 }
 run_variant day
 run_variant night
+run_variant amoled
 run_variant compact
 python3 scripts/ui-test/verify.py "$out" compare

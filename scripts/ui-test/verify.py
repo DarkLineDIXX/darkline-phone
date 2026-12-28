@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Fail closed for absent, skipped, failed or non-visible synthetic UI reports."""
 import re
+import os
 import struct
 import sys
 from pathlib import Path
@@ -15,7 +16,7 @@ def read_evidence(path):
 
 if variant == "compare":
     values = {}
-    for mode in ("day", "night", "compact"):
+    for mode in ("day", "night", "amoled", "compact"):
         evidence = read_evidence(folder / mode)
         match = re.search(r"^keypad=\d+x\d+; luminance=(\d+)$", evidence, re.M)
         if not match:
@@ -23,7 +24,7 @@ if variant == "compare":
         values[mode] = int(match.group(1))
     if values["day"] - values["night"] < 40:
         raise SystemExit(f"Day/night rendered palettes did not differ enough: {values}")
-    if values["day"] < 150 or values["compact"] < 150 or values["night"] > 100:
+    if values["day"] < 150 or values["compact"] < 150 or values["night"] > 100 or values["amoled"] > 100:
         raise SystemExit(f"Rendered keypad does not match explicit light/dark appearance: {values}")
     print(f"Verified actual day/night palette contrast and compact viewport: {values}")
     sys.exit(0)
@@ -45,20 +46,22 @@ evidence = read_evidence(folder)
 checks = ["recents_to_keypad=true", "action_dial_and_suggestion_fill=true", "erase_and_clear=true",
           "contacts_search_accessibility=true", "no_call_session_or_log=true", "keypad_digit=true",
           "call_action_visible_enabled=true", "keypad_last_row_visible=true",
-          "empty_call_action_disabled=true", "answering_navigation_labeled=true", "answering_navigation_route=true", "all_navigation_tabs_labeled=true"]
+          "empty_call_action_disabled=true", "answering_navigation_labeled=true", "answering_navigation_route=true", "all_navigation_tabs_labeled=true", "contacts_selected_add_actionable=true", "contact_settings_route=true", "keypad_selected_recents_actionable=true", "native_tab_pointer_route=true", "native_tab_keyboard_route=true", "keypad_system_back=true", "settings_visible_back=true", "contact_index_jump=true"]
 if variant == "compact":
     checks += ["compact_keypad_visible=true"]
 if variant == "day":
     checks += ["t9_name_to_dial_target=true"]
 if not all(re.search(rf"^{re.escape(c)}$", evidence, re.M) for c in checks):
     raise SystemExit(f"Missing asserted UI state: {variant}")
-viewport = re.search(r"^viewport_dp=(\d+)x(\d+); system_night=(true|false); app_theme=(light|dark)$", evidence, re.M)
-if not viewport or viewport.group(4) != ("dark" if variant == "night" else "light"):
+viewport = re.search(r"^viewport_dp=(\d+)x(\d+); system_night=(true|false); app_theme=(light|dark|amoled)$", evidence, re.M)
+if not viewport or viewport.group(4) != ("dark" if variant == "night" else "amoled" if variant == "amoled" else "light"):
     raise SystemExit(f"Incorrect viewport/product appearance state: {variant}")
 if variant == "compact" and not 300 <= int(viewport.group(1)) <= 400:
     raise SystemExit("Compact viewport was not applied")
+if os.getenv("DARKLINE_TALL_PREVIEW") == "1" and variant != "compact" and (int(viewport.group(1)) < 360 or int(viewport.group(2)) < 750):
+    raise SystemExit("Tall phone-like viewport was not applied")
 
-screens = ["recents", "keypad", "contacts", "search"] + (["t9"] if variant == "day" else [])
+screens = ["recents", "keypad", "contacts", "search", "settings", "contact-settings"] + (["t9"] if variant == "day" else [])
 for screen in screens:
     data = (folder / f"{screen}.png").read_bytes()
     if len(data) < 512 or data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR":
@@ -69,6 +72,6 @@ for screen in screens:
         raise SystemExit(f"Screenshot dimensions mismatch: {variant}/{screen}")
     if screen == "keypad":
         luminance = int(match.group(3))
-        if (variant == "night" and luminance > 100) or (variant != "night" and luminance < 150):
+        if (variant in {"night", "amoled"} and luminance > 100) or (variant not in {"night", "amoled"} and luminance < 150):
             raise SystemExit(f"Actual keypad palette inconsistent with product theme: {variant}, luminance={luminance}")
     print(f"Verified {variant}/{screen}: {width}x{height}")

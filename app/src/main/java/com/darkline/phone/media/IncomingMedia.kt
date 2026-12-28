@@ -40,6 +40,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -58,14 +60,74 @@ fun DarkLinePhoneTheme(content: @Composable () -> Unit) {
         onDispose { preferences.prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     val dark = when (mode) { "light" -> false; "dark", "amoled" -> true; else -> isSystemInDarkTheme() }
-    val base = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && dark -> dynamicDarkColorScheme(context)
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> dynamicLightColorScheme(context)
-        dark -> darkColorScheme()
-        else -> lightColorScheme()
+    // A deliberate high-contrast dialer palette. User-controlled theme modes
+    // remain independent of the OS default, and AMOLED keeps true black.
+    val colors = if (dark) darkColorScheme(
+        primary = Color(0xFF4FD79A),
+        onPrimary = Color(0xFF003824),
+        primaryContainer = Color(0xFF173E2C),
+        onPrimaryContainer = Color(0xFFBCF9D9),
+        secondary = Color(0xFF9BCEB9),
+        onSecondary = Color(0xFF14372B),
+        secondaryContainer = Color(0xFF29312E),
+        onSecondaryContainer = Color(0xFFD6E7DF),
+        tertiaryContainer = Color(0xFF29394D),
+        onTertiaryContainer = Color(0xFFD6E7FF),
+        background = if (mode == "amoled") Color.Black else Color(0xFF0E1011),
+        surface = if (mode == "amoled") Color.Black else Color(0xFF0E1011),
+        onBackground = Color(0xFFF5F5F7),
+        onSurface = Color(0xFFF5F5F7),
+        onSurfaceVariant = Color(0xFFAEB3B2),
+        surfaceVariant = Color(0xFF252829),
+        surfaceContainerLowest = Color(0xFF090A0A),
+        surfaceContainerLow = Color(0xFF1A1C1D),
+        surfaceContainer = Color(0xFF1C1E20),
+        surfaceContainerHigh = Color(0xFF252829),
+        surfaceContainerHighest = Color(0xFF303334),
+        outline = Color(0xFF898F8B),
+        outlineVariant = Color(0xFF383C3D),
+        error = Color(0xFFFF777D),
+    ) else lightColorScheme(
+        primary = Color(0xFF006C43),
+        onPrimary = Color.White,
+        primaryContainer = Color(0xFFC6F4DE),
+        onPrimaryContainer = Color(0xFF003824),
+        secondary = Color(0xFF316B53),
+        secondaryContainer = Color(0xFFDCEDE4),
+        onSecondaryContainer = Color(0xFF14372B),
+        background = Color(0xFFF5F6F8),
+        surface = Color(0xFFF5F6F8),
+        onBackground = Color(0xFF17201B),
+        onSurface = Color(0xFF17201B),
+        onSurfaceVariant = Color(0xFF48534D),
+        surfaceVariant = Color(0xFFE6EAEC),
+        surfaceContainerLow = Color(0xFFFFFFFF),
+        surfaceContainer = Color(0xFFF0F2F3),
+        surfaceContainerHigh = Color(0xFFE7EAEC),
+        surfaceContainerHighest = Color(0xFFDDE2E4),
+        outlineVariant = Color(0xFFD3D9DB),
+        error = Color(0xFFB32632),
+    )
+    DisposableEffect(context, colors.surface, dark) {
+        (context as? android.app.Activity)?.let { applyPhoneSystemBars(it, colors.surface.toArgb(), !dark) }
+        onDispose { }
     }
-    val colors = if (mode == "amoled") base.copy(background = Color.Black, surface = Color.Black) else base
     MaterialTheme(colorScheme = colors, content = content)
+}
+
+@Suppress("DEPRECATION")
+private fun applyPhoneSystemBars(activity: android.app.Activity, surface: Int, light: Boolean) {
+    val window = activity.window
+    window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(surface))
+    val controller = WindowCompat.getInsetsController(window, window.decorView)
+    controller.isAppearanceLightStatusBars = light
+    controller.isAppearanceLightNavigationBars = light
+    // Android 15+ owns the transparent system-bar background; our root surface
+    // under the safe insets provides its color. Older systems need explicit colors.
+    if (Build.VERSION.SDK_INT < 35) {
+        window.statusBarColor = surface
+        window.navigationBarColor = surface
+    }
 }
 
 @Composable

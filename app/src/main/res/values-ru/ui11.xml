@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui11_more_filters">Другие фильтры вызовов</string>
+    <string name="ui11_contact_count">Контактов: %1$d</string>
+    <string name="ui11_duplicates_title">Возможных дубликатов: %1$d</string>
+    <string name="ui11_duplicates_note">У этих контактов совпадают имя и все номера. Можно скрыть их только в этом списке; ничего не будет удалено или объединено.</string>
+    <string name="ui11_hide_duplicates">Скрыть дубликаты</string>
+    <string name="ui11_show_duplicates">Показать дубликаты</string>
+    <string name="ui11_jump_letter">Перейти к букве %1$s</string>
+    <string name="ui11_diagnostics">DarkLine Diagnostics</string>
+    <string name="ui11_contact_settings">Настройки контактов</string>
+    <string name="ui11_accounts">Учётные записи и синхронизация</string>
+    <string name="ui11_accounts_note">Открыть настройки аккаунтов Android</string>
+    <string name="ui11_manage_contacts">Управление контактами</string>
+    <string name="ui11_manage_contacts_note">Хранилище и объединение в системном приложении контактов</string>
+    <string name="ui11_favorites_only">Только избранные</string>
+    <string name="ui11_sort_ascending">Сортировать от А до Я</string>
+    <string name="ui11_import_contacts">Импорт vCard</string>
+    <string name="ui11_import_note">Выберите файл для системного импорта контактов</string>
+    <string name="ui11_export_contacts">Экспорт телефонных контактов</string>
+    <string name="ui11_export_note">Сохранить имена и телефоны в файле vCard</string>
+    <string name="ui11_export_unavailable">Для экспорта требуется разрешение и хотя бы один контакт.</string>
+    <string name="ui11_export_confirm">Будут экспортированы все доступные имена и номера, включая дубликаты, а не только отфильтрованный список. Почта и адреса не экспортируются. Внимательно выберите место сохранения.</string>
+</resources>

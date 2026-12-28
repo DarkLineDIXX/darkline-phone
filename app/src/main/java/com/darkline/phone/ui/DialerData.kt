@@ -33,7 +33,7 @@ internal fun Context.regionForDialing(): String? {
 internal fun Context.readDirectory(): DirectorySnapshot {
     val canReadContacts = hasGrant(Manifest.permission.READ_CONTACTS)
     val canReadHistory = hasGrant(Manifest.permission.READ_CALL_LOG)
-    val contacts = runCatching { if (canReadContacts) queryContacts() else emptyList() }
+    val contacts = runCatching { if (canReadContacts) queryPhoneContacts() else emptyList() }
     val calls = runCatching { if (canReadHistory) queryHistory() else emptyList() }
     return DirectorySnapshot(
         contacts = contacts.getOrDefault(emptyList()),
@@ -45,7 +45,7 @@ internal fun Context.readDirectory(): DirectorySnapshot {
     )
 }
 
-private fun Context.queryContacts(): List<ContactNumber> {
+internal fun Context.queryPhoneContacts(): List<ContactNumber> {
     // Keep the projection to phone rows; never read emails, addresses, or account details.
     val columns = arrayOf(
         ContactsContract.CommonDataKinds.Phone._ID,
