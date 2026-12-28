@@ -1,0 +1,41 @@
+name: Opt-in 1.1 integration engineering verification
+# Only a newly added explicit engineering request on the exact integration branch.
+on:
+  push:
+    branches: [work/1.1-integration]
+    paths:
+      - docs/RELEASE-1.1-ENGINEERING-REQUEST.json
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: darkline-1-1-integration-request
+  cancel-in-progress: false
+jobs:
+  review:
+    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.ref == 'refs/heads/work/1.1-integration' && github.event_name == 'push' && github.event.sender.id == 204783000 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify explicit current nonpublishing app engineering request
+        run: |
+          set -euo pipefail
+          r=docs/RELEASE-1.1-ENGINEERING-REQUEST.json
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          [[ "$(git diff --diff-filter=A --name-only HEAD^ HEAD -- "$r")" == "$r" ]]
+          python3 -B - "$r" <<'PY'
+          import json,pathlib,sys
+          p=json.loads(pathlib.Path(sys.argv[1]).read_text())
+          assert p=={"schema":"darkline-1.1-app-engineering-request-v1","version":"1.1.0","version_code":2,"sdk_aar_sha256":"9faa4b4e47cd51a5645ce2423cd2b442931ebe1f48504783ae96f9a9920711f7","native_source_commit":"cd900d80b9c6eaa7dfa5d683993578109c1f4867","target_abis":["arm64-v8a","armeabi-v7a","x86","x86_64"],"verification_only":True,"app_build_authorized":True,"signing_authorized":False,"publication_authorized":False,"public_release_approved":False}
+          PY
+  engineering:
+    needs: review
+    uses: ./.github/workflows/release11-engineering.yml
+    permissions:
+      contents: read
+      actions: read
