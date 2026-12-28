@@ -37,6 +37,28 @@ def legal_evidence(raw,font=False):
         need(LEGAL_KEYS<=set(lines) and all(lines.count(k)==1 for k in LEGAL_KEYS),"all exact legal controls")
         need(len([l for l in lines if l.startswith("viewport_dp=")])==1 and len([l for l in lines if re.fullmatch(r"legal=\d+x\d+; luminance=\d+",l)])==1,"actual settings render evidence")
     return sha(raw)
+def failure_summary(raw):
+    """Bounded app-owned source frames and exception type only; no extra data."""
+    text=raw.decode("utf-8","replace").replace("\r","")
+    kinds=[]
+    for m in re.finditer(r"(?m)^(?:INSTRUMENTATION_STATUS: stack=)?\s*((?:java|kotlin|android|androidx|junit|org\.junit|com\.darkline\.phone)[A-Za-z0-9_.$]*(?:Exception|Error))\b",text):
+        if m.group(1) not in kinds:kinds.append(m.group(1))
+    frames=[]
+    for m in re.finditer(r"(?m)^\s*at\s+((?:com\.darkline\.phone\.|androidx\.test\.core\.app\.ActivityScenario\b|androidx\.test\.runner\.lifecycle\.)[A-Za-z0-9_.$]*)\(([A-Za-z0-9_]+\.(?:kt|java):\d+)\)",text):
+        v=m.group(1)+"("+m.group(2)+")"
+        if v not in frames:frames.append(v)
+    labels=[]
+    for label in ("No private contacts in the synthetic fixture","No private call history in the synthetic fixture",
+      "No active telephone session","Later does not record acknowledgement","Back does not record acknowledgement","Warm dial intent never records acknowledgement",
+      "A dial intent never records acknowledgement","Acknowledgement persisted","Missing production accessibility node: expected visible string",
+      "Unexpected production accessibility node: warm ACTION_DIAL dismisses informational modal","Unexpected production accessibility node: legal welcome must not cover ACTION_DIAL",
+      "Unexpected production accessibility node: acknowledged user is not interrupted on later launch","Missing production accessibility node: Terms external link card",
+      "Missing production accessibility node: Privacy external link card","Missing production accessibility node: Legal information inside Settings","Missing production accessibility node: Settings after legal information"):
+        if label in text:labels.append(label)
+    for label in ("Activity never becomes requested state","Activity never becomes requested state within","Activity never gets to requested state","Activity never becomes requested state RESUMED","Activity never becomes requested state DESTROYED","Activity lifecycle transition timeout"):
+        if label in text:labels.append(label)
+    return {"exception_types":kinds[:5],"app_frames":frames[:15],"fixed_assertion_labels":labels[:8]}
+
 def run(api,source,out):
     need(re.fullmatch(r"[a-f0-9]{40}",source) and command("git","rev-parse","HEAD").stdout.decode().strip()==source,"exact source")
     need(not out.exists(),"fresh evidence")
@@ -54,8 +76,39 @@ def run(api,source,out):
     for args in ((str(apk),),("-t",str(test))):
         need(b"Success" in adb("install",*args,timeout=240).stdout.splitlines(),"fixture APK installed")
     need(("instrumentation:"+RUNNER+" (target="+PKG+")") in shell("pm","list","instrumentation").stdout.decode().splitlines(),"exact instrumentation runner")
+    role_help=shell("cmd","role","help",ok=False).stdout.decode("utf-8","replace")
+    def held(role):
+        if "get-role-holders" in role_help:
+            r=shell("cmd","role","get-role-holders","--user","0",role,ok=False)
+            return r.returncode==0 and PKG in {x.strip() for x in re.split(r"[;\r\n]",r.stdout.decode("utf-8","replace"))}
+        r=shell("dumpsys","role",ok=False)
+        if r.returncode!=0:return False
+        user=right=found=False;own=False
+        for line in r.stdout.decode("utf-8","replace").splitlines():
+            line=line.strip()
+            if re.match(r"^user_id\s*[:=]",line):
+                user=re.sub(r"^user_id\s*[:=]\s*","",line)=="0";right=False
+            elif re.match(r"^name\s*[:=]",line):
+                right=user and re.sub(r"^name\s*[:=]\s*","",line)==role
+                found |= right
+            elif re.match(r"^holders\s*[:=]",line) and right:
+                own |= re.sub(r"^holders\s*[:=]\s*","",line)==PKG
+        return found and own
     for role in ("android.app.role.DIALER","android.app.role.CALL_SCREENING"):
-        shell("cmd","role","add-role-holder","--user","0",role,PKG,timeout=30)
+        for attempt in range(1,4):
+            if held(role):break
+            try:
+                r=shell("cmd","role","add-role-holder","--user","0",role,PKG,timeout=18,ok=False)
+                category="command_completed" if r.returncode==0 else "command_nonzero"
+            except subprocess.TimeoutExpired:
+                category="command_timeout"
+            print("Synthetic role setup",role,"attempt",attempt,category,flush=True)
+            for _ in range(8):
+                if held(role):break
+                time.sleep(1)
+        result=held(role)
+        print("Synthetic role readback",role,"held",result,flush=True)
+        need(result,"initial synthetic role assignment failed: "+role)
     for permission in ("android.permission.READ_CONTACTS","android.permission.READ_CALL_LOG"):
         shell("pm","grant",PKG,permission)
     # No real contacts, calls, external providers or diagnostic messages.
@@ -64,6 +117,7 @@ def run(api,source,out):
     active=flags[0]=="true"
     token=str(time.time_ns());tests=[]
     def instrument(cls,method,*extras):
+        started=time.monotonic()
         shell("am","force-stop",PKG)
         r=shell("am","instrument","-w","-r","-e","class",cls+"#"+method,*extras,RUNNER,timeout=240,ok=False)
         try:
@@ -72,7 +126,8 @@ def run(api,source,out):
         except ValueError:
             # Never render untrusted/raw test hierarchy or logcat.
             codes=re.findall(rb"(?m)^INSTRUMENTATION_STATUS_CODE:\s*(-?\d+)\s*$",r.stdout)
-            print("Targeted instrumentation failed:",cls+"#"+method,"status_codes",[x.decode() for x in codes[:20]],flush=True)
+            print("Targeted instrumentation failed:",cls+"#"+method,"status_codes",[x.decode() for x in codes[:20]],"elapsed_ms",int((time.monotonic()-started)*1000),flush=True)
+            print("SANITIZED_TARGET_FAILURE",json.dumps(failure_summary(r.stdout),sort_keys=True),flush=True)
             raise
     orig_font=shell("settings","get","system","font_scale").stdout.decode().strip()
     orig_size=re.findall(r"Override size:\s*(\d+x\d+)",shell("wm","size").stdout.decode())

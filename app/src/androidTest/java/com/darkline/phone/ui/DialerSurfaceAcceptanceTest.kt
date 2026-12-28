@@ -467,14 +467,36 @@ class DialerSurfaceAcceptanceTest {
         }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             awaitText(R.string.legal_welcome_title)
+            // AndroidX ActivityScenario matches lifecycle events against the original
+            // launch Intent. MainActivity correctly changes that Intent on a warm
+            // ACTION_DIAL, so close() would otherwise miss DESTROYED and time out.
+            // Restore only the test harness launch metadata AFTER the actual assertions.
+            var launchIntent: Intent? = null
             scenario.onActivity { activity ->
-                activity.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:2025550100"), activity, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                launchIntent = Intent(activity.intent)
+                assertNotEquals("Warm test starts without a dial intent", Intent.ACTION_DIAL, activity.intent.action)
+                assertNull("Warm test starts without dial data", activity.intent.data)
             }
-            awaitExact("2025550100")
-            awaitAbsent("warm ACTION_DIAL dismisses informational modal") { nodeContains(it, context.getString(R.string.legal_welcome_title)) }
-            assertEquals("Warm dial intent never records acknowledgement", 0, LegalAcknowledgement.currentRevision(context))
-            evidence += "legal_warm_dial_intent_without_ack=true"
+            val warmUri = Uri.parse("tel:2025550100")
+            try {
+                scenario.onActivity { activity ->
+                    activity.startActivity(Intent(Intent.ACTION_DIAL, warmUri, activity, MainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                }
+                awaitExact("2025550100")
+                awaitAbsent("warm ACTION_DIAL dismisses informational modal") { nodeContains(it, context.getString(R.string.legal_welcome_title)) }
+                scenario.onActivity { activity ->
+                    assertEquals("Actual warm ACTION_DIAL received by MainActivity", Intent.ACTION_DIAL, activity.intent.action)
+                    assertEquals("Actual warm intent data retained", warmUri, activity.intent.data)
+                    assertEquals("Actual parsed warm dial number", "2025550100", activity.dialIntent?.second)
+                }
+                assertEquals("Warm dial intent never records acknowledgement", 0, LegalAcknowledgement.currentRevision(context))
+                evidence += "legal_warm_dial_intent_without_ack=true"
+            } finally {
+                // Cleanup is test-only and runs even after an assertion failure.
+                // Do not change the production onNewIntent contract or the observed dial state.
+                scenario.onActivity { activity -> activity.setIntent(requireNotNull(launchIntent)) }
+            }
         }
         val directDial = Intent(Intent.ACTION_DIAL, Uri.parse("tel:2025550100"), context, MainActivity::class.java)
         ActivityScenario.launch<MainActivity>(directDial).use {
