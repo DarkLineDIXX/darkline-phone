@@ -81,20 +81,26 @@ def payload(path,expected_native=None,require_universal=True):
     need(history.row(path)==start,"APK changed during inspection")
     return start,rows,native
 
+def require_no_generated_vcs(rows):
+    need("META-INF/version-control-info.textproto" not in rows,
+         "AGP optional VCS metadata must be absent from reproducible release payload")
+
 def verify(meta,tools,checkout,commit,origin,signed=None):
     need(re.fullmatch(r"[0-9a-f]{40}",commit),"exact current app source")
     unsigned=metadata(meta)
     t=load_toolchain(checkout)
     m=badging(t.tool_output("actual universal APK badging",[tools/"aapt2","dump","badging",unsigned]))
     u,rows,native=payload(unsigned,origin)
+    require_no_generated_vcs(rows)
     result={"schema":"darkline-1.1-universal-apk-verification-v1","source_commit":commit,**m,"unsigned":u,
-            "native":native,"no_sip_sdk_runtime":True,"exact_reviewed_native_origins":origin is not None,
+            "native":native,"generated_vcs_metadata_absent":True,"no_sip_sdk_runtime":True,"exact_reviewed_native_origins":origin is not None,
             "payload_manifest_sha256":history.sha(json.dumps(rows,sort_keys=True,separators=(",",":")).encode()),
             "all_signed_static_verified":False,"physical_device_runtime_verified":False,"public_release_approved":False}
     if signed is not None:
         need(origin is not None,"signed proof requires actual source origin")
         need(badging(t.tool_output("signed universal APK badging",[tools/"aapt2","dump","badging",signed]))==m,"signed manifest changed")
         s,srows,snative=payload(signed,origin)
+        require_no_generated_vcs(srows)
         need(srows==rows and snative==native,"signed ZIP payload differs")
         v3=t.parse_verification(t.tool_output("actual v3 signature",[tools/"apksigner","verify","--verbose","--print-certs",signed]),3)
         v2=t.parse_verification(t.tool_output("actual v2 block",[tools/"apksigner","verify","--min-sdk-version","24","--max-sdk-version","27","--verbose","--print-certs",signed]),2)

@@ -3,7 +3,7 @@
 import argparse, json, hashlib, os, re, subprocess, tarfile, tempfile
 from pathlib import Path
 import sdk_reuse as history
-from lean_apk import metadata,payload,badging,load_toolchain
+from lean_apk import metadata,payload,badging,load_toolchain,require_no_generated_vcs
 from lean_source import read_history,selected_runtime,json_bytes,write
 
 def need(ok,msg):
@@ -43,6 +43,7 @@ def clean(source_candidate,history_path,checkout,tools,primary,output):
     entries={e["path"]:e for e in inv["files"]};need(len(entries)==len(inv["files"]),"duplicate source inventory")
     native=history.strict_json((source_candidate/"native-origin-proof.json").read_bytes())["native_origins"]
     prior,rows,_=payload(primary,native)
+    require_no_generated_vcs(rows)
     need(prior==preview["current_unsigned"],"primary unsigned APK changed")
     with tempfile.TemporaryDirectory(prefix="darkline-lean-clean-") as private:
         base=Path(private);seen=set()
@@ -70,6 +71,7 @@ def clean(source_candidate,history_path,checkout,tools,primary,output):
         current,paths,expected,_=selected_runtime(history.strict_json(raw.read_bytes()),old,index,new,commit)
         need(current==sig and expected==native,"offline clean runtime graph differs")
         rebuilt,newrows,newnative=payload(new,native)
+        require_no_generated_vcs(newrows)
         if rows!=newrows or newnative!=native:
             diff=payload_differences(rows,newrows)
             detail={"schema":"darkline-1.1-lean-clean-payload-difference-v1","source_commit":commit,
@@ -87,7 +89,7 @@ def clean(source_candidate,history_path,checkout,tools,primary,output):
         badging(tool.tool_output("actual clean universal APK badging",[tools/"aapt2","dump","badging",new]))
     result={"schema":"darkline-1.1-lean-clean-rebuild-proof-v1","app_commit":commit,"source_archive":preview["source_archive"],
             "primary_unsigned":prior,"clean_unsigned":rebuilt,"actual_archive_only_offline_build":True,
-            "exact_zip_entry_payload_reproduced":True,"exact_runtime_graph_and_selected_bytes_reproduced":True,
+            "exact_zip_entry_payload_reproduced":True,"generated_vcs_metadata_absent_in_both":True,"exact_runtime_graph_and_selected_bytes_reproduced":True,
             "byte_identical_apk":prior==rebuilt,"native_sdk_compiled_or_reused":False,"public_release_approved":False}
     write(output,json_bytes(result));print("Actual clean offline lean APK payload reproduced. Full byte identity:",result["byte_identical_apk"])
 if __name__=="__main__":

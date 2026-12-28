@@ -11,8 +11,8 @@
   "signing_authorized": false,
   "publication_authorized": false,
   "public_release_approved": false,
-  "attempt": 5,
-  "previous_source": "b2d8d66d94603f297dec86ce2a36a2edfd9d2f8d",
-  "previous_engineering_run_id": "52246254909",
-  "reason": "Actual selected runtime/source/notice and native identity passed; clean offline archive-only build reproduced actual runtime graph but ZIP payload differed. Retain bounded exact entry mismatch evidence, no criterion relaxed."
+  "attempt": 6,
+  "previous_source": "48a0563e59da4bec3c7a14f6065b0c074021c8ee",
+  "previous_engineering_run_id": "52247525114",
+  "reason": "Actual clean payload mismatch was solely optional AGP Git-derived version-control-info.textproto; all DEX/native/assets/manifest/resources and runtime graph exactly matched. Disable optional metadata identically and require absence plus exact full payload equality."
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 import unittest, hashlib, struct
-from lean_apk import badging, aligned_elf
+from lean_apk import badging, aligned_elf, require_no_generated_vcs
 from lean_source import source_subset, allowed, coverage_precheck
 from lean_clean import payload_differences
 BASIC="package: name='com.darkline.phone' versionCode='2' versionName='1.1.0'\nminSdkVersion:'29'\nnative-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'\n"
@@ -25,6 +25,9 @@ class LeanTests(unittest.TestCase):
         self.assertEqual(r["unknown_selected_artifact_ids"],["x:y:2/y-2.jar/"+"a"*64])
         self.assertEqual(len(r["changed_component_artifact_sets"]),1)
         self.assertNotIn("/private/",str(r))
+    def test_vcs_metadata_not_ignored(self):
+        require_no_generated_vcs({"classes.dex":{}})
+        with self.assertRaises(ValueError):require_no_generated_vcs({"META-INF/version-control-info.textproto":{}})
     def test_exact_clean_payload_difference(self):
         a={"classes.dex":{"size":1,"sha256":"a"*64},"AndroidManifest.xml":{"size":2,"sha256":"b"*64}}
         z=dict(a);z["classes.dex"]={"size":1,"sha256":"c"*64};z["assets/new.bin"]={"size":3,"sha256":"d"*64}

@@ -28,12 +28,12 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$(git rev-parse HEAD)" == "$SOURCE_SHA" ]]
-          [[ "$(git rev-parse HEAD^)" == b2d8d66d94603f297dec86ce2a36a2edfd9d2f8d ]]
+          [[ "$(git rev-parse HEAD^)" == fc96e58dfab2004517f030c4598a0f2253088317 ]]
           r=docs/RELEASE-1.1-LEAN-ENGINEERING-REQUEST.json
           [[ "$(git diff --diff-filter=M --name-only HEAD^ HEAD -- "$r")" == "$r" ]]
           python3 -B - "$r" <<'PY'
           import json,sys
-          assert json.load(open(sys.argv[1]))=={"schema":"darkline-1.1-lean-app-engineering-request-v1","version":"1.1.0","version_code":2,"universal_apk":True,"sip_removed":True,"google_meet_external_handoff_only":True,"native_sdk_rebuild_or_reuse":False,"verification_only":True,"app_build_authorized":True,"signing_authorized":False,"publication_authorized":False,"public_release_approved":False,"attempt":5,"previous_source":"b2d8d66d94603f297dec86ce2a36a2edfd9d2f8d","previous_engineering_run_id":"52246254909","reason":"Actual selected runtime/source/notice and native identity passed; clean offline archive-only build reproduced actual runtime graph but ZIP payload differed. Retain bounded exact entry mismatch evidence, no criterion relaxed."}
+          assert json.load(open(sys.argv[1]))=={"schema":"darkline-1.1-lean-app-engineering-request-v1","version":"1.1.0","version_code":2,"universal_apk":True,"sip_removed":True,"google_meet_external_handoff_only":True,"native_sdk_rebuild_or_reuse":False,"verification_only":True,"app_build_authorized":True,"signing_authorized":False,"publication_authorized":False,"public_release_approved":False,"attempt":6,"previous_source":"48a0563e59da4bec3c7a14f6065b0c074021c8ee","previous_engineering_run_id":"52247525114","reason":"Actual clean payload mismatch was solely optional AGP Git-derived version-control-info.textproto; all DEX/native/assets/manifest/resources and runtime graph exactly matched. Disable optional metadata identically and require absence plus exact full payload equality."}
           PY
           python3 -B scripts/release11/test_lean_release.py
           python3 -B scripts/release11/test_emulator_failure11.py
