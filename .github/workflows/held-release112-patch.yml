@@ -105,7 +105,41 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ./gradlew --no-daemon :app:compileReleaseKotlin :app:testDebugUnitTest :app:lintRelease :app:assembleRelease :app:assembleDebug :app:assembleDebugAndroidTest
+          if ./gradlew --no-daemon :app:compileReleaseKotlin :app:testDebugUnitTest :app:lintRelease :app:assembleRelease :app:assembleDebug :app:assembleDebugAndroidTest; then
+            :
+          else
+            result=$?
+            # Preserve the original failure. Emit only fixed lint rule/location
+            # metadata, never arbitrary report text, paths, snippets or APKs.
+            python3 -B - <<'PY' || true
+          import json,re
+          from pathlib import Path
+          p=Path("app/build/reports/lint-results-release.sarif")
+          rows=set()
+          if p.is_file() and not p.is_symlink() and p.stat().st_size<=20_000_000:
+              for run in json.loads(p.read_bytes()).get("runs",[]):
+                  for issue in run.get("results",[]):
+                      if issue.get("level")!="error":continue
+                      rule=issue.get("ruleId","")
+                      if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}",rule):continue
+                      for loc in issue.get("locations",[]):
+                          physical=loc.get("physicalLocation",{})
+                          name=Path(physical.get("artifactLocation",{}).get("uri","")).name
+                          line=physical.get("region",{}).get("startLine")
+                          if re.fullmatch(r"[A-Za-z0-9_.-]{1,128}",name) and type(line) is int and 0<line<=100000:
+                              rows.add((rule,name,line))
+          if len(rows)<100:
+              p=Path("app/build/intermediates/lint_intermediate_text_report/release/lintReportRelease/lint-results-release.txt")
+              if p.is_file() and not p.is_symlink() and p.stat().st_size<=20_000_000:
+                  for l in p.read_text(errors="replace").splitlines():
+                      m=re.fullmatch(r".*[/\\\\]([A-Za-z0-9_.-]{1,128}):(\d{1,6}): Error: .*\[([A-Za-z0-9_.:-]{1,128})(?: from [^\]]+)?\]\s*",l)
+                      if m and 0<int(m[2])<=100000:rows.add((m[3],m[1],int(m[2])))
+          for rule,name,line in sorted(rows)[:100]:
+              print("LINT_ERROR",rule,name,line,flush=True)
+          print("LINT_ERROR_LOCATION_COUNT",len(rows),flush=True)
+          PY
+            exit "$result"
+          fi
           mkdir engineering-reports
       - name: Actual offline dependency/native/source and selected original license texts
         shell: bash

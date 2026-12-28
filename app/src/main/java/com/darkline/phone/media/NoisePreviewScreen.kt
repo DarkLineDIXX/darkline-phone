@@ -47,6 +47,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -198,7 +199,7 @@ internal fun NoisePreviewScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val activity = context.activityOrNull()
     val lifecycle = (activity as? LifecycleOwner)?.lifecycle
-    val ru = context.resources.configuration.locales[0].language == "ru"
+    val ru = LocalConfiguration.current.locales[0].language == "ru"
     fun tr(en: String, russian: String) = if (ru) russian else en
     val scope = rememberCoroutineScope()
     val foreground = remember(lifecycle) { AtomicBoolean(lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true) }
