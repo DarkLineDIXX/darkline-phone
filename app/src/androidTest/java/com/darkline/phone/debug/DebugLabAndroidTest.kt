@@ -38,6 +38,12 @@ class DebugLabAndroidTest {
         disposableOnly()
         val before = Session.stream.value.calls
         assertTrue("Disposable test must start without a call", before.isEmpty())
+        // A cold external ACTION_DIAL with the reserved value must only prefill the keypad.
+        ActivityScenario.launch<MainActivity>(dialIntent(DebugLabCode.VALUE)).use {
+            compose.waitUntil(10_000L) { compose.onAllNodesWithTag("dialpad_digit_2").fetchSemanticsNodes().isNotEmpty() }
+            assertTrue(compose.onAllNodesWithTag("debug_lab_root").fetchSemanticsNodes().isEmpty())
+            assertEquals(before, Session.stream.value.calls)
+        }
         ActivityScenario.launch<MainActivity>(dialIntent("1")).use {
             compose.waitUntil(10_000L) { compose.onAllNodesWithTag("dialpad_digit_2").fetchSemanticsNodes().isNotEmpty() }
             for (digit in '2'..'9') {
@@ -55,7 +61,11 @@ class DebugLabAndroidTest {
         disposableOnly()
         val before = Session.stream.value.calls
         assertTrue("Disposable test must start without a call", before.isEmpty())
-        ActivityScenario.launch<MainActivity>(dialIntent(DebugLabCode.VALUE)).use {
+        ActivityScenario.launch<MainActivity>(dialIntent("1")).use {
+            compose.waitUntil(10_000L) { compose.onAllNodesWithTag("dialpad_digit_2").fetchSemanticsNodes().isNotEmpty() }
+            for (digit in '2'..'9') {
+                compose.onNodeWithTag("dialpad_digit_$digit").performClick()
+            }
             compose.waitUntil(10_000L) { compose.onAllNodesWithTag("debug_lab_root").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText(context.getString(R.string.lab_seconds_short, 30)).performScrollTo().performClick()
             compose.onNodeWithTag("debug_lab_start").performScrollTo().performClick()

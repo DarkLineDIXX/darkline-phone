@@ -79,7 +79,7 @@ class InCallActivity: ComponentActivity() {
  * The debug lab supplies only in-memory callbacks; there are no live defaults. */
 internal class CallScreenBindings(
     val action: (String, String) -> Unit,
-    val digit: (String, String) -> Unit,
+    val digit: (String, Char) -> Unit,
     val route: (String) -> Unit,
     val addCall: () -> Unit,
     val callerCard: @Composable (LiveCall) -> Unit,

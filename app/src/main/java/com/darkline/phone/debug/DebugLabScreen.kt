@@ -174,7 +174,7 @@ internal fun DebugLabScreen(
                 }
                 val bindings = CallScreenBindings(
                     action = applyAction,
-                    digit = { id, digit -> state?.let { state = DebugLabEngine.digit(it, id, digit) } },
+                    digit = { id, digit -> state?.let { state = DebugLabEngine.digit(it, id, digit.toString()) } },
                     route = { key -> state?.let { state = DebugLabEngine.route(it, key) } },
                     addCall = { state?.let { state = DebugLabEngine.add(it, contact, false, System.currentTimeMillis()) } },
                     callerCard = { call -> DebugCallerCard(call, contact) },
