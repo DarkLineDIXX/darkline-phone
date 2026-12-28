@@ -28,12 +28,12 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$(git rev-parse HEAD)" == "$SOURCE_SHA" ]]
-          [[ "$(git rev-parse HEAD^)" == 31a01b6b2aef42bf754e3e7ff392684743b3d2de ]]
+          [[ "$(git rev-parse HEAD^)" == aa88cbe4eb043bb229bccb90f7ea46f16e6696d9 ]]
           r=docs/RELEASE-1.1-LEAN-ENGINEERING-REQUEST.json
           [[ "$(git diff --diff-filter=M --name-only HEAD^ HEAD -- "$r")" == "$r" ]]
           python3 -B - "$r" <<'PY'
           import json,sys
-          assert json.load(open(sys.argv[1]))=={"schema":"darkline-1.1-lean-app-engineering-request-v1","version":"1.1.0","version_code":2,"universal_apk":True,"sip_removed":True,"google_meet_external_handoff_only":True,"native_sdk_rebuild_or_reuse":False,"verification_only":True,"app_build_authorized":True,"signing_authorized":False,"publication_authorized":False,"public_release_approved":False,"attempt":3,"previous_source":"32a8efc4d38c8c5598de1fda08a6ae1851112fac","previous_engineering_run_id":"52242717065","reason":"Previous actual compile failed on PhoneHome BoxWithConstraints implicit maxHeight receiver; corrected explicit scope while preserving requested half-height sheet, required archive migration and diagnostics tests."}
+          assert json.load(open(sys.argv[1]))=={"schema":"darkline-1.1-lean-app-engineering-request-v1","version":"1.1.0","version_code":2,"universal_apk":True,"sip_removed":True,"google_meet_external_handoff_only":True,"native_sdk_rebuild_or_reuse":False,"verification_only":True,"app_build_authorized":True,"signing_authorized":False,"publication_authorized":False,"public_release_approved":False,"attempt":4,"previous_source":"415758747773ef9ff667fb8178285ecf7e5cec49","previous_engineering_run_id":"52243398548","reason":"Both actual runtime APIs passed; source audit detected annotation-jvm 1.10.0 after retired dependency. Preserve exact previously reviewed annotation 1.11.0 pair and fail fast on complete actual source coverage before mandatory emulator tests."}
           PY
           python3 -B scripts/release11/test_lean_release.py
           python3 -B scripts/release11/test_emulator_failure11.py
@@ -73,6 +73,24 @@ jobs:
           ./gradlew --no-daemon :app:compileReleaseKotlin :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
           mkdir engineering-reports
           python3 -B scripts/release11/lean_apk.py --metadata app/build/outputs/apk/release/output-metadata.json --tools "$ANDROID_HOME/build-tools/36.0.0" --checkout "$PWD" --source "$SOURCE_SHA" --output engineering-reports/unsigned-static-preview.json
+      - name: Actual offline dependency/native/source and selected original license texts
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/darkline-lean"
+          mkdir -m 700 "$d"
+          # Public reviewed 1.0 source-only archive, exact official bytes for
+          # remaining external components; never retrieve its old SDK AAR/APK.
+          curl --fail --location --retry 2 --max-time 240 https://github.com/DarkLineDIXX/darkline-phone/releases/download/v1.0.0/DarkLine-Phone-1.0.0-corresponding-source.tar.gz -o "$d/historical-source.tar.gz"
+          echo 'bb4bd4e6ecf6d085ecacd1f23c89a781f8b15c9869b83da443a620236f34ec13  '"$d/historical-source.tar.gz" | sha256sum -c -
+          ./gradlew --offline --no-daemon --no-configuration-cache -I scripts/release11/lean-runtime-inventory.init.gradle -PdarklineRuntimeInventoryFile="$d/selected.json" :app:darklineResolvedRuntimeInventory
+          python3 -B scripts/release11/lean_source.py --archive "$d/historical-source.tar.gz" --inventory "$d/selected.json" --apk app/build/outputs/apk/release/app-release-unsigned.apk --checkout "$PWD" --source "$SOURCE_SHA" --output lean-source-candidate --diagnostic-report engineering-reports/runtime-coverage-precheck.json
+          python3 -B scripts/release11/lean_apk.py --metadata app/build/outputs/apk/release/output-metadata.json --tools "$ANDROID_HOME/build-tools/36.0.0" --checkout "$PWD" --source "$SOURCE_SHA" --native-origin lean-source-candidate/native-origin-proof.json --output engineering-reports/universal-static-proof.json
+      - name: Actual clean offline compile from deterministic source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B scripts/release11/lean_clean.py --candidate lean-source-candidate --history "$RUNNER_TEMP/darkline-lean/historical-source.tar.gz" --checkout "$PWD" --tools "$ANDROID_HOME/build-tools/36.0.0" --primary app/build/outputs/apk/release/app-release-unsigned.apk --output engineering-reports/clean-rebuild-proof.json
       - name: Actual API29 baseline, diagnostics, UI and process-death backup
         id: api29
         continue-on-error: true
@@ -120,24 +138,6 @@ jobs:
               assert p["actual_baseline_diagnostics_privacy_passed"] is True and p["actual_ui_four_variants_passed"] is True and p["actual_backup_process_death_passed"] is True and p["actual_legacy_archive_migration_passed"] is True and p["actual_archived_message_state_migration_passed"] is True
               assert p["sip_runtime_in_scope"] is False and p["public_release_approved"] is False
           PY
-      - name: Actual offline dependency/native/source and selected original license texts
-        shell: bash
-        run: |
-          set -euo pipefail
-          d="$RUNNER_TEMP/darkline-lean"
-          mkdir -m 700 "$d"
-          # Public reviewed 1.0 source-only archive, exact official bytes for
-          # remaining external components; never retrieve its old SDK AAR/APK.
-          curl --fail --location --retry 2 --max-time 240 https://github.com/DarkLineDIXX/darkline-phone/releases/download/v1.0.0/DarkLine-Phone-1.0.0-corresponding-source.tar.gz -o "$d/historical-source.tar.gz"
-          echo 'bb4bd4e6ecf6d085ecacd1f23c89a781f8b15c9869b83da443a620236f34ec13  '"$d/historical-source.tar.gz" | sha256sum -c -
-          ./gradlew --offline --no-daemon --no-configuration-cache -I scripts/release11/lean-runtime-inventory.init.gradle -PdarklineRuntimeInventoryFile="$d/selected.json" :app:darklineResolvedRuntimeInventory
-          python3 -B scripts/release11/lean_source.py --archive "$d/historical-source.tar.gz" --inventory "$d/selected.json" --apk app/build/outputs/apk/release/app-release-unsigned.apk --checkout "$PWD" --source "$SOURCE_SHA" --output lean-source-candidate
-          python3 -B scripts/release11/lean_apk.py --metadata app/build/outputs/apk/release/output-metadata.json --tools "$ANDROID_HOME/build-tools/36.0.0" --checkout "$PWD" --source "$SOURCE_SHA" --native-origin lean-source-candidate/native-origin-proof.json --output engineering-reports/universal-static-proof.json
-      - name: Actual clean offline compile from deterministic source archive
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 -B scripts/release11/lean_clean.py --candidate lean-source-candidate --history "$RUNNER_TEMP/darkline-lean/historical-source.tar.gz" --checkout "$PWD" --tools "$ANDROID_HOME/build-tools/36.0.0" --primary app/build/outputs/apk/release/app-release-unsigned.apk --output engineering-reports/clean-rebuild-proof.json
       - name: Retain sanitized actual engineering text evidence only
         if: always()
         uses: actions/upload-artifact@v4

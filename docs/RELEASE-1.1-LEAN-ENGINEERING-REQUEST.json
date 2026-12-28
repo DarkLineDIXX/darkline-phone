@@ -11,8 +11,8 @@
   "signing_authorized": false,
   "publication_authorized": false,
   "public_release_approved": false,
-  "attempt": 3,
-  "previous_source": "32a8efc4d38c8c5598de1fda08a6ae1851112fac",
-  "previous_engineering_run_id": "52242717065",
-  "reason": "Previous actual compile failed on PhoneHome BoxWithConstraints implicit maxHeight receiver; corrected explicit scope while preserving requested half-height sheet, required archive migration and diagnostics tests."
+  "attempt": 4,
+  "previous_source": "415758747773ef9ff667fb8178285ecf7e5cec49",
+  "previous_engineering_run_id": "52243398548",
+  "reason": "Both actual runtime APIs passed; source audit detected annotation-jvm 1.10.0 after retired dependency. Preserve exact previously reviewed annotation 1.11.0 pair and fail fast on complete actual source coverage before mandatory emulator tests."
 }

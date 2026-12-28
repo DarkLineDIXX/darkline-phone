@@ -47,6 +47,31 @@ def original_blocks(raw,index):
         payload.decode("utf-8");result[h]=payload
     need(set(result)==set(expected) and len(result)==60,"complete historical original notice blocks")
     return result
+def coverage_precheck(raw,old,commit):
+    """Report every unreviewed selected coordinate and exact artifact identity,
+    not only the first failure. No cache paths or arbitrary Gradle strings."""
+    observed=set();artifacts=collections.defaultdict(set)
+    need(len(raw["components"])<=512 and len(raw["artifacts"])<=512,"bounded resolved inventory")
+    for item in raw["components"]:
+        if item["type"]=="project":continue
+        observed.add(coord(item))
+    for a in raw["artifacts"]:
+        c=coord(a);n=a["filename"];h=a["sha256"]
+        need(bool(re.fullmatch(r"[A-Za-z0-9._+-]+\.(?:jar|aar)",n)) and len(n)<=200 and bool(re.fullmatch(r"[a-f0-9]{64}",h)),"safe artifact identity")
+        artifacts[c].add(c+"/"+n+"/"+h)
+    unreviewed_coords=sorted(c for c in observed if not allowed(c) or c not in old["components"])
+    unreviewed_artifacts=sorted(a for ids in artifacts.values() for a in ids if a not in old["external_artifacts"])
+    differing=[]
+    for c in sorted(observed & set(old["components"])):
+        expected=set(old["components"][c]["artifact_ids"]);actual=artifacts[c]
+        if expected!=actual:
+            differing.append({"coordinate":c,"unreviewed":sorted(actual-expected),"previous_only":sorted(expected-actual)})
+    return {"schema":"darkline-1.1-lean-source-coverage-precheck-v1","source_commit":commit,"selected_component_count":len(observed),
+            "selected_unique_artifact_count":sum(len(v) for v in artifacts.values()),"unknown_or_forbidden_selected_coordinates":unreviewed_coords,
+            "unknown_selected_artifact_ids":unreviewed_artifacts,"changed_component_artifact_sets":differing,
+            "actual_selected_byte_source_coverage_precheck_passed":not(unreviewed_coords or unreviewed_artifacts or differing),
+            "public_release_approved":False}
+
 def selected_runtime(raw,old,index,apk,commit):
     need(raw["schema"]==1 and raw["configuration"]=="releaseRuntimeClasspath","exact current Gradle runtime")
     home=Path(raw["gradleHome"]).resolve();need(home.is_dir(),"verified Gradle cache root")
@@ -167,10 +192,17 @@ def reopen(bundle,entries):
             data,mode=entries[m.name];need(m.mode==mode and m.size==len(data) and history.sha(t.extractfile(m).read())==history.sha(data),"exact archive source bytes")
             seen.add(m.name)
     need(seen==set(entries),"source archive missing files")
-def build(archive,inventory,apk,checkout,commit,out):
+def build(archive,inventory,apk,checkout,commit,out,diagnostic=None):
     need(not out.exists() and out.parent.is_dir(),"fresh source candidate")
     rows,old,hlock,index,original=read_history(archive)
     raw=history.strict_json(inventory.read_bytes())
+    coverage=coverage_precheck(raw,old,commit)
+    if diagnostic is not None:write(diagnostic,json_bytes(coverage))
+    if not coverage["actual_selected_byte_source_coverage_precheck_passed"]:
+        print("Unreviewed actual selected dependencies:",json.dumps(coverage["unknown_or_forbidden_selected_coordinates"]))
+        print("Unreviewed actual selected artifact IDs:",json.dumps(coverage["unknown_selected_artifact_ids"]))
+        print("Changed actual artifact sets:",json.dumps(coverage["changed_component_artifact_sets"]))
+        raise ValueError("actual runtime source coverage precheck failed closed")
     current,paths,native,app=selected_runtime(raw,old,index,apk,commit)
     bindings,inputs,expected,records,selected_blocks=source_subset(hlock,index,current["artifacts"])
     need(expected and set(expected)<=set(rows),"existing reviewed source member closure")
@@ -245,4 +277,4 @@ def build(archive,inventory,apk,checkout,commit,out):
 if __name__=="__main__":
     a=argparse.ArgumentParser(description=__doc__)
     for p in ("archive","inventory","apk","checkout","output"):a.add_argument("--"+p,type=Path,required=True)
-    a.add_argument("--source",required=True);x=a.parse_args();build(x.archive,x.inventory,x.apk,x.checkout,x.source,x.output)
+    a.add_argument("--source",required=True);a.add_argument("--diagnostic-report",type=Path,required=True);x=a.parse_args();build(x.archive,x.inventory,x.apk,x.checkout,x.source,x.output,x.diagnostic_report)
