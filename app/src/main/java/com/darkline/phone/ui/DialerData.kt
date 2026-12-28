@@ -45,7 +45,7 @@ internal fun Context.readDirectory(): DirectorySnapshot {
     )
 }
 
-private fun Context.queryContacts(): List<ContactNumber> {
+internal fun Context.queryPhoneContacts(): List<ContactNumber> {
     // Keep the projection to phone rows; never read emails, addresses, or account details.
     val columns = arrayOf(
         ContactsContract.CommonDataKinds.Phone._ID,
