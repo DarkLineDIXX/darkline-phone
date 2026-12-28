@@ -463,11 +463,21 @@ internal fun DialPad(
                                 val eraseLabel = stringResource(R.string.ui_delete_digit)
                                 val clearLabel = stringResource(R.string.ui_clear_number)
                                 if (number.isNotEmpty()) Box(
-                                    Modifier.size(48.dp).clip(CircleShape).combinedClickable(
-                                        onClick = onErase, onLongClick = onClear, role = Role.Button, onLongClickLabel = clearLabel,
-                                    ).semantics { contentDescription = eraseLabel },
+                                    Modifier.size(48.dp).clip(CircleShape),
                                     contentAlignment = Alignment.Center,
-                                ) { Glyph(PhoneGlyph.Delete) }
+                                ) {
+                                    // One real Android target for pointer, keyboard and accessibility.
+                                    // Do not leave a second Compose virtual combined-click node.
+                                    Glyph(PhoneGlyph.Delete, Modifier.size(24.dp).clearAndSetSemantics { })
+                                    val ripple = MaterialTheme.colorScheme.onSurface.copy(alpha = .16f).toArgb()
+                                    AndroidView(
+                                        factory = { NativeDialerActionControl(it) },
+                                        modifier = Modifier.matchParentSize(),
+                                        update = { view ->
+                                            view.bind(eraseLabel, true, ripple, clearLabel, onClear, onErase)
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
@@ -659,6 +669,8 @@ private fun PinnedSimChooser(enabled: Boolean, onChoose: () -> Unit) {
 // retains an older accessibility node. The app's dial callback separately
 // revalidates the current number before ever invoking Telecom.
 private class NativeDialerActionControl(context: Context) : View(context) {
+    private var longActionLabel: String? = null
+
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         isEnabled = false
@@ -669,15 +681,27 @@ private class NativeDialerActionControl(context: Context) : View(context) {
         background = RippleDrawable(ColorStateList.valueOf(android.graphics.Color.TRANSPARENT), null, mask)
     }
 
-    fun bind(label: String, available: Boolean, rippleColor: Int, onCall: () -> Unit) {
+    fun bind(label: String, available: Boolean, rippleColor: Int, onCall: () -> Unit) =
+        bind(label, available, rippleColor, null, null, onCall)
+
+    fun bind(label: String, available: Boolean, rippleColor: Int,
+        clearLabel: String?, onClear: (() -> Unit)?, onCall: () -> Unit) {
+        val longEnabled = available && clearLabel != null && onClear != null
         val changed = contentDescription?.toString() != label ||
-            isEnabled != available || isClickable != available
+            isEnabled != available || isClickable != available ||
+            isLongClickable != longEnabled || longActionLabel != clearLabel
         contentDescription = label
+        longActionLabel = if (longEnabled) clearLabel else null
+        // All listeners are replaced with the current Compose callbacks at binding.
         // Disable before replacing the listener, so all input routes fail closed.
         isEnabled = available
         if (available) setOnClickListener { if (isEnabled && isClickable) onCall() }
         else setOnClickListener(null)
         isClickable = available
+        if (longEnabled && onClear != null) setOnLongClickListener {
+            if (isEnabled && isLongClickable) { onClear(); true } else false
+        } else setOnLongClickListener(null)
+        isLongClickable = longEnabled
         isFocusable = available
         (background as RippleDrawable).setColor(ColorStateList.valueOf(rippleColor))
         if (changed && isAttachedToWindow) sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
@@ -688,11 +712,19 @@ private class NativeDialerActionControl(context: Context) : View(context) {
     override fun performClick(): Boolean =
         if (isEnabled && isClickable) super.performClick() else false
 
+    override fun performLongClick(): Boolean =
+        if (isEnabled && isLongClickable) super.performLongClick() else false
+
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
         super.onInitializeAccessibilityNodeInfo(info)
         info.isEnabled = isEnabled
         info.isClickable = isEnabled && isClickable
         if (!info.isClickable) info.removeAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
+        info.isLongClickable = isEnabled && isLongClickable
+        info.removeAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_LONG_CLICK)
+        if (info.isLongClickable) info.addAction(
+            AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, longActionLabel),
+        )
     }
 }
 

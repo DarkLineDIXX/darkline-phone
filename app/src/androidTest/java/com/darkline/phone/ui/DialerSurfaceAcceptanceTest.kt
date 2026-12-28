@@ -257,18 +257,20 @@ class DialerSurfaceAcceptanceTest {
                 evidence += "action_dial_and_suggestion_fill=true"
 
                 // Actual on-screen erase and clear actions, explicitly not telephone actions.
-                val erase = awaitNode("accessible erase") {
-                    it.isClickable && it.contentDescription?.toString() == context.getString(R.string.ui_delete_digit)
-                }
-                assertTrue(erase.actionList.any { it.id == AccessibilityNodeInfo.ACTION_LONG_CLICK &&
-                    it.label?.toString() == context.getString(R.string.ui_clear_number) })
-                assertTrue(erase.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                val erase = awaitNativeErase()
+                val eraseBounds = Rect().apply { erase.getBoundsInScreen(this) }
+                assertTrue("Erase target at least 48dp", eraseBounds.height() >= minTargetPx && eraseBounds.width() >= minTargetPx)
+                assertTrue("Single native erase action", erase.performAction(AccessibilityNodeInfo.ACTION_CLICK))
                 awaitExact(firstNumber.dropLast(1))
-                val clear = awaitNode("accessible clear") {
-                    it.isClickable && it.contentDescription?.toString() == context.getString(R.string.ui_delete_digit)
-                }
-                assertTrue(clear.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK))
+                // Resolve a freshly refreshed real node after the first state transition,
+                // then require another single action (no re-click or recovery path).
+                val eraseAgain = awaitNativeErase()
+                assertTrue("Second single native erase action", eraseAgain.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                awaitExact(firstNumber.dropLast(2))
+                val clear = awaitNativeErase()
+                assertTrue("One named native long-click clears the number", clear.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK))
                 awaitText(R.string.ui_number_hint)
+                awaitAbsent("erase removed after clear") { it.contentDescription?.toString() == context.getString(R.string.ui_delete_digit) }
                 evidence += "erase_and_clear=true"
 
                 awaitCallState(callTitle, enabled = false)
@@ -287,11 +289,11 @@ class DialerSurfaceAcceptanceTest {
                 }
                 awaitCallState(callTitle, enabled = false)
                 evidence += "invalid_prefix_call_action_disabled=true"
-                val clearPrefix = awaitNode("erase invalid prefix") {
-                    it.isClickable && it.contentDescription?.toString() == context.getString(R.string.ui_delete_digit)
-                }
-                assertTrue(clearPrefix.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                awaitExact("+")
+                val clearPrefix = awaitNativeErase()
+                tapNativeTarget(clearPrefix)
                 awaitText(R.string.ui_number_hint)
+                awaitAbsent("erase removed after pointer click") { it.contentDescription?.toString() == context.getString(R.string.ui_delete_digit) }
                 val one = awaitNode("digit one") { it.isClickable && nodeText(it).trim() == "1" }
                 assertTrue(one.performAction(AccessibilityNodeInfo.ACTION_CLICK))
                 awaitExact("1")
@@ -515,10 +517,31 @@ class DialerSurfaceAcceptanceTest {
         return target
     }
 
-    private fun tapNativeNav(id: Int) {
-        val target = awaitNavState(id, selected = false)
+    private fun awaitNativeErase(): AccessibilityNodeInfo {
+        val label = context.getString(R.string.ui_delete_digit)
+        val clearLabel = context.getString(R.string.ui_clear_number)
+        val target = awaitNode("fresh native erase/clear control") { node ->
+            node.contentDescription?.toString() == label && node.refresh() &&
+                node.isVisibleToUser && node.isEnabled && node.isClickable && node.isLongClickable &&
+                node.className?.toString() == "android.widget.Button" &&
+                node.contentDescription?.toString() == label &&
+                node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK } &&
+                node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_LONG_CLICK && it.label?.toString() == clearLabel }
+        }
+        val matching = visibleNodes().count { node ->
+            node.contentDescription?.toString() == label && node.refresh() &&
+                node.isVisibleToUser && node.contentDescription?.toString() == label
+        }
+        assertEquals("Exactly one native actionable erase control", 1, matching)
+        assertTrue("Erase control remains current", target.refresh())
+        return target
+    }
+
+    private fun tapNativeNav(id: Int) = tapNativeTarget(awaitNavState(id, selected = false))
+
+    private fun tapNativeTarget(target: AccessibilityNodeInfo) {
         val bounds = Rect().apply { target.getBoundsInScreen(this) }
-        assertFalse("Native tab must have a nonempty touch target", bounds.isEmpty)
+        assertFalse("Native control must have a nonempty touch target", bounds.isEmpty)
         val time = SystemClock.uptimeMillis()
         val down = MotionEvent.obtain(time, time, MotionEvent.ACTION_DOWN,
             bounds.exactCenterX(), bounds.exactCenterY(), 0)
@@ -527,8 +550,8 @@ class DialerSurfaceAcceptanceTest {
         try {
             down.source = InputDevice.SOURCE_TOUCHSCREEN
             up.source = InputDevice.SOURCE_TOUCHSCREEN
-            assertTrue("Touch native tab down", automation.injectInputEvent(down, true))
-            assertTrue("Touch native tab up", automation.injectInputEvent(up, true))
+            assertTrue("Touch native control down", automation.injectInputEvent(down, true))
+            assertTrue("Touch native control up", automation.injectInputEvent(up, true))
         } finally {
             down.recycle()
             up.recycle()
