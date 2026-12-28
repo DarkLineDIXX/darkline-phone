@@ -18,6 +18,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.darkline.phone.R
 import com.darkline.phone.ui.MainActivity
+import com.darkline.phone.ui.LegalAcknowledgement
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -87,64 +88,49 @@ class BusinessCardScreenTest {
         assumeTrue(Build.HARDWARE in setOf("ranchu", "goldfish"))
         assertFalse("Disposable emulator must have no saved card", context.getSharedPreferences("personal_business_card", 0)
             .contains("fields_encrypted"))
-        ActivityScenario.launch(MainActivity::class.java).use {
-            // The legal welcome is a Compose Dialog with its own active Android
-            // window. Dismiss it using the same native accessibility click that the
-            // passing DialerSurfaceAcceptanceTest uses, never a stale Compose node.
-            val later = context.getString(R.string.legal_later)
-            val welcome = context.getString(R.string.legal_welcome_title)
-            fun legalButton(): AccessibilityNodeInfo? = visibleNodes().firstOrNull { node ->
-                node.refresh() && node.isVisibleToUser && node.isEnabled && node.isClickable &&
-                    nodeText(node).contains(later) &&
-                    node.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_CLICK }
-            }
-            fun welcomeVisible(): Boolean = visibleNodes().any { node ->
-                node.text?.toString() == welcome || node.contentDescription?.toString() == welcome
-            }
-            val launchDeadline = SystemClock.elapsedRealtime() + 18_000
-            var dismissed = false
-            while (SystemClock.elapsedRealtime() < launchDeadline) {
-                val button = legalButton()
-                if (button != null) {
-                    assertTrue("Native legal Later click", button.performAction(AccessibilityNodeInfo.ACTION_CLICK))
-                    dismissed = true
-                    break
+        // The independent legal acceptance test exercises the actual welcome.
+        // For this disposable emulator card test only, snapshot and install the
+        // current local information acknowledgement before launching the real app.
+        // This is not diagnostic consent and must leave no persisted change.
+        val legalPrefs = context.getSharedPreferences(LegalAcknowledgement.PREFS, 0)
+        val hadRevision = legalPrefs.contains(LegalAcknowledgement.KEY)
+        val previousRevision = legalPrefs.getInt(LegalAcknowledgement.KEY, 0)
+        try {
+            assertTrue("Install synthetic legal acknowledgement", LegalAcknowledgement.acknowledge(context))
+            assertEquals(LegalAcknowledgement.REVISION, LegalAcknowledgement.currentRevision(context))
+            ActivityScenario.launch(MainActivity::class.java).use {
+                // Ensure the actual Contacts route is exercised, even if Android restored
+                // a previously selected Contacts tab. The same native button checks as
+                // DialerSurfaceAcceptanceTest apply before and after navigation.
+                if (navNode(R.string.ui_contacts, selected = true) != null) {
+                    clickNav(R.string.ui_recent)
                 }
-                if (!welcomeVisible() && (navNode(R.string.ui_contacts, selected = false) != null ||
-                        navNode(R.string.ui_contacts, selected = true) != null)) break
-                SystemClock.sleep(200)
-            }
-            if (dismissed) {
-                val dismissDeadline = SystemClock.elapsedRealtime() + 18_000
-                while ((welcomeVisible() || legalButton() != null) && SystemClock.elapsedRealtime() < dismissDeadline) {
-                    SystemClock.sleep(200)
+                clickNav(R.string.ui_contacts)
+                rule.waitUntil(10_000) {
+                    rule.onAllNodesWithText(context.getString(R.string.business_card_title)).fetchSemanticsNodes().isNotEmpty()
                 }
-                assertFalse("Legal welcome must close before navigating", welcomeVisible() || legalButton() != null)
+                rule.onNodeWithText(context.getString(R.string.business_card_title)).performClick()
+                rule.waitUntil(10_000) {
+                    runCatching { rule.onNodeWithTag("business_card_field_NAME").assertIsEnabled() }.isSuccess
+                }
+                rule.onNodeWithTag("business_card_field_NAME").performScrollTo().performClick().performTextInput("Example Person")
+                rule.onNodeWithTag("business_card_field_COMPANY").performScrollTo().performClick().performTextInput("Excluded Company")
+                rule.onNodeWithTag("business_card_select_NAME").performScrollTo().performClick()
+                rule.onNodeWithTag("business_card_open_preview").performScrollTo().performClick()
+                rule.onNodeWithTag("business_card_preview").assertIsDisplayed()
+                rule.onNodeWithText("Example Person").assertIsDisplayed()
+                rule.onNodeWithText("Excluded Company").assertDoesNotExist()
+                // QR renders locally, sharing remains explicit and untouched.
+                rule.waitUntil(10_000) { runCatching { rule.onNodeWithTag("business_card_qr").fetchSemanticsNode() }.isSuccess }
+                assertFalse(context.getSharedPreferences("personal_business_card", 0).contains("fields_encrypted"))
             }
-            // Ensure the actual Contacts route is exercised, even if Android restored
-            // a previously selected Contacts tab. The same native button checks as
-            // DialerSurfaceAcceptanceTest apply before and after navigation.
-            if (navNode(R.string.ui_contacts, selected = true) != null) {
-                clickNav(R.string.ui_recent)
-            }
-            clickNav(R.string.ui_contacts)
-            rule.waitUntil(10_000) {
-                rule.onAllNodesWithText(context.getString(R.string.business_card_title)).fetchSemanticsNodes().isNotEmpty()
-            }
-            rule.onNodeWithText(context.getString(R.string.business_card_title)).performClick()
-            rule.waitUntil(10_000) {
-                runCatching { rule.onNodeWithTag("business_card_field_NAME").assertIsEnabled() }.isSuccess
-            }
-            rule.onNodeWithTag("business_card_field_NAME").performScrollTo().performClick().performTextInput("Example Person")
-            rule.onNodeWithTag("business_card_field_COMPANY").performScrollTo().performClick().performTextInput("Excluded Company")
-            rule.onNodeWithTag("business_card_select_NAME").performScrollTo().performClick()
-            rule.onNodeWithTag("business_card_open_preview").performScrollTo().performClick()
-            rule.onNodeWithTag("business_card_preview").assertIsDisplayed()
-            rule.onNodeWithText("Example Person").assertIsDisplayed()
-            rule.onNodeWithText("Excluded Company").assertDoesNotExist()
-            // QR renders locally, sharing remains explicit and untouched.
-            rule.waitUntil(10_000) { runCatching { rule.onNodeWithTag("business_card_qr").fetchSemanticsNode() }.isSuccess }
-            assertFalse(context.getSharedPreferences("personal_business_card", 0).contains("fields_encrypted"))
+        } finally {
+            val restore = legalPrefs.edit()
+            if (hadRevision) restore.putInt(LegalAcknowledgement.KEY, previousRevision)
+            else restore.remove(LegalAcknowledgement.KEY)
+            assertTrue("Restore original local acknowledgement", restore.commit())
+            assertEquals(hadRevision, legalPrefs.contains(LegalAcknowledgement.KEY))
+            if (hadRevision) assertEquals(previousRevision, legalPrefs.getInt(LegalAcknowledgement.KEY, 0))
         }
     }
 }
