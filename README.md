@@ -16,9 +16,9 @@
 </p>
 
 > [!IMPORTANT]
-> **Проект в разработке. Стабильный APK ещё не опубликован.**  
-> **Development in progress. No stable APK has been published.**  
-> A public release requires verified native dependencies, corresponding source, signing and Android acceptance. Physical-device support is documented separately.
+> **Стабильная версия 1.0.0 опубликована.** [Скачать APK](https://github.com/DarkLineDIXX/darkline-phone/releases/download/v1.0.0/DarkLine-Phone.apk) · [Релиз, исходники и SHA-256](https://github.com/DarkLineDIXX/darkline-phone/releases/tag/v1.0.0)  
+> **Stable version 1.0.0 is published.** [Download APK](https://github.com/DarkLineDIXX/darkline-phone/releases/download/v1.0.0/DarkLine-Phone.apk) · [Release, source and checksums](https://github.com/DarkLineDIXX/darkline-phone/releases/tag/v1.0.0)  
+> Verified on Android 10 and API 37.2 emulators; physical handsets and carrier-specific behavior have not yet been verified.
 
 ---
 
@@ -49,24 +49,24 @@ DarkLine Phone — независимая звонилка Android с откры
 - Android не даёт обычной сторонней звонилке универсального доступа к медиаканалу SIM. При отсутствии поддерживаемого аудиопути запись и собственный автоответчик недоступны. Записывайте разговоры только с соблюдением применимых требований и уведомлением/согласием, когда они необходимы.
 - SIP — клиент, не оператор связи. Поддержимость проверяется с конкретным сервером. Экстренные вызовы должны идти через системную телефонию.
 
-### Статус разработки и проверки
+### Подтверждённые результаты версии 1.0.0
 
 | Проверка | Подтверждённый результат |
 |---|---|
-| Android-сборка, unit-тесты, Lint | [CI приложения с собственным SDK](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52123827344) прошёл без возврата к SDK поставщика. |
-| Четыре ABI | [Нативная сборка и локальный AAR](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52123827344) прошли для arm64-v8a, armeabi-v7a, x86 и x86_64; подтверждена связь AAR с исходниками и результатами сборки. |
-| Android 10 и API 37.2 | [Приёмка с этим AAR](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52123827344) прошла на обоих эмуляторах: UI, изолированный SIP-стенд и восстановление зашифрованных резервных копий. |
-| Состав и исходники | [Инженерная инвентаризация](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52123827344): 110 компонентов графа, 73 уникальных файла артефактов зависимостей, 74 наблюдения артефактов, 40 нативных записей в неподписанном APK. Архив исходников создан и повторно проверен; полнота соответствующих исходников и лицензии ещё не утверждены. |
-| Подпись | [Конфигурация стабильного ключа и ожидаемый сертификат проверены в CI](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52126341020). Готовый APK этим прогоном не подписан. |
-| Публичный релиз | Не готов: остаются лицензионная приёмка, полный комплект соответствующих исходников и уведомлений, финальная проверка подписанного APK и обновления. Физические телефоны ещё не испытаны. |
+| Сборка, unit-тесты, Lint | [Выпускной CI 1.0.0](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52218230211) прошёл с собственным SDK, без возврата к SDK поставщика. |
+| Четыре ABI | Проверены нативные сборки arm64-v8a, armeabi-v7a, x86 и x86_64, происхождение локального AAR и содержимое APK. |
+| Android 10 и API 37.2 | Приёмка работающего интерфейса, восстановления резервных копий, локального SIP-стенда и приватности на экране блокировки; финальная подписанная сборка устанавливалась на обоих эмуляторах. |
+| Состав и исходники | 110 компонентов графа, 73 уникальных артефакта, 74 наблюдения артефактов и 40 нативных записей; опубликованы точный архив соответствующих исходников, уведомления и происхождение сборки. Это не заявление о всеобщем лицензионном заключении. |
+| Подпись | Проверены v2/v3, сертификат, целостность APK и установка; повторная установка сохранила тестовую настройку, APK с другой подписью был отклонён. |
+| Публичный релиз | [v1.0.0](https://github.com/DarkLineDIXX/darkline-phone/releases/tag/v1.0.0): шесть опубликованных файлов сверены с проверенными байтами. Обновление до более высокой версии и физические телефоны ещё не проверены. |
 
 Результаты относятся к конкретным прогонам, а не гарантируют работоспособность более поздних изменений. Текущие проверки — [GitHub Actions](https://github.com/DarkLineDIXX/darkline-phone/actions); журнал и стоп-условия — [VERIFICATION](docs/VERIFICATION.md), [RELEASE-READINESS](docs/RELEASE-READINESS.md). Эмуляторные тесты используют синтетические данные и локальную тестовую АТС, не реальную сеть оператора.
 
 ### Установка
 
-На данный момент стабильного установочного APK нет. После завершения приёмки официальный подписанный APK и контрольные суммы будут доступны в разделе [GitHub Releases](https://github.com/DarkLineDIXX/darkline-phone/releases). Промежуточные артефакты CI и debug-сборки не предназначены для повседневного использования.
+Скачайте [официальный APK версии 1.0.0](https://github.com/DarkLineDIXX/darkline-phone/releases/download/v1.0.0/DarkLine-Phone.apk) (около 571 МиБ). Контрольные суммы, архив соответствующих исходников и уведомления находятся на [странице релиза](https://github.com/DarkLineDIXX/darkline-phone/releases/tag/v1.0.0). Промежуточные артефакты CI и debug-сборки не предназначены для повседневного использования.
 
-При наличии утверждённого релиза: проверьте подпись/контрольную сумму, установите APK штатным установщиком Android, назначьте DarkLine Phone приложением «Телефон» по умолчанию и предоставьте только необходимые разрешения. Роль фильтрации включается отдельно. Не заменяйте рабочую звонилку неподтверждённой сборкой.
+Установите APK штатным установщиком Android, назначьте DarkLine Phone приложением «Телефон» по умолчанию и предоставьте необходимые разрешения. Роль фильтрации включается отдельно. Установленный 1.0 имеет предел загрузки обновления 220 МиБ; переход на будущую 1.1 планируется ручной установкой подходящего APK поверх 1.0 без удаления данных. Не устанавливайте файлы из непроверенных источников.
 
 ### Сборка для разработчиков
 
@@ -121,24 +121,24 @@ This describes the product direction and current code, not a promise that every 
 - A third-party Android dialer does not have universal access to cellular call audio. SIM recording and a local answering machine are unavailable without a supported media path. Observe applicable recording requirements and provide notice or obtain consent where required.
 - DarkLine is a SIP **client**, not a phone service provider. Verify compatibility with your server. Emergency calls must use system telephony.
 
-### Development and verification status
+### Verified 1.0.0 release
 
 | Check | Verified outcome |
 |---|---|
-| Android build, unit tests, Lint | [App CI with the source-built SDK](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52123827344) passed without falling back to the supplier SDK. |
-| Four native ABIs | [Offline native build and local AAR packaging](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52123827344) passed for arm64-v8a, armeabi-v7a, x86 and x86_64; the AAR was bound to reviewed sources and native-build receipts. |
-| Android 10 and API 37.2 | [Acceptance using that exact AAR](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52123827344) passed on both emulators: UI, isolated SIP and encrypted backup recovery. |
-| Inventory and source | [Engineering inventory](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52123827344): 110 graph components, 73 unique dependency artifact files, 74 artifact observations and 40 native entries in the unsigned APK. A source-only engineering archive was built and reopened successfully. Corresponding-source completeness and licensing have not yet been approved. |
-| Signing | [Stable signing-key configuration and expected certificate checked in CI](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52126341020). This run did not sign a finished APK. |
-| Public release | Not ready: license acceptance, complete corresponding source/notices and final signed-APK/update checks remain. Physical handsets have not yet been tested. |
+| Build, unit tests, Lint | [The 1.0.0 release CI](https://github.com/DarkLineDIXX/darkline-phone/actions/runs/52218230211) passed with the source-built SDK and no supplier fallback. |
+| Four native ABIs | Native builds for arm64-v8a, armeabi-v7a, x86 and x86_64, local AAR provenance and APK contents were verified. |
+| Android 10 and API 37.2 | UI, backup recovery, isolated SIP and lock-screen privacy acceptance; the final signed build installed on both emulators. |
+| Inventory and source | 110 graph components, 73 unique artifacts, 74 artifact observations and 40 native entries; exact corresponding-source archive, notices and build provenance are published. This is not a blanket legal clearance claim. |
+| Signing | V2/v3 certificate and APK integrity verified; same-version reinstall retained a test setting and a wrong-signer APK was rejected. |
+| Public release | [v1.0.0](https://github.com/DarkLineDIXX/darkline-phone/releases/tag/v1.0.0): all six published assets matched the tested bytes. A higher-version update and physical handsets have not yet been verified. |
 
 Results apply to specific runs, not all later changes. Follow [GitHub Actions](https://github.com/DarkLineDIXX/darkline-phone/actions); see [VERIFICATION](docs/VERIFICATION.md) and [RELEASE-READINESS](docs/RELEASE-READINESS.md) for evidence and gates. Emulator acceptance uses synthetic data and a local test PBX, not real carrier networks.
 
 ### Installation
 
-There is no stable installation APK today. Once acceptance is complete, the official signed APK and checksums will be published in [GitHub Releases](https://github.com/DarkLineDIXX/darkline-phone/releases). Intermediate CI artifacts and debug builds are for engineering only.
+Download the [official version 1.0.0 APK](https://github.com/DarkLineDIXX/darkline-phone/releases/download/v1.0.0/DarkLine-Phone.apk) (about 571 MiB). Checksums, corresponding source and notices are on the [release page](https://github.com/DarkLineDIXX/darkline-phone/releases/tag/v1.0.0). Intermediate CI artifacts and debug builds are for engineering only.
 
-When an approved release becomes available: verify its signature/checksum, use the Android package installer, choose DarkLine Phone as the default Phone app and grant only required permissions. Enable screening separately. Do not replace a working dialer with an unverified build.
+Use the Android package installer, choose DarkLine Phone as the default Phone app and grant required permissions. Enable screening separately. Version 1.0 has a 220 MiB update download limit; the planned first upgrade to 1.1 will use manual installation of the correct compatible APK over 1.0 without uninstalling. Never install unverified files.
 
 ### Developer build
 
