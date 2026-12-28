@@ -51,8 +51,10 @@ internal fun DebugLabScreen(
 ) {
     val context = LocalContext.current
     // Read only a Boolean priority signal; never retain caller identity or modify the real Session.
-    val realCallInProgress by remember { Session.stream.map { it.calls.isNotEmpty() }.distinctUntilChanged() }
-        .collectAsState(initial = Session.stream.value.calls.isNotEmpty())
+    val realCallSignal: Boolean? by remember { Session.stream.map { it.calls.isNotEmpty() }.distinctUntilChanged() }
+        .collectAsState(initial = null)
+    // Unknown is fail-closed for starting a simulation, but only a confirmed real call exits the lab.
+    val realCallInProgress = realCallSignal != false
     val defaultContact = DebugContact(
         name = stringResource(R.string.lab_default_name),
         company = stringResource(R.string.lab_default_company),
@@ -110,8 +112,8 @@ internal fun DebugLabScreen(
         activity?.lifecycle?.addObserver(observer)
         onDispose { activity?.lifecycle?.removeObserver(observer) }
     }
-    LaunchedEffect(realCallInProgress) {
-        if (realCallInProgress) {
+    LaunchedEffect(realCallSignal) {
+        if (realCallSignal == true) {
             resetRun()
             onBack()
         }
