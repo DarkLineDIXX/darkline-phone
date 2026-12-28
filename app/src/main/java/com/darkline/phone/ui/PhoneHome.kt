@@ -602,6 +602,7 @@ internal fun PhoneHome(activity: MainActivity) {
                     onRetry = { loadRetry++ },
                 )
                 else -> BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val showSheetHandle = maxHeight >= 660.dp
                     val historyHeight = when {
                         !dialpadVisible -> maxHeight
                         maxHeight >= 700.dp -> 180.dp
@@ -644,7 +645,7 @@ internal fun PhoneHome(activity: MainActivity) {
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .65f)),
                         ) {
                             Column(Modifier.fillMaxSize()) {
-                                if (maxHeight >= 660.dp) Box(Modifier.fillMaxWidth().padding(top = 5.dp), contentAlignment = Alignment.Center) {
+                                if (showSheetHandle) Box(Modifier.fillMaxWidth().padding(top = 5.dp), contentAlignment = Alignment.Center) {
                                     Box(Modifier.width(36.dp).height(4.dp).clip(CircleShape).background(MaterialTheme.colorScheme.outline))
                                 }
                         DialPad(
