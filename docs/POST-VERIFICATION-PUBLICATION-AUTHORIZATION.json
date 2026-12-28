@@ -1,0 +1,43 @@
+{
+  "schema": "darkline-post-verification-publication-authorization-v1",
+  "decision": "publish-exact-held-assets",
+  "challenge_sha256": "0647a2efbd73745154350b04d7bae9c4c1138b782419ba247d0a611dff5ac5c4",
+  "hold_artifact_id": "18020832897",
+  "hold_artifact_sha256": "5ff6ce571b1ab293688ebde362c79c3e4160b004a6e266c8b410c3d045791db1",
+  "run_id": "52218230211",
+  "attempt": "1",
+  "job_id": "161477944464",
+  "source_commit": "cd900d80b9c6eaa7dfa5d683993578109c1f4867",
+  "control_commit": "36cdbb52ef124612725da94f637d0a1b67afc1b0",
+  "release_target_commit": "36cdbb52ef124612725da94f637d0a1b67afc1b0",
+  "nonce": "9cea7c55f52c4eca4b85cbff243ace0df1fce112cbeccfaff704c16b2608f1d2",
+  "certificate_sha256": "4efe1b4a1265d792664bbd7309352b8ed590c1bca12cf08cc5a59e39c687d415",
+  "assets": {
+    "DarkLine-Phone.apk": {
+      "size": 599179668,
+      "sha256": "ae9e7dff4e08a99864d3c21420b242930fdd1e41fa1b65aed1962db009950edb"
+    },
+    "DarkLine-Phone-1.0.0-corresponding-source.tar.gz": {
+      "size": 53762748,
+      "sha256": "bb4bd4e6ecf6d085ecacd1f23c89a781f8b15c9869b83da443a620236f34ec13"
+    },
+    "THIRD_PARTY_NOTICES.txt": {
+      "size": 2006034,
+      "sha256": "0fe16c90e5d197e3451838af543e2919d76c5f5e1ac3b5e8146268a15cc1e725"
+    },
+    "sdk-build-provenance.json": {
+      "size": 736526,
+      "sha256": "df9f93444900d9be21db4313ca03b2fae20e892cfcfe4cec77b0cd9f516a52ff"
+    },
+    "DarkLine-Phone.apk.sha256": {
+      "size": 85,
+      "sha256": "4b30e461e63c65036ade6a9961233dd33b108c54b7d6c3e066f6f7030f1c8359"
+    },
+    "SHA256SUMS": {
+      "size": 382,
+      "sha256": "67baf53ba8bcbe7bea2c330cd93b5b86408194036b0ae8a087315420ec4f1375"
+    }
+  },
+  "expires_utc": "2026-12-28T05:11:41Z",
+  "release_notes_sha256": "42d0143917cc72cf2b6c29a0756829d222ebec02d6c21f792e711a2ca6767b11"
+}
