@@ -25,6 +25,9 @@
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
         <package android:name="com.whatsapp" />
         <package android:name="org.telegram.messenger" />
+        <!-- Narrow visibility for current and historical installed Meet handlers. -->
+        <package android:name="com.google.android.apps.tachyon" />
+        <package android:name="com.google.android.apps.meetings" />
         <!-- Identify only mail-capable attachment handlers, not the full app inventory. -->
         <intent><action android:name="android.intent.action.SENDTO" /><data android:scheme="mailto" /></intent>
         <intent><action android:name="android.intent.action.SEND" /><data android:mimeType="application/zip" /></intent>
@@ -58,3 +61,4 @@
         </provider>
     </application>
 </manifest>
+
