@@ -28,6 +28,8 @@
 
 Лаборатория ожидает подтверждённого отсутствия реального вызова до запуска симуляции; ненаблюдаемое состояние не открывает тестовый звонок.
 
+Проверка упакованных NFC/HCE-возможностей учитывает официальный формат вывода AAPT2 с отступами; требования к необязательности NFC и разрешениям не изменены.
+
 ## English
 
 - Local reserved keypad code **123456789** opens the debug lab, never a real call; 21 synthetic call UI scenarios, editable default test contacts, 0–300s foreground countdown, isolated local controls and priority for real calls.
