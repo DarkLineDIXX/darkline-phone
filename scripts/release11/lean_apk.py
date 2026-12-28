@@ -3,7 +3,8 @@
 import argparse, hashlib, json, re, struct, subprocess, zipfile, stat
 from pathlib import Path, PurePosixPath
 import sdk_reuse as history
-from verify_abi_apks import load_toolchain, safe_name, elf_identity, PACKAGE, VERSION, VERSION_CODE, MAX_APK
+from verify_abi_apks import load_toolchain, safe_name, elf_identity, PACKAGE, MAX_APK
+from release_profile import VERSION, VERSION_CODE
 ABIS=history.ABIS
 GRAPHICS="libandroidx.graphics.path.so"
 FORBIDDEN=(b"Lorg/linphone/", b"Lcom/darkline/phone/sip/")

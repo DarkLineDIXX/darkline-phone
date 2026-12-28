@@ -5,6 +5,7 @@ from pathlib import Path
 import sdk_reuse as history
 from lean_apk import metadata,payload,badging,load_toolchain,require_no_generated_vcs
 from lean_source import read_history,selected_runtime,json_bytes,write
+from release_profile import VERSION, VERSION_CODE, CANDIDATE_ARCHIVE
 
 def need(ok,msg):
     if not ok:raise ValueError(msg)
@@ -35,7 +36,7 @@ def resource_structure(tools,apk):
 def clean(source_candidate,history_path,checkout,tools,primary,output):
     preview=history.strict_json((source_candidate/"SOURCE-REVIEW-PREVIEW.json").read_bytes())
     commit=preview["app_commit"];need(re.fullmatch(r"[a-f0-9]{40}",commit),"exact source")
-    bundle=source_candidate/"DarkLine-Phone-1.1.0-corresponding-source-CANDIDATE.tar.gz"
+    bundle=source_candidate/CANDIDATE_ARCHIVE
     history.check_file(bundle,preview["source_archive"],"current candidate")
     sig=history.strict_json((source_candidate/"RELEASE-RUNTIME-SIGNATURE.json").read_bytes())
     inv=history.strict_json((source_candidate/"RELEASE-SOURCE-INVENTORY.json").read_bytes())
@@ -87,7 +88,7 @@ def clean(source_candidate,history_path,checkout,tools,primary,output):
         need(newnative==native,"offline native payload differs")
         tool=load_toolchain(checkout)
         badging(tool.tool_output("actual clean universal APK badging",[tools/"aapt2","dump","badging",new]))
-    result={"schema":"darkline-1.1-lean-clean-rebuild-proof-v1","app_commit":commit,"source_archive":preview["source_archive"],
+    result={"schema":"darkline-1.1-lean-clean-rebuild-proof-v1","release_version":VERSION,"release_version_code":VERSION_CODE,"app_commit":commit,"source_archive":preview["source_archive"],
             "primary_unsigned":prior,"clean_unsigned":rebuilt,"actual_archive_only_offline_build":True,
             "exact_zip_entry_payload_reproduced":True,"generated_vcs_metadata_absent_in_both":True,"exact_runtime_graph_and_selected_bytes_reproduced":True,
             "byte_identical_apk":prior==rebuilt,"native_sdk_compiled_or_reused":False,"public_release_approved":False}

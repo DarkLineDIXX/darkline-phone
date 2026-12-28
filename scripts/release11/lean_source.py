@@ -7,6 +7,7 @@ import argparse, collections, gzip, hashlib, importlib.util, io, json, re, subpr
 from pathlib import Path, PurePosixPath
 import sdk_reuse as history
 from lean_apk import payload, GRAPHICS
+from release_profile import VERSION, VERSION_CODE, CANDIDATE_ARCHIVE
 from prepare_source11 import source_files, load_gate
 
 def need(ok,label):
@@ -230,7 +231,7 @@ def build(archive,inventory,apk,checkout,commit,out,diagnostic=None):
                 seen.add(m.name);entries[m.name]=(data,m.mode);mrows.append(e)
         need(seen==set(expected),"missing selected corresponding source text")
         aliases=alias_check(checkout,raw,current,paths,lock,supp)
-    notice=("DARKLINE PHONE 1.1.0 — THIRD-PARTY NOTICES\n"
+    notice=(f"DARKLINE PHONE {VERSION} — THIRD-PARTY NOTICES\n"
             "Actual lean no-SIP runtime source review\n"
             "App revision: "+commit+"\n"
             "DarkLine Phone app is GPL-3.0. Upstream components retain their original terms.\n"
@@ -262,10 +263,10 @@ def build(archive,inventory,apk,checkout,commit,out,diagnostic=None):
               "NOTICE-ORIGIN-INDEX.json":json_bytes(notice_index)}
     for k,data in metadata.items():write(out/k,data);entries[k]=(data,0o644)
     write(out/"native-origin-proof.json",json_bytes(nativeproof));write(out/"alias-proof.json",json_bytes(aliasproof))
-    bundle=out/"DarkLine-Phone-1.1.0-corresponding-source-CANDIDATE.tar.gz"
+    bundle=out/CANDIDATE_ARCHIVE
     make_tar(bundle,entries);second=out/"second.tmp";make_tar(second,entries)
     need(history.row(bundle)==history.row(second),"source package not deterministic");second.unlink();reopen(bundle,entries)
-    preview={"schema":"darkline-1.1-lean-source-preview-v1","app_commit":commit,"source_archive":history.row(bundle),
+    preview={"schema":"darkline-1.1-lean-source-preview-v1","release_version":VERSION,"release_version_code":VERSION_CODE,"app_commit":commit,"source_archive":history.row(bundle),
              "actual_artifacts":len(current["artifacts"]),"actual_components":len(current["components"]),"actual_native_count":len(native),
              "source_files":len(mrows),"source_inputs":len(inputs),"original_notice_payloads":len(selected_blocks),
              "metadata_sha256":{k:history.sha(v) for k,v in metadata.items()},"alias_proof_sha256":digest(out/"alias-proof.json"),

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 import unittest, hashlib, struct
-from lean_apk import badging, aligned_elf, require_no_generated_vcs
+from lean_apk import badging, aligned_elf, require_no_generated_vcs, VERSION, VERSION_CODE
 from lean_source import source_subset, allowed, coverage_precheck
 from lean_clean import payload_differences
-BASIC="package: name='com.darkline.phone' versionCode='2' versionName='1.1.0'\nminSdkVersion:'29'\nnative-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'\n"
+BASIC=f"package: name='com.darkline.phone' versionCode='{VERSION_CODE}' versionName='{VERSION}'\nminSdkVersion:'29'\nnative-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'\n"
 class LeanTests(unittest.TestCase):
     def test_universal_package(self):
-        self.assertEqual(badging(BASIC)["version_code"],2)
-        for bad in (BASIC.replace("2'","1'"),BASIC.replace("'x86' ",""),BASIC+"sdkVersion:'29'\n",BASIC.replace("package:","package: split='x'")):
+        self.assertEqual(badging(BASIC)["version_code"],VERSION_CODE)
+        for bad in (BASIC.replace(f"versionCode='{VERSION_CODE}'","versionCode='1'"),BASIC.replace("'x86' ",""),BASIC+"sdkVersion:'29'\n",BASIC.replace("package:","package: split='x'")):
             with self.assertRaises(ValueError):badging(bad)
     def test_no_sdk(self):
         self.assertTrue(allowed("androidx.graphics:graphics-path:1.1.0"))

@@ -1,0 +1,174 @@
+name: Lean 1.1.1 app engineering (no SIP, never publish)
+on:
+  push:
+    branches: [work/1.1.1-integration]
+    paths:
+      - docs/RELEASE-1.1.1-LEAN-ENGINEERING-REQUEST.json
+env:
+  DARKLINE_RELEASE_PROFILE: '1.1.1'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: darkline-1-1-1-lean-engineering
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.ref == 'refs/heads/work/1.1.1-integration' && github.event_name == 'push' && github.event.sender.id == 204783000 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SOURCE_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify explicit lean engineering scope and exact immutable source
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$SOURCE_SHA" ]]
+          r=docs/RELEASE-1.1.1-LEAN-ENGINEERING-REQUEST.json
+          [[ "$(git diff --diff-filter=A --name-only HEAD^ HEAD -- "$r")" == "$r" && "$(git diff --name-only HEAD^ HEAD)" == "$r" ]]
+          python3 -B - "$r" <<'PY'
+          import json,sys,subprocess,re
+          r=json.load(open(sys.argv[1]))
+          fixed={"schema":"darkline-1.1.1-lean-app-engineering-request-v1","version":"1.1.1","version_code":3,"universal_apk":True,"sip_removed":True,"google_meet_external_handoff_only":True,"native_sdk_rebuild_or_reuse":False,"verification_only":True,"app_build_authorized":True,"signing_authorized":False,"publication_authorized":False,"public_release_approved":False}
+          assert set(r)==set(fixed)|{"production_parent","reason"} and all(r[k]==v and type(r[k]) is type(v) for k,v in fixed.items())
+          assert r["production_parent"]==subprocess.check_output(["git","rev-parse","HEAD^"],text=True).strip() and re.fullmatch("[a-f0-9]{40}",r["production_parent"])
+          assert isinstance(r["reason"],str) and 0<len(r["reason"])<=500
+          PY
+          python3 -B scripts/release11/test_lean_release.py
+          python3 -B scripts/release11/test_emulator_failure11.py
+          python3 -B scripts/test_emulator_acceptance.py
+          python3 -B scripts/release11/test_signed_upgrade111_acceptance.py
+          python3 -B scripts/release11/test_held111_lean.py
+          test -z "$(git diff --name-only HEAD --)"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/wrapper-validation@v4
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install verified Android SDK and prepare disposable emulators only
+        shell: bash
+        run: |
+          set -eu
+          test -n "${ANDROID_HOME:-}"
+          mkdir -p "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          if [ ! -f "$ANDROID_HOME/platforms/android-37.2/android.jar" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/platform-37.2_r02.zip -o "$RUNNER_TEMP/platform37.zip"
+            echo "d52b3062af96f7c4dfdca5a479cd1db33ae83762  $RUNNER_TEMP/platform37.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/platform37.zip" -d "$ANDROID_HOME/platforms"
+          fi
+          if [ ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/build-tools_r36_linux.zip -o "$RUNNER_TEMP/buildtools36.zip"
+            echo "b0b6376977657e8ad9b969bacf4093601da2c6fb  $RUNNER_TEMP/buildtools36.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/buildtools36.zip" -d "$ANDROID_HOME/build-tools"
+            mv "$ANDROID_HOME/build-tools/android-16" "$ANDROID_HOME/build-tools/36.0.0"
+          fi
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Actual app compile, JVM tests, lint and one lean unsigned universal APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon :app:compileReleaseKotlin :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
+          mkdir engineering-reports
+          python3 -B scripts/release11/lean_apk.py --metadata app/build/outputs/apk/release/output-metadata.json --tools "$ANDROID_HOME/build-tools/36.0.0" --checkout "$PWD" --source "$SOURCE_SHA" --output engineering-reports/unsigned-static-preview.json
+      - name: Actual offline dependency/native/source and selected original license texts
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/darkline-lean"
+          mkdir -m 700 "$d"
+          # Public reviewed 1.0 source-only archive, exact official bytes for
+          # remaining external components; never retrieve its old SDK AAR/APK.
+          curl --fail --location --retry 2 --max-time 240 https://github.com/DarkLineDIXX/darkline-phone/releases/download/v1.0.0/DarkLine-Phone-1.0.0-corresponding-source.tar.gz -o "$d/historical-source.tar.gz"
+          echo 'bb4bd4e6ecf6d085ecacd1f23c89a781f8b15c9869b83da443a620236f34ec13  '"$d/historical-source.tar.gz" | sha256sum -c -
+          ./gradlew --offline --no-daemon --no-configuration-cache -I scripts/release11/lean-runtime-inventory.init.gradle -PdarklineRuntimeInventoryFile="$d/selected.json" :app:darklineResolvedRuntimeInventory
+          python3 -B scripts/release11/lean_source.py --archive "$d/historical-source.tar.gz" --inventory "$d/selected.json" --apk app/build/outputs/apk/release/app-release-unsigned.apk --checkout "$PWD" --source "$SOURCE_SHA" --output lean-source-candidate --diagnostic-report engineering-reports/runtime-coverage-precheck.json
+          python3 -B scripts/release11/lean_apk.py --metadata app/build/outputs/apk/release/output-metadata.json --tools "$ANDROID_HOME/build-tools/36.0.0" --checkout "$PWD" --source "$SOURCE_SHA" --native-origin lean-source-candidate/native-origin-proof.json --output engineering-reports/universal-static-proof.json
+      - name: Actual clean offline compile from deterministic source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B scripts/release11/lean_clean.py --candidate lean-source-candidate --history "$RUNNER_TEMP/darkline-lean/historical-source.tar.gz" --checkout "$PWD" --tools "$ANDROID_HOME/build-tools/36.0.0" --primary app/build/outputs/apk/release/app-release-unsigned.apk --output engineering-reports/clean-rebuild-proof.json
+      - name: Actual API29 baseline, diagnostics, UI and process-death backup
+        id: api29
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: '37.2'
+          system-image-api-level: '29'
+          arch: x86_64
+          target: google_apis
+          avd-name: darkline-lean-api29
+          force-avd-creation: true
+          disable-animations: true
+          emulator-boot-timeout: 900
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: bash scripts/release11/lean_emulator.sh 29
+      - name: Actual API37.2 baseline, diagnostics, UI and process-death backup
+        id: api37
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: '37.2'
+          system-image-api-level: '37.2'
+          arch: x86_64
+          target: google_apis
+          avd-name: darkline-lean-api37
+          force-avd-creation: true
+          disable-animations: true
+          emulator-boot-timeout: 900
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: bash scripts/release11/lean_emulator.sh 37.2
+      - name: Require both actual lean emulator outcomes and verified receipts
+        env:
+          API29_RESULT: ${{ steps.api29.outcome }}
+          API37_RESULT: ${{ steps.api37.outcome }}
+        run: |
+          set -euo pipefail
+          [[ "$API29_RESULT" == success && "$API37_RESULT" == success ]]
+          python3 -B - <<'PY'
+          import json,os,pathlib
+          for api in ("29","37.2"):
+              p=json.loads(pathlib.Path("engineering-reports/runtime",api,"runtime-acceptance.json").read_text())
+              assert p["api"]==api and p["source_commit"]==os.environ["SOURCE_SHA"]
+              assert p["actual_baseline_diagnostics_privacy_passed"] is True and p["actual_ui_four_variants_passed"] is True and p["actual_backup_process_death_passed"] is True and p["actual_legacy_archive_migration_passed"] is True and p["actual_archived_message_state_migration_passed"] is True
+              assert p["sip_runtime_in_scope"] is False and p["public_release_approved"] is False
+              assert p["actual_legal_acknowledgement_ui_passed"] is True and type(p["diagnostics_external_handoff_enabled"]) is bool and p["actual_diagnostics_per_report_consent_controls_passed"] is p["diagnostics_external_handoff_enabled"] and p["actual_diagnostics_external_disabled_guard_passed"] is (not p["diagnostics_external_handoff_enabled"]) and p["diagnostic_report_sent_in_probe"] is False
+          PY
+      - name: Retain sanitized actual engineering text evidence only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 1.1.1-lean-engineering-text-evidence
+          path: |
+            engineering-reports/**/*.json
+            lean-source-candidate/SOURCE-REVIEW-PREVIEW.json
+            lean-source-candidate/native-origin-proof.json
+            lean-source-candidate/alias-proof.json
+          if-no-files-found: warn
+      - name: Retain exact source-only archive and review inventory (not APK)
+        uses: actions/upload-artifact@v4
+        with:
+          name: 1.1.1-lean-source-review-candidate
+          path: |
+            lean-source-candidate/DarkLine-Phone-1.1.1-corresponding-source-CANDIDATE.tar.gz
+            lean-source-candidate/RELEASE-SOURCE-INVENTORY.json
+            lean-source-candidate/RELEASE-RUNTIME-SIGNATURE.json
+            lean-source-candidate/RELEASE-SOURCE-SUPPLEMENT-LOCK.json
+            lean-source-candidate/NOTICE-ORIGIN-INDEX.json
+            lean-source-candidate/THIRD_PARTY_NOTICES.txt
+            lean-source-candidate/SOURCE-REVIEW-PREVIEW.json
+          if-no-files-found: error
+      - name: Remove disposable app APKs, temporary source and proofs
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/darkline-lean" app/build lean-source-candidate engineering-reports

@@ -1,0 +1,259 @@
+# Verification-only launch requires a new independent review request. No publication before actual separate owner authorization.
+name: Held patch 1.1.1 targeted exact-byte verification
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/RELEASE-1.1.1-PATCH-VERIFY-REQUEST.json
+env:
+  DARKLINE_RELEASE_PROFILE: '1.1.1'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: darkline-stable-release
+  cancel-in-progress: false
+jobs:
+  gate:
+    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.sender.id == 204783000 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      source_sha: ${{ steps.review.outputs.source_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify independently reviewed patch source and legal policy
+        id: review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          [[ "$(git diff --diff-filter=AM --name-only HEAD^ HEAD -- docs/RELEASE-1.1.1-PATCH-VERIFY-REQUEST.json)" == docs/RELEASE-1.1.1-PATCH-VERIFY-REQUEST.json ]]
+          python3 -B scripts/release11/test_held111_patch.py
+          python3 -B scripts/release11/held111_patch_control.py prior
+          python3 -B - <<'PY2'
+          import os,json
+          r=json.load(open("docs/RELEASE-1.1.1-PATCH-VERIFY-REQUEST.json"))
+          assert r["verification_only"] is True and r["publication_authorized"] is False
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:f.write("source_sha="+r["source_commit"]+"\n")
+          PY2
+  assemble:
+    needs: gate
+    if: ${{ needs.gate.result == 'success' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    # Static job-wide permission: no writes until actual same-run and independent owner decision.
+    permissions:
+      contents: write
+      actions: read
+    env:
+      SOURCE_SHA: ${{ needs.gate.outputs.source_sha }}
+      RELEASE11_REQUEST: ${{ github.workspace }}/release11-approval/docs/RELEASE-1.1.1-PATCH-VERIFY-REQUEST.json
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.gate.outputs.source_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: release11-approval
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Read-only exact patch release target preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$SOURCE_SHA" && "$(git -C release11-approval rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          python3 -B release11-approval/scripts/release11/held111_patch_control.py preflight
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/wrapper-validation@v4
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install verified Android SDK and prepare disposable emulators only
+        shell: bash
+        run: |
+          set -eu
+          test -n "${ANDROID_HOME:-}"
+          mkdir -p "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          if [ ! -f "$ANDROID_HOME/platforms/android-37.2/android.jar" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/platform-37.2_r02.zip -o "$RUNNER_TEMP/platform37.zip"
+            echo "d52b3062af96f7c4dfdca5a479cd1db33ae83762  $RUNNER_TEMP/platform37.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/platform37.zip" -d "$ANDROID_HOME/platforms"
+          fi
+          if [ ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/build-tools_r36_linux.zip -o "$RUNNER_TEMP/buildtools36.zip"
+            echo "b0b6376977657e8ad9b969bacf4093601da2c6fb  $RUNNER_TEMP/buildtools36.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/buildtools36.zip" -d "$ANDROID_HOME/build-tools"
+            mv "$ANDROID_HOME/build-tools/android-16" "$ANDROID_HOME/build-tools/36.0.0"
+          fi
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Actual one app compile, JVM tests, lint and one lean unsigned universal APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon :app:compileReleaseKotlin :app:testDebugUnitTest :app:lintRelease :app:assembleRelease :app:assembleDebug :app:assembleDebugAndroidTest
+          mkdir engineering-reports
+          python3 -B scripts/release11/lean_apk.py --metadata app/build/outputs/apk/release/output-metadata.json --tools "$ANDROID_HOME/build-tools/36.0.0" --checkout "$PWD" --source "$SOURCE_SHA" --output engineering-reports/unsigned-static-preview.json
+      - name: Actual offline dependency/native/source and selected original license texts
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/darkline-lean"
+          mkdir -m 700 "$d"
+          # Public reviewed 1.0 source-only archive, exact official bytes for
+          # remaining external components; never retrieve its old SDK AAR/APK.
+          curl --fail --location --retry 2 --max-time 240 https://github.com/DarkLineDIXX/darkline-phone/releases/download/v1.0.0/DarkLine-Phone-1.0.0-corresponding-source.tar.gz -o "$d/historical-source.tar.gz"
+          echo 'bb4bd4e6ecf6d085ecacd1f23c89a781f8b15c9869b83da443a620236f34ec13  '"$d/historical-source.tar.gz" | sha256sum -c -
+          ./gradlew --offline --no-daemon --no-configuration-cache -I scripts/release11/lean-runtime-inventory.init.gradle -PdarklineRuntimeInventoryFile="$d/selected.json" :app:darklineResolvedRuntimeInventory
+          python3 -B scripts/release11/lean_source.py --archive "$d/historical-source.tar.gz" --inventory "$d/selected.json" --apk app/build/outputs/apk/release/app-release-unsigned.apk --checkout "$PWD" --source "$SOURCE_SHA" --output lean-source-candidate --diagnostic-report engineering-reports/runtime-coverage-precheck.json
+          python3 -B scripts/release11/lean_apk.py --metadata app/build/outputs/apk/release/output-metadata.json --tools "$ANDROID_HOME/build-tools/36.0.0" --checkout "$PWD" --source "$SOURCE_SHA" --native-origin lean-source-candidate/native-origin-proof.json --output engineering-reports/universal-static-proof.json
+      - name: Actual targeted legal and diagnostic API29
+        id: api29
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: '37.2'
+          system-image-api-level: '29'
+          arch: x86_64
+          target: google_apis
+          avd-name: darkline-lean-api29
+          force-avd-creation: true
+          disable-animations: true
+          emulator-boot-timeout: 900
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: python3 -B scripts/release11/patch111_targeted.py --api 29 --source "$SOURCE_SHA" --output engineering-reports/targeted-runtime-29.json
+      - name: Actual targeted legal and diagnostic API37.2
+        id: api37
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: '37.2'
+          system-image-api-level: '37.2'
+          arch: x86_64
+          target: google_apis
+          avd-name: darkline-lean-api37
+          force-avd-creation: true
+          disable-animations: true
+          emulator-boot-timeout: 900
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: python3 -B scripts/release11/patch111_targeted.py --api 37.2 --source "$SOURCE_SHA" --output engineering-reports/targeted-runtime-37.2.json
+      - name: Bind actual patch scope and source before signing
+        env:
+          API29_RESULT: ${{ steps.api29.outcome }}
+          API37_RESULT: ${{ steps.api37.outcome }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$API29_RESULT" == success && "$API37_RESULT" == success ]]
+          python3 -B - <<'PY'
+          import sys,pathlib
+          sys.path.insert(0,"release11-approval/scripts/release11")
+          import held111_patch_evidence as h
+          r=h.read(pathlib.Path("release11-approval/docs/RELEASE-1.1.1-PATCH-VERIFY-REQUEST.json"))
+          h.validate_source(r,h.read(pathlib.Path("lean-source-candidate/SOURCE-REVIEW-PREVIEW.json")))
+          for api in ("29","37.2"):
+              h.validate_runtime(r,h.read(pathlib.Path("engineering-reports",f"targeted-runtime-{api}.json")),api)
+          PY
+      - name: Retain exact same-run source-only archive and review inventory
+        id: source_evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: held-release111-patch-source-only
+          path: |
+            lean-source-candidate/DarkLine-Phone-1.1.1-corresponding-source-CANDIDATE.tar.gz
+            lean-source-candidate/RELEASE-SOURCE-INVENTORY.json
+            lean-source-candidate/RELEASE-RUNTIME-SIGNATURE.json
+            lean-source-candidate/RELEASE-SOURCE-SUPPLEMENT-LOCK.json
+            lean-source-candidate/NOTICE-ORIGIN-INDEX.json
+            lean-source-candidate/THIRD_PARTY_NOTICES.txt
+            lean-source-candidate/SOURCE-REVIEW-PREVIEW.json
+          if-no-files-found: error
+      - name: Sign one disposable universal APK with reviewed owner certificate
+        env:
+          RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash release11-approval/scripts/release11/sign_patch111.sh app/build/outputs/apk/release/output-metadata.json "$PWD" release11-approval/docs/RELEASE-1.1.1-PATCH-VERIFY-REQUEST.json lean-source-candidate engineering-reports "$RUNNER_TEMP/dlp-1.1-signed"
+      - name: Verify exact public 1.1.0 APK for real manual upgrade fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -m 700 "$RUNNER_TEMP/old-public-110"
+          curl -fsSL --retry 2 --max-time 500 https://github.com/DarkLineDIXX/darkline-phone/releases/download/v1.1.0/DarkLine-Phone.apk -o "$RUNNER_TEMP/old-public-110/DarkLine-Phone.apk"
+          [[ "$(stat -c%s "$RUNNER_TEMP/old-public-110/DarkLine-Phone.apk")" == 27945645 ]]
+          echo "3e45c5541b81b5e400917d938e679ee00aafd07fa1081e76188c0949bc531516  $RUNNER_TEMP/old-public-110/DarkLine-Phone.apk" | sha256sum -c -
+      - name: Actual signed manual higher-version upgrade API37.2
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: '37.2'
+          system-image-api-level: '37.2'
+          arch: x86_64
+          target: google_apis
+          avd-name: darkline-11-signed-upgrade37
+          force-avd-creation: true
+          disable-animations: true
+          emulator-boot-timeout: 900
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: python3 -B release11-approval/scripts/release11/held111_patch_control.py upgrade --api 37.2 --old-apk "$RUNNER_TEMP/old-public-110/DarkLine-Phone.apk" --new-apk "$RUNNER_TEMP/dlp-1.1-signed/DarkLine-Phone.apk" --wrong-apk app/build/outputs/apk/debug/app-debug.apk --abi-proof "$RUNNER_TEMP/dlp-1.1-signed/signed-universal-static-proof.json" --source-commit "$SOURCE_SHA" --checkout "$PWD" --tools "$ANDROID_HOME/build-tools/36.0.0" --output "$RUNNER_TEMP/dlp-1.1-signed/signed-upgrade-37.2.json"
+      - name: Create actual held patch challenge after same-run signed tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_ARTIFACT_ID: ${{ steps.source_evidence.outputs.artifact-id }}
+          SOURCE_ARTIFACT_DIGEST: ${{ steps.source_evidence.outputs.artifact-digest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          job=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" --jq '.jobs[] | select(.name=="assemble" and .status=="in_progress") | .id')
+          [[ "$job" =~ ^[1-9][0-9]*$ ]]
+          python3 -B release11-approval/scripts/release11/held111_patch_evidence.py --request release11-approval/docs/RELEASE-1.1.1-PATCH-VERIFY-REQUEST.json --source-candidate lean-source-candidate --reports engineering-reports --scratch "$RUNNER_TEMP/dlp-1.1-signed" --notes release11-approval/docs/RELEASE-NOTES-1.1.1-PATCH.md --output verification-evidence11 --control-commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --job-id "$job" --source-artifact-id "$SOURCE_ARTIFACT_ID" --source-artifact-sha256 "${SOURCE_ARTIFACT_DIGEST#sha256:}"
+      - name: Retain exact held patch proof text only
+        id: held_evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: held-release111-patch-verified-text
+          path: |
+            verification-evidence11/held-release111-patch-challenge.json
+            verification-evidence11/release111-patch-verification-receipt.json
+            verification-evidence11/signed-universal-static-proof.json
+            verification-evidence11/signed-upgrade-37.2.json
+            verification-evidence11/source-review-preview.json
+            verification-evidence11/targeted-runtime-29.json
+            verification-evidence11/targeted-runtime-37.2.json
+            verification-evidence11/release-build-provenance.json
+          if-no-files-found: error
+      - name: Wait for separate independent owner authorization of exact patch bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HOLD_ARTIFACT_ID: ${{ steps.held_evidence.outputs.artifact-id }}
+          HOLD_ARTIFACT_DIGEST: ${{ steps.held_evidence.outputs.artifact-digest }}
+          RELEASE11_REQUEST: ${{ github.workspace }}/release11-approval/docs/RELEASE-1.1.1-PATCH-VERIFY-REQUEST.json
+          RELEASE11_NOTES: ${{ github.workspace }}/release11-approval/docs/RELEASE-NOTES-1.1.1-PATCH.md
+          RELEASE11_SCRATCH: ${{ runner.temp }}/dlp-1.1-signed
+          RELEASE11_EVIDENCE: ${{ github.workspace }}/verification-evidence11
+          RELEASE11_UNSIGNED_METADATA: ${{ github.workspace }}/app/build/outputs/apk/release/output-metadata.json
+          RELEASE11_NATIVE_ORIGIN: ${{ github.workspace }}/lean-source-candidate/native-origin-proof.json
+        run: python3 -B release11-approval/scripts/release11/held111_patch_control.py hold
+      - name: Delete all held disposable APKs and build outputs
+        if: always()
+        shell: bash
+        run: |
+          rm -rf -- "$RUNNER_TEMP/darkline-lean" "$RUNNER_TEMP/dlp-1.1-signed" "$RUNNER_TEMP/old-public-110" "$GITHUB_WORKSPACE/app/build" "$GITHUB_WORKSPACE/lean-source-candidate" "$GITHUB_WORKSPACE/engineering-reports" "$GITHUB_WORKSPACE/verification-evidence11"
