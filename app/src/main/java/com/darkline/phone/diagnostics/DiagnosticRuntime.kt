@@ -173,7 +173,6 @@ private class ForegroundDiagnostics(private val app: Application) :
         val kind = when (activity.javaClass.name) {
             "com.darkline.phone.ui.MainActivity" -> DiagnosticEvent.HOME
             "com.darkline.phone.telecom.InCallActivity" -> DiagnosticEvent.CARRIER_CALL_UI
-            "com.darkline.phone.sip.SipCallActivity" -> DiagnosticEvent.SIP_CALL_UI
             "com.darkline.phone.update.UpdateActivity" -> DiagnosticEvent.UPDATE_UI
             else -> null
         }
@@ -233,8 +232,7 @@ private class ForegroundDiagnostics(private val app: Application) :
     private fun safeToInterrupt(activity: Activity): Boolean {
         if (home !== activity || activity.isDestroyed || activity.isFinishing || !activity.hasWindowFocus()) return false
         if (prompt?.isShowing == true) return false
-        if (com.darkline.phone.sip.SipActions.state.value.callToken != null ||
-            com.darkline.phone.telecom.Session.stream.value.calls.any { it.state != android.telecom.Call.STATE_DISCONNECTED }) return false
+        if (com.darkline.phone.telecom.Session.stream.value.calls.any { it.state != android.telecom.Call.STATE_DISCONNECTED }) return false
         if (runCatching { app.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != false }.getOrDefault(true)) return false
         if (!app.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) return true
         if (app.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) return false
@@ -277,7 +275,6 @@ internal object DiagnosticsCollector {
         "phone_state" to Manifest.permission.READ_PHONE_STATE,
         "call_log" to Manifest.permission.READ_CALL_LOG,
         "contacts" to Manifest.permission.READ_CONTACTS,
-        "microphone" to Manifest.permission.RECORD_AUDIO,
         "camera" to Manifest.permission.CAMERA,
     )
     @SuppressLint("MissingPermission")
@@ -289,7 +286,6 @@ internal object DiagnosticsCollector {
         }.getOrNull() ?: JSONObject.NULL
         val permissions = JSONObject().also { obj -> permissionMap.forEach { (key, permission) -> obj.put(key, granted(permission)) } }
         if (Build.VERSION.SDK_INT >= 33) permissions.put("post_notifications", granted(Manifest.permission.POST_NOTIFICATIONS))
-        if (Build.VERSION.SDK_INT >= 37) permissions.put("local_network", granted("android.permission.ACCESS_LOCAL_NETWORK"))
         val phoneState = granted(Manifest.permission.READ_PHONE_STATE)
         val simCount = if (phoneState) runCatching {
             context.getSystemService(SubscriptionManager::class.java)?.activeSubscriptionInfoCount?.coerceIn(0, 16)

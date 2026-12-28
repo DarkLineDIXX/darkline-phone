@@ -23,43 +23,39 @@ internal object UpdatePolicy {
     val supportedApkAbis = listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
     const val maxApkBytes = 220L * 1024 * 1024
     internal val sha256 = Regex("^[0-9a-fA-F]{64}$")
-    fun apkName(abi: String): String? =
-        abi.takeIf { it in supportedApkAbis }?.let { "DarkLine-Phone-$it.apk" }
+    const val publicApkName = "DarkLine-Phone.apk"
 
-    fun abiForApkName(name: String): String? =
-        supportedApkAbis.firstOrNull { apkName(it) == name }
+    // The only supported release asset is one exact universal APK. Never select
+    // an alternate or ambiguous APK; fail closed on duplicates.
+    fun selectUniversalApkName(candidateNames: Collection<String>): String? =
+        candidateNames.filter { it.endsWith(".apk", ignoreCase = true) }
+            .singleOrNull()?.takeIf { it == publicApkName }
 
-    // Device order is authoritative. A duplicate exact filename is ambiguous, not a
-    // reason to try an incompatible or lower-preference artifact.
-    fun selectApkName(supportedAbis: List<String>, candidateNames: Collection<String>): String? {
-        for (abi in supportedAbis) {
-            val name = apkName(abi) ?: continue
-            when (candidateNames.count { it == name }) {
-                0 -> continue
-                1 -> return name
-                else -> return null
-            }
-        }
-        return null
-    }
-
-    // Check actual packaged native code independently of the release asset's name.
-    // All public APKs are complete standalone APKs for exactly one supported ABI.
-    fun hasExactlyNativeAbi(apk: File, expectedAbi: String): Boolean {
-        if (expectedAbi !in supportedApkAbis) return false
+    // A DEX-only APK is architecture-neutral. If JNI exists, require complete
+    // identical library-name coverage for all four advertised ABIs and a device match.
+    fun hasCompatibleUniversalNativeCode(apk: File, deviceAbis: List<String>): Boolean {
+        if (deviceAbis.isEmpty()) return false
         return try {
             ZipFile(apk).use { zip ->
-                val nativeAbis = mutableSetOf<String>()
+                val entriesSeen = mutableSetOf<String>()
+                val native = mutableMapOf<String, MutableSet<String>>()
                 val entries = zip.entries()
                 while (entries.hasMoreElements()) {
                     val entry = entries.nextElement()
-                    if (entry.isDirectory || !entry.name.startsWith("lib/") || !entry.name.endsWith(".so"))
+                    if (!entriesSeen.add(entry.name)) return false
+                    if (entry.isDirectory) continue
+                    if (!entry.name.startsWith("lib/")) {
+                        if (entry.name.endsWith(".so", ignoreCase = true)) return false
                         continue
+                    }
                     val parts = entry.name.split('/')
-                    if (parts.size != 3 || parts[1].isBlank() || parts[2].isBlank()) return false
-                    nativeAbis += parts[1]
+                    if (parts.size != 3 || parts[1] !in supportedApkAbis ||
+                        !parts[2].matches(Regex("[A-Za-z0-9._-]+\\.so"))) return false
+                    native.getOrPut(parts[1]) { mutableSetOf() }.add(parts[2])
                 }
-                nativeAbis == setOf(expectedAbi)
+                native.isEmpty() || (native.keys == supportedApkAbis.toSet() &&
+                    native.values.map { it.toSet() }.distinct().size == 1 &&
+                    native.keys.any(deviceAbis::contains))
             }
         } catch (_: Exception) { false }
     }

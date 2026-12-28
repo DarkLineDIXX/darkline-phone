@@ -3,7 +3,7 @@ package com.darkline.phone.media
 import java.io.File
 import java.io.RandomAccessFile
 
-/** Use a transport-neutral PCM format the SIP player can decode without platform codecs. */
+/** Validate the historical PCM greeting format without decoding or contacting any service. */
 internal fun validGreetingWav(file: File): Boolean = runCatching {
     RandomAccessFile(file, "r").use { wav ->
         fun tag() = ByteArray(4).also(wav::readFully).toString(Charsets.US_ASCII)

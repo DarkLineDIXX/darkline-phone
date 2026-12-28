@@ -84,9 +84,11 @@ def parse_badging(text, version, code, standalone=False):
             "APK minimum API mismatch")
     if standalone:
         native = [x for x in text.splitlines() if x.startswith("native-code:")]
-        require(len(native) == 1 and re.findall(r"'([^']*)'", native[0]) == ["x86_64"] and
+        architectures = re.findall(r"'([^']*)'", native[0]) if native else []
+        require(len(native) <= 1 and (not architectures or
+                (len(architectures) == 4 and set(architectures) == {"arm64-v8a", "armeabi-v7a", "x86", "x86_64"})) and
                 not fields.get("split") and not any(x.startswith("uses-split:") for x in text.splitlines()),
-                "new APK not standalone x86_64")
+                "new APK not standalone universal")
 
 def signer(text, require_v3):
     require(text.splitlines().count("Verifies") == 1 and
@@ -467,14 +469,13 @@ def verify_static_proof(path,new,cert):
         return out
     with path.open(encoding="utf-8") as f:
         proof=json.load(f,object_pairs_hook=unique_pairs)
-    require(proof.get("schema")=="darkline-1.1-per-abi-apk-verification-v1" and
-            proof.get("all_four_signed_static_verified") is True and
+    require(proof.get("schema")=="darkline-1.1-universal-apk-verification-v1" and
+            proof.get("all_signed_static_verified") is True and
             proof.get("version")=="1.1.0" and proof.get("version_code")==2 and
             proof.get("application_id")==PKG,"same-run static proof missing or invalid")
-    item=proof["abi_outputs"]["x86_64"]
-    require(item.get("signed")==new and item.get("certificate_sha256")==cert and
-            item.get("v3") is True and item.get("v2") is True and
-            item.get("equal_unsigned_zip_payload") is True and item.get("zipalign_16k") is True,
+    require(proof.get("signed")==new and proof.get("certificate_sha256")==cert and
+            proof.get("v3") is True and proof.get("v2") is True and
+            proof.get("equal_unsigned_zip_payload") is True and proof.get("zipalign_16k") is True,
             "new APK not bound to exact same-run static proof")
 
 def run(a):
@@ -488,6 +489,7 @@ def run(a):
     wrong,wrong_cert=inspect_apk(a.tools,a.wrong_apk,"1.1.0",2)
     require(old_cert==new_cert==CERT and wrong_cert!=CERT and wrong["sha256"]!=new["sha256"],
             "wrong-signer control has wrong identity")
+    require(a.new_apk.name == "DarkLine-Phone.apk", "unexpected universal release filename")
     verify_static_proof(a.abi_proof,new,new_cert)
     # Fresh AVD only: no uninstall, clear-data, or downgrade path exists.
     d=Device(a.api)
@@ -538,7 +540,7 @@ def run(a):
         data={"schema":"darkline-signed-higher-version-upgrade-v1","api":a.api,
               "source_commit":a.source_commit,"certificate_sha256":CERT,"application_id":PKG,
               "old_version":"1.0.0","old_version_code":1,"old_apk":old,"new_version":"1.1.0",
-              "new_version_code":2,"new_abi":"x86_64","new_apk":new,
+              "new_version_code":2,"new_abi":"universal","new_apk":new,
               "old_published_exact_installed":True,"signed_higher_version_upgrade_verified":True,
               "uid_retained":True,"dialer_and_screening_role_retained":True,"uninstall_or_clear_used":False,
               "ui_markers_seeded_and_verified_before_upgrade":True,

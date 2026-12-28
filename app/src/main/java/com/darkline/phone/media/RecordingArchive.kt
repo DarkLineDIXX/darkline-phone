@@ -72,7 +72,7 @@ class RecordingArchive(context: Context) {
         displayName: String,
         recordedAt: Long = System.currentTimeMillis(),
         durationMs: Long = 0L,
-        source: String = "sip",
+        source: String = "import",
         mimeType: String = "audio/wav"
     ): RecordingEntry {
         val committed = synchronized(lock) {
