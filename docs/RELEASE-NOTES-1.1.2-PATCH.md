@@ -24,6 +24,8 @@
 
 В тесте визитки устранён лишний импорт Compose; проверка исключённых полей сохранена.
 
+Локаль теста микрофона теперь читается из конфигурации Compose; при ошибке Lint сборка выводит только идентификаторы и расположение замечаний, сохраняя остановку проверки.
+
 ## English
 
 - Local reserved keypad code **123456789** opens the debug lab, never a real call; 21 synthetic call UI scenarios, editable default test contacts, 0–300s foreground countdown, isolated local controls and priority for real calls.
