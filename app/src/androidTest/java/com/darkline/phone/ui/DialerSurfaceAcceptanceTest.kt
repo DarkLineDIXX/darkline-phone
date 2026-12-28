@@ -124,9 +124,24 @@ class DialerSurfaceAcceptanceTest {
                 }
                 assertTrue(automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
                 awaitNode("settings after answering") { it.isClickable && nodeContains(it, context.getString(R.string.ui_autoanswer)) }
+                // Android's global Back is asynchronous. Wait for the nested answering
+                // destination's BackHandler to be disposed and the parent registration
+                // to become idle before issuing a second distinct system Back.
+                instrumentation.waitForIdleSync()
+                automation.waitForIdle(300, 5000)
                 assertTrue(automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
                 awaitText(R.string.ui_history_empty)
                 evidence += "answering_navigation_route=true"
+                val settingsAgain = awaitNode("Settings entry re-open") {
+                    it.isClickable && it.contentDescription?.toString() == context.getString(R.string.ui_settings)
+                }
+                assertTrue(settingsAgain.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                val settingsBack = awaitNode("Visible settings Back control") {
+                    it.isClickable && it.contentDescription?.toString() == context.getString(R.string.ui_back)
+                }
+                assertTrue(settingsBack.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                awaitText(R.string.ui_history_empty)
+                evidence += "settings_visible_back=true"
                 // Footer navigation is a genuine clickable accessible node, not a screenshot assertion.
                 clickText(R.string.ui_keypad)
                 awaitText(R.string.ui_number_hint)
@@ -139,6 +154,16 @@ class DialerSurfaceAcceptanceTest {
                 awaitNavState(R.string.ui_recent, selected = true)
                 awaitNavState(R.string.ui_keypad, selected = false)
                 evidence += "recents_selected_keypad_actionable=true"
+                clickText(R.string.ui_keypad)
+                awaitText(R.string.ui_number_hint)
+                instrumentation.waitForIdleSync()
+                automation.waitForIdle(300, 5000)
+                assertTrue("System Back closes keypad sheet without leaving phone",
+                    automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+                awaitText(R.string.ui_history_empty)
+                awaitNavState(R.string.ui_recent, selected = true)
+                awaitNavState(R.string.ui_keypad, selected = false)
+                evidence += "keypad_system_back=true"
 
                 // Exercise actual native pointer and keyboard input, not merely
                 // the accessibility click path. Targets are exact named tabs.
