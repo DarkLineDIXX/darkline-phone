@@ -38,13 +38,13 @@ out=pathlib.Path(sys.argv[1]);api,source,dsha,tsha=sys.argv[2:]
 def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 assert pathlib.Path("app/build/acceptance/status.txt").read_text().splitlines()==["ui=0","backup=0"]
 p=json.loads((out/"baseline-proof.json").read_text())
-assert p["actual_diagnostic_methods_passed"]==4 and p["actual_privacy_methods_passed"]==2 and p["actual_legacy_archive_migration_passed"] is True
+assert p["actual_diagnostic_methods_passed"]==4 and p["actual_privacy_methods_passed"]==2 and p["actual_legacy_archive_migration_passed"] is True and p["actual_archived_message_state_migration_passed"] is True
 ui=pathlib.Path("app/build/ui-test");bk=pathlib.Path("app/build/backup-test")
 evidence={str(f.relative_to(ui)):digest(f) for f in ui.rglob("evidence.txt")}
 assert set(evidence)=={x+"/evidence.txt" for x in ("day","night","amoled","compact")}
 backups={x:digest(bk/x) for x in ("seed.txt","recover.txt","restart-evidence.txt")}
 r={"schema":"darkline-1.1-lean-actual-emulator-v1","api":api,"source_commit":source,
-   "actual_baseline_diagnostics_privacy_passed":True,"actual_ui_four_variants_passed":True,"actual_backup_process_death_passed":True,"actual_legacy_archive_migration_passed":True,
+   "actual_baseline_diagnostics_privacy_passed":True,"actual_ui_four_variants_passed":True,"actual_backup_process_death_passed":True,"actual_legacy_archive_migration_passed":True,"actual_archived_message_state_migration_passed":True,
    "baseline_proof_sha256":digest(out/"baseline-proof.json"),"debug_apk_sha256":dsha,"test_apk_sha256":tsha,
    "actual_ui_evidence_sha256":evidence,"actual_backup_evidence_sha256":backups,
    "sip_runtime_in_scope":False,"external_meet_call_performed":False,"physical_device_runtime_verified":False,"public_release_approved":False}

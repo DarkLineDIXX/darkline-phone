@@ -28,12 +28,12 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$(git rev-parse HEAD)" == "$SOURCE_SHA" ]]
-          [[ "$(git rev-parse HEAD^)" == d4e878d51738aaf96f9b050e827987a1af5e14f4 ]]
+          [[ "$(git rev-parse HEAD^)" == 0e80eda3246c6be20936efa0e7cdb0095095da82 ]]
           r=docs/RELEASE-1.1-LEAN-ENGINEERING-REQUEST.json
-          [[ "$(git diff --diff-filter=A --name-only HEAD^ HEAD -- "$r")" == "$r" ]]
+          [[ "$(git diff --diff-filter=M --name-only HEAD^ HEAD -- "$r")" == "$r" ]]
           python3 -B - "$r" <<'PY'
           import json,sys
-          assert json.load(open(sys.argv[1]))=={"schema":"darkline-1.1-lean-app-engineering-request-v1","version":"1.1.0","version_code":2,"universal_apk":True,"sip_removed":True,"google_meet_external_handoff_only":True,"native_sdk_rebuild_or_reuse":False,"verification_only":True,"app_build_authorized":True,"signing_authorized":False,"publication_authorized":False,"public_release_approved":False}
+          assert json.load(open(sys.argv[1]))=={"schema":"darkline-1.1-lean-app-engineering-request-v1","version":"1.1.0","version_code":2,"universal_apk":True,"sip_removed":True,"google_meet_external_handoff_only":True,"native_sdk_rebuild_or_reuse":False,"verification_only":True,"app_build_authorized":True,"signing_authorized":False,"publication_authorized":False,"public_release_approved":False,"attempt":2,"previous_source":"1a5d5fd439fc6d700ddcc640f08f3a6ccf94d322","previous_engineering_run_id":"52240130177","reason":"Both previous baseline results failed the diagnostics visible-title assertion; current app adds actual encrypted archived-message unread/listened and backup migration and updated UI."}
           PY
           python3 -B scripts/release11/test_lean_release.py
           python3 -B scripts/release11/test_emulator_failure11.py
@@ -117,7 +117,7 @@ jobs:
           for api in ("29","37.2"):
               p=json.loads(pathlib.Path("engineering-reports/runtime",api,"runtime-acceptance.json").read_text())
               assert p["api"]==api and p["source_commit"]==os.environ["SOURCE_SHA"]
-              assert p["actual_baseline_diagnostics_privacy_passed"] is True and p["actual_ui_four_variants_passed"] is True and p["actual_backup_process_death_passed"] is True and p["actual_legacy_archive_migration_passed"] is True
+              assert p["actual_baseline_diagnostics_privacy_passed"] is True and p["actual_ui_four_variants_passed"] is True and p["actual_backup_process_death_passed"] is True and p["actual_legacy_archive_migration_passed"] is True and p["actual_archived_message_state_migration_passed"] is True
               assert p["sip_runtime_in_scope"] is False and p["public_release_approved"] is False
           PY
       - name: Actual offline dependency/native/source and selected original license texts

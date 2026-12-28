@@ -7,7 +7,8 @@ DIAG="com.darkline.phone.diagnostics.DiagnosticsAndroidTest"
 REQUIRED={(DIAG,x) for x in ("productionActivityOpensAndProtectsPreview","actualPrivateProviderCarriesOnlyReviewedZip","crashMarkerRoundTripAndExplicitDiscard","collectorDoesNotExposeSensitiveIdentifiers")}
 REQUIRED|={("com.darkline.phone.media.ArchiveRetentionAndroidTest","workerExpiresOnlyAuthorizedEntriesWithoutArchiveScreenOrNewCommit"),
            ("com.darkline.phone.telecom.CallNoticePrivacyAndroidTest","realNotificationNeverCarriesSyntheticCallerIdentifiers"),
-           ("com.darkline.phone.data.BackupRecoveryInstrumentationTest","legacyCallArchivesRemainReadableExportableAndExplicitlyRemovable")}
+           ("com.darkline.phone.data.BackupRecoveryInstrumentationTest","legacyCallArchivesRemainReadableExportableAndExplicitlyRemovable"),
+           ("com.darkline.phone.data.BackupRecoveryInstrumentationTest","archivedMessageStatusPersistsAndOldBackupDefaultsUnread")}
 def need(ok,label):
     if not ok:raise ValueError(label)
 def collect(baseline):
@@ -27,7 +28,7 @@ def collect(baseline):
             if k in counts:counts[k]+=1
     need(passed>0 and all(v==1 for v in counts.values()),"exact required baseline cases missing/duplicate")
     return {"schema":"darkline-1.1-lean-baseline-proof-v1","required_methods":[{"class":c,"method":m} for c,m in sorted(REQUIRED)],
-            "actual_diagnostic_methods_passed":4,"actual_privacy_methods_passed":2,"actual_legacy_archive_migration_passed":True,
+            "actual_diagnostic_methods_passed":4,"actual_privacy_methods_passed":2,"actual_legacy_archive_migration_passed":True,"actual_archived_message_state_migration_passed":True,
             "baseline_passed":passed,"baseline_skipped":skipped,"xml_sha256_case_counts":xmls,
             "physical_device_runtime_verified":False,"public_release_approved":False}
 if __name__=="__main__":

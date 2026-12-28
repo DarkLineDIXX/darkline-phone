@@ -12,9 +12,9 @@ LEAN=Path(__file__).parent/"release11/lean_baseline.py"
 CASES=(("com.darkline.phone.media.ArchiveRetentionAndroidTest","workerExpiresOnlyAuthorizedEntriesWithoutArchiveScreenOrNewCommit"),("com.darkline.phone.telecom.CallNoticePrivacyAndroidTest","realNotificationNeverCarriesSyntheticCallerIdentifiers"))
 
 CASES+=tuple(("com.darkline.phone.diagnostics.DiagnosticsAndroidTest",m) for m in ("productionActivityOpensAndProtectsPreview","actualPrivateProviderCarriesOnlyReviewedZip","crashMarkerRoundTripAndExplicitDiscard","collectorDoesNotExposeSensitiveIdentifiers"))
-CASES+=(("com.darkline.phone.data.BackupRecoveryInstrumentationTest","legacyCallArchivesRemainReadableExportableAndExplicitlyRemovable"),)
+CASES+=(("com.darkline.phone.data.BackupRecoveryInstrumentationTest","legacyCallArchivesRemainReadableExportableAndExplicitlyRemovable"),("com.darkline.phone.data.BackupRecoveryInstrumentationTest","archivedMessageStatusPersistsAndOldBackupDefaultsUnread"))
 class EmulatorAcceptanceTest(unittest.TestCase):
-    def run_fixture(self, ui, backup, baseline=0, privacy='passed', legacy='passed'):
+    def run_fixture(self, ui, backup, baseline=0, privacy='passed', legacy='passed', status_case='passed'):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)
             (root/"scripts").mkdir()
@@ -27,10 +27,12 @@ class EmulatorAcceptanceTest(unittest.TestCase):
             for index,(classname,method) in enumerate(CASES):
                 if privacy=="missing" and index==0:continue
                 if legacy=="missing" and method=="legacyCallArchivesRemainReadableExportableAndExplicitlyRemovable":continue
+                if status_case=="missing" and method=="archivedMessageStatusPersistsAndOldBackupDefaultsUnread":continue
                 suite=ET.Element("testsuite")
                 case=ET.SubElement(suite,"testcase",classname=classname,name=method)
                 if index==0 and privacy in ("skipped","failure"):ET.SubElement(case,privacy)
                 if method=="legacyCallArchivesRemainReadableExportableAndExplicitlyRemovable" and legacy in ("skipped","failure"):ET.SubElement(case,legacy)
+                if method=="archivedMessageStatusPersistsAndOldBackupDefaultsUnread" and status_case in ("skipped","failure"):ET.SubElement(case,status_case)
                 ET.ElementTree(suite).write(results/(f"TEST-{index}-{classname}.xml"))
             gradle=root/"gradlew"
             gradle.write_text(f"#!/bin/bash\nexit {baseline}\n")
@@ -60,6 +62,12 @@ class EmulatorAcceptanceTest(unittest.TestCase):
         for legacy in ("missing","skipped","failure"):
             with self.subTest(legacy=legacy):
                 rc,status=self.run_fixture(0,0,legacy=legacy)
+                self.assertNotEqual(rc,0)
+                self.assertIsNone(status)
+    def test_required_archive_status_migration_blocks_acceptance(self):
+        for status_case in ("missing","skipped","failure"):
+            with self.subTest(status_case=status_case):
+                rc,status=self.run_fixture(0,0,status_case=status_case)
                 self.assertNotEqual(rc,0)
                 self.assertIsNone(status)
     def test_failed_baseline_does_not_claim_suite_success(self):

@@ -12,6 +12,7 @@ from xml.etree import ElementTree as ET
 MAX_XML=8*1024*1024
 NAME=re.compile(r"^[A-Za-z_$][A-Za-z0-9_$]*(?:\.[A-Za-z0-9_$]+)*$")
 FRAME=re.compile(r"(?m)^\s*at (com\.darkline\.phone\.[A-Za-z0-9_.$]+)\(([A-Za-z0-9_.$]+\.(?:kt|java)):(\d{1,6})\)\s*$")
+EXCEPTION=re.compile(r"(?m)^(?:Caused by: )?([A-Za-z_$][A-Za-z0-9_$]*(?:\.[A-Za-z0-9_$]+)+)\s*(?::|$)")
 def approved_name(value):
     return value if isinstance(value,str) and len(value)<=240 and NAME.fullmatch(value) else "unclassified"
 
@@ -32,6 +33,7 @@ def summarize(raw):
                         for m in FRAME.findall(outcome.text or "")[:12]]
                 rows.append({"class":approved_name(case.get("classname")),"test":approved_name(case.get("name")),
                              "kind":kind,"exception":approved_name(outcome.get("type")),
+                             "stack_exception_classes":[approved_name(x) for x in EXCEPTION.findall(outcome.text or "")[:8]],
                              "app_frames":frames})
     return {"xml_sha256":hashlib.sha256(raw).hexdigest(),"case_count":len(cases),"failures":rows}
 

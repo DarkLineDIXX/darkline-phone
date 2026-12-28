@@ -14,6 +14,11 @@ class FailureSummaryTests(unittest.TestCase):
         self.assertEqual(r["failures"][0]["class"],"unclassified")
         self.assertEqual(r["failures"][0]["test"],"unclassified")
         self.assertEqual(r["failures"][0]["exception"],"unclassified")
+    def test_stack_exception_without_message(self):
+        r=summarize(b'<testsuite><testcase classname="ok" name="fine"><failure>java.lang.ExceptionInInitializerError: one-time value\nCaused by: java.util.regex.PatternSyntaxException: sensitive expression\n at com.darkline.phone.X.run(X.kt:7)</failure></testcase></testsuite>')
+        self.assertEqual(r["failures"][0]["stack_exception_classes"],["java.lang.ExceptionInInitializerError","java.util.regex.PatternSyntaxException"])
+        self.assertNotIn("one-time",str(r))
+        self.assertNotIn("sensitive",str(r))
     def test_xml_abuse(self):
         with self.assertRaises(ValueError):summarize(b'<!DOCTYPE x [<!ENTITY a SYSTEM "file:///etc/passwd">]><x>&a;</x>')
     def test_passed_not_failure(self):

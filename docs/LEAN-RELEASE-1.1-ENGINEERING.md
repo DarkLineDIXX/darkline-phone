@@ -5,7 +5,7 @@ user-initiated handoff, not a bundled video protocol or an ability to call an
 arbitrary phone number using a Meet API. The app cannot intercept/rewrite
 another app's audio, guarantee two-sided SIM recording on Android, or claim
 a physical carrier/Meet call was tested in CI. Existing user archive data
-must remain readable/exportable/deletable; legacy SIP preferences and
+must remain readable/exportable/deletable, with encrypted unread/listened state and old-backup migration; legacy SIP preferences and
 recordings are migrated without deleting historical recordings.
 
 ## Verified build path
