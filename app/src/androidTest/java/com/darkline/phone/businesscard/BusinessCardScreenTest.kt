@@ -2,7 +2,6 @@
 package com.darkline.phone.businesscard
 
 import android.os.Build
-import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -69,17 +68,18 @@ class BusinessCardScreenTest {
     }
 
     private fun awaitNav(id: Int, selected: Boolean): AccessibilityNodeInfo {
-        val deadline = SystemClock.elapsedRealtime() + 18_000
-        do {
-            navNode(id, selected)?.let { return it }
-            SystemClock.sleep(200)
-        } while (SystemClock.elapsedRealtime() < deadline)
-        throw AssertionError("Missing production native navigation: ${context.getString(id)}, selected=$selected")
+        // External UiAutomation actions schedule Compose recomposition. The test
+        // rule's bounded wait advances its main clock; raw sleeping cannot.
+        rule.waitUntil(18_000) { navNode(id, selected) != null }
+        return requireNotNull(navNode(id, selected)) {
+            "Missing production native navigation: ${context.getString(id)}, selected=$selected"
+        }
     }
 
     private fun clickNav(id: Int) {
         val target = awaitNav(id, selected = false)
         assertTrue("Native navigation click", target.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        rule.waitForIdle()
         awaitNav(id, selected = true)
     }
 
