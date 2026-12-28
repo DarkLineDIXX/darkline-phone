@@ -19,6 +19,9 @@ android {
         versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    // Release source revision is bound in the signed external provenance and source archive.
+    // AGP's optional Git-dependent metadata differs in a checkout vs an archive-only build.
+    buildTypes { getByName("release") { vcsInfo.include = false } }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
