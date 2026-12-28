@@ -28,12 +28,12 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$(git rev-parse HEAD)" == "$SOURCE_SHA" ]]
-          [[ "$(git rev-parse HEAD^)" == 0e80eda3246c6be20936efa0e7cdb0095095da82 ]]
+          [[ "$(git rev-parse HEAD^)" == 31a01b6b2aef42bf754e3e7ff392684743b3d2de ]]
           r=docs/RELEASE-1.1-LEAN-ENGINEERING-REQUEST.json
           [[ "$(git diff --diff-filter=M --name-only HEAD^ HEAD -- "$r")" == "$r" ]]
           python3 -B - "$r" <<'PY'
           import json,sys
-          assert json.load(open(sys.argv[1]))=={"schema":"darkline-1.1-lean-app-engineering-request-v1","version":"1.1.0","version_code":2,"universal_apk":True,"sip_removed":True,"google_meet_external_handoff_only":True,"native_sdk_rebuild_or_reuse":False,"verification_only":True,"app_build_authorized":True,"signing_authorized":False,"publication_authorized":False,"public_release_approved":False,"attempt":2,"previous_source":"1a5d5fd439fc6d700ddcc640f08f3a6ccf94d322","previous_engineering_run_id":"52240130177","reason":"Both previous baseline results failed the diagnostics visible-title assertion; current app adds actual encrypted archived-message unread/listened and backup migration and updated UI."}
+          assert json.load(open(sys.argv[1]))=={"schema":"darkline-1.1-lean-app-engineering-request-v1","version":"1.1.0","version_code":2,"universal_apk":True,"sip_removed":True,"google_meet_external_handoff_only":True,"native_sdk_rebuild_or_reuse":False,"verification_only":True,"app_build_authorized":True,"signing_authorized":False,"publication_authorized":False,"public_release_approved":False,"attempt":3,"previous_source":"32a8efc4d38c8c5598de1fda08a6ae1851112fac","previous_engineering_run_id":"52242717065","reason":"Previous actual compile failed on PhoneHome BoxWithConstraints implicit maxHeight receiver; corrected explicit scope while preserving requested half-height sheet, required archive migration and diagnostics tests."}
           PY
           python3 -B scripts/release11/test_lean_release.py
           python3 -B scripts/release11/test_emulator_failure11.py

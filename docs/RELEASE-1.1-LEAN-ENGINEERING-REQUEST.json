@@ -11,8 +11,8 @@
   "signing_authorized": false,
   "publication_authorized": false,
   "public_release_approved": false,
-  "attempt": 2,
-  "previous_source": "1a5d5fd439fc6d700ddcc640f08f3a6ccf94d322",
-  "previous_engineering_run_id": "52240130177",
-  "reason": "Both previous baseline results failed the diagnostics visible-title assertion; current app adds actual encrypted archived-message unread/listened and backup migration and updated UI."
+  "attempt": 3,
+  "previous_source": "32a8efc4d38c8c5598de1fda08a6ae1851112fac",
+  "previous_engineering_run_id": "52242717065",
+  "reason": "Previous actual compile failed on PhoneHome BoxWithConstraints implicit maxHeight receiver; corrected explicit scope while preserving requested half-height sheet, required archive migration and diagnostics tests."
 }
