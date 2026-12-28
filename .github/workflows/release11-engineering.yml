@@ -1,0 +1,225 @@
+name: 1.1 reused source SDK app engineering (never publish)
+on:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: darkline-1-1-app-engineering
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && (github.ref_name == 'work/1.1-release' || github.ref_name == 'main') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SOURCE_SHA: ${{ github.sha }}
+      CACHE_AAR: ${{ github.workspace }}/.darkline-sdk-cache/linphone-sdk-android-5.5.52-dlp.1.aar
+      SDK_CACHE_KEY: darkline-sdk-source-verified-v1-9faa4b4e47cd51a5645ce2423cd2b442931ebe1f48504783ae96f9a9920711f7
+      SDK_SHA: 9faa4b4e47cd51a5645ce2423cd2b442931ebe1f48504783ae96f9a9920711f7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify source revision, native reuse controls and local test fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$SOURCE_SHA" ]]
+          python3 -B scripts/release11/test_release11.py
+          python3 -B scripts/release11/test_source11.py
+          test -z "$(git diff --name-only HEAD --)"
+      - name: Restore exact source-built SDK bytes only
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.CACHE_AAR }}
+          key: ${{ env.SDK_CACHE_KEY }}
+          fail-on-cache-miss: true
+      - name: Independently verify restored SDK and exact published source reference
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ '${{ steps.cache.outputs.cache-hit }}' == true ]]
+          test -z "$(git diff --name-only HEAD --)"
+          [[ "$(stat -c%s "$CACHE_AAR")" == 201516297 && ! -L "$CACHE_AAR" ]]
+          echo "$SDK_SHA  $CACHE_AAR" | sha256sum -c -
+          base=https://github.com/DarkLineDIXX/darkline-phone/releases/download/v1.0.0
+          d="$RUNNER_TEMP/reviewed-sdk10"
+          mkdir -m 700 "$d"
+          curl -fsSL --retry 2 --max-time 180 "$base/DarkLine-Phone-1.0.0-corresponding-source.tar.gz" -o "$d/source.tar.gz"
+          curl -fsSL --retry 2 --max-time 90 "$base/sdk-build-provenance.json" -o "$d/provenance.json"
+          curl -fsSL --retry 2 --max-time 90 "$base/THIRD_PARTY_NOTICES.txt" -o "$d/notices.txt"
+          mkdir sdk-matrix
+          python3 -B scripts/release11/sdk_reuse.py --archive "$d/source.tar.gz" --provenance "$d/provenance.json" --notices "$d/notices.txt" --checkout "$PWD" --commit "$SOURCE_SHA" --aar "$CACHE_AAR" --local-maven sdk-matrix/local-maven --receipt "$d/reuse-receipt.json"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/wrapper-validation@v4
+      - name: Install exact Android SDK/NDK and isolated emulator dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/darkline-tools"; cd "$RUNNER_TEMP/darkline-tools"
+          curl --fail --location --retry 2 --max-time 600 https://dl.google.com/android/repository/android-ndk-r30-linux.zip -o ndk.zip
+          echo "5107f898313790e449e87eee2183d9a20602dee9  ndk.zip" | sha1sum -c -
+          unzip -q ndk.zip; rm ndk.zip
+          grep -F 'Pkg.Revision = 30.0.16248370' android-ndk-r30/source.properties
+          echo "ANDROID_NDK_HOME=$PWD/android-ndk-r30" >> "$GITHUB_ENV"
+          test -n "${ANDROID_HOME:-}"
+          mkdir -p "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          if [ ! -f "$ANDROID_HOME/platforms/android-37.2/android.jar" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/platform-37.2_r02.zip -o "$RUNNER_TEMP/platform37.zip"
+            echo "d52b3062af96f7c4dfdca5a479cd1db33ae83762  $RUNNER_TEMP/platform37.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/platform37.zip" -d "$ANDROID_HOME/platforms"
+          fi
+          if [ ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/build-tools_r36_linux.zip -o "$RUNNER_TEMP/buildtools36.zip"
+            echo "b0b6376977657e8ad9b969bacf4093601da2c6fb  $RUNNER_TEMP/buildtools36.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/buildtools36.zip" -d "$ANDROID_HOME/build-tools"
+            mv "$ANDROID_HOME/build-tools/android-16" "$ANDROID_HOME/build-tools/36.0.0"
+          fi
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends asterisk
+          sudo systemctl stop asterisk || true
+      - name: Actual current app compile, lint, unit tests and universal engineering APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(-PdarklineSdkRepo="$PWD/sdk-matrix/local-maven" -PdarklineSdkAarSha256="$SDK_SHA" -PdarklineRequireSourceSdk=true)
+          ./gradlew --no-daemon "${args[@]}" :app:compileReleaseKotlin :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
+          ./gradlew --no-daemon "${args[@]}" :app:dependencies --configuration releaseRuntimeClasspath --console=plain > "$RUNNER_TEMP/darkline-release-graph.txt"
+          d="$RUNNER_TEMP/reviewed-sdk10"
+          python3 -B scripts/release11/bind_app_reuse.py --checkout "$PWD" --prior-provenance "$d/provenance.json" --reuse-receipt "$d/reuse-receipt.json" --local-maven sdk-matrix/local-maven --reports engineering-reports --apk app/build/outputs/apk/release/app-release-unsigned.apk --graph "$RUNNER_TEMP/darkline-release-graph.txt" --commit "$SOURCE_SHA"
+      - name: Actual source-built SDK emulator API29 and exact SIP privacy overlay
+        id: runtime29
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: '37.2'
+          system-image-api-level: '29'
+          arch: x86_64
+          target: google_apis
+          avd-name: darkline-11-source-api29
+          force-avd-creation: true
+          disable-animations: true
+          emulator-boot-timeout: 900
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: bash scripts/sdk-source/source-sdk-emulator-acceptance.sh 29 && bash scripts/release11/run_diagnostics_acceptance.sh 29 && bash scripts/sip-test/run-release-privacy-probe.sh 29
+      - name: Actual source-built SDK emulator API37.2 and exact SIP privacy overlay
+        id: runtime37
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: '37.2'
+          system-image-api-level: '37.2'
+          arch: x86_64
+          target: google_apis
+          avd-name: darkline-11-source-api37-2
+          force-avd-creation: true
+          disable-animations: true
+          emulator-boot-timeout: 900
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: bash scripts/sdk-source/source-sdk-emulator-acceptance.sh 37.2 && bash scripts/release11/run_diagnostics_acceptance.sh 37.2 && bash scripts/sip-test/run-release-privacy-probe.sh 37.2
+      - name: Require both actual source SDK emulator results
+        shell: bash
+        env:
+          ACCEPTANCE_29: ${{ steps.runtime29.outcome }}
+          ACCEPTANCE_37: ${{ steps.runtime37.outcome }}
+        run: |
+          set -euo pipefail
+          [[ "$ACCEPTANCE_29" == success && "$ACCEPTANCE_37" == success ]]
+          python3 -B scripts/sdk-source/source-sdk-runtime-proof.py --mode combine --repo sdk-matrix/local-maven --reports engineering-reports --commit "$SOURCE_SHA"
+      - name: Fresh offline runtime graph, artifact bytes and notice inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          rawdir=$(mktemp -d "$RUNNER_TEMP/darkline-runtime11.XXXXXX")
+          trap 'rm -rf -- "$rawdir"' EXIT
+          ./gradlew --offline --no-daemon --no-configuration-cache \
+            -I scripts/sdk-source/runtime-inventory.init.gradle \
+            -PdarklineSdkRepo="$PWD/sdk-matrix/local-maven" -PdarklineSdkAarSha256="$SDK_SHA" \
+            -PdarklineRequireSourceSdk=true -PdarklineRuntimeInventoryFile="$rawdir/selected.json" \
+            :app:darklineResolvedRuntimeInventory
+          unsigned=app/build/outputs/apk/release/app-release-unsigned.apk
+          python3 -B scripts/sdk-source/inspect-resolved-runtime.py --private-gradle-inventory "$rawdir/selected.json" --apk "$unsigned" --reports engineering-reports --app-commit "$SOURCE_SHA"
+          d="$RUNNER_TEMP/reviewed-sdk10"
+          python3 -B scripts/release11/prepare_source11.py --mode prepare --archive "$d/source.tar.gz" --prior-provenance "$d/provenance.json" --notices "$d/notices.txt" --checkout "$PWD" --commit "$SOURCE_SHA" --reports engineering-reports --reuse-receipt "$d/reuse-receipt.json" --unsigned-universal "$unsigned" --review "$d/source-review11"
+          python3 -B scripts/verify-installed-ndk-notices.py --ndk "$ANDROID_NDK_HOME" --supplement "$d/source-review11/source-supplement" --lock "$d/source-review11/RELEASE-SOURCE-SUPPLEMENT-LOCK.json" --commit "$SOURCE_SHA" --output engineering-reports/installed-ndk-notices-proof.json
+          python3 -B scripts/sdk-source/verify-runtime-aliases.py --private-gradle-inventory "$rawdir/selected.json" --reports engineering-reports --lock "$d/source-review11/RELEASE-SOURCE-SUPPLEMENT-LOCK.json" --supplement "$d/source-review11/source-supplement" --output engineering-reports/alias-class-source-correlation.json --commit "$SOURCE_SHA"
+      - name: Build and inspect all four actual standalone ABI release APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/reviewed-sdk10"
+          cp app/build/outputs/apk/release/app-release-unsigned.apk "$d/universal-engineering.apk"
+          rm -rf app/build/outputs/apk/release
+          ./gradlew --offline --no-daemon -PdarklineSdkRepo="$PWD/sdk-matrix/local-maven" -PdarklineSdkAarSha256="$SDK_SHA" -PdarklineRequireSourceSdk=true -PdarklineSplitApks=true :app:assembleRelease
+          python3 -B scripts/release11/verify_abi_apks.py --metadata app/build/outputs/apk/release/output-metadata.json --prior-provenance "$d/provenance.json" --tools "$ANDROID_HOME/build-tools/36.0.0" --checkout "$PWD" --commit "$SOURCE_SHA" --output engineering-reports/abi-static-proof.json
+      - name: Construct and independently re-open deterministic current source-only candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/reviewed-sdk10"
+          python3 -B scripts/release11/prepare_source11.py --mode build --archive "$d/source.tar.gz" --prior-provenance "$d/provenance.json" --notices "$d/notices.txt" --checkout "$PWD" --commit "$SOURCE_SHA" --reports engineering-reports --reuse-receipt "$d/reuse-receipt.json" --unsigned-universal "$d/universal-engineering.apk" --review "$d/source-review11" --split-proof engineering-reports/abi-static-proof.json --output source-candidate11
+      - name: Actual clean offline app-only rebuild from source candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/reviewed-sdk10"
+          bash scripts/release11/clean_rebuild11.sh source-candidate11 "$PWD" "$d/provenance.json" engineering-reports/abi-static-proof.json sdk-matrix/local-maven engineering-reports/clean-rebuild11
+      - name: Retain sanitized engineering text proof only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 1.1-app-engineering-text-evidence
+          path: |
+            engineering-reports/sdk-reuse-receipt.json
+            engineering-reports/sdk-derived-chain.json
+            engineering-reports/sdk-build-provenance.json
+            engineering-reports/app-source-sdk-proof.json
+            engineering-reports/source-sdk-emulator-acceptance.json
+            engineering-reports/runtime/*/runtime-acceptance.json
+            engineering-reports/runtime/*/execution-status.json
+            engineering-reports/runtime/*/diagnostics-proof.json
+            engineering-reports/runtime/*/baseline-privacy/*.json
+            engineering-reports/release-sip-probe/*/release-sip-privacy-proof.json
+            engineering-reports/release-sip-probe/*/privacy-probe-failure.json
+            engineering-reports/resolved-runtime-inventory.json
+            engineering-reports/runtime-notices-index.json
+            engineering-reports/apk-library-inventory.json
+            engineering-reports/installed-ndk-notices-proof.json
+            engineering-reports/alias-class-source-correlation.json
+            engineering-reports/abi-static-proof.json
+            engineering-reports/clean-rebuild11/*.json
+            source-candidate11/SOURCE-REVIEW-PREVIEW.json
+            source-candidate11/SOURCE-REVIEW-RUN-RECEIPT.json
+          if-no-files-found: warn
+      - name: Retain only source-only candidate and review inputs (no APKs)
+        uses: actions/upload-artifact@v4
+        with:
+          name: 1.1-source-review-candidate
+          path: |
+            source-candidate11/DarkLine-Phone-1.1.0-corresponding-source-CANDIDATE.tar.gz
+            source-candidate11/RELEASE-SOURCE-INVENTORY.json
+            source-candidate11/RELEASE-RUNTIME-SIGNATURE.json
+            source-candidate11/RELEASE-SOURCE-SUPPLEMENT-LOCK.json
+            source-candidate11/RELEASE-SOURCE-SDK-REUSE.json
+            source-candidate11/THIRD_PARTY_NOTICES.txt
+            source-candidate11/SOURCE-REVIEW-PREVIEW.json
+            source-candidate11/SOURCE-REVIEW-RUN-RECEIPT.json
+          if-no-files-found: error
+      - name: Delete every disposable APK, local SDK and temporary build files
+        if: always()
+        shell: bash
+        run: |
+          rm -rf -- "$RUNNER_TEMP/reviewed-sdk10" "$GITHUB_WORKSPACE/.darkline-sdk-cache" "$GITHUB_WORKSPACE/sdk-matrix" "$GITHUB_WORKSPACE/app/build" "$GITHUB_WORKSPACE/source-candidate11" "$GITHUB_WORKSPACE/engineering-reports"

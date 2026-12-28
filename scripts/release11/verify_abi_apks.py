@@ -148,7 +148,8 @@ def load_toolchain(root):
     return t
 
 
-def verify(meta, prior, tools, root, signed_dir=None):
+def verify(meta, prior, tools, root, commit, signed_dir=None):
+    sdk.checked_native_inputs(root, commit)
     outputs = parse_metadata(meta)
     t = load_toolchain(root)
     reviewed = {}
@@ -185,9 +186,9 @@ def verify(meta, prior, tools, root, signed_dir=None):
                         equal_unsigned_zip_payload=True, v3=True, v2=True, zipalign_16k=True,
                         api24_27_runtime_verified=False)
         reviewed[abi] = item
-    return {"schema": "darkline-1.1-per-abi-apk-verification-v1", "version": VERSION, "version_code": VERSION_CODE,
+    return {"schema": "darkline-1.1-per-abi-apk-verification-v1", "app_commit": commit, "version": VERSION, "version_code": VERSION_CODE,
             "application_id": PACKAGE, "prior_native_audit_sha256": sdk.PROVENANCE["sha256"], "sdk_aar": sdk.AAR,
-            "same_dex_and_assets_all_abis": True, "exact_full_native_inventory": True, "abi_outputs": reviewed,
+            "same_dex_and_assets_all_abis": True, "common_dex_assets_sha256": sdk.sha(json.dumps(common,sort_keys=True,separators=(",",":")).encode()), "exact_full_native_inventory": True, "abi_outputs": reviewed,
             "all_four_signed_static_verified": signed_dir is not None,
             "android_runtime_verified": False, "higher_version_upgrade_verified": False,
             "physical_device_runtime_verified": False, "publication_authorized": False, "public_release_approved": False}
@@ -199,11 +200,12 @@ def main():
     a.add_argument("--prior-provenance", type=Path, required=True)
     a.add_argument("--tools", type=Path, required=True)
     a.add_argument("--checkout", type=Path, required=True)
+    a.add_argument("--commit", required=True)
     a.add_argument("--signed-dir", type=Path)
     a.add_argument("--output", type=Path, required=True)
     x = a.parse_args()
     require(not x.output.exists(), "fresh output required")
-    data = verify(x.metadata, x.prior_provenance, x.tools, x.checkout, x.signed_dir)
+    data = verify(x.metadata, x.prior_provenance, x.tools, x.checkout, x.commit, x.signed_dir)
     with x.output.open("x", encoding="utf-8") as f:
         json.dump(data, f, indent=2); f.write("\n")
     print("Four exact ABI manifests, DEX/assets, native payloads verified; signed static:", x.signed_dir is not None)
