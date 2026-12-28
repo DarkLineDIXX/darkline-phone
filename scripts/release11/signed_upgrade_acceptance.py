@@ -329,14 +329,14 @@ class Device:
                 # Only initial synthetic role assignment. Never grant again
                 # after upgrading: later checks must prove actual retention.
                 try:
-                    self.shell("cmd","role","add-role-holder","--user","0",role,timeout=18,ok=False)
+                    self.shell("cmd","role","add-role-holder","--user","0",role,PKG,timeout=18,ok=False)
                 except subprocess.TimeoutExpired:
                     pass
                 for _ in range(8):
                     if self.role_held(role,allow_missing=True):
                         break
                     time.sleep(1)
-            require(self.role_held(role),"initial synthetic role assignment failed")
+            require(self.role_held(role),"initial synthetic role assignment failed: "+role)
         self.assert_roles()
     def launch(self):
         self.shell("am","force-stop",PKG)

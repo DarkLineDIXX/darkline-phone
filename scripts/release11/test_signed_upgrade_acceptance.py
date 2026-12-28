@@ -81,6 +81,21 @@ class Fixtures(unittest.TestCase):
                                 ("Reject · Exact number · +12025550109","true"),("Reject · Exact number · +12025550101","false")):
             with self.assertRaises(m.ProbeError):m.rule_visible(tree(details,checked),"DLPUpgradeRule","+12025550101")
 
+    def test_initial_role_assignment_targets_exact_package_only(self):
+        device=m.Device.__new__(m.Device)
+        role_set=set()
+        calls=[]
+        device.role_held=lambda role,allow_missing=False: role in role_set
+        def shell(*args,**kwargs):
+            calls.append(args)
+            self.assertEqual(args[:5],("cmd","role","add-role-holder","--user","0"))
+            self.assertEqual(args[6],m.PKG)
+            role_set.add(args[5])
+        device.shell=shell
+        device.grant_initial_roles()
+        self.assertEqual(role_set,set(m.ROLES))
+        self.assertEqual(len(calls),2)
+
     def test_static_proof_binds_exact_new_source_bytes_not_flag_alone(self):
         asset={"size":12345,"sha256":"a"*64}
         data={"schema":"darkline-1.1-per-abi-apk-verification-v1","all_four_signed_static_verified":True,
