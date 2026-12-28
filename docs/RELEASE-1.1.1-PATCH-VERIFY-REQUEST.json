@@ -1,6 +1,6 @@
 {
   "schema": "darkline-1.1.1-patch-held-verification-request-v1",
-  "source_commit": "32063f1ea0cce47482a92918c16822c5c09be912",
+  "source_commit": "578e38cad9d7c2bd358176f6e43dac949b78c211",
   "source_reviewed_for_patch_verification": true,
   "reviewed_source_paths": [
     ".github/workflows/held-release111-lean-owner.yml",
@@ -22,6 +22,8 @@
     "app/src/main/res/values/diagnostics.xml",
     "app/src/main/res/values/legal.xml",
     "app/src/test/java/com/darkline/phone/diagnostics/DiagnosticConsentTest.kt",
+    "docs/RELEASE-1.1.1-PATCH-VERIFY-REQUEST.json",
+    "docs/RELEASE-NOTES-1.1.1-PATCH.md",
     "docs/legal/README.md",
     "docs/legal/diagnostics-consent-v6.md",
     "docs/legal/diagnostics-consent.md",
@@ -59,7 +61,7 @@
   "public_release_approved": false,
   "launch_stable_release": false,
   "publication_authorized": false,
-  "release_notes_base_sha256": "c6ddeb5d3020182fe001e60e6b11e54c2d100f879ad747bb6a1fa02765507650",
+  "release_notes_base_sha256": "6c8420a44da3c1cc46c7809be9f087e9de152d8d3b4164ce5986dc443cc60188",
   "legal_documents_release_reviewed": true,
   "diagnostics_policy_version": "DP-DIAG-6",
   "diagnostics_external_handoff_enabled": true,
