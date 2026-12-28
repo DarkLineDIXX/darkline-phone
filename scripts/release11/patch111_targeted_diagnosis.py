@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Actual patch-only legal/diagnostic checks on an isolated disposable emulator."""
+import argparse,hashlib,json,pathlib,re,struct,subprocess,time
+PKG="com.darkline.phone"; RUNNER=PKG+".test/androidx.test.runner.AndroidJUnitRunner"
+LEGAL="com.darkline.phone.ui.DialerSurfaceAcceptanceTest"
+DIAG="com.darkline.phone.diagnostics.DiagnosticsAndroidTest"
+LEGAL_KEYS={"legal_later_no_ack=true","legal_back_no_ack=true","legal_dial_intent_without_ack=true",
+"legal_warm_dial_intent_without_ack=true","legal_ack_persisted=true","legal_settings_route=true",
+"legal_fixed_https_links=true","no_call_session_or_log=true"}
+def need(ok,label):
+    if not ok:raise ValueError(label)
+def sha(data):return hashlib.sha256(data).hexdigest()
+def row(p):
+    need(p.is_file() and not p.is_symlink(),"exact fixture APK")
+    with p.open("rb") as f:return {"size":p.stat().st_size,"sha256":hashlib.file_digest(f,"sha256").hexdigest()}
+def command(*args,timeout=180,ok=True):
+    r=subprocess.run(list(map(str,args)),capture_output=True,timeout=timeout)
+    if ok:need(r.returncode==0,"fixed disposable AVD command failed: "+str(args[0]).split("/")[-1])
+    return r
+def parse_one(raw,cls,method):
+    text=raw.decode("utf-8","replace").replace("\r","")
+    codes=re.findall(r"^INSTRUMENTATION_STATUS_CODE:\s*(-?\d+)\s*$",text,re.M)
+    tests=re.findall(r"^INSTRUMENTATION_STATUS:\s*test=(\S+)\s*$",text,re.M)
+    classes=re.findall(r"^INSTRUMENTATION_STATUS:\s*class=(\S+)\s*$",text,re.M)
+    need(codes==["1","0"] and tests and set(tests)=={method} and classes and set(classes)=={cls}
+        and re.search(r"\bOK \(1 test\)",text) and re.findall(r"^INSTRUMENTATION_CODE:\s*(-?\d+)\s*$",text,re.M)==["-1"]
+        and not re.search(r"FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED",text),
+        "actual mandatory targeted instrumentation failed: "+cls+"#"+method)
+    return {"class":cls,"method":method,"actual_passed":True,"instrumentation_sha256":sha(raw)}
+def legal_evidence(raw,font=False):
+    text=raw.decode("utf-8");lines=text.splitlines()
+    if font:
+        need(len(lines)==3 and {"legal_controls_reachable=true","legal_large_font_ack=true"}<=set(lines),"actual large font legal evidence")
+        vals=[float(x.removeprefix("font_scale=")) for x in lines if re.fullmatch(r"font_scale=\d+(?:\.\d+)?",x)]
+        need(len(vals)==1 and vals[0]>=1.25,"actual enlarged font")
+    else:
+        need(LEGAL_KEYS<=set(lines) and all(lines.count(k)==1 for k in LEGAL_KEYS),"all exact legal controls")
+        need(len([l for l in lines if l.startswith("viewport_dp=")])==1 and len([l for l in lines if re.fullmatch(r"legal=\d+x\d+; luminance=\d+",l)])==1,"actual settings render evidence")
+    return sha(raw)
+def failure_summary(raw):
+    """Bounded app-owned source frames and exception type only; no extra data."""
+    text=raw.decode("utf-8","replace").replace("\r","")
+    kinds=[]
+    for m in re.finditer(r"(?m)^(?:INSTRUMENTATION_STATUS: stack=)?\s*((?:java|kotlin|android|androidx|junit|org\.junit|com\.darkline\.phone)[A-Za-z0-9_.$]*(?:Exception|Error))\b",text):
+        if m.group(1) not in kinds:kinds.append(m.group(1))
+    frames=[]
+    for m in re.finditer(r"(?m)^\s*at\s+(com\.darkline\.phone\.[A-Za-z0-9_.$]+)\(([A-Za-z0-9_]+\.kt:\d+)\)",text):
+        v=m.group(1)+"("+m.group(2)+")"
+        if v not in frames:frames.append(v)
+    labels=[]
+    for label in ("No private contacts in the synthetic fixture","No private call history in the synthetic fixture",
+      "No active telephone session","Later does not record acknowledgement","Back does not record acknowledgement","Warm dial intent never records acknowledgement",
+      "A dial intent never records acknowledgement","Acknowledgement persisted","Missing production accessibility node: expected visible string",
+      "Unexpected production accessibility node: warm ACTION_DIAL dismisses informational modal","Unexpected production accessibility node: legal welcome must not cover ACTION_DIAL",
+      "Unexpected production accessibility node: acknowledged user is not interrupted on later launch","Missing production accessibility node: Terms external link card",
+      "Missing production accessibility node: Privacy external link card","Missing production accessibility node: Legal information inside Settings","Missing production accessibility node: Settings after legal information"):
+        if label in text:labels.append(label)
+    return {"exception_types":kinds[:5],"app_frames":frames[:15],"fixed_assertion_labels":labels[:8]}
+
+def run(api,source,out):
+    need(re.fullmatch(r"[a-f0-9]{40}",source) and command("git","rev-parse","HEAD").stdout.decode().strip()==source,"exact source")
+    need(not out.exists(),"fresh evidence")
+    devs=[l.split()[0] for l in command("adb","devices").stdout.decode().splitlines() if len(l.split())==2 and l.split()[1]=="device"]
+    need(len(devs)==1 and re.fullmatch(r"emulator-\d+",devs[0]),"one disposable AVD")
+    def adb(*a,timeout=180,ok=True):return command("adb","-s",devs[0],*a,timeout=timeout,ok=ok)
+    def shell(*a,timeout=180,ok=True):return adb("shell",*a,timeout=timeout,ok=ok)
+    def prop(n):return shell("getprop",n).stdout.decode().strip()
+    need((prop("ro.kernel.qemu")=="1" or prop("ro.boot.qemu")=="1") and prop("ro.hardware") in ("ranchu","goldfish") and prop("ro.product.cpu.abi")=="x86_64","disposable x86_64 emulator")
+    major=prop("ro.build.version.sdk");full=prop("ro.build.version.sdk_full");minor=prop("ro.build.version.sdk_minor")
+    need(api=="29" and major=="29" or api=="37.2" and major=="37" and (full=="37.2" or not full and minor=="2"),"exact API")
+    apk=pathlib.Path("app/build/outputs/apk/debug/app-debug.apk");test=pathlib.Path("app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk")
+    ar,tr=row(apk),row(test)
+    need(not shell("pm","path",PKG,ok=False).stdout.strip(),"fresh emulator app not installed")
+    for args in ((str(apk),),("-t",str(test))):
+        need(b"Success" in adb("install",*args,timeout=240).stdout.splitlines(),"fixture APK installed")
+    need(("instrumentation:"+RUNNER+" (target="+PKG+")") in shell("pm","list","instrumentation").stdout.decode().splitlines(),"exact instrumentation runner")
+    for role in ("android.app.role.DIALER","android.app.role.CALL_SCREENING"):
+        shell("cmd","role","add-role-holder","--user","0",role,PKG,timeout=30)
+    for permission in ("android.permission.READ_CONTACTS","android.permission.READ_CALL_LOG"):
+        shell("pm","grant",PKG,permission)
+    # No real contacts, calls, external providers or diagnostic messages.
+    policy=pathlib.Path("app/src/main/java/com/darkline/phone/diagnostics/DiagnosticConsent.kt").read_text()
+    flags=re.findall(r"\bEXTERNAL_MAIL_AVAILABLE\s*(?::\s*Boolean)?\s*=\s*(true|false)\b",policy);need(len(flags)==1,"exact policy")
+    active=flags[0]=="true"
+    token=str(time.time_ns());tests=[]
+    def instrument(cls,method,*extras):
+        started=time.monotonic()
+        shell("am","force-stop",PKG)
+        r=shell("am","instrument","-w","-r","-e","class",cls+"#"+method,*extras,RUNNER,timeout=240,ok=False)
+        try:
+            need(r.returncode==0,"instrumentation shell failed")
+            return parse_one(r.stdout,cls,method)
+        except ValueError:
+            # Never render untrusted/raw test hierarchy or logcat.
+            codes=re.findall(rb"(?m)^INSTRUMENTATION_STATUS_CODE:\s*(-?\d+)\s*$",r.stdout)
+            print("Targeted instrumentation failed:",cls+"#"+method,"status_codes",[x.decode() for x in codes[:20]],"elapsed_ms",int((time.monotonic()-started)*1000),flush=True)
+            print("SANITIZED_TARGET_FAILURE",json.dumps(failure_summary(r.stdout),sort_keys=True),flush=True)
+            raise
+    orig_font=shell("settings","get","system","font_scale").stdout.decode().strip()
+    orig_size=re.findall(r"Override size:\s*(\d+x\d+)",shell("wm","size").stdout.decode())
+    orig_density=re.findall(r"Override density:\s*(\d+)",shell("wm","density").stdout.decode())
+    try:
+        variant="day" if api=="29" else "compact"
+        if api=="37.2":
+            shell("wm","size","720x1280");shell("wm","density","320")
+        legal=instrument(LEGAL,"legalSurfaceAcceptance","-e","darkline_legal_variant",variant,"-e","darkline_ui_token",token)
+        remote=f"cache/darkline-legal-{variant}-{token}"
+        evidence=adb("exec-out","run-as",PKG,"cat",remote+"/evidence.txt").stdout
+        legal["legal_evidence_sha256"]=legal_evidence(evidence)
+        png=adb("exec-out","run-as",PKG,"cat",remote+"/legal.png").stdout
+        need(len(png)>24 and png[:8]==b"\x89PNG\r\n\x1a\n" and all(x>0 for x in struct.unpack(">II",png[16:24])),"actual rendered legal screenshot exists")
+        legal["settings_screenshot_sha256"]=sha(png);tests.append(legal)
+        shell("run-as",PKG,"rm","-r",remote)
+        if api=="37.2":
+            shell("settings","put","system","font_scale","1.30");time.sleep(2)
+            font=instrument(LEGAL,"legalLargeFontAcceptance","-e","darkline_legal_font_scale","1","-e","darkline_ui_token",token)
+            remote=f"cache/darkline-ui-legal-font-{token}"
+            font["legal_evidence_sha256"]=legal_evidence(adb("exec-out","run-as",PKG,"cat",remote+"/evidence.txt").stdout,True)
+            tests.append(font);shell("run-as",PKG,"rm","-r",remote)
+    finally:
+        if api=="37.2":
+            shell("wm","size",orig_size[-1] if orig_size else "reset")
+            shell("wm","density",orig_density[-1] if orig_density else "reset")
+            if orig_font in ("","null"):shell("settings","delete","system","font_scale")
+            else:shell("settings","put","system","font_scale",orig_font)
+    # Diagnostic-only control: never create actual release verification proof.
+    need(row(apk)==ar and row(test)==tr,"exact debug fixture bytes unchanged")
+    out.parent.mkdir(parents=True,exist_ok=True)
+    out.write_text(json.dumps({"schema":"darkline-patch111-legal-diagnosis-only-v1","source_commit":source,"api":api,"actual_legal_tests":tests,"release_verification":False,"public_release_approved":False},sort_keys=True,indent=2)+"\n")
+    print("Diagnostic-only exact legal test passed",api,flush=True)
+    return
+if __name__=="__main__":
+    p=argparse.ArgumentParser();p.add_argument("--api",choices=("29","37.2"),required=True);p.add_argument("--source",required=True);p.add_argument("--output",type=pathlib.Path,required=True)
+    a=p.parse_args();run(a.api,a.source,a.output)

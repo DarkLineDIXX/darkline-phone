@@ -1,0 +1,7 @@
+{
+  "schema": "darkline-patch111-legal-diagnosis-only-v1",
+  "source_commit": "32063f1ea0cce47482a92918c16822c5c09be912",
+  "diagnostic_only": true,
+  "signing_authorized": false,
+  "publication_authorized": false
+}

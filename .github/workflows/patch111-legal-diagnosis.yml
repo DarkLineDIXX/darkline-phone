@@ -1,0 +1,78 @@
+name: 1.1.1 focused legal assertion diagnosis (no signing or publication)
+on:
+  push:
+    branches: ['work/1.1.1-target-diagnosis']
+    paths: [docs/RELEASE-1.1.1-TARGET-DIAGNOSIS.json]
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.event_name == 'push' && github.ref == 'refs/heads/work/1.1.1-target-diagnosis' && github.event.sender.id == 204783000 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SOURCE_SHA: 32063f1ea0cce47482a92918c16822c5c09be912
+      DARKLINE_RELEASE_PROFILE: '1.1.1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: diagnostic-controls
+          persist-credentials: false
+      - name: Verify explicit diagnosis only request
+        run: |
+          python3 -B - <<'PY'
+          import json,os
+          q=json.load(open("diagnostic-controls/docs/RELEASE-1.1.1-TARGET-DIAGNOSIS.json"))
+          assert q=={"schema":"darkline-patch111-legal-diagnosis-only-v1","source_commit":os.environ["SOURCE_SHA"],"diagnostic_only":True,"signing_authorized":False,"publication_authorized":False}
+          PY
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+          path: app-source
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/wrapper-validation@v4
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Prepare disposable Android emulator
+        run: |
+          set -euo pipefail
+          mkdir -p "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          if [ ! -f "$ANDROID_HOME/platforms/android-37.2/android.jar" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/platform-37.2_r02.zip -o "$RUNNER_TEMP/platform37.zip"
+            echo "d52b3062af96f7c4dfdca5a479cd1db33ae83762  $RUNNER_TEMP/platform37.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/platform37.zip" -d "$ANDROID_HOME/platforms"
+          fi
+          if [ ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/build-tools_r36_linux.zip -o "$RUNNER_TEMP/buildtools36.zip"
+            echo "b0b6376977657e8ad9b969bacf4093601da2c6fb  $RUNNER_TEMP/buildtools36.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/buildtools36.zip" -d "$ANDROID_HOME/build-tools"
+            mv "$ANDROID_HOME/build-tools/android-16" "$ANDROID_HOME/build-tools/36.0.0"
+          fi
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Compile debug app and exact instrumentation only
+        working-directory: app-source
+        run: |
+          [[ "$(git rev-parse HEAD)" == "$SOURCE_SHA" ]]
+          ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Diagnose exact legal test on actual API29
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: '37.2'
+          system-image-api-level: '29'
+          arch: x86_64
+          target: google_apis
+          avd-name: darkline-patch-legal-diagnosis
+          disable-animations: true
+          emulator-boot-timeout: 900
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: cd app-source && python3 -B ../diagnostic-controls/scripts/release11/patch111_targeted_diagnosis.py --api 29 --source "$SOURCE_SHA" --output engineering-reports/diagnosis-only.json
+      - name: Delete disposable debug APKs
+        if: always()
+        run: rm -rf -- app-source/app/build
