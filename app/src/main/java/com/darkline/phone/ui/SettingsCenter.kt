@@ -57,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -548,7 +549,9 @@ private fun SettingsCenterCard(content: @Composable () -> Unit) {
 @Composable
 private fun SettingsCenterRow(link: SettingsLink, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).clickable(onClick = onClick).padding(14.dp),
+    Row(Modifier.fillMaxWidth().heightIn(min = 58.dp)
+        .testTag("settings_destination_${link.destination.name.lowercase(java.util.Locale.ROOT)}")
+        .clickable(onClick = onClick).padding(14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
             Glyph(link.glyph, Modifier.size(24.dp), tint = colors.primary)

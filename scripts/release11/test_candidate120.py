@@ -46,6 +46,13 @@ def physical(d):
         "tested_apk_sha256":d["assets"][e.APK]["sha256"],"completed_utc":stamp(NOW-dt.timedelta(minutes=1)),
         "cases":{k:"PASS" for k in s.PHYSICAL_REQUIRED},"conditional":{k:"PASS" for k in s.CONDITIONAL}}
 class Gates(unittest.TestCase):
+    def test_bounded_framework_metadata_only(self):
+        raw=b'java.lang.ArrayIndexOutOfBoundsException: secret content +998000000000\n'
+        raw+=b'  at androidx.compose.ui.test.Example.refresh(Example.kt:93)\n  at android.view.accessibility.AccessibilityNodeInfo.getChild(AccessibilityNodeInfo.java:11)\n'
+        raw+=b'  at malicious.unreviewed.Person.call(Private.java:8)\n'
+        x=t.candidate_failure_summary(raw)
+        self.assertEqual(x['bounded_framework_frames'],['androidx.compose.ui.test.Example.refresh(Example.kt:93)','android.view.accessibility.AccessibilityNodeInfo.getChild(AccessibilityNodeInfo.java:11)'])
+        self.assertNotIn('secret',json.dumps(x));self.assertNotIn('+998',json.dumps(x));self.assertNotIn('malicious',json.dumps(x))
     def test_profile(self):
         self.assertEqual((VERSION,VERSION_CODE,OLD_VERSION,OLD_VERSION_CODE,OLD_SIZE,OLD_SHA),
             ("1.2.0",5,"1.1.2",4,29096733,"c1f2ac677478db82ccb67056c1e66623ea623f494c7dbebd747c3e2bc715f635"))

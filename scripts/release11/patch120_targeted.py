@@ -35,6 +35,20 @@ REQUIRED={
 # into a single superficial test labelled with several cases.
 PRISM_VISUAL={"incoming-393.png","incoming-320-enlarged.png","active-393.png","locked-amoled-393.png"}
 MINIMUM={"CALL_NOTIFICATION_POLICY":3,"CALL_SURFACE":3,"LAB_BACKGROUND":2,"LAB_ISOLATION":1,"DIAGNOSTICS":2,"VIDEO":2}
+def candidate_failure_summary(raw):
+    """Fixed class/method/line metadata from synthetic emulator only, no messages/data."""
+    summary=failure_summary(raw)
+    body=raw.decode("utf-8","replace").replace("\r","")
+    frames=[]
+    # Compose/Android accessibility and ZXing may throw before app frame lines.
+    # Only fixed package prefixes and JVM-shaped symbols; never raw exception text.
+    pattern=r"(?m)^\s*at\s+((?:android\.(?:view|os|graphics|widget|accessibilityservice)\.|androidx\.(?:compose|test)\.|com\.google\.zxing\.|java\.(?:lang|util)\.|kotlin\.|com\.darkline\.phone\.)[A-Za-z0-9_.$-]{1,180})\(([A-Za-z0-9_]{1,96}\.(?:kt|java):[0-9]{1,6})\)"
+    for hit in re.finditer(pattern,body):
+        value=hit.group(1)+"("+hit.group(2)+")"
+        if value not in frames:frames.append(value)
+    summary["bounded_framework_frames"]=frames[:16]
+    return summary
+
 def validate_matrix(matrix):
     need(type(matrix) is dict and set(matrix)==set(APIS),"exact review API matrix")
     for api,tests in matrix.items():
@@ -183,7 +197,7 @@ def run(api,request,out):
                 need(r.returncode==0,"instrumentation shell failed")
                 result=parse_one(r.stdout,cls,method)
             except ValueError:
-                print("SANITIZED_TARGET_FAILURE",cls+"#"+method,json.dumps(failure_summary(r.stdout),sort_keys=True),flush=True)
+                print("SANITIZED_TARGET_FAILURE",cls+"#"+method,json.dumps(candidate_failure_summary(r.stdout),sort_keys=True),flush=True)
                 raise
             result.update(t)
             if remote:
@@ -222,7 +236,7 @@ def run(api,request,out):
         env=dict(os.environ,DARKLINE_SYNTHETIC_BACKUP_RESTART="1",ANDROID_SERIAL=devs[0])
         result=subprocess.run(["bash","scripts/backup-test/run.sh"],env=env,capture_output=True,timeout=600)
         if result.returncode!=0:
-            print("SANITIZED_BACKUP_RESTART_FAILURE",json.dumps(failure_summary(result.stdout),sort_keys=True),flush=True)
+            print("SANITIZED_BACKUP_RESTART_FAILURE",json.dumps(candidate_failure_summary(result.stdout),sort_keys=True),flush=True)
         need(result.returncode==0,"actual backup process restart failed")
         folder=P.Path("app/build/backup-test")
         marker=(folder/"restart-evidence.txt").read_text()

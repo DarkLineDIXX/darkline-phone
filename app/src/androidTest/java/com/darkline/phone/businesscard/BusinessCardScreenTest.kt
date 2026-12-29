@@ -52,7 +52,17 @@ class BusinessCardScreenTest {
         repeat(node.childCount) { index -> node.getChild(index)?.let { append(nodeText(it)) } }
     }
 
-    private fun navNode(id: Int, selected: Boolean): AccessibilityNodeInfo? {
+    private fun navNode(id: Int, selected: Boolean): AccessibilityNodeInfo? = try {
+        readNativeNavSnapshot(id, selected)
+    } catch (_: ArrayIndexOutOfBoundsException) {
+        // An accessibility child array can become stale when the native provider
+        // recomposes while this test walks it. Discard the entire read-only sample;
+        // awaitNav performs the same assertions on a fresh snapshot, within its deadline.
+        // Never catch an action, Compose assertion, text edit, or app exception here.
+        null
+    }
+
+    private fun readNativeNavSnapshot(id: Int, selected: Boolean): AccessibilityNodeInfo? {
         val label = context.getString(id)
         val nodes = visibleNodes()
         fun current(node: AccessibilityNodeInfo): Boolean =
@@ -70,8 +80,12 @@ class BusinessCardScreenTest {
     private fun awaitNav(id: Int, selected: Boolean): AccessibilityNodeInfo {
         // External UiAutomation actions schedule Compose recomposition. The test
         // rule's bounded wait advances its main clock; raw sleeping cannot.
-        rule.waitUntil(18_000) { navNode(id, selected) != null }
-        return requireNotNull(navNode(id, selected)) {
+        var observed: AccessibilityNodeInfo? = null
+        rule.waitUntil(18_000) {
+            observed = navNode(id, selected)
+            observed != null
+        }
+        return requireNotNull(observed) {
             "Missing production native navigation: ${context.getString(id)}, selected=$selected"
         }
     }
@@ -102,7 +116,16 @@ class BusinessCardScreenTest {
                 // Ensure the actual Contacts route is exercised, even if Android restored
                 // a previously selected Contacts tab. The same native button checks as
                 // DialerSurfaceAcceptanceTest apply before and after navigation.
-                if (navNode(R.string.ui_contacts, selected = true) != null) {
+                var contactsSelected: Boolean? = null
+                rule.waitUntil(18_000) {
+                    contactsSelected = when {
+                        navNode(R.string.ui_contacts, selected = true) != null -> true
+                        navNode(R.string.ui_contacts, selected = false) != null -> false
+                        else -> null // stale or temporarily absent; require current native state
+                    }
+                    contactsSelected != null
+                }
+                if (contactsSelected == true) {
                     clickNav(R.string.ui_recent)
                 }
                 clickNav(R.string.ui_contacts)

@@ -7,6 +7,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -51,8 +53,11 @@ class SettingsCenterAndroidTest {
                 compose.onNodeWithText(incoming).assertIsDisplayed()
                 compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(context.getString(R.string.sc_search)))
                 compose.onNode(hasSetTextAction()).performTextReplacement(context.getString(R.string.sc_updates_title))
-                compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(context.getString(R.string.sc_updates_title)))
-                compose.onNodeWithText(context.getString(R.string.sc_updates_title)).performClick()
+                // Editable search text and destination title are intentionally the same.
+                // Select the actual clickable destination, never the search field.
+                val updateRow = hasTestTag("settings_destination_update") and hasText(context.getString(R.string.sc_updates_title)) and hasClickAction()
+                compose.onNode(hasScrollToIndexAction()).performScrollToNode(updateRow)
+                compose.onNode(updateRow).assertIsDisplayed().performClick()
                 compose.onNodeWithText(context.getString(R.string.up_installed)).assertIsDisplayed()
                 compose.waitUntil(10_000L) { UpdateCoordinator.state.value.phase != UpdatePhase.Restoring }
                 assertFalse(UpdateCoordinator.state.value.phase in setOf(UpdatePhase.Checking, UpdatePhase.Downloading, UpdatePhase.Verifying))
