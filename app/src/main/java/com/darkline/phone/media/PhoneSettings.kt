@@ -58,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
@@ -493,7 +494,7 @@ internal fun ArchiveScreen(messagesOnly: Boolean, embedded: Boolean = false, con
                     today -> t(russian, "Today", "Сегодня")
                     today.minusDays(1) -> t(russian, "Yesterday", "Вчера")
                     else -> java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)
-                        .withLocale(context.resources.configuration.locales[0]).format(group.date)
+                        .withLocale(LocalConfiguration.current.locales[0]).format(group.date)
                 }
                 Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 group.entries.forEach { entry -> androidx.compose.runtime.key(entry.id) {
