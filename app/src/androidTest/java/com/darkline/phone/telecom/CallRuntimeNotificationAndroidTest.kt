@@ -112,4 +112,36 @@ class CallRuntimeNotificationAndroidTest {
         assertTrue(fsiDenied.incomingCanInterrupt)
         assertFalse(fsiDenied.incomingFullScreen)
     }
+
+    @Test fun dndSuppressedIncomingNeverRequestsFullScreen() {
+        val notice = CallNotices(context)
+        val ringing = notice.buildNotification(fixture("synthetic-dnd-true", Call.STATE_RINGING).copy(dndSuppressed = true),
+            CallAlertCapabilities.INCOMING_CHANNEL, fullScreenAllowed = true)
+        assertNull(ringing.fullScreenIntent)
+        assertEquals(Notification.GROUP_ALERT_SUMMARY, ringing.groupAlertBehavior)
+        assertEquals(Notification.CATEGORY_CALL, ringing.category)
+        assertEquals(Notification.VISIBILITY_PRIVATE, ringing.visibility)
+        assertNotNull(ringing.contentIntent)
+        assertTrue(ringing.actions.orEmpty().size >= 2)
+        assertNoFixtureIdentity(ringing)
+        ringing.contentIntent?.cancel()
+        ringing.actions.orEmpty().forEach { it.actionIntent.cancel() }
+    }
+
+    @Test fun normalIncomingRetainsCallStyleAndFullScreen() {
+        val notice = CallNotices(context)
+        val ringing = notice.buildNotification(fixture("synthetic-dnd-false", Call.STATE_RINGING).copy(dndSuppressed = false),
+            CallAlertCapabilities.INCOMING_CHANNEL, fullScreenAllowed = true)
+        assertNotNull(ringing.fullScreenIntent)
+        assertNull(ringing.group)
+        assertEquals(Notification.CATEGORY_CALL, ringing.category)
+        assertEquals(Notification.VISIBILITY_PRIVATE, ringing.visibility)
+        if (Build.VERSION.SDK_INT >= 31)
+            assertNotNull(ringing.extras.getParcelable<Person>(Notification.EXTRA_CALL_PERSON))
+        assertNoFixtureIdentity(ringing)
+        ringing.fullScreenIntent?.cancel()
+        ringing.contentIntent?.cancel()
+        ringing.actions.orEmpty().forEach { it.actionIntent.cancel() }
+    }
+
 }

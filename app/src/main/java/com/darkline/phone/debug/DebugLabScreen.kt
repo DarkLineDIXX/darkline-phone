@@ -37,6 +37,8 @@ import com.darkline.phone.telecom.CallScreen
 import com.darkline.phone.telecom.CallScreenBindings
 import com.darkline.phone.telecom.LiveCall
 import com.darkline.phone.telecom.Session
+import com.darkline.phone.telecom.tr
+import com.darkline.phone.quickreply.ReplyChoice
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.delay
@@ -94,6 +96,7 @@ internal fun DebugLabScreen(
     var counting by remember { mutableStateOf(false) }
     var state by remember { mutableStateOf<DebugLabState?>(null) }
     var keypad by remember { mutableStateOf(false) }
+    var sensorNear by remember { mutableStateOf(false) }
     var chooseScenario by remember { mutableStateOf(false) }
     var useVideo by remember(initialFixture) { mutableStateOf(initialFixture?.useVideo == true) }
     var showNoise by remember { mutableStateOf(false) }
@@ -109,11 +112,13 @@ internal fun DebugLabScreen(
         runId++
         state = null
         keypad = false
+        sensorNear = false
         showCommands = false
     }
     fun openRun() {
         state = DebugLabEngine.start(scenario, contact, System.currentTimeMillis(), ports, SystemClock.elapsedRealtime())
         keypad = false
+        sensorNear = false
         counting = false
         remaining = 0
     }
@@ -259,8 +264,9 @@ internal fun DebugLabScreen(
             }
             running != null -> {
                 val snapshot = running.snapshot
+                val protected = DebugLabEngine.proximityProtected(running, sensorNear)
                 val applyAction: (String, String) -> Unit = { id, action ->
-                    state?.let { state = DebugLabEngine.action(it, id, action, System.currentTimeMillis(), SystemClock.elapsedRealtime()) }
+                    state?.let { if (!DebugLabEngine.proximityProtected(it, sensorNear)) state = DebugLabEngine.action(it, id, action, System.currentTimeMillis(), SystemClock.elapsedRealtime()) }
                 }
                 val bindings = CallScreenBindings(
                     action = applyAction,
@@ -274,10 +280,16 @@ internal fun DebugLabScreen(
                         }
                     },
                     incomingBackdrop = { _ ->
-                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF23335F), Color(0xFF070D1A))))) {
-                            if (useVideo && videoPreview != null) videoPreview(Modifier.fillMaxSize())
-                        }
+                        if (useVideo && videoPreview != null) videoPreview(Modifier.fillMaxSize())
                     },
+                    // Deliberately fictional text; never read the operator business card or
+                    // personal templates and never call the real SMS/Telecom binding.
+                    quickReplies = { _ -> listOf(ReplyChoice("test-generic-1", context.tr("TEST: I cannot answer right now.", "ТЕСТ: сейчас не могу ответить.")),
+                        ReplyChoice("test-generic-2", context.tr("TEST: message me later.", "ТЕСТ: напишите мне позже."))) },
+                    reply = { id, _, _ -> applyAction(id, "reply-fixture") },
+                    canActNow = { id -> state?.let { current -> !DebugLabEngine.proximityProtected(current, sensorNear) && current.snapshot.calls.any { it.id == id } } == true },
+                    unlockedNow = { state?.locked == false },
+                    simulated = true,
                     chooseLine = { call ->
                         listOf(contact.account.ifBlank { "SIM 1" }, contact.secondaryAccount.ifBlank { "SIM 2" }).forEach { line ->
                             OutlinedButton(onClick = { state?.let { state = DebugLabEngine.line(it, call.id, line) } }) {
@@ -288,7 +300,7 @@ internal fun DebugLabScreen(
                 )
                 Box(Modifier.weight(1f).fillMaxWidth().testTag("debug_lab_preview")) {
                     if (snapshot.calls.isNotEmpty()) {
-                        CallScreen(snapshot, keypad, running.locked, { keypad = it }, bindings)
+                        CallScreen(snapshot, keypad, running.locked, { keypad = it }, bindings, proximityProtected = protected)
                     } else {
                         Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center,
                             horizontalAlignment = Alignment.CenterHorizontally) {
@@ -296,7 +308,7 @@ internal fun DebugLabScreen(
                                 modifier = Modifier.testTag("debug_lab_outcome"))
                             Spacer(Modifier.height(8.dp))
                             Text(stringResource(R.string.lab_outcome_help), style = MaterialTheme.typography.bodyMedium)
-                            Button(onClick = { if (initialFixture != null) onBack() else resetRun() }, modifier = Modifier.padding(top = 16.dp)) {
+                            Button(onClick = { if (initialFixture != null) onBack() else resetRun() }, modifier = Modifier.padding(top = 16.dp).testTag("debug_lab_reset")) {
                                 Text(stringResource(R.string.lab_back_to_config))
                             }
                         }
@@ -410,6 +422,24 @@ internal fun DebugLabScreen(
                         modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.lab_second_incoming)) }
                 OutlinedButton(onClick = { state = running.copy(locked = !running.locked); showCommands = false },
                     modifier = Modifier.fillMaxWidth()) { Text(stringResource(if (running.locked) R.string.lab_unlock else R.string.lab_lock)) }
+                OutlinedButton(onClick = {
+                    sensorNear = !sensorNear
+                    state = running.event(if (sensorNear) DebugEvent.PROXIMITY_NEAR else DebugEvent.PROXIMITY_FAR)
+                    showCommands = false
+                }, modifier = Modifier.fillMaxWidth().testTag("debug_lab_proximity")) {
+                    Text(if (sensorNear) stringResource(R.string.lab_simulate_far) else stringResource(R.string.lab_simulate_near))
+                }
+                Text(stringResource(R.string.lab_proximity_help), style = MaterialTheme.typography.bodySmall)
+                running.snapshot.calls.firstOrNull { it.state == Call.STATE_RINGING }?.let { incoming ->
+                    OutlinedButton(onClick = {
+                        state = DebugLabEngine.action(running, incoming.id, "block-fixture", System.currentTimeMillis())
+                        showCommands = false
+                    }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.lab_simulate_block)) }
+                    OutlinedButton(onClick = {
+                        state = DebugLabEngine.action(running, incoming.id, "miss-fixture", System.currentTimeMillis())
+                        showCommands = false
+                    }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.lab_simulate_missed)) }
+                }
                 HorizontalDivider()
                 running.events.asReversed().forEachIndexed { index, event ->
                     Text("${running.events.size - index}. ${stringResource(event.label())}", style = MaterialTheme.typography.bodySmall)
@@ -504,4 +534,8 @@ private fun DebugEvent.label(): Int = when (this) {
     DebugEvent.BUSY -> R.string.lab_event_busy
     DebugEvent.NO_SIM -> R.string.lab_event_no_sim
     DebugEvent.NO_ROLE -> R.string.lab_event_no_role
+    DebugEvent.BLOCKED -> R.string.lab_event_blocked
+    DebugEvent.SMS_REPLY_TESTED -> R.string.lab_event_sms_reply
+    DebugEvent.PROXIMITY_NEAR -> R.string.lab_event_near
+    DebugEvent.PROXIMITY_FAR -> R.string.lab_event_far
 }

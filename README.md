@@ -17,7 +17,7 @@
 > Android 10+ · Один универсальный APK / One universal APK · GPLv3 · Без root / No root  
 > [Файлы релиза, SHA-256, исходники / Release assets, SHA-256, source](https://github.com/DarkLineDIXX/darkline-phone/releases/latest)
 
-> **Разработка 1.2.0 / 1.2.0 development:** ветка проверки предназначена для тестовой сборки. Не считать её опубликованным стабильным выпуском. Реальный входящий звонок в фоне на Infinix Android 16 проверяется отдельно после автоматизированных проверок. / The verification branch is for a test candidate, not a published stable release. Actual background incoming calls on the reference Infinix Android 16 device require physical testing.
+> **Разработка 1.2.1 / 1.2.1 development:** [ТЗ Призма / Prism engineering scope](docs/DESIGN-1.2.1-PRISM.md). Ветка проверки предназначена только для инженерных тестов; не считать её опубликованным стабильным выпуском. Реальные входящие вызовы, датчик приближения, маски, SMS и Google-синхронизация требуют отдельного аппаратного испытания. Публичный выпуск приостановлен до разрешения проблемы Play Protect и отдельного подтверждения. / Verification is for engineering only, not a stable release. Physical acceptance is required; public distribution is paused pending the Play Protect issue and separate release approval.
 
 > [Локализация и голосовые эталоны / Localization and voice references](docs/LOCALIZATION.md) · [RU/EN voice references](docs/VOICE-REFERENCE.md)
 

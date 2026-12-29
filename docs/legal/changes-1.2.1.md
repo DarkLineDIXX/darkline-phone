@@ -1,0 +1,57 @@
+# DarkLine Phone — дополнение к правовому пакету 1.2.1 / 1.2.1 uchun huquqiy hujjatlarga qoʻshimcha
+
+**Техническая редакция 9, проект от 29.12.2026 для ограниченного тестирования.** Не является датой официального вступления в силу или подтверждением законности внешней обработки. Документ применяется совместно с [условиями](terms.md), [политикой конфиденциальности](privacy.md), [информацией о диагностике](diagnostics-consent.md). Реквизиты оператора сохранены в существующих документах; отдельная форма [DP-DIAG-6](diagnostics-consent-v6.md) не изменяется. Дополнение относится к новым функциям 1.2.1, а не изменяет описание прежних версий. До официальной публикации требуются техническая и правовая проверки.
+
+**Texnik 9-tahrir, 29.12.2026 sanasidagi cheklangan sinov uchun loyiha.** Bu rasmiy kuchga kirish sanasi yoki tashqi ishlovning qonuniyligi tasdigʻi emas. Hujjat [foydalanish shartlari](terms.md), [maxfiylik siyosati](privacy.md) va [diagnostika maʼlumotlari](diagnostics-consent.md) bilan birga qoʻllanadi. Operator rekvizitlari amaldagi hujjatlarda; alohida [DP-DIAG-6](diagnostics-consent-v6.md) shakli oʻzgarmaydi. Qoʻshimcha 1.2.1 funksiyalariga taalluqli, avvalgi versiyalar tavsifini almashtirmaydi. Rasmiy eʼlongacha texnik va huquqiy tekshiruvlar zarur.
+
+## Русский
+
+### 1. Контакты, разрешения и журнал
+
+Собственный редактор работает с Android Contacts Provider. WRITE_CONTACTS используется для явного создания/изменения контакта; исходная запись и доступная учётная запись выбираются пользователем, недоступные для записи источники не редактируются. WRITE_CALL_LOG используется для явного подтверждённого удаления конкретного события системного журнала. Скрытие записей в интерфейсе не является удалением из Android или снятием правила блокировки. WAKE_LOCK применяется для защиты от случайных касаний при реальном аудиовызове через разговорный динамик: совместимое устройство может гасить экран по датчику приближения. Показания датчика не передаются разработчику. Доступность разрешений и аппаратных возможностей определяется Android. Отзыв разрешений ограничивает соответствующие функции.
+
+Вы можете выбрать доступную системную учётную запись Google при сохранении контакта или локальное хранение. Google-синхронизацией управляет Android и настройки вашей учётной записи, а не сервер DarkLine ([информация о синхронизации](https://support.google.com/contacts/answer/2753077), [политика Google](https://policies.google.com/privacy)). Приложение не запрашивает пароль Google, не создаёт облачную базу и не передаёт телефонную книгу разработчику. Обозначение аккаунта в интерфейсе не подтверждает фактическое завершение синхронизации в облаке. Разрешение Android на контакты не является согласием всех лиц из адресной книги на дальнейшее раскрытие их данных.
+
+### 2. Визитка, NFC, социальные ссылки
+
+В свою визитку вы самостоятельно вносите сведения, включая необязательные ссылки соцсетей и электронную почту. Поля визитки, выбранные поля для обмена и шаблоны сохраняются в локальном зашифрованном хранилище приложения и не включаются в переносимую резервную копию. Формат ссылок проверяется локально, принадлежность аккаунта или номера не подтверждается приложением. Внешнее приложение открывается только по вашему действию, по собственным правилам.
+
+После явного первоначального выбора полей и подтверждения настройки NFC может быть готов к передаче при открытом, разблокированном приложении на совместимом устройстве; режим можно выключить. Выбранные поля применяются при последующих NFC/QR/vCard-обменах до изменения выбора. При активном режиме совместимый находящийся вплотную считыватель может получить выбранные сведения; дополнительная криптографическая аутентификация получателя не предусмотрена. Не приближайте устройство к нежелательному получателю. QR можно прочитать/сфотографировать, vCard передаётся выбранному вами получателю. Совместимость NFC со всеми телефонами не гарантируется. Не включайте данные других людей без законного основания.
+
+### 3. SMS-ответы и внешние вызовы
+
+При поддерживаемом входящем вызове только по вашему явному подтверждению выбранного и показанного текста DarkLine передаёт Android Telecom запрос на отклонение и ответ SMS. Android и оператор определяют возможность, тарификацию и доставку, включая возможное деление длинного SMS на части. Переданная команда не означает гарантированной доставки. SEND_SMS/READ_SMS не запрашиваются. Симуляции и таймер отладки не инициируют звонки или SMS. Персональные ссылки в быстрых ответах на экране блокировки доступны лишь при отдельно включаемой настройке, по умолчанию выключенной: человек с доступом к этому экрану может увидеть и передать выбранный текст. При необходимости отключите настройку. Внешние платформы открываются по явному действию; если прямой вызов недоступен, кнопка обозначает переход в чат либо недоступность. Вызовы и передача осуществляются по правилам соответствующей платформы и оператора.
+
+### 4. Локальные медиа и испытания звука
+
+Фото и видео заставки выбираются вами через системный диалог документов; приложение хранит локальную ссылку и настройки отображения, использует их для общего или выбранного контакта. При недоступности файла показывается стандартный экран. Импорт локальных аудио в архив и воспроизведение не означают записи реального SIM-разговора. Шумоподавление в лаборатории применяется к локальному контрольному звуку и, при явном запуске и разрешении микрофона, к тесту переднего плана. Оно не подтверждает универсальную обработку аудио SIM-вызова. Тестовые данные, звук и выбранные медиа автоматически разработчику не отправляются.
+
+### 5. Правовая проверка
+
+При подготовке учитываются [ст. 15 и 27¹ Закона № ЗРУ-547](https://www.lex.uz/ru/docs/4396428), включая поправки от 26.03.2026 № ЗРУ-1125. Закон устанавливает требования к трансграничной передаче, обязательному местному хранению отдельных категорий и специальные условия зарубежной обработки иных данных. Акцепт условий, настройка Google-синхронизации или согласие на отчёт сами по себе не подтверждают выполнение всех требований. Применимость к конкретным внешним каналам остаётся предметом правовой проверки. При сомнениях выбирайте локальное хранение и не направляйте сведения других людей разработчику. Обязательная регистрация либо центральный АОН не добавляются. Дополнение не ограничивает свободную лицензию GNU GPLv3.
+
+## Oʻzbekcha
+
+### 1. Kontaktlar, ruxsatlar va jurnal
+
+Ichki muharrir Android Contacts Provider bilan ishlaydi. WRITE_CONTACTS kontaktni aniq yaratish yoki oʻzgartirishda ishlatiladi; yozuv va mavjud akkaunt foydalanuvchi tomonidan tanlanadi, yozish mumkin boʻlmagan manbalar tahrirlanmaydi. WRITE_CALL_LOG tizimli jurnaldagi muayyan hodisani aniq tasdiqlab oʻchirish uchun ishlatiladi. Interfeysda yozuvni yashirish Androiddagi yozuvni oʻchirish yoki bloklash qoidasini bekor qilish emas. WAKE_LOCK suhbat dinamigi orqali haqiqiy audioqoʻngʻiroq vaqtida tasodifiy bosishdan himoyalash uchun ishlatiladi: mos qurilma yaqinlashuv datchigi yordamida ekranni oʻchirishi mumkin. Datchik koʻrsatkichlari ishlab chiquvchiga uzatilmaydi. Ruxsat va qurilma imkoniyatlari Android tomonidan belgilanadi. Ruxsatni bekor qilish tegishli funksiyani cheklaydi.
+
+Kontaktni saqlashda mavjud Google tizim akkauntini yoki mahalliy xotirani tanlashingiz mumkin. Google sinxronlashini Android va akkaunt sozlamalaringiz boshqaradi, DarkLine serveri emas ([sinxronlash haqida](https://support.google.com/contacts/answer/2753077), [Google maxfiylik siyosati](https://policies.google.com/privacy)). Dastur Google parolini soʻramaydi, bulutli baza yaratmaydi va telefon kitobini ishlab chiquvchiga yubormaydi. Interfeysda akkaunt koʻrsatilishi bulutga sinxronlash yakunlanganini tasdiqlamaydi. Android kontakt ruxsati manzillar kitobidagi barcha shaxslarning maʼlumotlarini keyinchalik oshkor qilishiga roziligi degani emas.
+
+### 2. Vizitka, NFC va ijtimoiy havolalar
+
+Shaxsiy vizitkaga maʼlumotlarni, jumladan ixtiyoriy ijtimoiy havolalar va elektron pochtani oʻzingiz kiritasiz. Vizitka maydonlari, almashish uchun tanlangan maydonlar va andozalar dasturda shifrlangan mahalliy xotirada saqlanadi, koʻchma zaxira nusxasiga kiritilmaydi. Havolalar formati mahalliy tekshiriladi; akkaunt yoki raqamga egalik dastur tomonidan tasdiqlanmaydi. Tashqi dastur faqat sizning amalingiz boʻyicha, oʻz qoidalariga muvofiq ochiladi.
+
+Maydonlarni dastlab aniq tanlab sozlamani tasdiqlaganingizdan soʻng, mos qurilmada dastur ochiq va qulfdan chiqarilganida NFC uzatishga tayyor boʻlishi mumkin; rejimni oʻchirish mumkin. Tanlangan maydonlar tanlov oʻzgartirilguncha keyingi NFC/QR/vCard almashuvlarida ishlatiladi. Rejim faol boʻlganda qurilmaga juda yaqin turgan mos oʻquvchi tanlangan maʼlumotni olishi mumkin; oluvchining qoʻshimcha kriptografik autentifikatsiyasi nazarda tutilmagan. Qurilmani istalmagan oluvchiga yaqinlashtirmang. QR oʻqilishi yoki suratga olinishi mumkin, vCard siz tanlagan oluvchiga yuboriladi. Barcha telefonlar bilan NFC mosligi kafolatlanmaydi. Qonuniy asos boʻlmasa, boshqa shaxslarning maʼlumotlarini kiritmang.
+
+### 3. SMS javoblari va tashqi qoʻngʻiroqlar
+
+Mos kiruvchi qoʻngʻiroqda tanlangan va koʻrsatilgan matnni aniq tasdiqlaganingizdan keyingina DarkLine Android Telecom orqali qoʻngʻiroqni rad etish va SMS bilan javob berish soʻrovini uzatadi. Imkoniyat, tarif va yetkazishni Android hamda aloqa operatori belgilaydi, jumladan uzun SMS bir necha qismga boʻlinishi mumkin. Buyruq uzatilgani yetkazish kafolati emas. SEND_SMS/READ_SMS soʻralmaydi. Taqlidlar va sinov taymeri haqiqiy qoʻngʻiroq yoki SMS yubormaydi. Qulflangan ekranda shaxsiy havolali tezkor javoblar faqat alohida yoqiladigan sozlama orqali mavjud, odatda oʻchirilgan: ekranga kirish imkoni bor shaxs tanlangan matnni koʻrishi va uzatishi mumkin. Zarurat boʻlsa sozlamani oʻchiring. Tashqi platformalar aniq harakat orqali ochiladi; bevosita qoʻngʻiroq imkoni boʻlmasa, tugmada chatga oʻtish yoki amal mavjud emasligi koʻrsatiladi. Aloqa tegishli platforma va operator qoidalariga bogʻliq.
+
+### 4. Mahalliy media va ovoz sinovlari
+
+Foto va video fonlari tizimli hujjat tanlash oynasi orqali tanlanadi; dastur mahalliy havola va koʻrinish sozlamalarini saqlaydi, umumiy yoki tanlangan kontakt uchun foydalanadi. Fayl mavjud boʻlmasa standart ekran koʻrsatiladi. Mahalliy audiolarni arxivga import qilish va ijro etish haqiqiy SIM suhbatini yozib olish degani emas. Laboratoriyada shovqinni kamaytirish mahalliy nazorat ovoziga va mikrofon ruxsati bilan aniq ishga tushirilgan oldingi plandagi sinovga tatbiq etiladi. Bu SIM qoʻngʻiroq audiosiga universal ishlov berilishi tasdigʻi emas. Sinov maʼlumotlari, ovoz va tanlangan media ishlab chiquvchiga avtomatik yuborilmaydi.
+
+### 5. Huquqiy tekshiruv
+
+Tayyorlashda [OʻRQ-547-sonli Qonunning 15 va 27¹-moddalari](https://lex.uz/uz/docs/4396419), jumladan 26.03.2026 sanasidagi OʻRQ-1125-sonli oʻzgartirishlar hisobga olinadi. Qonun transchegaraviy uzatish, ayrim toifalarni majburiy mahalliy saqlash hamda boshqa maʼlumotlarga chet elda ishlov berish uchun maxsus shartlar belgilaydi. Shartlarni qabul qilish, Google sinxronlashini yoqish yoki hisobotga rozilikning oʻzi barcha talablarga muvofiqlikni tasdiqlamaydi. Muayyan tashqi kanallarga tatbiq etilishi huquqiy tekshiruv mavzusi boʻlib qoladi. Shubha boʻlsa mahalliy xotirani tanlang va boshqa shaxslarning maʼlumotlarini ishlab chiquvchiga uzatmang. Majburiy akkaunt yoki markazlashtirilgan raqamlar bazasi qoʻshilmaydi. Qoʻshimcha GNU GPLv3 erkin litsenziyasi huquqlarini cheklamaydi.

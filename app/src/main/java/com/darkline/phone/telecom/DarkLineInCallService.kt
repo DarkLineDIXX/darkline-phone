@@ -5,6 +5,7 @@ package com.darkline.phone.telecom
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.KeyguardManager
+import android.app.NotificationManager
 import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
@@ -15,6 +16,7 @@ import android.os.Looper
 import android.os.OutcomeReceiver
 import android.os.PowerManager
 import android.os.SystemClock
+import android.os.UserManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.telecom.*
@@ -22,6 +24,7 @@ import android.telephony.SubscriptionManager
 import androidx.annotation.RequiresApi
 import com.darkline.phone.media.CallAnnouncer
 import com.darkline.phone.media.MediaPreferences
+import com.darkline.phone.quickreply.QuickReplyStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -30,6 +33,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.util.UUID
 
 internal fun Context.tr(en: String, ru: String) = if (resources.configuration.locales[0].language == "ru") ru else en
@@ -43,6 +47,8 @@ internal data class LiveCall(
     val knownContactName: String? = null,
     val mergeTargets: List<String> = emptyList(),
     val screeningSilenced: Boolean? = null,
+    val dndSuppressed: Boolean? = null,
+    val canRespondViaText: Boolean = false,
 )
 internal data class AudioPort(val key: String, val label: String)
 internal data class LiveSnapshot(
@@ -60,17 +66,23 @@ internal object Session {
     @Volatile var service: DarkLineInCallService? = null
     // Only the runtime starts unknown; isolated fixtures use LiveSnapshot's Ready default.
     val stream = MutableStateFlow(LiveSnapshot(availability = CallAvailability.Unknown))
+    private val proximityState = MutableStateFlow(false)
+    val proximityProtected = proximityState.asStateFlow()
+    internal fun updateProximity(owner: DarkLineInCallService, blocked: Boolean) {
+        if (service === owner) proximityState.value = blocked
+    }
     // Process-local diagnostic only: no address, name, account, persistent log, or network.
     // Null means not observed in this process, not evidence that Telecom did not receive a call.
     val latestIncoming = MutableStateFlow<IncomingObservation?>(null)
     private var observedIncomingId: String? = null
 
-    fun observeIncoming(id: String, silent: Boolean?) {
+    fun observeIncoming(id: String, silent: Boolean?, dndSuppressed: Boolean? = null) {
         if (observedIncomingId != id) {
             observedIncomingId = id
-            latestIncoming.value = IncomingObservation(SystemClock.elapsedRealtime(), silent, IncomingNoticeStatus.NotAttempted)
+            latestIncoming.value = IncomingObservation(SystemClock.elapsedRealtime(), silent, IncomingNoticeStatus.NotAttempted, dndSuppressed)
         } else latestIncoming.value?.let { previous ->
-            if (previous.silentRingingRequested != silent) latestIncoming.value = previous.copy(silentRingingRequested = silent)
+            if (previous.silentRingingRequested != silent || previous.dndSuppressed != dndSuppressed)
+                latestIncoming.value = previous.copy(silentRingingRequested = silent, dndSuppressed = dndSuppressed)
         }
     }
 
@@ -134,6 +146,7 @@ class DarkLineInCallService : InCallService() {
         var postDialWait: Boolean = false, var connectedElapsed: Long? = null,
         var disconnectRecorded: Boolean = false, var wasVisible: Boolean = false,
         var callbackRegistered: Boolean = false, var registrationAttempts: Int = 0,
+        var replyAttempted: Boolean = false,
     )
     private data class Pending(
         val command: CallCommand, val oldState: Int, val topology: List<String>,
@@ -143,6 +156,12 @@ class DarkLineInCallService : InCallService() {
     private val entries = linkedMapOf<Call, Entry>()
     private val pending = linkedMapOf<String, Pending>()
     private val notices by lazy { CallNotices(this, Session::observeNotice) }
+    private val proximity by lazy {
+        CallProximityController(AndroidCallProximityHardware(this),
+            publishProtected = { blocked -> Session.updateProximity(this, blocked) })
+    }
+    private var earpieceConfirmed = false
+    private var bindingEnded = false
     private var announcer: CallAnnouncer? = null
     private var announcedId: String? = null
     private var gestures: IncomingGestures? = null
@@ -167,7 +186,8 @@ class DarkLineInCallService : InCallService() {
     private var subscriptionListener: SubscriptionManager.OnSubscriptionsChangedListener? = null
 
     private fun ownsSession() = Session.service === this
-    private fun state(call: Call): Int = runCatching { if (Build.VERSION.SDK_INT >= 31) call.details.state else call.state }.getOrDefault(-1)
+    private fun state(call: Call): Int = runCatching { if (Build.VERSION.SDK_INT >= 31) call.details.state else call.state }
+        .getOrElse { runCatching { call.state }.getOrDefault(-1) }
     private fun terminal(call: Call) = state(call) == Call.STATE_DISCONNECTED
     private fun onCallSignal(call: Call) {
         if (!ownsSession() || call !in entries) return
@@ -181,7 +201,9 @@ class DarkLineInCallService : InCallService() {
 
     override fun onCreate() {
         super.onCreate()
+        Session.service?.takeUnless { it === this }?.proximity?.close()
         Session.service = this
+        Session.updateProximity(this, false)
         Session.stream.value = LiveSnapshot(availability = CallAvailability.Recovering)
         // Create channels before the first incoming callback; existing channel preferences are preserved.
         runCatching { CallAlertCapabilities.ensureChannels(this) }
@@ -190,6 +212,7 @@ class DarkLineInCallService : InCallService() {
     override fun onCallAdded(call: Call) {
         super.onCallAdded(call)
         if (!ownsSession()) return
+        bindingEnded = false
         val isNew = attach(call)
         runCatching { calls.toList() }.getOrNull()?.forEach { if (it !in entries && !terminal(it)) attach(it) }
         receivedAuthoritativeState = true
@@ -245,6 +268,7 @@ class DarkLineInCallService : InCallService() {
         val reported = runCatching { calls.toList() }.getOrNull()
         if (reported == null) {
             receivedAuthoritativeState = false
+            proximity.close()
             endTone()
             Session.stream.value = LiveSnapshot(availability = CallAvailability.Recovering)
             return
@@ -379,14 +403,17 @@ class DarkLineInCallService : InCallService() {
             val nowElapsed = SystemClock.elapsedRealtime()
             val nowWall = System.currentTimeMillis()
             val visible = entries.filter { (call, _) ->
-                !terminal(call) && call.parent?.let { it in entries } != true
+                !terminal(call) && runCatching { call.parent?.let { it in entries } != true }.getOrDefault(true)
             }
             entries.mapNotNull { (call, entry) ->
-                val details = call.details
+                val details = runCatching { call.details }.getOrNull()
                 val s = state(call)
+                // No guessed state when both Telecom state getters fail. Keep the prior notice
+                // until authoritative reconciliation rather than turning an unknown call into idle.
+                check(s >= 0) { "Telecom state unavailable" }
                 val old = entry.previous
                 if (entry.connectedElapsed == null && s in setOf(Call.STATE_ACTIVE, Call.STATE_HOLDING)) {
-                    entry.connectedElapsed = CallRuntimePolicy.elapsedAnchor(details.connectTimeMillis, nowWall, nowElapsed)
+                    entry.connectedElapsed = CallRuntimePolicy.elapsedAnchor(details?.connectTimeMillis ?: 0L, nowWall, nowElapsed)
                         ?: nowElapsed.takeIf { old != s && s == Call.STATE_ACTIVE &&
                             old in setOf(Call.STATE_RINGING, Call.STATE_DIALING, Call.STATE_CONNECTING) }
                 }
@@ -398,40 +425,54 @@ class DarkLineInCallService : InCallService() {
                 if (s == Call.STATE_DISCONNECTED && !entry.disconnectRecorded) {
                     entry.disconnectRecorded = true
                     if (entry.wasVisible && visible.isEmpty())
-                        lastEnded = EndedCall(CallRuntimePolicy.endReason(details.disconnectCause?.code ?: DisconnectCause.UNKNOWN), nowElapsed)
+                        lastEnded = EndedCall(CallRuntimePolicy.endReason(details?.disconnectCause?.code ?: DisconnectCause.UNKNOWN), nowElapsed)
                 }
                 if (s == Call.STATE_DISCONNECTED || (old == Call.STATE_ACTIVE && s != Call.STATE_ACTIVE)) entry.postDialWait = false
                 if (call !in visible) return@mapNotNull null
                 entry.wasVisible = true
+                // A valid Telecom state is sufficient to post a generic real call notification.
+                // Optional identity/capability enrichment cannot prevent that first notification.
+                if (details == null) return@mapNotNull LiveCall(
+                    id = entry.id, state = s, number = null, name = null, account = null,
+                    hold = false, merge = false, swap = false, mute = false, conference = false,
+                    since = 0L, postDialWait = false, videoState = -1, videoSession = false,
+                    connectedElapsed = entry.connectedElapsed,
+                )
                 val presentation = CallRuntimePolicy.presentation(details.handlePresentation)
                 val allowed = presentation == CallerPresentation.Allowed
                 val number = CallerText.number(details.handle?.schemeSpecificPart, allowed)
                 val contact = if (allowed && contactsGranted && Build.VERSION.SDK_INT >= 30)
-                    CallerText.clean(details.contactDisplayName, 120) else null
+                    runCatching { CallerText.clean(details.contactDisplayName, 120) }.getOrNull() else null
                 val name = CallerText.clean(contact ?: details.callerDisplayName?.takeIf {
                     allowed && details.callerDisplayNamePresentation == TelecomManager.PRESENTATION_ALLOWED
                 }, 120)
                 val account = details.accountHandle?.let { handle ->
                     labels.find { it.handle == handle }?.label
                 }
-                val candidates = call.conferenceableCalls.filterNot { it === call || terminal(it) }
-                    .mapNotNull { entries[it]?.id }.distinct()
+                val candidates = runCatching { call.conferenceableCalls.filterNot { it === call || terminal(it) }
+                    .mapNotNull { entries[it]?.id }.distinct() }.getOrDefault(emptyList())
                 LiveCall(entry.id, s, number, name, account, details.can(Call.Details.CAPABILITY_HOLD),
                     details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) || candidates.isNotEmpty(),
                     details.can(Call.Details.CAPABILITY_SWAP_CONFERENCE), details.can(Call.Details.CAPABILITY_MUTE),
                     details.hasProperty(Call.Details.PROPERTY_CONFERENCE), details.connectTimeMillis,
-                    entry.postDialWait, details.videoState, call.videoCall != null,
+                    entry.postDialWait, details.videoState, runCatching { call.videoCall != null }.getOrDefault(false),
                     connectedElapsed = entry.connectedElapsed, presentation = presentation,
                     knownContactName = contact, mergeTargets = candidates,
                     screeningSilenced = runCatching { details.extras?.takeIf {
                         it.containsKey(Call.EXTRA_SILENT_RINGING_REQUESTED)
-                    }?.getBoolean(Call.EXTRA_SILENT_RINGING_REQUESTED) }.getOrNull())
+                    }?.getBoolean(Call.EXTRA_SILENT_RINGING_REQUESTED) }.getOrNull(),
+                    dndSuppressed = if (s == Call.STATE_RINGING && Build.VERSION.SDK_INT >= 34 && contactsGranted)
+                        runCatching { details.extras?.takeIf {
+                            it.containsKey(Call.EXTRA_IS_SUPPRESSED_BY_DO_NOT_DISTURB)
+                        }?.getBoolean(Call.EXTRA_IS_SUPPRESSED_BY_DO_NOT_DISTURB) }.getOrNull() else null,
+                    canRespondViaText = !entry.replyAttempted && runCatching { quickReplyAvailable(call, details, s) }.getOrDefault(false))
             }.sortedBy { when (it.state) {
                 Call.STATE_RINGING -> 0; Call.STATE_ACTIVE -> 1; Call.STATE_HOLDING -> 3; else -> 2
             } }
         } catch (_: RuntimeException) {
             // No stale identities/actions on a failed snapshot. A later bound callback or resume may
             // recover. Preserve the existing notification until the system state can be reconciled.
+            proximity.close()
             endTone()
             Session.stream.value = LiveSnapshot(availability = CallAvailability.Recovering)
             return
@@ -455,20 +496,25 @@ class DarkLineInCallService : InCallService() {
             operationError = operationError, lastEnded = lastEnded)
         if (receivedAuthoritativeState) {
             list.firstOrNull { it.state == Call.STATE_RINGING }?.let {
-                Session.observeIncoming(it.id, it.screeningSilenced)
+                Session.observeIncoming(it.id, it.screeningSilenced, it.dndSuppressed)
             }
             runCatching { notices.render(list.firstOrNull(), list.size) }
         }
+        // Notification posting stays ahead of optional sensors. A real call/route loss always releases.
+        proximity.update(CallProximityPolicy.mayProtect(
+            !bindingEnded && receivedAuthoritativeState && runCatching { roleHeld() }.getOrDefault(false),
+            earpieceConfirmed, list.map { it.state to it.videoState },
+        ))
         scheduleOptionalIncomingEffects(list)
     }
 
     private fun scheduleOptionalIncomingEffects(list: List<LiveCall>) {
         val ringing = list.firstOrNull { it.state == Call.STATE_RINGING }
-        val gestureTarget = ringing?.takeIf { list.size == 1 && !it.number.isNullOrBlank() }
+        val gestureTarget = ringing?.takeIf { list.size == 1 && !it.number.isNullOrBlank() && it.dndSuppressed != true }
         if (gesturesFor != gestureTarget?.id) { runCatching { gestures?.close() }; gestures = null; gesturesFor = null }
         if (announcedId != ringing?.id) { runCatching { announcer?.close() }; announcer = null; announcedId = null }
-        if (ringing?.screeningSilenced == true) {
-            runCatching { announcer?.close() }; announcer = null; announcedId = ringing.id
+        if (ringing?.screeningSilenced == true || ringing?.dndSuppressed == true) {
+            runCatching { announcer?.close() }; announcer = null; announcedId = ringing?.id
         }
         sideEffects?.let { main.removeCallbacks(it) }
         sideEffects = null
@@ -497,7 +543,9 @@ class DarkLineInCallService : InCallService() {
             }
             if (announcedId != actual.id) {
                 announcedId = actual.id
-                if (actual.screeningSilenced == true) return@Runnable
+                if (actual.screeningSilenced == true || actual.dndSuppressed == true ||
+                    runCatching { getSystemService(NotificationManager::class.java)?.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL }.getOrDefault(true))
+                    return@Runnable
                 val locked = runCatching {
                     getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != false ||
                         getSystemService(KeyguardManager::class.java)?.isDeviceLocked != false ||
@@ -532,6 +580,7 @@ class DarkLineInCallService : InCallService() {
     private fun legacyAudio(a: CallAudioState) {
         muted = a.isMuted
         currentPort = a.route.toString()
+        earpieceConfirmed = a.route == CallAudioState.ROUTE_EARPIECE && (a.supportedRouteMask and CallAudioState.ROUTE_EARPIECE) != 0
         ports = listOf(
             CallAudioState.ROUTE_EARPIECE to tr("Phone", "Телефон"),
             CallAudioState.ROUTE_SPEAKER to tr("Speaker", "Динамик"),
@@ -549,6 +598,7 @@ class DarkLineInCallService : InCallService() {
             AudioPort(endpoint.identifier.toString(),
                 CallerText.clean(endpoint.endpointName?.toString(), 80) ?: tr("Audio output","Выход звука"))
         }.distinctBy { it.key }
+        if (currentPort != null && ports.none { it.key == currentPort }) earpieceConfirmed = false
         modernRoute = { key, token ->
             val endpoint = availableEndpoints.firstOrNull { it.identifier.toString() == key }
             if (endpoint == null) false
@@ -569,6 +619,7 @@ class DarkLineInCallService : InCallService() {
     @RequiresApi(34) override fun onCallEndpointChanged(callEndpoint: CallEndpoint) {
         if (!ownsSession()) return
         currentPort = callEndpoint.identifier.toString()
+        earpieceConfirmed = callEndpoint.endpointType == CallEndpoint.TYPE_EARPIECE
         reconcileRoute()
         refresh()
     }
@@ -694,12 +745,101 @@ class DarkLineInCallService : InCallService() {
                 CallCommand.Merge -> if (directConference) call.mergeConference() else call.conference(requireNotNull(conferenceTarget))
                 CallCommand.Swap -> call.swapConference()
                 CallCommand.Mute -> setMuted(requireNotNull(muteTarget))
-                CallCommand.SelectLine -> return@runCatching false
+                CallCommand.SelectLine, CallCommand.Reply -> return@runCatching false
             }
             true
         }.getOrDefault(false)
         if (!accepted) { if (!immediate) clearPending(id); operationError = CallOperationError.Rejected }
         refresh()
+    }
+
+    private fun quickReplyAvailable(call: Call, details: Call.Details, state: Int): Boolean =
+        CallQuickReplyPolicy.available(
+            state, details.can(Call.Details.CAPABILITY_RESPOND_VIA_TEXT),
+            CallRuntimePolicy.presentation(details.handlePresentation),
+            details.handle?.scheme, details.handle?.schemeSpecificPart,
+            details.hasProperty(Call.Details.PROPERTY_EMERGENCY_CALLBACK_MODE),
+            details.hasProperty(Call.Details.PROPERTY_CONFERENCE) || call.parent != null,
+        )
+
+    /** null means an inactive/unknown UI context, not permission to dispatch. Locked generic
+     * choices and separately opted-in personal choices are authoritatively checked by the store. */
+    private fun interactiveLockState(): Boolean? = runCatching {
+        val kg = getSystemService(KeyguardManager::class.java) ?: return@runCatching null
+        if (getSystemService(PowerManager::class.java)?.isInteractive != true) return@runCatching null
+        kg.isKeyguardLocked || kg.isDeviceLocked
+    }.getOrNull()
+
+    private fun smsPolicyAllows(): Boolean = runCatching {
+        getSystemService(UserManager::class.java)?.hasUserRestriction(UserManager.DISALLOW_SMS) == false
+    }.getOrDefault(false)
+
+    /** Explicit selection on the real UI only. Recompute the exact current persisted choice on
+     * a worker, then revalidate the live call and lock context on the Telecom main thread.
+     * No SEND_SMS, direct SmsManager, retained message text, delivery claim, or fallback reject. */
+    internal fun rejectWithText(id: String, templateId: String, text: String) {
+        if (Looper.myLooper() != Looper.getMainLooper()) { main.post { rejectWithText(id, templateId, text) }; return }
+        if (!ownsSession() || bindingEnded || Session.stream.value.availability != CallAvailability.Ready) return
+        val matching = entries.entries.firstOrNull { it.value.id == id } ?: return
+        val call = matching.key
+        val entry = matching.value
+        val d = runCatching { call.details }.getOrNull() ?: run { reportError(CallOperationError.Unavailable); return }
+        val s = state(call)
+        val locked = interactiveLockState()
+        val available = runCatching { quickReplyAvailable(call, d, s) }.getOrDefault(false)
+        if (locked == null || templateId.isBlank() || templateId.length > 96 || templateId.any(Char::isISOControl) ||
+            !CallQuickReplyPolicy.maySubmit(available, roleHeld(), true, smsPolicyAllows(),
+                pending.containsKey(id), entry.replyAttempted, text) ||
+            Session.proximityProtected.value) {
+            if (!entry.replyAttempted && !pending.containsKey(id)) reportError(CallOperationError.Rejected)
+            return
+        }
+        operationError = null
+        beginPending(id, CallCommand.Reply, s)
+        val operation = pending[id] ?: return
+        val revision = QuickReplyStore.revision
+        refresh()
+        scope.launch {
+            val currentChoice = runCatching {
+                withContext(Dispatchers.IO) {
+                    QuickReplyStore.revision == revision &&
+                        getSystemService(android.telephony.TelephonyManager::class.java)
+                            ?.isEmergencyNumber(d.handle?.schemeSpecificPart.orEmpty()) == false &&
+                        QuickReplyStore.isCurrentChoice(applicationContext, templateId, text, locked) &&
+                        QuickReplyStore.revision == revision
+                }
+            }.getOrDefault(false)
+            // Timeout, remote cancel, another binding, or a new call invalidates this operation.
+            if (!ownsSession() || bindingEnded || pending[id] !== operation || entries[call] !== entry) return@launch
+            val stillAvailable = currentChoice && QuickReplyStore.revision == revision &&
+                interactiveLockState() == locked && smsPolicyAllows() && roleHeld() &&
+                Session.stream.value.availability == CallAvailability.Ready && !Session.proximityProtected.value &&
+                !entry.replyAttempted && runCatching {
+                    val current = call.details
+                    current.handle == d.handle && quickReplyAvailable(call, current, state(call))
+                }.getOrDefault(false)
+            if (!stillAvailable) {
+                clearPending(id)
+                reportError(CallOperationError.Rejected)
+                return@launch
+            }
+            // Re-check the exact selection epoch and live state at the dispatch boundary. The
+            // attempted bit survives a timeout: a void Telecom call is never evidence of delivery,
+            // so repeat taps must not send another SMS for this same incoming call.
+            if (QuickReplyStore.revision != revision || interactiveLockState() != locked ||
+                state(call) != Call.STATE_RINGING || !roleHeld()) {
+                clearPending(id)
+                reportError(CallOperationError.Rejected)
+                return@launch
+            }
+            entry.replyAttempted = true
+            val submitted = runCatching { call.reject(true, text); true }.getOrDefault(false)
+            if (!submitted) {
+                clearPending(id)
+                operationError = CallOperationError.Rejected
+            }
+            refresh()
+        }
     }
 
     internal fun videoProvider(id: String): VideoCall? = if (!ownsSession() || Session.stream.value.availability != CallAvailability.Ready) null else
@@ -745,7 +885,18 @@ class DarkLineInCallService : InCallService() {
         runCatching { c?.stopDtmfTone() }
     }
 
+    override fun onUnbind(intent: Intent): Boolean {
+        bindingEnded = true
+        earpieceConfirmed = false
+        proximity.close()
+        if (ownsSession()) runCatching { notices.render(null) }
+        return super.onUnbind(intent)
+    }
+
     override fun onDestroy() {
+        bindingEnded = true
+        earpieceConfirmed = false
+        proximity.close()
         val wasLive = entries.keys.any { runCatching { !terminal(it) }.getOrDefault(true) }
         sideEffects?.let { main.removeCallbacks(it) }; sideEffects = null
         subscriptionListener?.let { listener ->

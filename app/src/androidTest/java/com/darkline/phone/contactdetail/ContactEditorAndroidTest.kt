@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.darkline.phone.contactdetail
+
+import android.content.ContentUris
+import android.content.Intent
+import android.os.Build
+import android.provider.ContactsContract.RawContacts
+import android.provider.ContactsContract.Data
+import android.provider.ContactsContract.CommonDataKinds.Phone
+import androidx.activity.compose.setContent
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.darkline.phone.media.DarkLinePhoneTheme
+import com.darkline.phone.ui.MainActivity
+import java.util.concurrent.atomic.AtomicBoolean
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class ContactEditorAndroidTest {
+    @get:Rule val ui=createEmptyComposeRule()
+    private val context get()=InstrumentationRegistry.getInstrumentation().targetContext
+    private val resolver get()=context.contentResolver
+    private fun matchingRaws(number:String):Set<Long> = resolver.query(Data.CONTENT_URI,arrayOf(Data.RAW_CONTACT_ID),
+        Data.MIMETYPE+"=? AND "+Data.DATA1+"=?",arrayOf(Phone.CONTENT_ITEM_TYPE,number),null)!!.use{c->
+        buildSet{while(c.moveToNext())add(c.getLong(0))}
+    }
+    @Test fun nativeEditorCreatesLocalContact(){
+        assertTrue(Build.HARDWARE in setOf("ranchu","goldfish"))
+        val repo=ContactRepository(context)
+        assertTrue(repo.canRead()&&repo.canWrite())
+        val number="+12025550127"
+        assertTrue("Synthetic number absent before test",matchingRaws(number).isEmpty())
+        val saved=AtomicBoolean(false)
+        try{
+            ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java).setAction(Intent.ACTION_DIAL)).use{frame->
+                frame.onActivity{a->a.setContent{DarkLinePhoneTheme{InternalContactEditor(a,null,null,{},{saved.set(true)})}}}
+                ui.waitUntil(10_000L){ui.onAllNodesWithTag("contact_first_name").fetchSemanticsNodes().isNotEmpty()}
+                ui.onNodeWithTag("contact_first_name").performScrollTo().performTextInput("DarkLineSynthetic121Editor")
+                ui.onNodeWithTag("contact_phone_field").performScrollTo().performTextInput(number)
+                ui.onNodeWithTag("contact_save").assertIsDisplayed().performClick()
+                ui.waitUntil(15_000L){saved.get()}
+                assertEquals(1,matchingRaws(number).size)
+            }
+        }finally{
+            // Only the exact new synthetic number, verified absent before the test.
+            matchingRaws(number).forEach{raw->resolver.delete(ContentUris.withAppendedId(RawContacts.CONTENT_URI,raw),null,null)}
+        }
+    }
+}

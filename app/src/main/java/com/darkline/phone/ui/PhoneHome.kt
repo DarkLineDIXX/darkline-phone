@@ -49,6 +49,18 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Color
+import com.darkline.phone.contactdetail.InternalContactEditor
+import com.darkline.phone.contactdetail.InternalContactDetail
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.viewinterop.AndroidView
@@ -65,6 +77,7 @@ import androidx.compose.ui.text.font.FontWeight
 import com.darkline.phone.R
 import com.darkline.phone.data.PortableBackupRecovery
 import com.darkline.phone.businesscard.BusinessCardScreen
+import com.darkline.phone.businesscard.PersonalCardForeground
 import com.darkline.phone.debug.DebugLabCode
 import com.darkline.phone.debug.DebugLabScreen
 import com.darkline.phone.integrations.CallProvider
@@ -164,6 +177,8 @@ internal fun PhoneHome(activity: MainActivity) {
     }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var search by rememberSaveable { mutableStateOf("") }
+    var recentSearches by remember { mutableStateOf<List<String>>(emptyList()) }
+    fun recordSearch(){val value=search.trim();if(value.isNotEmpty())recentSearches=(listOf(value)+recentSearches.filterNot{it==value}).take(6)}
     var number by rememberSaveable { mutableStateOf("") }
     // Only locally typed keypad edits may open the private test lab.
     // External ACTION_DIAL and provider/contact prefill never do so automatically.
@@ -173,6 +188,17 @@ internal fun PhoneHome(activity: MainActivity) {
     var showFacets by remember {mutableStateOf(false)}
     var showStats by remember {mutableStateOf(false)}
     var filter by rememberSaveable { mutableStateOf<CallKind?>(null) }
+    var accountFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingContact by remember { mutableStateOf(false) }
+    var editorContact by remember { mutableStateOf<ContactNumber?>(null) }
+    var editorNumber by remember { mutableStateOf<String?>(null) }
+    val blockedPrefs=remember(activity){activity.getSharedPreferences("darkline_blocked_display",Context.MODE_PRIVATE)}
+    var includeBlocked by rememberSaveable { mutableStateOf(blockedPrefs.getBoolean("include_blocked",false)) }
+    var hiddenBlocked by remember { mutableStateOf(blockedPrefs.getStringSet("numbers",emptySet()).orEmpty().toSet()) }
+    var removedBlocked by remember { mutableStateOf(blockedPrefs.getStringSet("entries",emptySet()).orEmpty().toSet()) }
+    var blockedDelete by remember { mutableStateOf<HistoryEvent?>(null) }
+    var hideInstead by remember { mutableStateOf<HistoryEvent?>(null) }
+    var deleteAfterGrant by remember { mutableStateOf<HistoryEvent?>(null) }
     val simStore=remember(activity){SimPreferenceStore(activity)}
     var simEditor by remember { mutableStateOf(false) }
     var simContact by remember { mutableStateOf<ContactNumber?>(null) }
@@ -225,6 +251,19 @@ internal fun PhoneHome(activity: MainActivity) {
         value = withContext(Dispatchers.IO) { DialerTelecom.accounts(activity) }
     } }
     val eventRows = if(canReadHistory) historySnapshot?.events.orEmpty() else emptyList()
+    val shownEventRows=remember(SnapshotIdentity(eventRows),removedBlocked){eventRows.filterNot{it.kind==CallKind.Blocked && blockedEntryKey(it) in removedBlocked}}
+    fun deleteBlocked(event:HistoryEvent){
+        if(event.kind!=CallKind.Blocked)return
+        task.launch {
+            val removed=withContext(Dispatchers.IO){removeExactBlockedCall(activity,event)}
+            if(removed){loadRetry++;if(openHistory?.entries?.any{it.id==event.id && it.timestamp==event.timestamp}==true)openHistory=null;snack.showSnackbar(activity.tr("Entry removed","Запись удалена"))}
+            else hideInstead=event
+        }
+    }
+    val writeCallPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted ->
+        val pending=deleteAfterGrant;deleteAfterGrant=null
+        if(pending!=null){if(granted)deleteBlocked(pending) else hideInstead=pending}
+    }
     val contactRows = if(canReadContacts) contactSnapshot?.contacts.orEmpty() else emptyList()
     val region = remember(changes) { activity.regionForDialing() }
     val directoryIndex by key(changes,contactRev,loadRetry,region,SnapshotIdentity(contactSnapshot)) {
@@ -253,10 +292,18 @@ internal fun PhoneHome(activity: MainActivity) {
             if(ok)favoritesRevision++ else notify(R.string.ui_quick_error)
         }
     }
+    val providerKinds by key(number,dialpadVisible,contactRev,changes) { produceState<Map<CallProvider,ProviderCallKind>>(emptyMap()){
+        if(!dialpadVisible || dialString(number)==null)return@produceState
+        kotlinx.coroutines.delay(250)
+        value=listOf(CallProvider.Telegram,CallProvider.WhatsApp,CallProvider.Meet).associateWith { provider ->
+            try { ProviderCalls.prepare(activity,provider,number,activity.regionForDialing().orEmpty()).kind }
+            catch(e:CancellationException){throw e}catch(_:Exception){ProviderCallKind.Unavailable}
+        }
+    } }
     val currentIndex=directoryIndex?.searchIndex
     val contactMap=directoryIndex?.contactByNumber.orEmpty()
     val keypadSuggestions by key(SnapshotIdentity(currentIndex), number,dialpadVisible){ produceState<List<ContactNumber>>(emptyList()) {
-        if(dialpadVisible && currentIndex!=null) value=withContext(Dispatchers.Default){ currentIndex.search(number,limit=3,suggestionsOnly=true) }
+        if(dialpadVisible && currentIndex!=null && number.isNotBlank()) value=withContext(Dispatchers.Default){ currentIndex.search(number,limit=20,suggestionsOnly=true) }
     } }
     val visibleContacts by key(SnapshotIdentity(contactRows),SnapshotIdentity(currentIndex),search,panel,searchOpen){ produceState<List<ContactNumber>>(emptyList()) {
         if(panel==Panel.Contacts || searchOpen) value=if(search.isBlank())contactRows else withContext(Dispatchers.Default){currentIndex?.search(search).orEmpty()}
@@ -273,12 +320,9 @@ internal fun PhoneHome(activity: MainActivity) {
     val lineOptions by key(SnapshotIdentity(eventRows)) {produceState<List<String?>?>(null){
         value=withContext(Dispatchers.Default){eventRows.map{it.accountId}.distinct()}
     }}
-    val historicalLineNames=remember(lineOptions,activity.resources.configuration.locales[0]) {
-        lineOptions.orEmpty().filterNotNull().mapIndexed{idx,id->id to (activity.tr("History line","Линия журнала")+" "+(idx+1))}.toMap()
-    }
-    val historySelection by key(SnapshotIdentity(eventRows),period,lineFilter,today,zone) {produceState<List<HistoryEvent>?>(null){
+    val historySelection by key(SnapshotIdentity(shownEventRows),period,lineFilter,today,zone) {produceState<List<HistoryEvent>?>(null){
         value=withContext(Dispatchers.Default){
-            filterHistory(eventRows,HistoryFilter(
+            filterHistory(shownEventRows,HistoryFilter(
                 accountIds=if(lineFilter==null) null else setOf(lineFilter?.takeIf{it.isNotEmpty()}),
                 fromDay=if(period>0)today.minusDays((period-1).toLong()) else null,
                 throughDay=if(period>0)today else null),zone)
@@ -287,8 +331,9 @@ internal fun PhoneHome(activity: MainActivity) {
     val statData by key(showStats,SnapshotIdentity(historySelection)){produceState<HistoryStats?>(null){
         if(showStats)historySelection?.let{ rows->value=withContext(Dispatchers.Default){historyStats(rows)} }
     }}
-    val groupedResult by key(SnapshotIdentity(eventRows),SnapshotIdentity(historySelection),search,filter,SnapshotIdentity(contactMap),region,panel,SnapshotIdentity(localLabels),zone,searchOpen) { produceState<List<HistoryDay>?>(null) {
-        value=withContext(Dispatchers.Default) { groupHistoryByDay(if(searchOpen)eventRows else historySelection.orEmpty(),if(panel==Panel.Recent || searchOpen) search else "",if(searchOpen)null else filter,region,contactMap,localLabels,zone) }
+    val groupedResult by key(SnapshotIdentity(shownEventRows),SnapshotIdentity(historySelection),search,filter,SnapshotIdentity(contactMap),region,panel,SnapshotIdentity(localLabels),zone,searchOpen,hiddenBlocked,includeBlocked) { produceState<List<HistoryDay>?>(null) {
+        value=withContext(Dispatchers.Default) { groupHistoryByDay((if(searchOpen)shownEventRows else historySelection.orEmpty()).filter{event ->
+            if(event.kind!=CallKind.Blocked)true else if(searchOpen)blockedNumberKey(event,region) !in hiddenBlocked else filter==CallKind.Blocked || (includeBlocked && filter==null && blockedNumberKey(event,region) !in hiddenBlocked)},if(panel==Panel.Recent || searchOpen) search else "",if(searchOpen)null else filter,region,contactMap,localLabels,zone) }
     } }
     val grouped=groupedResult.orEmpty()
     val aliasNames by key(accounts,simRevision){produceState<Map<String,String>>(emptyMap()){
@@ -296,9 +341,10 @@ internal fun PhoneHome(activity: MainActivity) {
     }}
     val accountLabels = remember(accounts,aliasNames) {
         accounts.mapIndexed { index, a ->
-            a.handle.id to listOf("SIM "+(index+1),(aliasNames[a.handle.id] ?: a.label).trim().takeIf{it.isNotEmpty() && it!="null" && !it.equals("SIM "+(index+1),true)}).filterNotNull().joinToString(" · ")
+            a.handle.id to (aliasNames[a.handle.id]?.let{cleanDialAccountLabel(a.slot,it)} ?: a.label)
         }.toMap()
     }
+    val historicalLineNames=remember(lineOptions,accountLabels,accounts){ lineOptions.orEmpty().filterNotNull().mapNotNull{id->accountLabels[id]?.takeIf { accounts.count{a->a.handle.id==id}==1 }?.let{id to it}}.toMap() }
     fun lineLabel(account: DialAccount) = accountLabels[account.handle.id].orEmpty().ifBlank { activity.getString(R.string.ui_default_line) }
 
     var contactExportRequested by rememberSaveable { mutableStateOf(false) }
@@ -429,8 +475,10 @@ internal fun PhoneHome(activity: MainActivity) {
             try {
                 val plan = ProviderCalls.prepare(activity, provider, raw, region.orEmpty())
                 if (request != providerRequest || (fromKeypad && raw != number)) return@launch
-                if (plan.kind == ProviderCallKind.Unavailable) notify(R.string.ui12_provider_unavailable)
-                else providerPlan = provider to plan
+                if (plan.kind == ProviderCallKind.Unavailable || plan.kind==ProviderCallKind.OpenApp) notify(R.string.ui12_provider_unavailable)
+                else if(fromKeypad && providerKinds[provider]==plan.kind){
+                    if(!ProviderCalls.launch(activity,plan))notify(R.string.ui12_provider_unavailable)
+                } else providerPlan = provider to plan
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { if (request == providerRequest) notify(R.string.ui12_provider_unavailable) }
             finally { if (request == providerRequest) providerBusy = false }
@@ -454,7 +502,7 @@ internal fun PhoneHome(activity: MainActivity) {
     }
     fun onCreateContact(raw: String? = null) {
         if (raw != null && interceptDebug(raw)) return
-        if (!activity.createContact(raw)) notify(R.string.ui_app_unavailable)
+        dialpadVisible=false; editorContact=null; editorNumber=raw; editingContact=true
     }
     fun openSpeed(slot: String) {
         task.launch {
@@ -490,6 +538,7 @@ internal fun PhoneHome(activity: MainActivity) {
     LaunchedEffect(contactRev,canReadContacts) { if(!canReadContacts){simContact=null;simEditor=false} }
     fun back() {
         when {
+            editingContact -> editingContact=false
             openHistory != null -> openHistory = null
             openContact != null -> openContact = null
             dialpadVisible -> { dialpadVisible = false; if(dialpadParent!=Panel.Recent) navigate(dialpadParent) }
@@ -502,7 +551,7 @@ internal fun PhoneHome(activity: MainActivity) {
             else -> navigate(Panel.Recent)
         }
     }
-    BackHandler(panel != Panel.Recent || dialpadVisible || openHistory != null || openContact != null || searchOpen, onBack = ::back)
+    BackHandler(editingContact || panel != Panel.Recent || dialpadVisible || openHistory != null || openContact != null || searchOpen, onBack = ::back)
     LaunchedEffect(canEditProtected) {
         if (!canEditProtected) blockConfirm = null
     }
@@ -543,6 +592,10 @@ internal fun PhoneHome(activity: MainActivity) {
         else -> Unit
     }
 
+    if(editingContact){
+        InternalContactEditor(activity,editorContact,editorNumber,onClose={editingContact=false},onSaved={editingContact=false;openContact=null;loadRetry++})
+        return
+    }
     val detail = openHistory != null || openContact != null
     // Capture the actual screen in this parent composition. Scaffold's footer
     // slot receives a new immutable value on every route change, rather than
@@ -552,6 +605,7 @@ internal fun PhoneHome(activity: MainActivity) {
     val split=rail && screen.screenWidthDp>=840 && screen.screenHeightDp>=480
     val rootPanel=panel.takeIf { it in listOf(Panel.Recent,Panel.Contacts,Panel.ArchivedMessages) }
     val session by Session.stream.collectAsState()
+    val nfcReady by PersonalCardForeground.ready.collectAsState()
     val footerPanel = panel.takeIf { !detail && it in listOf(Panel.Recent, Panel.Contacts, Panel.ArchivedMessages) }
     val title = when {
         openHistory != null -> R.string.ui_call_details
@@ -565,7 +619,7 @@ internal fun PhoneHome(activity: MainActivity) {
         panel == Panel.ArchivedMessages -> R.string.ui11_answer_tab
         else -> R.string.ui_recent
     }
-    val historyToExport=remember(canReadHistory,openHistory,historySelection,filter){if(!canReadHistory)emptyList() else openHistory?.entries ?: historySelection?.let{rows->if(filter==null)rows else rows.filter{it.kind==filter}}.orEmpty()}
+    val historyToExport=remember(canReadHistory,openHistory,historySelection,filter,includeBlocked,hiddenBlocked){if(!canReadHistory)emptyList() else openHistory?.entries ?: historySelection.orEmpty().filter{event->if(filter!=null)event.kind==filter else event.kind!=CallKind.Blocked || (includeBlocked && blockedNumberKey(event,region) !in hiddenBlocked)}}
     val keyboard = LocalSoftwareKeyboardController.current
     val searchFocus = remember { FocusRequester() }
     LaunchedEffect(searchOpen, detail, panel) {
@@ -594,7 +648,7 @@ internal fun PhoneHome(activity: MainActivity) {
                                 GlyphButton(
                                     if (searchOpen) PhoneGlyph.Close else PhoneGlyph.Search,
                                     stringResource(if (searchOpen) R.string.ui_clear_search else R.string.ui_search),
-                                    { if (searchOpen) { search = ""; searchOpen = false; keyboard?.hide() } else { dialpadVisible = false; searchOpen = true } },
+                                    { if (searchOpen) { search = ""; searchFocus.requestFocus();keyboard?.show() } else { dialpadVisible = false; searchOpen = true } },
                                 )
                                 if (!searchOpen) GlyphButton(PhoneGlyph.Settings, stringResource(R.string.ui_settings), {
                                     navigate(Panel.Settings)
@@ -610,6 +664,7 @@ internal fun PhoneHome(activity: MainActivity) {
 
     androidx.compose.runtime.CompositionLocalProvider(LocalCallCalendar provides clock) { Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
+        contentWindowInsets=WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal+WindowInsetsSides.Top),
         topBar = {
             // Large, quiet title and separate utility capsule on browsing pages.
             // A compact header when dialing leaves the full 3×4 keypad reachable.
@@ -623,13 +678,27 @@ internal fun PhoneHome(activity: MainActivity) {
                         }
                     }
                 }
-                if(dialpadVisible){Spacer(Modifier.statusBarsPadding())} else if (footerPanel != null && !searchOpen) {
-                    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).statusBarsPadding()
-                        .padding(start = 20.dp, end = 16.dp, top = 3.dp, bottom = 12.dp)) {
-                        Row(Modifier.fillMaxWidth().heightIn(min=54.dp),verticalAlignment=Alignment.CenterVertically) {
-                            Text(stringResource(title),Modifier.weight(1f),style=MaterialTheme.typography.headlineMedium.copy(
-                                fontWeight=FontWeight.SemiBold,letterSpacing=(-.5).sp),maxLines=2,overflow=TextOverflow.Ellipsis)
-                            headerActions()
+                if(openContact!=null){Spacer(Modifier.statusBarsPadding())} else if(dialpadVisible){Spacer(Modifier.statusBarsPadding())} else if (footerPanel != null && !searchOpen) {
+                    val colors=MaterialTheme.colorScheme
+                    Column(Modifier.fillMaxWidth().statusBarsPadding().padding(start=16.dp,end=16.dp,top=5.dp,bottom=4.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            val searchLabel=if(panel==Panel.Contacts)activity.tr("Search contacts","Поиск контактов") else activity.tr("Search call history","Поиск по журналу")
+                            Surface(onClick={dialpadVisible=false;searchOpen=true},modifier=Modifier.weight(1f).heightIn(min=48.dp),shape=CircleShape,
+                                color=colors.surfaceContainerHigh.copy(alpha=.72f),border=BorderStroke(1.dp,colors.outlineVariant)) {
+                                Row(Modifier.prismShell().padding(horizontal=14.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
+                                    Glyph(PhoneGlyph.Search,Modifier.size(22.dp),colors.primary);Text(searchLabel,style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant,maxLines=1)
+                                }
+                            }
+                            Surface(shape=CircleShape,color=colors.surfaceContainerHigh.copy(alpha=.72f),border=BorderStroke(1.dp,colors.outlineVariant)) {
+                                Box { GlyphButton(PhoneGlyph.Settings,stringResource(R.string.ui_settings),{navigate(Panel.Settings)});if(nfcReady)Box(Modifier.align(Alignment.TopEnd).size(12.dp).background(colors.primary,CircleShape).semantics{contentDescription=activity.tr("NFC business card ready","Визитка NFC готова")}) }
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth().heightIn(min=46.dp),verticalAlignment=Alignment.CenterVertically){
+                            if(panel==Panel.Recent && filter==CallKind.Blocked)GlyphButton(PhoneGlyph.Back,stringResource(R.string.ui_back),{filter=null})
+                            Text(if(panel==Panel.Recent)if(filter==CallKind.Blocked)activity.tr("Blocked","Блокировки") else activity.tr("Call history","Журнал") else stringResource(title),
+                                Modifier.weight(1f),style=MaterialTheme.typography.headlineMedium.copy(fontWeight=FontWeight.SemiBold,letterSpacing=(-.5).sp),maxLines=1,overflow=TextOverflow.Ellipsis)
+                            if(panel==Panel.Contacts){ Surface(shape=CircleShape,color=colors.primaryContainer) {GlyphButton(PhoneGlyph.Add,stringResource(R.string.ui_contact_add),{onCreateContact()})} }
+                            if(panel==Panel.Recent && filter==CallKind.Blocked) Text(activity.tr("Calls: ","Вызовов: ")+remember(SnapshotIdentity(shownEventRows)){shownEventRows.count{it.kind==CallKind.Blocked}},style=MaterialTheme.typography.labelMedium,color=colors.primary)
                         }
                     }
                 } else TopAppBar(
@@ -654,7 +723,7 @@ internal fun PhoneHome(activity: MainActivity) {
                                 )
                             },
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+                            keyboardActions = KeyboardActions(onSearch = { recordSearch();keyboard?.hide() }),
                         )
                     } else Text(stringResource(title),
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.35).sp),
@@ -669,39 +738,21 @@ internal fun PhoneHome(activity: MainActivity) {
             )
             }
         },
-        bottomBar = {
-            footerPanel?.takeUnless { rail || dialpadVisible }?.let { active ->
-                Row(
-                    Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Surface(Modifier.weight(1f), shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = .94f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .75f))) {
-                        Row(Modifier.prismShell().padding(3.dp)) {
-                            DialerNavTab(PhoneGlyph.History, R.string.ui_recent, active == Panel.Recent,
-                                actionable = active != Panel.Recent || dialpadVisible) { navigate(Panel.Recent) }
-                            DialerNavTab(PhoneGlyph.Person, R.string.ui_contacts, active == Panel.Contacts) { navigate(Panel.Contacts) }
-                            DialerNavTab(PhoneGlyph.AnswerMachine, R.string.ui11_answer_tab, active == Panel.ArchivedMessages,
-                                visibleTitle = R.string.ui11_answer_tab_short) { navigate(Panel.ArchivedMessages) }
-                        }
-                    }
-                    run {
-                        DockAction(PhoneGlyph.Keypad, R.string.ui_keypad, dialpadVisible) {
-                            if(dialpadVisible) back() else navigate(Panel.Keypad)
-                        }
-                    }
-                }
-            }
-        },
         snackbarHost = { SnackbarHost(snack) },
     ) { padding ->
         val colors = MaterialTheme.colorScheme
         val bodyBrush = remember(colors.surface, colors.surfaceContainerLowest) {
             Brush.verticalGradient(listOf(colors.surface, colors.surfaceContainerLowest.copy(alpha = .42f), colors.surface))
         }
-        Row(Modifier.fillMaxSize().padding(padding).background(bodyBrush)) {
+        val dockVisible=footerPanel!=null && !rail && !dialpadVisible && !searchOpen
+        val navBottom=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val dockInset=if(dockVisible)86.dp+navBottom else 12.dp
+        val glassEnabled=rememberPrismBlurEnabled() && dockVisible
+        val backdrop=rememberGraphicsLayer()
+        var sourceOrigin by remember { mutableStateOf(Offset.Zero) }
+        var dockOrigin by remember { mutableStateOf(Offset.Zero) }
+        Box(Modifier.fillMaxSize().padding(padding).background(bodyBrush)) {
+        Row(Modifier.fillMaxSize().padding(bottom=if(dockVisible)0.dp else navBottom).then(if(searchOpen)Modifier.imePadding() else Modifier).onGloballyPositioned{sourceOrigin=it.positionInRoot()}.then(if(glassEnabled) Modifier.drawWithContent { backdrop.record { this@drawWithContent.drawContent() }; drawLayer(backdrop) } else Modifier)) {
         if(rail && rootPanel!=null) PrismRail(rootPanel.name,dialpadVisible,{index->navigate(listOf(Panel.Recent,Panel.Contacts,Panel.ArchivedMessages)[index])},{
             if(dialpadVisible) back() else navigate(Panel.Keypad)
         })
@@ -732,24 +783,25 @@ internal fun PhoneHome(activity: MainActivity) {
                     label = localLabelIndex.lookup(canonicalNumber(history.latest.number,history.latest.regionIso ?: region) ?: history.key),
                     onBlock = { blockConfirm = it },
                 )
-                contact != null -> ContactDetail(
+                contact != null -> InternalContactDetail(
+                    activity=activity,
                     contact = contact,
+                    onBack={openContact=null},
                     related = contactRows.filter { it.contactId == contact.contactId },
                     onSim = { row -> simContact=row; simEditor=true },
                     pinned=pinnedRows,onPin=::changePin,
                     onEdit={
-                        val uri=contact.lookupKey?.let{android.provider.ContactsContract.Contacts.getLookupUri(contact.contactId,it)}
-                        if(uri==null || !activity.launch(Intent(Intent.ACTION_EDIT,uri)))notify(R.string.ui_app_unavailable)
+                        editorContact=contact;editorNumber=null;editingContact=true
                     },
                     history=if(canReadHistory) eventRows else emptyList(),region=region,
                     onHistory={group->openContact=null;openHistory=group},
                     onDial = { dial(it) },
                     onCopy = ::onCopy,
-                    onContact = { if (!activity.contactCard(contact)) notify(R.string.ui_app_unavailable) },
                     onProvider = ::openProvider,
                 )
                 searchOpen && rootPanel != null -> PrismSearchResults(activity,visibleContacts,grouped,contactMap,
-                    onContact={openContact=it;keyboard?.hide()},onHistory={openHistory=it;keyboard?.hide()},showPrompt=search.isBlank(),
+                    onContact={recordSearch();openContact=it;keyboard?.hide()},onHistory={recordSearch();openHistory=it;keyboard?.hide()},showPrompt=search.isBlank(),
+                    onDial={recordSearch();dial(it)},pinned=pinnedRows,recentSearches=recentSearches,onRecentSearch={search=it},onRemoveRecent={q->recentSearches=recentSearches.filterNot{it==q}},onClearRecent={recentSearches=emptyList()},
                     contactsReady=contactSnapshot!=null && (!canReadContacts || currentIndex!=null),historyReady=historySnapshot!=null && groupedResult!=null,
                     canReadContacts=canReadContacts && contactSnapshot?.contactsError!=true,canReadHistory=canReadHistory && historySnapshot?.historyError!=true)
                 panel == Panel.Settings && !canEditProtected -> SettingsRecoveryNotice(recoveryGate, activity::retrySettingsRecovery)
@@ -786,10 +838,7 @@ internal fun PhoneHome(activity: MainActivity) {
                     onAccounts = {
                         if (!activity.launch(Intent(android.provider.Settings.ACTION_SYNC_SETTINGS))) notify(R.string.ui_app_unavailable)
                     },
-                    onManage = {
-                        if (!activity.launch(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CONTACTS)) &&
-                            !activity.launch(Intent(Intent.ACTION_VIEW, android.provider.ContactsContract.Contacts.CONTENT_URI))) notify(R.string.ui_app_unavailable)
-                    },
+                    onManage = { navigate(Panel.Contacts) },
                     onImport = {
                         runCatching { importContacts.launch(arrayOf("text/x-vcard", "text/vcard", "application/vcard")) }
                             .onFailure { notify(R.string.ui_app_unavailable) }
@@ -804,10 +853,11 @@ internal fun PhoneHome(activity: MainActivity) {
                         }
                     },
                 )
-                panel == Panel.ArchivedMessages -> ArchiveHub(embedded = true) { navigate(Panel.Recent) }
+                panel == Panel.ArchivedMessages -> ArchiveHub(embedded = true,contentBottomPadding=dockInset) { navigate(Panel.Recent) }
                 panel == Panel.Contacts -> ContactsPane(
                     rows = visibleContacts,
                     allRows = contactRows,
+                    bottomInset=dockInset,accountFilter=accountFilter,onAccountFilter={accountFilter=it},nfcReady=nfcReady,
                     pinned=pinnedRows, onPin=::changePin,
                     search = search,
                     hideDuplicates = hideContactDuplicates,
@@ -830,8 +880,7 @@ internal fun PhoneHome(activity: MainActivity) {
                     val showSheetHandle = dialpadVisible
                     // Keep the sheet close to its content height on taller phones;
                     // use the remaining area for real Recents rather than an empty gap.
-                    val preferredSheet = if(padExpanded || maxHeight<460.dp || LocalDensity.current.fontScale>=1.5f || maxWidth>maxHeight) maxHeight else ((if(maxWidth<400.dp) 426.dp else 454.dp) +
-                        (if(keypadSuggestions.isNotEmpty()) 50.dp else 0.dp)).coerceAtMost(maxHeight)
+                    val preferredSheet = if(padExpanded || maxHeight<570.dp || LocalDensity.current.fontScale>=1.5f || maxWidth>maxHeight) maxHeight else 626.dp.coerceAtMost(maxHeight)
                     val remainingHistory = (maxHeight - preferredSheet).coerceAtLeast(0.dp)
                     val historyHeight = if (!dialpadVisible) maxHeight else if (remainingHistory >= 64.dp) remainingHistory else 0.dp
                     Column(Modifier.fillMaxSize()) {
@@ -839,6 +888,12 @@ internal fun PhoneHome(activity: MainActivity) {
                             HistoryPane(
                     modifier = Modifier.fillMaxSize(),
                     compactOverlay = dialpadVisible,
+                    bottomInset=if(dialpadVisible)12.dp else dockInset,
+                    blockedCount=remember(SnapshotIdentity(shownEventRows)){shownEventRows.count{it.kind==CallKind.Blocked}},missedCount=remember(SnapshotIdentity(shownEventRows)){shownEventRows.count{it.kind==CallKind.Missed}},hiddenBlocked=hiddenBlocked,
+                    includeBlocked=includeBlocked,onIncludeBlocked={includeBlocked=it;blockedPrefs.edit().putBoolean("include_blocked",it).apply()},
+                    canRestoreHiddenEntries=removedBlocked.isNotEmpty(),onRestoreHiddenEntries={removedBlocked=emptySet();blockedPrefs.edit().remove("entries").apply()},
+                    onToggleBlockedNumber={key->hiddenBlocked=if(key in hiddenBlocked)hiddenBlocked-key else hiddenBlocked+key;blockedPrefs.edit().putStringSet("numbers",hiddenBlocked).apply()},
+                    onRemoveBlocked={blockedDelete=it},
                     groups = grouped,
                     onSelectLine={raw->pendingCall=PendingCall(raw)},
                     onOpenRelated={row->openContact=row;openHistory=null},
@@ -880,8 +935,9 @@ internal fun PhoneHome(activity: MainActivity) {
                                 if (showSheetHandle) {
                                     val threshold=with(LocalDensity.current){24.dp.toPx()}
                                     val collapse:()->Unit={if(padExpanded)padExpanded=false else back()}
-                                    Box(Modifier.fillMaxWidth().height(48.dp)) {
-                                    Box(Modifier.fillMaxWidth(.68f).align(Alignment.Center).height(48.dp).pointerInput(padExpanded,threshold){
+                                    Box(Modifier.fillMaxWidth().height(56.dp)) {
+                                    Text(activity.tr("Dial number","Набор номера"),Modifier.align(Alignment.BottomStart).padding(start=18.dp,bottom=3.dp),style=MaterialTheme.typography.titleLarge)
+                                    Box(Modifier.fillMaxWidth(.68f).align(Alignment.TopCenter).height(22.dp).pointerInput(padExpanded,threshold){
                                         var dy=0f
                                         detectVerticalDragGestures(onDragStart={dy=0f},onDragEnd={
                                             if(dy < -threshold)padExpanded=true else if(dy>threshold)collapse()
@@ -913,6 +969,7 @@ internal fun PhoneHome(activity: MainActivity) {
                     onCopyNumber = { if (number.isNotEmpty()) onCopy(number) },
                     onSuggested = { it.suggestedDialString()?.let { target -> localDialEdit = false; number = target } },
                     onDial = { account -> dial(number, account) },
+                    providerKinds=providerKinds,
                     onProvider = { provider -> openProvider(provider, number) },
                     onContact = { dialString(number)?.let { onCreateContact(it) } },
                 )
@@ -923,6 +980,24 @@ internal fun PhoneHome(activity: MainActivity) {
                 }
             }
         } }
+        if(dockVisible && footerPanel!=null){
+            Box(Modifier.align(Alignment.BottomCenter).padding(start=14.dp,end=14.dp,top=9.dp,bottom=9.dp+navBottom).widthIn(max=520.dp).fillMaxWidth().clip(CircleShape)
+                .onGloballyPositioned{dockOrigin=it.positionInRoot()}) {
+                if(glassEnabled) Canvas(Modifier.matchParentSize().blur(16.dp)) {
+                    val delta=sourceOrigin-dockOrigin
+                    translate(delta.x,delta.y){drawLayer(backdrop)}
+                }
+                Surface(shape=CircleShape,color=colors.surfaceContainerHigh.copy(alpha=if(glassEnabled).68f else .96f),border=BorderStroke(1.dp,colors.outlineVariant.copy(alpha=.8f))) {
+                    Row(Modifier.fillMaxWidth().prismShell().padding(4.dp)) {
+                        DialerNavTab(PhoneGlyph.History,R.string.ui_recent,footerPanel==Panel.Recent){navigate(Panel.Recent)}
+                        DialerNavTab(PhoneGlyph.Person,R.string.ui_contacts,footerPanel==Panel.Contacts){navigate(Panel.Contacts)}
+                        DialerNavTab(PhoneGlyph.AnswerMachine,R.string.ui11_answer_tab,footerPanel==Panel.ArchivedMessages,visibleTitle=R.string.ui11_answer_tab_short){navigate(Panel.ArchivedMessages)}
+                        DialerNavTab(PhoneGlyph.Keypad,R.string.ui_keypad,false,actionable=true){navigate(Panel.Keypad)}
+                    }
+                }
+            }
+        }
+        }
     } }
 
     // Informational only: never gate Telecom, InCallActivity, or an ACTION_DIAL
@@ -933,6 +1008,8 @@ internal fun PhoneHome(activity: MainActivity) {
         LegalWelcomeDialog(activity, onAcknowledged = { legalAcknowledged = true }, onLater = { legalDeferred = true })
     }
 
+    blockedDelete?.let{entry->AlertDialog(onDismissRequest={blockedDelete=null},title={Text(activity.tr("Delete this blocked entry?","Удалить эту запись блокировки?"))},text={Text(activity.tr("Only this call at ","Только этот вызов в ")+exactTimeLabel(entry.timestamp)+activity.tr(". The blocking rule and other calls remain unchanged.",". Правило блокировки и остальные вызовы не изменятся."))},confirmButton={TextButton({blockedDelete=null;if(activity.hasGrant(Manifest.permission.WRITE_CALL_LOG))deleteBlocked(entry) else if(isDialer){deleteAfterGrant=entry;writeCallPermission.launch(Manifest.permission.WRITE_CALL_LOG)}else hideInstead=entry}){Text(activity.tr("Delete","Удалить"))}},dismissButton={TextButton({blockedDelete=null}){Text(stringResource(R.string.ui_cancel))}})}
+    hideInstead?.let{entry->AlertDialog(onDismissRequest={hideInstead=null},title={Text(activity.tr("Cannot delete from Android","Не удалось удалить из Android"))},text={Text(activity.tr("You can hide only this blocked entry in DarkLine. The Android call log is unchanged.","Можно скрыть только эту запись блокировки в DarkLine. Системный журнал Android не изменится."))},confirmButton={TextButton({removedBlocked=removedBlocked+blockedEntryKey(entry);blockedPrefs.edit().putStringSet("entries",removedBlocked).apply();hideInstead=null;openHistory=null}){Text(activity.tr("Hide","Скрыть"))}},dismissButton={TextButton({hideInstead=null}){Text(stringResource(R.string.ui_cancel))}})}
     if(showFacets) HistoryFacetsDialog(period,lineFilter,historicalLineNames,lineOptions.orEmpty().any{it==null},
         onApply={d,line->period=d;lineFilter=line;showFacets=false},onClose={showFacets=false})
     if(showStats) HistoryStatsDialog(statData,onKind={kind->filter=kind;showStats=false},onClose={showStats=false})

@@ -81,6 +81,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.darkline.phone.businesscard.PersonalCardForeground.attach(this)
         CallAlertCapabilities.ensureChannels(this)
         com.darkline.phone.update.UpdateScheduler.ensureScheduled(applicationContext)
         if (savedInstanceState == null) acceptDialIntent(intent)

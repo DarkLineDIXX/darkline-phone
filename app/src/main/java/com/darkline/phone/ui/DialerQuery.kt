@@ -55,6 +55,8 @@ internal data class ContactNumber(
     val type: Int? = null,
     val label: String? = null,
     val photoUri: String? = null,
+    val accountName: String? = null,
+    val accountType: String? = null,
 )
 
 /** Accept formatted telephone digits and USSD symbols, not URLs or post-dial instructions. */
@@ -283,7 +285,7 @@ internal fun groupHistory(
     val searchNumber = dialString(searchFolded)
     val explicitNumber = searchFolded.any { it == '+' || it == '*' || it == '#' }
     val labelIndex = CallerLabelIndex(localLabels)
-    val groups = linkedMapOf<String, MutableList<HistoryEvent>>()
+    val groups = linkedMapOf<Pair<String, Boolean>, MutableList<HistoryEvent>>()
     for (event in events) {
         if (filter != null && event.kind != filter) continue
         val normalized = canonicalNumber(event.number, event.regionIso?.uppercase(Locale.ROOT) ?: region)
@@ -302,9 +304,9 @@ internal fun groupHistory(
                 if (knownRegion == null) "raw:${event.id}" else "raw:$knownRegion:$normalized"
             }
         }
-        groups.getOrPut(key) { mutableListOf() }.add(event)
+        groups.getOrPut(key to (event.kind == CallKind.Blocked)) { mutableListOf() }.add(event)
     }
-    return groups.map { (key, rows) -> HistoryGroup(key, rows) }
+    return groups.map { (key, rows) -> HistoryGroup(key.first, rows) }
 }
 
 /** Calendar-day sections preserve chronological order and never merge calls across midnight. */
@@ -379,4 +381,25 @@ internal fun csvField(value: String): String {
     // A text cell must not turn untrusted provider text into a spreadsheet formula.
     val safe = if (value.dropWhile(Char::isWhitespace).firstOrNull() in setOf('=', '+', '-', '@')) "'$value" else value
     return "\"" + safe.replace("\"", "\"\"") + "\""
+}
+
+/** A local presentation key only; never stores a raw number or affects actual screening. */
+internal fun blockedNumberKey(event:HistoryEvent,region:String?):String? = if(event.kind!=CallKind.Blocked)null else
+    run {
+        val activeRegion=event.regionIso?.uppercase(Locale.ROOT) ?: region?.uppercase(Locale.ROOT)
+        val number=strictCanonicalNumber(event.number,activeRegion)
+            ?: canonicalNumber(event.number,activeRegion)?.takeIf { activeRegion!=null }?.let { "$activeRegion:$it" }
+        number?.let { localHistoryDigest("blocked-number:"+it) }
+    }
+internal fun blockedEntryKey(event:HistoryEvent):String =
+    localHistoryDigest("blocked-entry:"+event.id+":"+event.timestamp+":"+event.number.orEmpty())
+private fun localHistoryDigest(value:String):String =
+    java.security.MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8)).joinToString(""){ "%02x".format(it) }
+
+internal fun cleanDialAccountLabel(slot:Int?, supplied:String):String {
+    val clean=supplied.trim()
+    if(slot==null)return clean
+    val prefix="SIM "+slot
+    val remainder=clean.replace(Regex("^SIM\\s*"+slot+"\\s*[·•:–-]?\\s*",RegexOption.IGNORE_CASE),"").trim()
+    return if(remainder.isBlank() || remainder.equals("null",true))prefix else "$prefix · $remainder"
 }

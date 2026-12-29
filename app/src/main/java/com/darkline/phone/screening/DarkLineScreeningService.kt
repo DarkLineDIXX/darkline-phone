@@ -58,6 +58,9 @@ class DarkLineScreeningService : CallScreeningService() {
             val elapsed = SystemClock.elapsedRealtime() - startedMs
             val event = when {
                 elapsed >= RESPONSE_BUDGET_MS -> ScreeningEvent(receivedAt, null, ScreeningDecision(reason = ScreeningReason.TIMEOUT))
+                proposed.decision.action != ScreeningAction.ALLOW && runCatching {
+                    applicationContext.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) != true
+                }.getOrDefault(true) -> ScreeningEvent(receivedAt, null, ScreeningDecision(reason = ScreeningReason.PLATFORM))
                 policyEpoch != null && !ScreeningStore.isPolicyCurrent(policyEpoch) ->
                     ScreeningEvent(receivedAt, null, ScreeningDecision(reason = ScreeningReason.ERROR))
                 else -> recovery.finalEvent(proposed, snapshotEpoch)
@@ -200,7 +203,10 @@ internal fun ScreeningDecision.toPlatformResponse(): CallScreeningService.CallRe
                 setDisallowCall(true)
                 setRejectCall(true)
                 setSkipCallLog(false)
-                setSkipNotification(false)
+                // Actually disallowed calls remain BLOCKED_TYPE in system history/local audit,
+                // but must not generate a misleading missed-call notification. SILENCE/ALLOW
+                // do not enter this branch and retain ordinary missed-call behavior.
+                setSkipNotification(true)
             }
         }
     }.build()

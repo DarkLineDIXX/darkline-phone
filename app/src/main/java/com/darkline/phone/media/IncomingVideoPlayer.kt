@@ -17,7 +17,13 @@ import android.os.Looper
 import android.os.PowerManager
 import android.view.Surface
 import android.view.TextureView
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -43,7 +49,10 @@ fun IncomingVideoBackdrop(number: String?, modifier: Modifier = Modifier) {
 /** Explicit diagnostic preview only: never uses a caller number, contacts or Telecom. */
 @Composable
 fun IncomingVideoPreviewBackdrop(modifier: Modifier = Modifier) {
-    StoredVideoBackdrop(null, globalOnly = true, skipInPowerSaver = false, modifier = modifier)
+    Box(modifier) {
+        IncomingPhotoBackdrop(null, Modifier.fillMaxSize(), globalOnly = true)
+        StoredVideoBackdrop(null, globalOnly = true, skipInPowerSaver = false, modifier = Modifier.fillMaxSize())
+    }
 }
 
 @Composable
@@ -52,14 +61,15 @@ private fun StoredVideoBackdrop(number: String?, globalOnly: Boolean, skipInPowe
     val context = LocalContext.current
     val prefs = remember(context) { MediaPreferences(context) }
     fun selected() = if (globalOnly) prefs.globalVideoUri else prefs.videoUriFor(number)
-    var uri by remember(number, globalOnly) { mutableStateOf(selected()) }
+    var uri by remember(number, globalOnly) { mutableStateOf<Uri?>(null) }
+    var revision by remember(number, globalOnly) { mutableIntStateOf(0) }
     var crop by remember { mutableStateOf(prefs.cropVideo) }
     val power = remember(context) { context.getSystemService(PowerManager::class.java) }
     var saving by remember(power) { mutableStateOf(power?.isPowerSaveMode == true) }
     DisposableEffect(prefs, number, globalOnly) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, changed ->
-            if (changed == null || changed.startsWith("video_") || changed == "crop_video") {
-                uri = selected()
+            if (changed == null || changed.startsWith("video_") || changed.startsWith("photo_") || changed == "crop_video") {
+                revision++
                 crop = prefs.cropVideo
             }
         }
@@ -81,6 +91,7 @@ private fun StoredVideoBackdrop(number: String?, globalOnly: Boolean, skipInPowe
         }.getOrDefault(false)
         onDispose { if (registered) runCatching { context.unregisterReceiver(receiver) } }
     }
+    LaunchedEffect(number, globalOnly, revision) { uri = withContext(Dispatchers.IO) { selected() } }
     val chosen = uri
     val motionAllowed = !skipInPowerSaver || ValueAnimator.areAnimatorsEnabled()
     if (chosen != null && (!skipInPowerSaver || !saving) && motionAllowed) {

@@ -27,7 +27,7 @@ import com.darkline.phone.telecom.Session
 /** Refuse transfers while locked, not interactive, or a known call/communication is active.
  * No permission is requested here. If phone-state access was granted, also confirm Telecom idle. */
 @SuppressLint("MissingPermission")
-private fun safeCardExchange(context: Context): Boolean = runCatching {
+internal fun safeCardExchange(context: Context): Boolean = runCatching {
     if (Session.stream.value.calls.isNotEmpty()) return@runCatching false
     val keyguard = context.getSystemService(KeyguardManager::class.java) ?: return@runCatching false
     if (keyguard.isDeviceLocked || keyguard.isKeyguardLocked ||
@@ -39,19 +39,19 @@ private fun safeCardExchange(context: Context): Boolean = runCatching {
 }.getOrDefault(false)
 
 internal object CardNfcSession {
-    data class Session(val id: Long, val expires: Long, val bytes: ByteArray)
+    data class Session(val id: Long, val expires: Long, val bytes: ByteArray, val isForegroundAllowed: () -> Boolean)
     private val next = AtomicLong()
     @Volatile private var session: Session? = null
-    @Synchronized fun start(vcard: String) {
+    @Synchronized fun start(vcard: String, isForegroundAllowed: () -> Boolean) {
         val ndef = NdefMessage(NdefRecord.createMime("text/x-vcard", vcard.toByteArray(Charsets.UTF_8))).toByteArray()
         if (ndef.size > NdefTagProtocol.MAX_NDEF_BYTES) { ndef.fill(0); error("Oversized NFC card") }
         stop()
-        session = Session(next.incrementAndGet(), SystemClock.elapsedRealtime() + 60_000, ndef)
+        session = Session(next.incrementAndGet(), SystemClock.elapsedRealtime() + 60_000, ndef, isForegroundAllowed)
     }
     @Synchronized fun stop() { session?.bytes?.fill(0); session = null }
     @Synchronized fun active(): Session? {
         val current = session ?: return null
-        if (SystemClock.elapsedRealtime() >= current.expires || com.darkline.phone.telecom.Session.stream.value.calls.isNotEmpty()) {
+        if (SystemClock.elapsedRealtime() >= current.expires || !runCatching(current.isForegroundAllowed).getOrDefault(false) || com.darkline.phone.telecom.Session.stream.value.calls.isNotEmpty()) {
             stop(); return null
         }
         return current
@@ -100,15 +100,16 @@ internal class CardNfc(private val activity: Activity) {
     val canSend get() = available &&
         activity.packageManager.hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION)
 
-    fun startSend(vcard: String): Boolean {
+    fun startSend(vcard: String, foregroundAllowed: () -> Boolean = { activity.hasWindowFocus() &&
+        (activity as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true }): Boolean {
         stop()
         val nfc = adapter ?: return false
-        if (!canSend || !safeCardExchange(activity)) return false
+        if (!canSend || !safeCardExchange(activity) || !foregroundAllowed()) return false
         return try {
             preferred = CardEmulation.getInstance(nfc).setPreferredService(
                 activity, ComponentName(activity, BusinessCardNfcService::class.java)
             )
-            if (preferred) CardNfcSession.start(vcard)
+            if (preferred) CardNfcSession.start(vcard, foregroundAllowed)
             preferred
         } catch (_: Exception) {
             stop()

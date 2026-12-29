@@ -26,6 +26,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.darkline.phone.media.DarkLinePhoneTheme
+import com.darkline.phone.quickreply.ReplyChoice
 import com.darkline.phone.media.MediaPreferences
 import com.darkline.phone.ui.MainActivity
 import org.junit.Assert.*
@@ -103,6 +104,112 @@ class PrismCallUiAndroidTest {
             ui.runOnIdle { assertEquals(listOf("tone:6","tone:2","tone:4"),actions) }
             ui.onNodeWithText("624",substring=true,useUnmergedTree=true).assertDoesNotExist()
             ui.onNodeWithTag("call_end").assertIsDisplayed()
+        }
+    }
+
+    private val exactMessage = "ТЕСТ: сейчас не могу ответить.\nTelegram (https://t.me/example_fixture)\nEmail (maya@example.com)"
+    private fun interactive(frame: MainActivity, incoming: State<LiveCall>, locked: State<Boolean>,
+                            protected: State<Boolean>, replies: MutableList<Pair<String,String>>,
+                            actions: MutableList<String>, routes: MutableList<String> = mutableListOf(),
+                            ports: List<AudioPort> = emptyList()) {
+        frame.setContent { DarkLinePhoneTheme {
+            var keypad by remember { mutableStateOf(false) }
+            val fixture = incoming.value
+            CallScreen(LiveSnapshot(calls = listOf(fixture), ports = ports,
+                selectedPort = ports.firstOrNull()?.key), keypad, locked.value, { keypad = it },
+                CallScreenBindings(action = { _, a -> actions += a }, digit = { _, d -> actions += "tone:" + d },
+                    route = { routes += it }, addCall = {}, callerCard = {}, carrierVideo = {},
+                    incomingBackdrop = {}, chooseLine = {},
+                    quickReplies = { isLocked -> if (isLocked) listOf(ReplyChoice("generic", "TEST generic"))
+                        else listOf(ReplyChoice("test-links", exactMessage)) },
+                    reply = { _, id, text -> replies += id to text },
+                    unlockedNow = { !locked.value }, simulated = true),
+                proximityProtected = protected.value)
+        } }
+    }
+
+    private fun awaitReplyTemplate() {
+        ui.waitUntil(5_000L) {
+            ui.onAllNodesWithTag("call_reply_template_0").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test fun quickReplyShowsExactTextAndOnlySendsOnConfirmedTap() {
+        val fixture = mutableStateOf(call(Call.STATE_RINGING).copy(canRespondViaText = true))
+        val sent = mutableListOf<Pair<String,String>>()
+        val actions = mutableListOf<String>()
+        scenario().use { frame ->
+            frame.onActivity { interactive(it, fixture, mutableStateOf(false), mutableStateOf(false), sent, actions) }
+            ui.onNodeWithTag("call_quick_reply").performScrollTo().performClick()
+            awaitReplyTemplate()
+            ui.runOnIdle { assertTrue(sent.isEmpty()); assertTrue(actions.isEmpty()) }
+            ui.onNodeWithTag("call_reply_confirm").assertIsNotEnabled()
+            ui.onNodeWithTag("call_reply_template_0").performScrollTo().performClick()
+            ui.onNodeWithTag("call_reply_exact_preview").assertTextEquals(exactMessage)
+            ui.runOnIdle { assertTrue(sent.isEmpty()); assertTrue(actions.isEmpty()) }
+            ui.onNodeWithTag("call_reply_confirm").performScrollTo().performClick()
+            ui.runOnIdle { assertEquals(listOf("test-links" to exactMessage), sent); assertTrue(actions.isEmpty()) }
+        }
+    }
+
+    @Test fun quickReplyUnavailableWhenUnsupported() {
+        scenario().use { frame ->
+            frame.onActivity {
+                interactive(it, mutableStateOf(call(Call.STATE_RINGING).copy(canRespondViaText = false)),
+                    mutableStateOf(false), mutableStateOf(false), mutableListOf(), mutableListOf())
+            }
+            ui.onNodeWithTag("call_quick_reply").assertDoesNotExist()
+            ui.onNodeWithTag("call_answer").assertIsDisplayed()
+        }
+    }
+
+    @Test fun quickReplyInvalidatesWhenCallChangesOrLocks() {
+        val fixture = mutableStateOf(call(Call.STATE_RINGING).copy(canRespondViaText = true))
+        val locked = mutableStateOf(false)
+        val sent = mutableListOf<Pair<String,String>>()
+        scenario().use { frame ->
+            frame.onActivity { interactive(it, fixture, locked, mutableStateOf(false), sent, mutableListOf()) }
+            ui.onNodeWithTag("call_quick_reply").performScrollTo().performClick()
+            awaitReplyTemplate()
+            ui.onNodeWithTag("call_reply_template_0").performScrollTo().performClick()
+            ui.onNodeWithText(exactMessage, useUnmergedTree = true).assertExists()
+            ui.runOnIdle { locked.value = true }
+            ui.onNodeWithText(exactMessage, useUnmergedTree = true).assertDoesNotExist()
+            ui.onNodeWithTag("call_reply_exact_preview").assertDoesNotExist()
+            // Provider can expose generic responses on lock, not the previous personal preview.
+            ui.onNodeWithTag("call_quick_reply").performScrollTo().performClick()
+            awaitReplyTemplate()
+            ui.onNodeWithTag("call_reply_template_0").performScrollTo().performClick()
+            ui.onNodeWithTag("call_reply_exact_preview").assertTextEquals("TEST generic")
+            ui.runOnIdle { fixture.value = fixture.value.copy(id = "another-synthetic") }
+            ui.onNodeWithTag("call_reply_exact_preview").assertDoesNotExist()
+            ui.runOnIdle { assertTrue(sent.isEmpty()) }
+        }
+    }
+
+    @Test fun protectedCallControlsRejectTouches() {
+        val fixture = mutableStateOf(call(Call.STATE_RINGING))
+        val protected = mutableStateOf(true)
+        val actions = mutableListOf<String>()
+        scenario().use { frame ->
+            frame.onActivity { interactive(it, fixture, mutableStateOf(false), protected, mutableListOf(), actions) }
+            ui.onNodeWithTag("call_answer").assertIsNotEnabled().performTouchInput { click(center) }
+            ui.onNodeWithTag("call_decline").assertIsNotEnabled().performTouchInput { click(center) }
+            ui.runOnIdle { assertTrue(actions.isEmpty()); protected.value = false }
+            ui.onNodeWithTag("call_answer").assertIsEnabled().performClick()
+            ui.runOnIdle { assertEquals(listOf("answer"), actions) }
+        }
+    }
+
+    @Test fun audioChooserUsesActualPort() {
+        val routes = mutableListOf<String>()
+        scenario().use { frame ->
+            frame.onActivity { interactive(it, mutableStateOf(call(Call.STATE_ACTIVE)), mutableStateOf(false),
+                mutableStateOf(false), mutableListOf(), mutableListOf(), routes,
+                listOf(AudioPort("local", "Test earpiece"), AudioPort("bt-id", "Test headset"))) }
+            ui.onNodeWithTag("call_audio").performScrollTo().performClick()
+            ui.onNodeWithTag("call_port_1").performScrollTo().performClick()
+            ui.runOnIdle { assertEquals(listOf("bt-id"), routes) }
         }
     }
 

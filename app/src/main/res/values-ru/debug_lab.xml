@@ -110,4 +110,13 @@
     <string name="lab_scenario_disconnecting">Завершение вызова</string>
     <string name="lab_scenario_active_unknown_line">Разговор · линия неизвестна</string>
     <string name="lab_scenario_waiting_locked">На блокировке · ожидающий вызов</string>
+    <string name="lab_simulate_far">ТЕСТ: отнести от уха</string>
+    <string name="lab_simulate_near">ТЕСТ: поднести к уху</string>
+    <string name="lab_proximity_help">Имитация датчика: только разговорный динамик; громкая связь, гарнитура и видео остаются доступными. Это не проверка физического датчика.</string>
+    <string name="lab_simulate_block">ТЕСТ: имитировать блокировку</string>
+    <string name="lab_simulate_missed">ТЕСТ: имитировать пропущенный вызов</string>
+    <string name="lab_event_blocked">Имитация заблокированного звонка</string>
+    <string name="lab_event_sms_reply">Имитация SMS-ответа; ничего не отправлено</string>
+    <string name="lab_event_near">Имитация приближения к уху</string>
+    <string name="lab_event_far">Имитация отдаления от уха</string>
 </resources>

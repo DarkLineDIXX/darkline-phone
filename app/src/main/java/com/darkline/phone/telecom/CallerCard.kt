@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -28,7 +29,7 @@ import kotlinx.coroutines.withContext
  * The headline and number belong to the shared renderer. Only one *additional*,
  * sourced detail may appear here. Do not infer a contact's identity from a label.
  */
-@Composable internal fun CallerCard(number:String?, telecomName:String?) {
+@Composable internal fun CallerCard(number:String?, telecomName:String?, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
     val c=LocalContext.current
     if(number.isNullOrBlank()) return
     val detail by key(number,telecomName) { produceState<String?>(null,number,telecomName) {
@@ -42,22 +43,22 @@ import kotlinx.coroutines.withContext
             listOfNotNull(name,source,c.tr("Unverified","Не подтверждено")).joinToString(" · ")
         }
     } }
-    detail?.let { Text(it,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,
+    detail?.let { Text(it,style=MaterialTheme.typography.labelMedium,color=color,
         maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
 }
 
-/** Local contact thumbnail only, drawn underneath the opaque video when there is one. */
-@Composable internal fun CallPortrait(number:String?) {
+/** Contact-provider-only photo, bounded decoding; it never paints above the console. */
+@Composable internal fun CallPortrait(number:String?, modifier: Modifier = Modifier.size(76.dp).clip(CircleShape)) {
     val c=LocalContext.current
     if(number.isNullOrBlank() || c.checkSelfPermission(Manifest.permission.READ_CONTACTS)!=PackageManager.PERMISSION_GRANTED) return
     val photo by key(number) { produceState<ImageBitmap?>(null, number) {
         value=withContext(Dispatchers.IO) { runCatching {
             val lookup=Uri.withAppendedPath(PhoneLookup.CONTENT_FILTER_URI,Uri.encode(number))
-            val uri=c.contentResolver.query(lookup,arrayOf(PhoneLookup.PHOTO_THUMBNAIL_URI),null,null,null)?.use { cursor ->
-                if(cursor.moveToFirst()) cursor.getString(0)?.let(Uri::parse) else null
-            }?.takeIf { it.scheme=="content" && it.authority=="com.android.contacts" }
-            uri?.let { c.contentResolver.loadThumbnail(it,Size(180,180),null).asImageBitmap() }
+            val uris=c.contentResolver.query(lookup,arrayOf(PhoneLookup.PHOTO_URI, PhoneLookup.PHOTO_THUMBNAIL_URI),null,null,null)?.use { cursor ->
+                if(cursor.moveToFirst()) listOfNotNull(cursor.getString(0), cursor.getString(1)).distinct().map(Uri::parse) else emptyList()
+            }.orEmpty().filter { it.scheme=="content" && it.authority=="com.android.contacts" }
+            uris.firstNotNullOfOrNull { uri -> runCatching { c.contentResolver.loadThumbnail(uri,Size(720,900),null).asImageBitmap() }.getOrNull() }
         }.getOrNull() }
     } }
-    photo?.let { Image(it,null,Modifier.size(76.dp).clip(CircleShape),contentScale=ContentScale.Crop) }
+    photo?.let { Image(it,null,modifier,contentScale=ContentScale.Crop) }
 }

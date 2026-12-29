@@ -16,6 +16,10 @@ internal enum class CardField(val label: Int, val property: String, val maxLengt
     EMAIL2(R.string.business_card_email2, "EMAIL;TYPE=WORK,INTERNET"),
     LINK(R.string.business_card_link, "URL", 300),
     LINK2(R.string.business_card_link2, "URL", 300),
+    TELEGRAM(R.string.business_card_telegram, "URL", 80),
+    WHATSAPP(R.string.business_card_whatsapp, "URL", 80),
+    INSTAGRAM(R.string.business_card_instagram, "URL", 100),
+    FACEBOOK(R.string.business_card_facebook, "URL", 120),
     ADDRESS(R.string.business_card_address, "ADR", 300),
     NOTE(R.string.business_card_note, "NOTE", 400)
 }
@@ -24,13 +28,21 @@ internal object BusinessCard {
     const val MAX_BYTES = 2048
     fun selected(values: Map<CardField, String>, fields: Set<CardField>): Map<CardField, String> =
         CardField.entries.mapNotNull { field ->
-            values[field]?.take(field.maxLength)?.replace("\r\n", "\n")?.replace('\r', '\n')
+            values[field]?.take(field.maxLength)?.let { raw ->
+                SocialPublicLink.normalize(field, raw)
+            }?.replace("\r\n", "\n")?.replace('\r', '\n')
                 ?.filter { it == '\n' || !it.isISOControl() }?.trim()?.takeIf { field in fields && it.isNotBlank() }?.let { field to it }
         }.toMap()
 
-    fun vcard(values: Map<CardField, String>): String {
-        require(values.isNotEmpty())
-        val safe = values.mapValues { (field, value) -> value.take(field.maxLength) }
+    fun vcard(values: Map<CardField, String>, socials: List<SocialProfile> = emptyList()): String {
+        require(values.isNotEmpty() || socials.isNotEmpty())
+        val safe = values.mapNotNull { (field, value) ->
+            val bounded = value.take(field.maxLength)
+            val normalized = SocialPublicLink.normalize(field, bounded)
+            normalized?.let { field to it }
+        }.toMap()
+        val socialLinks = requireNotNull(SocialLinkCatalog.normalizeAll(socials)).map { it.url }.distinct()
+        require(safe.isNotEmpty() || socialLinks.isNotEmpty())
         val name = safe[CardField.NAME]?.takeIf { it.isNotBlank() } ?: "DarkLine contact"
         val lines = mutableListOf("BEGIN:VCARD", "VERSION:3.0", "FN:${escape(name)}", "N:${escape(name)};;;;")
         CardField.entries.filter { it != CardField.NAME }.forEach { field ->
@@ -39,6 +51,8 @@ internal object BusinessCard {
                 lines += if (field == CardField.ADDRESS) "ADR:;;$escaped;;;;" else "${field.property}:$escaped"
             }
         }
+        val existingUrls = safe.filterKeys { it.property == "URL" }.values.toSet()
+        socialLinks.filterNot { it in existingUrls }.forEach { lines += "URL:${escape(it)}" }
         lines += "END:VCARD"
         return lines.joinToString("\r\n", postfix = "\r\n") { fold(it) }
             .also { require(it.toByteArray(Charsets.UTF_8).size <= MAX_BYTES) }

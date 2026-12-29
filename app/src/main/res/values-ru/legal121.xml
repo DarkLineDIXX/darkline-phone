@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="legal121_changes">Что изменилось в 1.2.1</string>
+    <string name="legal121_changes_detail">Контакты, обмен визиткой, защита от касаний и быстрые SMS-ответы</string>
+</resources>

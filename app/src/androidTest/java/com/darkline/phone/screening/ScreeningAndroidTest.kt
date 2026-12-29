@@ -92,7 +92,7 @@ class ScreeningAndroidTest {
             assertEquals(action == ScreeningAction.REJECT, response.rejectCall)
             assertEquals(action == ScreeningAction.SILENCE, response.silenceCall)
             assertFalse(response.skipCallLog)
-            assertFalse(response.skipNotification)
+            assertEquals(action == ScreeningAction.REJECT, response.skipNotification)
         }
     }
 

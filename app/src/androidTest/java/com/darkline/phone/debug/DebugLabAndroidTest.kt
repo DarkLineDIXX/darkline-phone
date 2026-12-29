@@ -5,6 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -86,4 +88,38 @@ class DebugLabAndroidTest {
         }
         assertEquals(before, Session.stream.value.calls)
     }
+    @Test fun syntheticQuickReplyAndProtectionAreLocal() {
+        disposableOnly()
+        val before = Session.stream.value.calls
+        assertTrue("Disposable test must start without a call", before.isEmpty())
+        ActivityScenario.launch<MainActivity>(dialIntent("1")).use {
+            compose.waitUntil(10_000L) { compose.onAllNodesWithTag("dialpad_digit_2").fetchSemanticsNodes().isNotEmpty() }
+            for (digit in '2'..'9') compose.onNodeWithTag("dialpad_digit_$digit").performClick()
+            compose.waitUntil(10_000L) { compose.onAllNodesWithTag("debug_lab_root").fetchSemanticsNodes().isNotEmpty() }
+            fun start() {
+                compose.onNodeWithTag("debug_lab_start").performScrollTo().performClick()
+                compose.waitUntil(12_000L) { compose.onAllNodesWithTag("debug_lab_preview").fetchSemanticsNodes().isNotEmpty() }
+            }
+            start()
+            compose.onNodeWithTag("call_quick_reply").performScrollTo().performClick()
+            compose.waitUntil(8_000L) { compose.onAllNodesWithTag("call_reply_template_0").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("call_reply_template_0").performScrollTo().performClick()
+            compose.onNodeWithTag("call_reply_confirm").performScrollTo().performClick()
+            compose.onNodeWithTag("debug_lab_outcome").assertIsDisplayed()
+            compose.onNodeWithText(text(R.string.lab_event_sms_reply)).assertIsDisplayed()
+            assertEquals(before, Session.stream.value.calls)
+            compose.onNodeWithTag("debug_lab_reset").performClick()
+            start()
+            compose.onNodeWithTag("call_answer").performClick()
+            compose.onNodeWithTag("debug_lab_commands").performClick()
+            compose.onNodeWithTag("debug_lab_proximity").performScrollTo().performClick()
+            compose.onNodeWithTag("call_end").assertIsNotEnabled()
+            compose.onNodeWithTag("debug_lab_commands").performClick()
+            compose.onNodeWithTag("debug_lab_proximity").performScrollTo().performClick()
+            compose.onNodeWithTag("call_end").assertIsEnabled().performClick()
+            compose.onNodeWithTag("debug_lab_outcome").assertIsDisplayed()
+            assertEquals(before, Session.stream.value.calls)
+        }
+    }
+
 }

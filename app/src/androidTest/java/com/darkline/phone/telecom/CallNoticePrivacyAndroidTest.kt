@@ -48,7 +48,9 @@ class CallNoticePrivacyAndroidTest {
             )
             // The in-call UI still receives the real local identity; only notifications are neutral.
             assertEquals(name, call.title(context))
-            val notification = notices.buildNotification(call, "privacy-fixture")
+            val notification = notices.buildNotification(call,
+                if (incoming) CallAlertCapabilities.INCOMING_CHANNEL else CallAlertCapabilities.ACTIVE_CHANNEL,
+                fullScreenAllowed = true)
             assertEquals(Notification.CATEGORY_CALL, notification.category)
             assertEquals(Notification.VISIBILITY_PRIVATE, notification.visibility)
             assertEquals(generic, notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString())

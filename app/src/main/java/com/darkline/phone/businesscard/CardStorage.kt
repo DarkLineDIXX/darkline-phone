@@ -10,6 +10,8 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.core.content.FileProvider
 import org.json.JSONObject
+import org.json.JSONArray
+import com.darkline.phone.quickreply.QuickReplyStore
 import java.io.File
 import java.util.UUID
 import java.security.KeyStore
@@ -37,24 +39,75 @@ internal object CardStorage {
             generateKey()
         }
     }
-    fun load(context: Context): Map<CardField, String> {
-        val raw = prefs(context).getString("fields_encrypted", null) ?: return emptyMap()
+    fun load(context: Context): Map<CardField, String> = loadProfile(context).fields
+
+    @Synchronized fun loadProfile(context: Context): PersonalCardProfile {
+        val raw = prefs(context).getString("fields_encrypted", null) ?: return PersonalCardProfile()
+        require(raw.length <= 48_000)
         val bytes = Base64.decode(raw, Base64.NO_WRAP)
         require(bytes.size in 29..32768)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, key(false), GCMParameterSpec(128, bytes.copyOfRange(0, 12)))
         val json = JSONObject(cipher.doFinal(bytes.copyOfRange(12, bytes.size)).toString(Charsets.UTF_8))
-        return CardField.entries.associateWith { json.optString(it.name, "").take(it.maxLength) }
+        val fields = CardField.entries.associateWith { json.optString(it.name, "").take(it.maxLength) }
+        val socialArray = json.optJSONArray("__socials") ?: JSONArray()
+        require(socialArray.length() <= SocialLinkCatalog.MAX_ENTRIES)
+        val socials = requireNotNull(SocialLinkCatalog.normalizeAll(List(socialArray.length()) { index ->
+            val item = socialArray.getJSONObject(index)
+            SocialProfile(item.getString("id"), SocialService.valueOf(item.getString("service")), item.getString("name"), item.getString("url"))
+        }))
+        val select = json.optJSONArray("__selected_fields") ?: JSONArray()
+        val socialSelect = json.optJSONArray("__selected_socials") ?: JSONArray()
+        require(select.length() <= CardField.entries.size && socialSelect.length() <= SocialLinkCatalog.MAX_ENTRIES)
+        val configured = json.optBoolean("__share_configured", false)
+        val profile = PersonalCardProfile(fields, socials,
+            if (configured) List(select.length()) { CardField.valueOf(select.getString(it)) }.toSet() else emptySet(),
+            if (configured) List(socialSelect.length()) { socialSelect.getString(it) }.toSet() else emptySet(),
+            configured, configured && json.optBoolean("__auto_nfc", false))
+        return profile
     }
-    fun save(context: Context, values: Map<CardField, String>): Boolean {
-        val json = JSONObject()
-        values.forEach { (key, value) -> if (value.isNotBlank()) json.put(key.name, value.take(key.maxLength)) }
-        if (json.length() == 0) return prefs(context).edit().remove("fields_encrypted").commit()
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, key(true))
-        require(cipher.iv.size == 12)
-        val bytes = cipher.iv + cipher.doFinal(json.toString().toByteArray(Charsets.UTF_8))
-        return prefs(context).edit().putString("fields_encrypted", Base64.encodeToString(bytes, Base64.NO_WRAP)).commit()
+
+    /** Compatibility for old fixture/module callers. An empty map still deletes the card. */
+    fun save(context: Context, values: Map<CardField, String>): Boolean =
+        if (values.isEmpty()) saveProfile(context, PersonalCardProfile())
+        else saveProfile(context, loadProfile(context).copy(fields = values))
+
+    @Synchronized fun saveProfile(context: Context, input: PersonalCardProfile): Boolean {
+        QuickReplyStore.markChanged()
+        // Invalidate any foreground HCE snapshot before a profile or share selection is changed.
+        PersonalCardForeground.invalidate()
+        try {
+            val fields = SocialPublicLink.normalizedFields(input.fields) ?: return false
+            val socials = SocialLinkCatalog.normalizeAll(input.socials) ?: return false
+            val selectedFields = input.selectedFields.intersect(fields.filterValues { it.isNotBlank() }.keys)
+            val selectedSocials = input.selectedSocialIds.intersect(socials.map { it.id }.toSet())
+            val configured = input.shareConfigured
+            val profile = PersonalCardProfile(fields, socials,
+                if (configured) selectedFields else emptySet(), if (configured) selectedSocials else emptySet(),
+                configured, configured && input.autoNfcEnabled && (selectedFields.isNotEmpty() || selectedSocials.isNotEmpty()))
+            if (configured && (selectedFields.isNotEmpty() || selectedSocials.isNotEmpty()) && profile.vcard() == null) return false
+            val json = JSONObject()
+            fields.forEach { (key, value) -> if (value.isNotBlank()) json.put(key.name, value.take(key.maxLength)) }
+            if (socials.isEmpty() && json.length() == 0 && !configured)
+                return prefs(context).edit().remove("fields_encrypted").commit()
+            val socialArray = JSONArray()
+            socials.forEach { social -> socialArray.put(JSONObject().put("id", social.id).put("service", social.service.name)
+                .put("name", social.name).put("url", social.url)) }
+            json.put("__socials", socialArray)
+            json.put("__selected_fields", JSONArray(profile.selectedFields.map { it.name }))
+            json.put("__selected_socials", JSONArray(profile.selectedSocialIds.toList()))
+            json.put("__share_configured", configured)
+            json.put("__auto_nfc", profile.autoNfcEnabled)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, key(true))
+            require(cipher.iv.size == 12)
+            val bytes = cipher.iv + cipher.doFinal(json.toString().toByteArray(Charsets.UTF_8))
+            require(bytes.size in 29..32768)
+            return prefs(context).edit().putString("fields_encrypted", Base64.encodeToString(bytes, Base64.NO_WRAP)).commit()
+        } finally {
+            QuickReplyStore.markChanged()
+            PersonalCardForeground.invalidate()
+        }
     }
 
     private fun folder(context: Context) = File(context.cacheDir, "business-card-share")

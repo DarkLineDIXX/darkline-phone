@@ -57,7 +57,7 @@ internal enum class DebugScenario {
 internal enum class DebugEvent {
     STARTED, CONNECTED, REJECTED, ENDED, SILENCED, MUTED, UNMUTED, HELD, RESUMED,
     MERGED, SWAPPED, DTMF, DTMF_CONTINUED, DTMF_CANCELLED, ROUTE, ROUTE_ERROR,
-    LINE_SELECTED, ADDED_CALL, WAITING, MISSED, BUSY, NO_SIM, NO_ROLE
+    LINE_SELECTED, ADDED_CALL, WAITING, MISSED, BUSY, NO_SIM, NO_ROLE, BLOCKED, SMS_REPLY_TESTED, PROXIMITY_NEAR, PROXIMITY_FAR
 }
 
 internal data class DebugLabState(
@@ -87,7 +87,7 @@ internal object DebugLabEngine {
         return when (scenario) {
             DebugScenario.INCOMING -> DebugLabState(base)
             DebugScenario.UNKNOWN -> DebugLabState(base.copy(calls = listOf(main.copy(name = null, knownContactName = null))))
-            DebugScenario.HIDDEN -> DebugLabState(base.copy(calls = listOf(main.copy(number = null, name = null, presentation = CallerPresentation.Restricted, knownContactName = null))))
+            DebugScenario.HIDDEN -> DebugLabState(base.copy(calls = listOf(main.copy(number = null, name = null, presentation = CallerPresentation.Restricted, knownContactName = null, canRespondViaText = false))))
             DebugScenario.VIDEO_INCOMING -> DebugLabState(base.copy(calls = listOf(main.copy(videoSession = true, videoState = VideoProfile.STATE_BIDIRECTIONAL))))
             DebugScenario.LOCKED_INCOMING -> DebugLabState(base, locked = true)
             DebugScenario.OUTGOING -> state(base, main.copy(state = Call.STATE_DIALING))
@@ -133,6 +133,7 @@ internal object DebugLabEngine {
         since = if (state == Call.STATE_ACTIVE) now else 0L, postDialWait = false,
         videoState = VideoProfile.STATE_AUDIO_ONLY, videoSession = false,
         presentation = CallerPresentation.Allowed, knownContactName = (if (secondary) contact.secondaryName else contact.name).ifBlank { null },
+        canRespondViaText = (if (secondary) contact.secondaryNumber else contact.number).isNotBlank(),
     )
 
     private fun conference(now: Long, elapsedNow: Long?) = LiveCall(
@@ -164,6 +165,16 @@ internal object DebugLabEngine {
                     videoState = if (video) VideoProfile.STATE_BIDIRECTIONAL else VideoProfile.STATE_AUDIO_ONLY), DebugEvent.CONNECTED, true)
             } else current
             "quiet" -> if (call.state == Call.STATE_RINGING) current.event(DebugEvent.SILENCED) else current
+            "block-fixture", "miss-fixture", "reply-fixture" -> {
+                if (call.state != Call.STATE_RINGING || (action == "reply-fixture" && !call.canRespondViaText)) return current
+                val remaining = snap.calls.filterNot { it.id == id }
+                val event = when(action) {
+                    "block-fixture" -> DebugEvent.BLOCKED
+                    "miss-fixture" -> DebugEvent.MISSED
+                    else -> DebugEvent.SMS_REPLY_TESTED
+                }
+                current.event(event, snap.copy(calls = capabilities(remaining, current.mergeAllowed), canAdd = current.addAllowed && remaining.size == 1))
+            }
             "reject", "end" -> {
                 if (action == "reject" && call.state != Call.STATE_RINGING) return current
                 val remaining = snap.calls.filterNot { it.id == id }
@@ -197,6 +208,12 @@ internal object DebugLabEngine {
         if (digit.length == 1 && digit[0] in "0123456789*#" &&
             current.snapshot.calls.any { it.id == id && it.state == Call.STATE_ACTIVE })
             current.event(DebugEvent.DTMF) else current
+
+    /** Simulated proximity only; never obtains a platform sensor or wake lock. */
+    fun proximityProtected(current: DebugLabState, near: Boolean): Boolean = near &&
+        current.snapshot.selectedPort == "debug-earpiece" && current.snapshot.calls.any {
+            !it.videoSession && it.state in setOf(Call.STATE_ACTIVE, Call.STATE_DIALING, Call.STATE_CONNECTING)
+        }
 
     fun route(current: DebugLabState, key: String): DebugLabState =
         if (current.snapshot.ports.any { it.key == key })

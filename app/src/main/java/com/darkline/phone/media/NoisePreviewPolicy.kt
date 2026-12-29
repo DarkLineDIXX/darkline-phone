@@ -49,15 +49,30 @@ internal object NoisePreviewPolicy {
     /** Deterministic non-musical noise added to either the validated public-domain human voice
      * fixture or, only if unavailable, original speech-like bursts. Known noise-only gaps are
      * exclusively for local amplitude-gate comparison. The caller owns and clears voice. */
-    internal fun reference(voice: ShortArray? = null): ShortArray {
+    internal enum class Scene { Broadband, Street, Office }
+
+    internal fun reference(voice: ShortArray? = null, scene: Scene = Scene.Broadband, noiseLevel: Int = 50): ShortArray {
         require(voice == null || voice.size == maxSamples)
         var seed = 0x54BD3A19
         var phase = 0.0
+        var rumble = 0.0
+        val noiseScale = noiseLevel.coerceIn(0, 100) / 50.0
         return ShortArray(maxSamples) { i ->
             // Signed overflow of an Int is intentional for the deterministic generator.
             seed = 1664525 * seed + 1013904223
             val broadband = ((seed ushr 16) / 32768.0 - 1.0) * 1200.0
             val t = i.toDouble() / sampleRate
+            // Authored deterministic non-musical textures, not claims of measured street/office audio.
+            rumble += .032 * (broadband - rumble)
+            val noise = when (scene) {
+                Scene.Broadband -> broadband
+                Scene.Street -> broadband * .62 + rumble * (3.2 + 1.1 * sin(t * 3.4)) +
+                    320.0 * sin(2 * PI * 47.0 * t)
+                Scene.Office -> {
+                    val tick = if (i % 5213 < 150) (1.0 - (i % 5213) / 150.0) * broadband * 2.4 else 0.0
+                    broadband * .38 + rumble * 1.7 + 300.0 * sin(2 * PI * 60.0 * t) + tick
+                }
+            } * noiseScale
             val start = when {
                 t >= 0.40 && t < 1.10 -> 0.40
                 t >= 1.50 && t < 2.20 -> 1.50
@@ -70,7 +85,7 @@ internal object NoisePreviewPolicy {
                 // Rough speech-like timbre, intentionally no words, melody, external samples or TTS.
                 envelope * (sin(phase) * 6200.0 + sin(phase * 2.0) * 2000.0 + sin(phase * 3.0) * 900.0)
             } else 0.0
-            (broadband + voiced).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+            (noise + voiced).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
         }
     }
 
@@ -80,8 +95,9 @@ internal object NoisePreviewPolicy {
 
     /** Measure exactly the same known noise-only intervals before/after the local gate, not
      * perceived speech quality or SIM-call SNR. Skip attack/release edges. */
-    internal fun compareReference(strength: Int, voice: ShortArray? = null): ReferenceComparison {
-        val before = reference(voice)
+    internal fun compareReference(strength: Int, voice: ShortArray? = null, scene: Scene = Scene.Broadband,
+                                  noiseLevel: Int = 50): ReferenceComparison {
+        val before = reference(voice, scene, noiseLevel)
         val after = filter(before, strength)
         fun quietDbfs(data: ShortArray): Double {
             val intervals = if (voice != null) listOf(0.07 to 0.22, 2.85 to 2.97)

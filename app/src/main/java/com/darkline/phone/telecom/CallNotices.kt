@@ -4,7 +4,6 @@ package com.darkline.phone.telecom
 
 import android.annotation.SuppressLint
 import android.app.*
-import android.app.role.RoleManager
 import android.content.*
 import android.net.Uri
 import android.os.Build
@@ -12,7 +11,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.telecom.Call
-import android.telecom.TelecomManager
 
 /** The notification contains no private call information, including the CallStyle person. */
 internal class CallNotices(
@@ -22,7 +20,7 @@ internal class CallNotices(
     private data class RenderKey(
         val callId: String, val state: Int, val count: Int, val connectedElapsed: Long?,
         val channel: String, val usable: Boolean, val fsi: Boolean,
-        val channelImportance: Int?, val fsiPermission: Boolean,
+        val channelImportance: Int?, val fsiPermission: Boolean, val dndSuppressed: Boolean,
     )
     private val nm = c.getSystemService(NotificationManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
@@ -32,7 +30,6 @@ internal class CallNotices(
     private var submittedCallId: String? = null
     private var submittedIntents: Set<PendingIntent> = emptySet()
     private var retry: Runnable? = null
-    private var fallbackAttemptedId: String? = null
     // Never claim delivery: a successful notify() only submits to Android.
     private fun report(call: LiveCall, status: IncomingNoticeStatus) {
         if (call.state == Call.STATE_RINGING) runCatching { onIncomingStatus(call.id, status) }
@@ -45,7 +42,7 @@ internal class CallNotices(
             cancelRetry()
             runCatching { nm?.cancel(NOTIFICATION_ID) }
             clearSubmittedIntents()
-            tracker.reset(); lastChannel = null; fallbackAttemptedId = null
+            tracker.reset(); lastChannel = null
             return
         }
         val manager = nm ?: run { report(call, IncomingNoticeStatus.Failed); return }
@@ -53,11 +50,14 @@ internal class CallNotices(
         CallAlertCapabilities.ensureChannels(c)
         val gate = CallAlertCapabilities.inspect(c)
         val ringing = call.state == Call.STATE_RINGING
-        val channel = if (ringing) CallAlertCapabilities.INCOMING_CHANNEL else CallAlertCapabilities.ACTIVE_CHANNEL
-        val usable = if (ringing) gate.incomingUsable else gate.activeUsable
-        val fsi = ringing && gate.incomingFullScreen
+        // The official Telecom suppression extra explicitly means do not interrupt. Retain
+        // only a passive shade entry, never move around a user's blocked incoming channel.
+        val passive = ringing && call.dndSuppressed == true
+        val channel = if (ringing && !passive) CallAlertCapabilities.INCOMING_CHANNEL else CallAlertCapabilities.ACTIVE_CHANNEL
+        val usable = if (ringing) gate.incomingUsable && (!passive || gate.activeUsable) else gate.activeUsable
+        val fsi = ringing && !passive && gate.incomingFullScreen
         val key = RenderKey(call.id, call.state, count.coerceAtLeast(1), call.connectedElapsed, channel, usable, fsi,
-            if (ringing) gate.incomingImportance else gate.activeImportance, gate.fullScreenAllowed)
+            if (ringing && !passive) gate.incomingImportance else gate.activeImportance, gate.fullScreenAllowed, passive)
         if (tracker.observe(key)) cancelRetry()
         if ((lastChannel != null && channel != lastChannel) || (submittedCallId != null && submittedCallId != call.id)) {
             // An ongoing notification may not be moved to a new channel. Remove stale ringing actions.
@@ -75,15 +75,7 @@ internal class CallNotices(
             clearSubmittedIntents()
             lastChannel = null
             report(call, IncomingNoticeStatus.Blocked)
-            // The default dialer's Telecom-bound in-call UI is the only documented system path
-            // remaining if notifications cannot be submitted. Never defeat an explicit denial of
-            // full-screen alerts. This is at most one best-effort launch for the same ringing ID,
-            // and Android still decides whether background activity launch is allowed.
-            if (ringing && gate.fullScreenAllowed && gate.incomingImportance != NotificationManager.IMPORTANCE_NONE &&
-                fallbackAttemptedId != call.id && isCurrentDialer()) {
-                fallbackAttemptedId = call.id
-                runCatching { c.startActivity(openIntent(call, fullscreen = true)) }
-            }
+            // No background Activity fallback around Android's explicit notification/FSI denial.
             return
         }
 
@@ -96,7 +88,7 @@ internal class CallNotices(
             // Capability may have changed between building and submitting. Do not cache success
             // under a stale gate; a future resume/state change will retry the current gate safely.
             val fresh = CallAlertCapabilities.inspect(c)
-            (if (ringing) fresh.incomingUsable else fresh.activeUsable) &&
+            (if (ringing) fresh.incomingUsable && (!passive || fresh.activeUsable) else fresh.activeUsable) &&
                 (!fsi || fresh.incomingFullScreen)
         }.getOrDefault(false)
         tracker.completed(posted)
@@ -143,11 +135,6 @@ internal class CallNotices(
 
     private fun cancelRetry() { retry?.let { handler.removeCallbacks(it) }; retry = null }
 
-    private fun isCurrentDialer() = runCatching {
-        c.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_DIALER) == true &&
-            c.getSystemService(TelecomManager::class.java)?.defaultDialerPackage == c.packageName
-    }.getOrDefault(false)
-
     private fun openIntent(call: LiveCall, fullscreen: Boolean): Intent =
         InCallActivity.intent(c, false)
             .setData(Uri.Builder().scheme("darkline-local").authority("call-screen").appendPath(call.id).build())
@@ -179,6 +166,7 @@ internal class CallNotices(
         fullScreenAllowed: Boolean = CallAlertCapabilities.inspect(c).incomingFullScreen,
     ): Notification {
         val ringing = call.state == Call.STATE_RINGING
+        val passive = ringing && call.dndSuppressed == true
         val genericIdentity = c.tr("Phone call", "Телефонный вызов")
         val open = openPending(call, fullscreen = false)
         val state = callState(c, call.state)
@@ -200,7 +188,12 @@ internal class CallNotices(
             .setOnlyAlertOnce(true)
             .setOngoing(true)
             .setLocalOnly(true)
-            .setPriority(if (ringing) Notification.PRIORITY_HIGH else Notification.PRIORITY_DEFAULT)
+            .setPriority(if (ringing && !passive) Notification.PRIORITY_HIGH else Notification.PRIORITY_DEFAULT)
+        if (passive) {
+            // Child with summary-only alert behaviour suppresses peeking/sound even on a
+            // user-customized channel. The passive CallStyle remains actionable in shade.
+            builder.setGroup("darkline-passive-call").setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
+        }
         val allowEnd = CallRuntimePolicy.permitted(CallCommand.End, call.state)
         if (ringing || allowEnd) {
             val end = action(call.id, if (ringing) "reject" else "end")
@@ -215,7 +208,7 @@ internal class CallNotices(
                     if (ringing) c.tr("Decline","Отклонить") else c.tr("End","Завершить"), end).build())
             }
         }
-        if (ringing && channel == CallAlertCapabilities.INCOMING_CHANNEL && fullScreenAllowed)
+        if (ringing && !passive && channel == CallAlertCapabilities.INCOMING_CHANNEL && fullScreenAllowed)
             builder.setFullScreenIntent(openPending(call, fullscreen = true), true)
         // The elapsed time is derived once by the live runtime. NotificationManager maintains
         // chronometer display from its reference time; never use caller address/name for metadata.

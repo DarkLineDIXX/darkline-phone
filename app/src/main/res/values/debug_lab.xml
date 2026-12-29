@@ -110,4 +110,13 @@
     <string name="lab_scenario_disconnecting">Disconnecting</string>
     <string name="lab_scenario_active_unknown_line">Active · unknown line</string>
     <string name="lab_scenario_waiting_locked">Locked · waiting call</string>
+    <string name="lab_simulate_far">TEST: move away from ear</string>
+    <string name="lab_simulate_near">TEST: bring phone to ear</string>
+    <string name="lab_proximity_help">Synthetic proximity: earpiece only; speaker, headset and video remain usable. This does not test the physical sensor.</string>
+    <string name="lab_simulate_block">TEST: simulate block</string>
+    <string name="lab_simulate_missed">TEST: simulate missed call</string>
+    <string name="lab_event_blocked">Simulated blocked call</string>
+    <string name="lab_event_sms_reply">Simulated SMS reply; nothing sent</string>
+    <string name="lab_event_near">Synthetic proximity: near</string>
+    <string name="lab_event_far">Synthetic proximity: far</string>
 </resources>

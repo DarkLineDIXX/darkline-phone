@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="legal121_changes">What changed in 1.2.1</string>
+    <string name="legal121_changes_detail">Contacts, card sharing, proximity protection and quick text replies</string>
+</resources>

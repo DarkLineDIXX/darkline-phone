@@ -17,11 +17,12 @@ internal data class IncomingObservation(
     val atElapsed: Long,
     val silentRingingRequested: Boolean?,
     val notification: IncomingNoticeStatus,
+    val dndSuppressed: Boolean? = null,
 )
 
 internal enum class CallCommand(val wire: String) {
     Answer("answer"), AnswerVideo("answer-video"), Reject("reject"), End("end"), Hold("hold"),
-    Resume("resume"), Merge("merge"), Swap("swap"), Mute("mute"), Quiet("quiet"),
+    Resume("resume"), Merge("merge"), Swap("swap"), Mute("mute"), Quiet("quiet"), Reply("reply"),
     ContinueDtmf("continue-dtmf"), CancelDtmf("cancel-dtmf"), SelectLine("select-line");
 }
 internal data class ParsedCallCommand(val command: CallCommand, val targetId: String? = null)
@@ -38,14 +39,14 @@ internal object CallRuntimePolicy {
             return target.takeIf { it.isNotBlank() && it.length <= 80 && it.none(Char::isISOControl) && ':' !in it }
                 ?.let { ParsedCallCommand(CallCommand.Merge, it) }
         }
-        return CallCommand.entries.firstOrNull { it.wire == action && it != CallCommand.SelectLine }
+        return CallCommand.entries.firstOrNull { it.wire == action && it !in setOf(CallCommand.SelectLine, CallCommand.Reply) }
             ?.let { ParsedCallCommand(it) }
     }
 
     fun permitted(command: CallCommand, state: Int, hold: Boolean = false, merge: Boolean = false,
                   swap: Boolean = false, mute: Boolean = false, video: Boolean = false, waiting: Boolean = false): Boolean =
         when(command) {
-            CallCommand.Answer, CallCommand.Reject, CallCommand.Quiet -> state == Call.STATE_RINGING
+            CallCommand.Answer, CallCommand.Reject, CallCommand.Quiet, CallCommand.Reply -> state == Call.STATE_RINGING
             CallCommand.AnswerVideo -> state == Call.STATE_RINGING && video
             CallCommand.End -> state in setOf(Call.STATE_NEW, Call.STATE_SELECT_PHONE_ACCOUNT, Call.STATE_DIALING,
                 Call.STATE_CONNECTING, Call.STATE_ACTIVE, Call.STATE_HOLDING, Call.STATE_PULLING_CALL)

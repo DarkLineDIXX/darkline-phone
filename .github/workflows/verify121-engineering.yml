@@ -1,0 +1,123 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Disposable engineering checks only: never signs with an owner key or publishes APKs.
+name: Candidate 1.2.1 scoped engineering verification
+on:
+  push:
+    branches: ['verify/1.2.1-candidate']
+permissions:
+  contents: read
+concurrency:
+  group: darkline-121-engineering-verification
+  cancel-in-progress: true
+jobs:
+  verify:
+    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.event_name == 'push' && github.ref == 'refs/heads/verify/1.2.1-candidate' && github.event.sender.id == 204783000 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/wrapper-validation@v4
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install reviewed SDK and prepare disposable AVD
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          git merge-base --is-ancestor ac04898b9f6cb6f0e751e66c89d205e66cf93c1c HEAD
+          test -n "${ANDROID_HOME:-}"
+          mkdir -p "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          if [ ! -f "$ANDROID_HOME/platforms/android-37.2/android.jar" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/platform-37.2_r02.zip -o "$RUNNER_TEMP/platform37.zip"
+            echo "d52b3062af96f7c4dfdca5a479cd1db33ae83762  $RUNNER_TEMP/platform37.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/platform37.zip" -d "$ANDROID_HOME/platforms"
+          fi
+          if [ ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/build-tools_r36_linux.zip -o "$RUNNER_TEMP/buildtools36.zip"
+            echo "b0b6376977657e8ad9b969bacf4093601da2c6fb  $RUNNER_TEMP/buildtools36.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/buildtools36.zip" -d "$ANDROID_HOME/build-tools"
+            mv "$ANDROID_HOME/build-tools/android-16" "$ANDROID_HOME/build-tools/36.0.0"
+          fi
+          test -s "$ANDROID_HOME/platforms/android-37.2/android.jar"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Compile, changed JVM tests, lint and debug fixture only
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug :app:testDebugUnitTest \
+            --tests 'com.darkline.phone.telecom.CallRuntimePolicyTest' \
+            --tests 'com.darkline.phone.telecom.CallProximityAndReplyPolicyTest' \
+            --tests 'com.darkline.phone.telecom.ProximityTouchGateTest' \
+            --tests 'com.darkline.phone.quickreply.QuickReplyPolicyTest' \
+            --tests 'com.darkline.phone.businesscard.BusinessCardTest' \
+            --tests 'com.darkline.phone.contactdetail.ContactDraftPolicyTest' \
+            --tests 'com.darkline.phone.ui.PrismJournalTest' \
+            --tests 'com.darkline.phone.media.NoiseScenePolicyTest' \
+            --tests 'com.darkline.phone.media.MediaPhotoPolicyTest' \
+            --tests 'com.darkline.phone.media.ArchiveGroupingPolicyTest'
+          python3 -B scripts/release11/patch121_engineering.py static --source "$GITHUB_SHA" --tools "$ANDROID_HOME/build-tools/36.0.0"
+      - name: Actual scoped runtime and emulator GSM ingress API29
+        id: api29
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: '37.2'
+          system-image-api-level: '29'
+          arch: x86_64
+          target: google_apis
+          avd-name: darkline-engineering121-api29
+          force-avd-creation: true
+          disable-animations: true
+          emulator-boot-timeout: 900
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: python3 -B scripts/release11/patch121_engineering.py runtime --api 29 --source "$GITHUB_SHA"
+      - name: Actual scoped runtime and emulator GSM ingress API37.2
+        id: api37
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: '37.2'
+          system-image-api-level: '37.2'
+          arch: x86_64
+          target: google_apis
+          avd-name: darkline-engineering121-api37
+          force-avd-creation: true
+          disable-animations: true
+          emulator-boot-timeout: 900
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: python3 -B scripts/release11/patch121_engineering.py runtime --api 37.2 --source "$GITHUB_SHA"
+      - name: Bind same-source and same-byte actual mandatory results, fail closed
+        shell: bash
+        env:
+          API29: ${{ steps.api29.outcome }}
+          API37: ${{ steps.api37.outcome }}
+        run: |
+          set -euo pipefail
+          [[ "$API29" == success && "$API37" == success ]]
+          python3 -B scripts/release11/patch121_engineering.py bind --source "$GITHUB_SHA"
+      - name: Retain bounded verification evidence only, no APKs or raw device logs
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification121-engineering-evidence
+          path: |
+            verification-121/static.json
+            verification-121/runtime-29.json
+            verification-121/runtime-37.2.json
+            verification-121/summary.json
+            verification-121/synthetic-prism/incoming-393.png
+            verification-121/synthetic-prism/incoming-320-enlarged.png
+            verification-121/synthetic-prism/active-393.png
+            verification-121/synthetic-prism/locked-amoled-393.png
+          if-no-files-found: error
+          retention-days: 7

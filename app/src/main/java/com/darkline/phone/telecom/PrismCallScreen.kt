@@ -1,0 +1,664 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.darkline.phone.telecom
+
+import android.os.SystemClock
+import android.telecom.Call
+import android.telecom.VideoProfile
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.darkline.phone.quickreply.ReplyChoice
+import com.darkline.phone.ui.Glyph
+import com.darkline.phone.ui.PhoneGlyph
+import com.darkline.phone.ui.durationLabel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.util.Locale
+
+/**
+ * PRISM: edge-to-edge portrait, readable dark scrim and a separate lower console.
+ * All state/actions come from the supplied snapshot/bindings; no direct Telecom or
+ * SMS operation exists in this renderer. The lab uses the very same surfaces.
+ */
+@Composable
+internal fun CallScreen(snapshot: LiveSnapshot, keypad: Boolean, locked: Boolean,
+                        showKeypad: (Boolean) -> Unit, bindings: CallScreenBindings,
+                        banner: (@Composable () -> Unit)? = null, proximityProtected: Boolean = false) {
+    val c = LocalContext.current
+    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    val ringing = snapshot.calls.firstOrNull { it.state == Call.STATE_RINGING }
+    val call = ringing ?: snapshot.calls.find { it.id == selected } ?: snapshot.calls.firstOrNull() ?: return
+    val incoming = call.state == Call.STATE_RINGING
+    val live = call.state == Call.STATE_ACTIVE
+    val held = call.state == Call.STATE_HOLDING
+    val connecting = call.state in setOf(Call.STATE_DIALING, Call.STATE_CONNECTING)
+    val ending = call.state in setOf(Call.STATE_DISCONNECTED, Call.STATE_DISCONNECTING)
+    val privateIdentity = locked || call.presentation != CallerPresentation.Allowed
+    val title = when {
+        locked -> bindings.lockedName(call) ?: c.tr("Phone call", "Вызов")
+        call.conference -> c.tr("Conference", "Конференция")
+        call.presentation == CallerPresentation.Restricted -> c.tr("Private number", "Номер скрыт")
+        call.presentation == CallerPresentation.Unknown -> c.tr("Unknown caller", "Неизвестный абонент")
+        else -> call.knownContactName?.takeIf { it.isNotBlank() } ?: call.title(c)
+    }
+    val subtitle = if (privateIdentity) null else call.number?.takeIf { it.isNotBlank() && it != title }
+    val account = if (privateIdentity) null else call.account?.takeUnless(String::isBlank)
+    val pending = snapshot.pendingActions.any { it.startsWith(call.id + ":") }
+    val allowed = !proximityProtected && !pending && snapshot.availability == CallAvailability.Ready
+    val latestBindings by rememberUpdatedState(bindings)
+    val latestAllowed by rememberUpdatedState(allowed)
+    val latestLocked by rememberUpdatedState(locked)
+    val latestCall by rememberUpdatedState(call)
+    var sheet by remember(call.id, call.state, locked, proximityProtected) { mutableStateOf<String?>(null) }
+    var localReplySubmitted by remember(call.id, call.state) { mutableStateOf(false) }
+    val canReply = incoming && call.presentation == CallerPresentation.Allowed && call.canRespondViaText &&
+        bindings.quickReplies != null && bindings.reply != null
+    val latestCanReply by rememberUpdatedState(canReply)
+    fun now() = latestAllowed && latestCall.id == call.id && latestBindings.canActNow(call.id)
+    fun privateNow() = now() && !latestLocked && latestBindings.unlockedNow()
+    // A lock transition invalidates the preview. Core independently recomputes the actual permitted choice.
+    fun replyNow() = now() && latestLocked == !latestBindings.unlockedNow()
+    fun act(verb: String) { if (now()) latestBindings.action(call.id, verb) }
+    fun chooseKeypad(value: Boolean) {
+        if (!value || (live && privateNow())) showKeypad(value)
+    }
+    fun closeSheet() { sheet = null }
+    LaunchedEffect(snapshot.pendingActions, snapshot.operationError) {
+        if (!pending && snapshot.operationError != null) localReplySubmitted = false
+    }
+    LaunchedEffect(canReply) { if (!canReply && sheet == "reply") closeSheet() }
+    DisposableEffect(call.id, keypad, live) { onDispose { latestBindings.endTone(call.id) } }
+    LaunchedEffect(call.id, live, locked, proximityProtected) {
+        if (!live || locked || proximityProtected) {
+            latestBindings.endTone(call.id)
+            showKeypad(false)
+        }
+    }
+    BackHandler(sheet != null || (keypad && live)) {
+        if (sheet != null) closeSheet() else chooseKeypad(false)
+    }
+
+    val elapsed = if ((live || held) && call.connectedElapsed != null) {
+        val anchor = call.connectedElapsed
+        var seconds by remember(call.id, anchor) {
+            mutableLongStateOf((SystemClock.elapsedRealtime() - anchor).coerceAtLeast(0L) / 1000L)
+        }
+        LaunchedEffect(call.id, anchor) {
+            while (true) {
+                val age = (SystemClock.elapsedRealtime() - anchor).coerceAtLeast(0)
+                seconds = age / 1_000L
+                delay(1_000L - age % 1_000L)
+            }
+        }
+        durationLabel(seconds)
+    } else null
+
+    val active = live || held || connecting
+    val routeLabel = if (locked) null else snapshot.ports.firstOrNull { it.key == snapshot.selectedPort }?.label
+    val moreAvailable = call.merge || call.mergeTargets.isNotEmpty() || call.swap ||
+        snapshot.calls.size > 1 || (!locked && bindings.minimize != null)
+    val cells = buildList {
+        if (active) {
+            if (call.mute) add(PrismTile(PhoneGlyph.Microphone,
+                if (snapshot.muted) c.tr("Unmute", "Вкл. микрофон") else c.tr("Mute", "Выкл. микрофон"),
+                snapshot.muted, allowed, "call_mute") { act("mute") })
+            if (live && !locked) add(PrismTile(PhoneGlyph.Keypad, c.tr("Keypad", "Клавиши"), keypad,
+                allowed, "call_keypad") { chooseKeypad(!keypad) })
+            if (snapshot.ports.isNotEmpty()) add(PrismTile(PhoneGlyph.Speaker, c.tr("Audio", "Звук"), false,
+                allowed && snapshot.routePending == null, "call_audio", routeLabel) { if (now()) sheet = "route" })
+            if (call.hold && (live || held)) add(PrismTile(if (held) PhoneGlyph.Play else PhoneGlyph.Hold,
+                if (held) c.tr("Resume", "Возобновить") else c.tr("Hold", "Удержать"),
+                held, allowed, "call_hold") { act(if (held) "resume" else "hold") })
+            if (snapshot.canAdd && (live || held) && !locked) add(PrismTile(PhoneGlyph.Add,
+                c.tr("Add call", "Добавить вызов"), false, allowed, "call_add") {
+                if (privateNow()) latestBindings.addCall()
+            })
+            if (moreAvailable) add(PrismTile(PhoneGlyph.More, c.tr("More", "Ещё"), false,
+                allowed, "call_more") { if (now()) sheet = "more" })
+        }
+    }
+
+    val hero: @Composable (Modifier) -> Unit = { modifier ->
+        PrismHero(modifier, title, subtitle, account, callState(c, call.state), elapsed = null,
+            call = call, incoming = incoming, privateIdentity = privateIdentity, banner = banner,
+            bindings = bindings)
+    }
+    val panel: @Composable (Modifier, Dp) -> Unit = { modifier, maxHeight ->
+        PrismConsole(modifier, maxHeight,
+            header = if (incoming) null else when (sheet) {
+                "route" -> c.tr("Audio output", "Выход звука")
+                "more" -> c.tr("More actions", "Другие действия")
+                "merge" -> c.tr("Merge with", "Объединить с")
+                else -> if (keypad && live) c.tr("Touch tones", "Тональный набор")
+                    else if (ending) null else c.tr("Call controls", "Управление")
+            },
+            elapsed = if (incoming) null else elapsed,
+            showClose = sheet != null || (keypad && live),
+            close = { if (sheet != null) closeSheet() else chooseKeypad(false) },
+            body = {
+                if (proximityProtected) {
+                    Text(c.tr("Touch protection is active", "Защита от касаний включена"),
+                        Modifier.testTag("call_touch_protected").semantics { liveRegion = LiveRegionMode.Polite },
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (incoming) {
+                    if (sheet == "reply" && canReply) {
+                        PrismQuickReply(call.id, locked, allowed && !localReplySubmitted, latestBindings.quickReplies!!,
+                            simulated = bindings.simulated,
+                            onDismiss = { closeSheet() },
+                            onReply = { choice ->
+                                if (!localReplySubmitted && latestCanReply && replyNow()) {
+                                    localReplySubmitted = true
+                                    closeSheet()
+                                    latestBindings.reply?.invoke(call.id, choice.id, choice.text)
+                                }
+                            })
+                    } else {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                            Surface(onClick = { act("quiet") }, enabled = allowed, shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                                Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Glyph(PhoneGlyph.Silent, Modifier.size(19.dp))
+                                    Text(c.tr("Silence ringer", "Без звука"), style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
+                        }
+                        if (canReply) {
+                            TextButton(onClick = { if (replyNow()) sheet = "reply" },
+                                enabled = allowed && !localReplySubmitted, modifier = Modifier.fillMaxWidth()
+                                    .heightIn(min = 48.dp).testTag("call_quick_reply")) {
+                                Text(c.tr("Reply with a message", "Ответить сообщением"))
+                            }
+                        }
+                        if (!locked && call.videoSession && VideoProfile.isVideo(call.videoState)) {
+                            TextButton({ if (privateNow()) act("answer-video") }, enabled = allowed,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                                Glyph(PhoneGlyph.Video, Modifier.size(20.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(c.tr("Answer video", "Принять видео"))
+                            }
+                        }
+                        if (snapshot.calls.size > 1) Text(c.tr("Another call is in progress",
+                            "Есть другой активный вызов"), style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                } else when (sheet) {
+                    "route" -> snapshot.ports.forEachIndexed { index, port ->
+                        val label = if (locked) c.tr("Audio device", "Аудиоустройство") + " " + (index + 1) else port.label
+                        PrismOption(label, selected = snapshot.selectedPort == port.key,
+                            enabled = allowed && snapshot.routePending == null,
+                            modifier = Modifier.testTag("call_port_" + index)) {
+                            if (now()) { latestBindings.route(port.key); closeSheet() }
+                        }
+                    }
+                    "more" -> {
+                        if (call.merge || call.mergeTargets.isNotEmpty())
+                            PrismOption(c.tr("Merge calls", "Объединить"), enabled = allowed) {
+                                if (now()) when (call.mergeTargets.size) {
+                                    0 -> { act("merge"); closeSheet() }
+                                    1 -> { act("merge:" + call.mergeTargets.single()); closeSheet() }
+                                    else -> sheet = "merge"
+                                }
+                            }
+                        if (call.swap) PrismOption(c.tr("Swap calls", "Переключить"), enabled = allowed) {
+                            if (now()) { act("swap"); closeSheet() }
+                        }
+                        snapshot.calls.filter { it.id != call.id }.forEachIndexed { index, other ->
+                            val otherName = if (locked || other.presentation != CallerPresentation.Allowed)
+                                c.tr("Other call", "Другой вызов") + " " + (index + 1) else other.title(c)
+                            PrismOption(otherName + " · " + callState(c, other.state), enabled = allowed) {
+                                if (now()) { selected = other.id; chooseKeypad(false); closeSheet() }
+                            }
+                        }
+                        if (!locked && bindings.minimize != null)
+                            PrismOption(c.tr("Minimize call screen", "Свернуть вызов"), enabled = allowed) {
+                                if (privateNow()) latestBindings.minimize?.invoke()
+                            }
+                    }
+                    "merge" -> snapshot.calls.filter { it.id in call.mergeTargets }.forEachIndexed { index, other ->
+                        val otherName = if (locked || other.presentation != CallerPresentation.Allowed)
+                            c.tr("Call", "Вызов") + " " + (index + 1) else other.title(c)
+                        PrismOption(otherName, enabled = allowed) { if (now()) { act("merge:" + other.id); closeSheet() } }
+                    }
+                    else -> {
+                        if (call.state == Call.STATE_SELECT_PHONE_ACCOUNT) bindings.chooseLine(call)
+                        if (!locked && live && call.videoSession && VideoProfile.isVideo(call.videoState))
+                            bindings.carrierVideo(call)
+                        if (keypad && live && !locked) PrismKeypad(allowed) { digit ->
+                            if (privateNow()) latestBindings.digit(call.id, digit)
+                        } else PrismTools(cells)
+                        if (!locked && call.postDialWait && live) {
+                            Text(c.tr("Send remaining dial tones?", "Передать оставшиеся тональные сигналы?"),
+                                style = MaterialTheme.typography.bodyMedium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button({ if (privateNow()) act("continue-dtmf") }, enabled = allowed) {
+                                    Text(c.tr("Send", "Передать"))
+                                }
+                                OutlinedButton({ if (privateNow()) act("cancel-dtmf") }, enabled = allowed) {
+                                    Text(c.tr("Cancel", "Отмена"))
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            dock = {
+                if (snapshot.operationError != null || snapshot.routeError) {
+                    Text(if (snapshot.routeError) c.tr("Couldn't switch audio output", "Не удалось переключить звук")
+                    else when (snapshot.operationError) {
+                        CallOperationError.Timeout -> c.tr("No confirmation from the phone network.",
+                            "Телефонная сеть не подтвердила действие.")
+                        CallOperationError.Rejected -> c.tr("This action was declined.", "Действие отклонено.")
+                        else -> c.tr("Action unavailable for this call.", "Действие недоступно для этого вызова.")
+                    }, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                if (pending) Text(c.tr("Awaiting phone service…", "Ожидание ответа службы телефона…"),
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (incoming) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Top) {
+                        PrismDecision(c.tr("Decline", "Отклонить"), positive = false, enabled = allowed,
+                            modifier = Modifier.weight(1f).testTag("call_decline")) { act("reject") }
+                        PrismDecision(c.tr("Answer", "Ответить"), positive = true, enabled = allowed,
+                            modifier = Modifier.weight(1f).testTag("call_answer")) { act("answer") }
+                    }
+                } else if (!ending) PrismEndButton(c.tr("End call", "Завершить"), allowed) { act("end") }
+                else if (call.state == Call.STATE_DISCONNECTING)
+                    Text(c.tr("Ending call…", "Завершение вызова…"), style = MaterialTheme.typography.labelLarge)
+            })
+    }
+
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding()) {
+            val landscape = maxWidth > maxHeight && maxWidth >= 480.dp
+            val fontLarge = LocalDensity.current.fontScale >= 1.5f
+            val compact = maxHeight < 580.dp || fontLarge
+            val bodyHeavy = sheet != null || (keypad && live) || call.state == Call.STATE_SELECT_PHONE_ACCOUNT ||
+                (live && call.videoSession && VideoProfile.isVideo(call.videoState)) || call.postDialWait
+            val panelMax = when {
+                bodyHeavy -> maxHeight * .81f
+                compact -> maxHeight * .74f
+                incoming -> maxHeight * .45f
+                else -> maxHeight * .61f
+            }
+            if (landscape) {
+                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                    hero(Modifier.weight(1f).fillMaxHeight())
+                    Box(Modifier.weight(1f).fillMaxHeight().padding(8.dp), contentAlignment = Alignment.BottomCenter) {
+                        panel(Modifier.fillMaxWidth(), maxHeight - 16.dp)
+                    }
+                }
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    hero(Modifier.weight(1f).fillMaxWidth())
+                    panel(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp), panelMax)
+                }
+            }
+        }
+    }
+}
+
+/** Photo/video is strictly outside the operating console. A failed load leaves an ordinary
+ * privacy-safe fallback; a media file can never paint on top of answer/end/quick reply. */
+@Composable
+private fun PrismHero(modifier: Modifier, title: String, subtitle: String?, account: String?,
+                      status: String, elapsed: String?, call: LiveCall, incoming: Boolean,
+                      privateIdentity: Boolean, banner: (@Composable () -> Unit)?,
+                      bindings: CallScreenBindings) {
+    val palette = MaterialTheme.colorScheme
+    val locale = LocalConfiguration.current.locales[0] ?: Locale.ROOT
+    val white = Color(0xFFF7F6FD)
+    val soft = Color(0xFFD6DAE7)
+    val amoled = palette.surface == Color.Black
+    val deep = if (amoled) Color.Black else Color(0xFF151721)
+    val glow = if (amoled) Color(0xFF12161C) else lerp(deep, palette.primary, .22f)
+    BoxWithConstraints(modifier.clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))) {
+        val tiny = maxHeight < 220.dp || LocalDensity.current.fontScale >= 1.6f
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(glow, deep))))
+        if (!tiny) {
+            Box(Modifier.fillMaxSize().padding(bottom = 68.dp), contentAlignment = Alignment.Center) {
+                Surface(Modifier.size(if (incoming) 112.dp else 96.dp), shape = CircleShape,
+                    color = lerp(deep, palette.primary, .38f), contentColor = white,
+                    border = BorderStroke(1.dp, white.copy(alpha = .2f))) {
+                    Box(contentAlignment = Alignment.Center) {
+                        val initials = if (privateIdentity || title.firstOrNull()?.isLetter() != true) ""
+                            else title.split(' ').filter(String::isNotBlank).take(2)
+                                .joinToString("") { it.take(1) }.uppercase(locale)
+                        if (initials.isNotEmpty()) Text(initials, fontSize = 34.sp, fontWeight = FontWeight.SemiBold)
+                        else Glyph(if (privateIdentity) PhoneGlyph.Shield else PhoneGlyph.Person, Modifier.size(35.dp))
+                    }
+                }
+            }
+        }
+        if (!privateIdentity) {
+            Box(Modifier.fillMaxSize()) {
+                bindings.portrait(call)
+                if (incoming) bindings.incomingBackdrop(call)
+            }
+        }
+        // Always shield the top state and bottom identity; the middle retains the portrait.
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+            0f to deep.copy(alpha = .72f),
+            .24f to deep.copy(alpha = if (tiny) .67f else .10f),
+            .43f to deep.copy(alpha = if (tiny) .74f else .02f),
+            .70f to deep.copy(alpha = .84f),
+            1f to deep,
+        )))
+        if (tiny) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                PrismStatus(status, account, white, soft, banner)
+                PrismIdentity(title, subtitle, elapsed, white, soft, compact = true) {
+                    if (!privateIdentity) bindings.callerCard(call)
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 16.dp)) {
+                PrismStatus(status, account, white, soft, banner)
+                Spacer(Modifier.weight(1f))
+                Column(Modifier.weight(2f, fill = false).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    PrismIdentity(title, subtitle, elapsed, white, soft, compact = false) {
+                        if (!privateIdentity) bindings.callerCard(call)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun PrismStatus(status: String, account: String?, white: Color, soft: Color,
+                                    banner: (@Composable () -> Unit)?) {
+    if (banner != null) CompositionLocalProvider(LocalContentColor provides white) { banner() }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(Modifier.weight(1f, fill = false), shape = CircleShape, color = Color(0xE6242A38),
+            border = BorderStroke(1.dp, white.copy(alpha = .18f)), contentColor = white) {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Box(Modifier.size(7.dp).background(Color(0xFFB7EACF), CircleShape))
+                Text(status, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (account != null) Text(account, Modifier.widthIn(max = 132.dp), color = soft,
+            style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable private fun PrismIdentity(title: String, subtitle: String?, elapsed: String?, white: Color, soft: Color,
+                                       compact: Boolean, detail: @Composable () -> Unit) {
+    Text(title, color = white, fontSize = if (compact) 24.sp else 36.sp, fontWeight = FontWeight.SemiBold,
+        letterSpacing = (-.8).sp, lineHeight = if (compact) 29.sp else 40.sp,
+        maxLines = 2, overflow = TextOverflow.Ellipsis)
+    if (subtitle != null) Text(subtitle, color = soft, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    if (elapsed != null) Text(elapsed, color = soft, style = MaterialTheme.typography.titleMedium)
+    CompositionLocalProvider(LocalContentColor provides soft) { detail() }
+}
+
+@Composable private fun PrismConsole(modifier: Modifier, maxHeight: Dp, header: String?, elapsed: String?,
+                                     showClose: Boolean, close: () -> Unit, body: @Composable () -> Unit,
+                                     dock: @Composable () -> Unit) {
+    val c = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    Surface(modifier.heightIn(max = maxHeight.coerceAtLeast(0.dp)), shape = RoundedCornerShape(32.dp),
+        color = colors.surfaceContainerHigh, contentColor = colors.onSurface,
+        border = BorderStroke(1.dp, colors.outlineVariant)) {
+        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(
+            lerp(colors.surfaceContainerHigh, colors.primaryContainer, .24f), colors.surfaceContainerHigh,
+            colors.surfaceContainer))),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            // Scrolling is confined to secondary commands (including DTMF/sheets).
+            // The destructive/answer dock is separately measured and stays pinned.
+            Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                if (header != null || elapsed != null || showClose) Row(Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    if (header != null) Text(header, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    else Spacer(Modifier.weight(1f))
+                    if (elapsed != null) Surface(shape = CircleShape, color = colors.surfaceContainerHighest) {
+                        Text(elapsed, Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            color = colors.onSurface, style = MaterialTheme.typography.labelLarge)
+                    }
+                    if (showClose) TextButton(close, modifier = Modifier.heightIn(min = 48.dp).testTag("call_sheet_close")) {
+                        Text(c.tr("Close", "Закрыть"), maxLines = 2)
+                    }
+                }
+                body()
+            }
+            HorizontalDivider(Modifier.padding(horizontal = 18.dp), color = colors.outlineVariant)
+            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) { dock() }
+        }
+    }
+}
+
+private data class PrismTile(val icon: PhoneGlyph, val title: String, val on: Boolean,
+                             val enabled: Boolean, val tag: String, val subtitle: String? = null, val action: () -> Unit)
+
+@Composable private fun PrismTools(cells: List<PrismTile>) {
+    if (cells.isEmpty()) return
+    val colors = MaterialTheme.colorScheme
+    val c = LocalContext.current
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columns = if (maxWidth < 300.dp || LocalDensity.current.fontScale >= 1.55f) 2 else 3
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            cells.chunked(columns).forEach { entries ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.Top) {
+                    entries.forEach { tile ->
+                        Surface(onClick = tile.action, modifier = Modifier.weight(1f).heightIn(min = 78.dp)
+                            .testTag(tile.tag).semantics {
+                                if (tile.on) stateDescription = c.tr("Enabled", "Включено")
+                            }, enabled = tile.enabled, color = Color.Transparent, contentColor = colors.onSurface,
+                            shape = RoundedCornerShape(19.dp)) {
+                            Column(Modifier.padding(horizontal = 2.dp, vertical = 4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Surface(Modifier.size(width = 56.dp, height = 48.dp), shape = RoundedCornerShape(18.dp),
+                                    color = if (tile.on) colors.primaryContainer else colors.surfaceContainerHighest,
+                                    contentColor = if (tile.on) colors.onPrimaryContainer else colors.onSurface,
+                                    border = BorderStroke(1.dp, colors.outlineVariant)) {
+                                    Box(contentAlignment = Alignment.Center) { Glyph(tile.icon, Modifier.size(25.dp)) }
+                                }
+                                Text(tile.title, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
+                                    maxLines = 3, overflow = TextOverflow.Ellipsis,
+                                    color = if (tile.enabled) colors.onSurface else colors.onSurface.copy(alpha = .55f))
+                                if (!tile.subtitle.isNullOrBlank()) Text(tile.subtitle,
+                                    color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall,
+                                    textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                    repeat(columns - entries.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun PrismKeypad(enabled: Boolean, digit: (Char) -> Unit) {
+    // No digit history: telephone IVR PINs may be sensitive.
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        listOf("123", "456", "789", "*0#").forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEach { n ->
+                    FilledTonalButton({ digit(n) }, Modifier.weight(1f).heightIn(min = 48.dp),
+                        enabled = enabled, shape = RoundedCornerShape(19.dp)) {
+                        Text(n.toString(), fontSize = 23.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun PrismOption(title: String, selected: Boolean = false, enabled: Boolean,
+                                    modifier: Modifier = Modifier, action: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(onClick = action, enabled = enabled, shape = RoundedCornerShape(16.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = 52.dp),
+        color = if (selected) colors.primaryContainer else colors.surfaceContainerHighest,
+        contentColor = if (selected) colors.onPrimaryContainer else colors.onSurface) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            if (selected) Text("✓", style = MaterialTheme.typography.titleMedium)
+            else Glyph(PhoneGlyph.Chevron, Modifier.size(18.dp))
+        }
+    }
+}
+
+@Composable private fun PrismQuickReply(callId: String, locked: Boolean, enabled: Boolean,
+                                        provider: suspend (Boolean) -> List<ReplyChoice>, simulated: Boolean,
+                                        onDismiss: () -> Unit, onReply: (ReplyChoice) -> Unit) {
+    val c = LocalContext.current
+    val loader by rememberUpdatedState(provider)
+    val templates by produceState<List<ReplyChoice>?>(null, callId, locked) {
+        value = withContext(Dispatchers.IO) { runCatching { loader(locked) }.getOrDefault(emptyList()) }
+    }
+    var selected by remember(callId, locked) { mutableStateOf<ReplyChoice?>(null) }
+    Text(c.tr("Reply with a message", "Ответить сообщением"), fontWeight = FontWeight.SemiBold,
+        style = MaterialTheme.typography.titleLarge)
+    Text(if (simulated) c.tr("TEST only. No SMS is sent and no actual call is affected.", "ТЕСТ. SMS не отправляется, реальный вызов не затрагивается.")
+        else c.tr("Choose the exact text, then confirm. The call will be declined and Android will request an SMS. Delivery is not guaranteed. Your carrier may charge for SMS segments.",
+        "Выберите текст и подтвердите. Вызов будет отклонён, Android запросит отправку SMS. Доставка не гарантируется; оператор может списать плату за части SMS."),
+        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+    if (locked) Text(c.tr("Only templates permitted on the lock screen are shown.", "На экране блокировки показаны только разрешённые шаблоны."),
+        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+    val chosen = selected
+    when {
+        templates == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+        templates!!.isEmpty() -> Text(c.tr("No available templates. Set them in Settings.",
+            "Нет доступных шаблонов. Настройте их в настройках."))
+        chosen == null -> templates!!.forEachIndexed { i, template ->
+            // A link is plain preview text, never an outbound browser/network request.
+            PrismOption(template.text, enabled = enabled, modifier = Modifier.testTag("call_reply_template_" + i)) {
+                selected = template
+            }
+        }
+        else -> {
+            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text(chosen.text, Modifier.testTag("call_reply_exact_preview"), style = MaterialTheme.typography.bodyMedium)
+                    Text(c.tr("Characters: ", "Символов: ") + chosen.text.length,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+            TextButton({ selected = null }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(c.tr("Choose another template", "Выбрать другой шаблон"))
+            }
+        }
+    }
+    Button(onClick = { chosen?.takeIf { templates?.contains(it) == true }?.let(onReply) },
+        enabled = enabled && chosen != null && templates?.contains(chosen) == true,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("call_reply_confirm"),
+        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFECC0C5), contentColor = Color(0xFF54212B))) {
+        Text(if (simulated) c.tr("TEST: decline and SMS", "ТЕСТ: отклонить и SMS")
+            else c.tr("Decline and request SMS", "Отклонить и отправить SMS"), textAlign = TextAlign.Center)
+    }
+    TextButton(onDismiss, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(c.tr("Cancel", "Отмена")) }
+}
+
+@Composable private fun PrismDecision(label: String, positive: Boolean, enabled: Boolean,
+                                     modifier: Modifier, action: () -> Unit) {
+    val face = if (positive) Color(0xFFB7EACF) else Color(0xFF713C4A)
+    val foreground = if (positive) Color(0xFF194C36) else Color(0xFFFFD2D9)
+    Surface(onClick = action, enabled = enabled, modifier = modifier.heightIn(min = 87.dp),
+        shape = RoundedCornerShape(24.dp), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
+        Column(Modifier.padding(horizontal = 4.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Surface(Modifier.size(64.dp), color = if (enabled) face else MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = if (enabled) foreground else MaterialTheme.colorScheme.onSurfaceVariant, shape = CircleShape) {
+                Box(contentAlignment = Alignment.Center) {
+                    Glyph(PhoneGlyph.Call, Modifier.size(30.dp).rotate(if (positive) 0f else 135f))
+                }
+            }
+            Text(label, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable private fun PrismEndButton(label: String, enabled: Boolean, action: () -> Unit) {
+    Button(onClick = action, enabled = enabled, modifier = Modifier.widthIn(max = 260.dp)
+        .fillMaxWidth(.72f).heightIn(min = 60.dp).testTag("call_end"),
+        shape = CircleShape, colors = ButtonDefaults.buttonColors(
+            containerColor = Color(0xFFECC0C5), contentColor = Color(0xFF54212B)),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)) {
+        Glyph(PhoneGlyph.Call, Modifier.size(25.dp).rotate(135f))
+        Spacer(Modifier.width(7.dp))
+        Text(label, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center,
+            maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable internal fun PrismEndedScreen(ended: EndedCall?, recovering: Boolean, onClose: () -> Unit) {
+    val c = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    val message = when {
+        recovering -> c.tr("Connecting to phone service…", "Подключение к службе телефона…")
+        ended == null -> c.tr("No active call", "Нет активного вызова")
+        else -> when (ended.reason) {
+            EndReason.Busy -> c.tr("Line busy", "Линия занята")
+            EndReason.Missed -> c.tr("Missed call", "Пропущенный вызов")
+            EndReason.Rejected -> c.tr("Call declined", "Вызов отклонён")
+            EndReason.Canceled -> c.tr("Call canceled", "Вызов отменён")
+            EndReason.Error -> c.tr("Call failed", "Не удалось выполнить вызов")
+            EndReason.Restricted -> c.tr("Call restricted", "Вызов ограничен")
+            else -> c.tr("Call ended", "Вызов завершён")
+        }
+    }
+    Column(Modifier.fillMaxSize().systemBarsPadding().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center) {
+        Spacer(Modifier.weight(1f))
+        Surface(Modifier.size(82.dp), color = colors.surfaceContainerHighest, shape = CircleShape) {
+            Box(contentAlignment = Alignment.Center) {
+                if (recovering) CircularProgressIndicator(Modifier.size(32.dp))
+                else Glyph(PhoneGlyph.Call, Modifier.size(34.dp).rotate(135f))
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        Text(message, textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        Spacer(Modifier.weight(1f))
+        FilledTonalButton(onClose, Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(c.tr("Close", "Закрыть")) }
+    }
+}

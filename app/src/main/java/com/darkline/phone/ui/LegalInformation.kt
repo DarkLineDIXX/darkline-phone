@@ -33,7 +33,7 @@ import kotlinx.coroutines.withContext
 internal object LegalAcknowledgement {
     internal const val PREFS = "darkline_legal_information"
     internal const val KEY = "information_revision"
-    internal const val REVISION = 3
+    internal const val REVISION = 4
 
     internal fun needsAcknowledgement(stored: Int, fromDialIntent: Boolean): Boolean =
         !fromDialIntent && stored != REVISION
@@ -51,6 +51,8 @@ internal enum class LegalDocument(val title: Int, val detail: Int, val glyph: Ph
         "https://github.com/DarkLineDIXX/darkline-phone/blob/main/docs/legal/terms.md"),
     Privacy(R.string.legal_privacy, R.string.legal_privacy_detail, PhoneGlyph.Person,
         "https://github.com/DarkLineDIXX/darkline-phone/blob/main/docs/legal/privacy.md"),
+    Changes(R.string.legal121_changes, R.string.legal121_changes_detail, PhoneGlyph.Shield,
+        "https://github.com/DarkLineDIXX/darkline-phone/blob/main/docs/legal/changes-1.2.1.md"),
     Diagnostics(R.string.legal_diagnostics, R.string.legal_diagnostics_detail, PhoneGlyph.Tune,
         "https://github.com/DarkLineDIXX/darkline-phone/blob/main/docs/legal/diagnostics-consent.md"),
     License(R.string.legal_license, R.string.legal_license_detail, PhoneGlyph.Shield,
@@ -65,7 +67,7 @@ internal enum class LegalDocument(val title: Int, val detail: Int, val glyph: Ph
 private fun LegalCards(compact: Boolean = false, onOpen: (LegalDocument) -> Unit) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        val documents = if (compact) listOf(LegalDocument.Terms, LegalDocument.Privacy, LegalDocument.License)
+        val documents = if (compact) listOf(LegalDocument.Terms, LegalDocument.Privacy, LegalDocument.Changes, LegalDocument.License)
             else LegalDocument.entries
         documents.forEach { document ->
             Surface(onClick = { onOpen(document) }, modifier = Modifier.fillMaxWidth(),

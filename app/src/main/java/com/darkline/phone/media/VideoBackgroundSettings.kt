@@ -103,22 +103,31 @@ internal fun IncomingVideoSettings(onBack: () -> Unit, preferences: MediaPrefere
     var message by remember { mutableStateOf<String?>(null) }
     val targetNumber = if (useNumber) videoBackgroundNumber(number) else null
     val targetValid = !useNumber || targetNumber != null
-    val selected = remember(refresh, targetNumber, useNumber) {
+    val selectedVideo = remember(refresh, targetNumber, useNumber) {
         if (useNumber) targetNumber?.let(prefs::videoOverride) else prefs.globalVideoUri
     }
+    val selectedPhoto = remember(refresh, targetNumber, useNumber) {
+        if (useNumber) targetNumber?.let(prefs::photoOverride) else prefs.globalPhotoUri
+    }
+    val selected = selectedPhoto ?: selectedVideo
     val defaultVideo = remember(refresh) { prefs.globalVideoUri }
-    val effective = selected ?: if (useNumber && targetValid) defaultVideo else null
+    val defaultPhoto = remember(refresh) { prefs.globalPhotoUri }
+    val effective = selected ?: if (useNumber && targetValid) (defaultPhoto ?: defaultVideo) else null
+    val isPhoto = selectedPhoto != null || (selected == null && useNumber && targetValid && defaultPhoto != null)
     LaunchedEffect(refresh, prefs) {
-        val result = withContext(Dispatchers.IO) { runCatching { prefs.videoOverrideNumbers() to prefs.legacyVideoAssignmentCount() } }
+        val result = withContext(Dispatchers.IO) { runCatching { (prefs.videoOverrideNumbers() + prefs.photoOverrideNumbers()).distinct().sorted() to prefs.legacyVideoAssignmentCount() } }
         result.onSuccess { (numbers, old) -> assignments = numbers; legacyCount = old; assignmentError = false }
             .onFailure { assignments = null; assignmentError = true }
     }
-    val metadataSignal = remember(effective, refresh) { CancellationSignal() }
+    val metadataSignal = remember(effective, isPhoto, refresh) { CancellationSignal() }
     DisposableEffect(metadataSignal) { onDispose { metadataSignal.cancel() } }
-    LaunchedEffect(effective, refresh) {
+    LaunchedEffect(effective, isPhoto, refresh) {
         details = null; detailsLoaded = false
         val uri = effective
-        if (uri != null) details = withContext(Dispatchers.IO) { inspectVideoDocument(context.applicationContext, uri, metadataSignal) }
+        if (uri != null) details = withContext(Dispatchers.IO) {
+            if (isPhoto) inspectPhotoDocument(context.applicationContext, uri, metadataSignal)
+            else inspectVideoDocument(context.applicationContext, uri, metadataSignal)
+        }
         detailsLoaded = true
     }
     val chooseContact = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -172,9 +181,38 @@ internal fun IncomingVideoSettings(onBack: () -> Unit, preferences: MediaPrefere
         }
     }
 
+    val choosePhoto = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { picked ->
+        val target = pendingTarget
+        pendingTarget = null
+        if (picked != null && target != null) {
+            busy = true
+            val signal = CancellationSignal()
+            validationSignal = signal
+            scope.launch {
+                try {
+                    val result = withContext(Dispatchers.IO) {
+                        savePhotoSelection(context.applicationContext, prefs, picked, target.takeIf { it.isNotEmpty() }, signal)
+                    }
+                    message = when (result) {
+                        VideoSelectionResult.SAVED -> {
+                            refresh++
+                            videoText(russian, "Photo saved. Open the preview.", "Фото сохранено. Откройте предпросмотр.")
+                        }
+                        VideoSelectionResult.UNSUPPORTED -> videoText(russian, "Unsupported or unavailable photo. Previous background kept.", "Фото не поддерживается или недоступно. Предыдущий фон сохранён.")
+                        VideoSelectionResult.ACCESS_FAILED -> videoText(russian, "Android could not retain document access.", "Android не смог сохранить доступ к документу.")
+                        VideoSelectionResult.INVALID_TARGET -> videoText(russian, "Enter a valid phone number.", "Введите действительный номер телефона.")
+                    }
+                } finally {
+                    if (validationSignal === signal) validationSignal = null
+                    busy = false
+                }
+            }
+        }
+    }
+
     BackHandler(enabled = !showPreview, onBack = onBack)
     Scaffold(topBar = {
-        TopAppBar(title = { Text(videoText(russian, "Incoming video", "Видеозаставка")) },
+        TopAppBar(title = { Text(videoText(russian, "Call photo & video", "Фото и видео вызова")) },
             navigationIcon = { TextButton(onClick = onBack) { Text(videoText(russian, "Back", "Назад")) } })
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
@@ -182,8 +220,8 @@ internal fun IncomingVideoSettings(onBack: () -> Unit, preferences: MediaPrefere
             Text(videoText(russian, "Your call background", "Ваш фон вызова"),
                 style = MaterialTheme.typography.headlineMedium)
             Text(videoText(russian,
-                "Choose a local video, then see it on a full-screen simulated incoming call.",
-                "Выберите локальное видео и проверьте его на полноэкранной имитации входящего звонка."),
+                "Choose a local photo or video for everyone or for one contact, then preview the real call layout without making a call.",
+                "Выберите локальное фото или видео для всех либо для одного контакта и проверьте экран вызова без настоящего звонка."),
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer,
                 shape = MaterialTheme.shapes.large) {
@@ -210,8 +248,8 @@ internal fun IncomingVideoSettings(onBack: () -> Unit, preferences: MediaPrefere
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f).padding(end = 12.dp)) {
                             Text(videoText(russian, "Fill screen", "На весь экран"))
-                            Text(videoText(russian, "Crop edges when enabled; fit without cropping when disabled.",
-                                "Включено: обрезка краёв. Выключено: видео целиком."),
+                            Text(videoText(russian, "Crop edges when enabled; fit the photo or video without cropping when disabled.",
+                                "Включено: обрезка краёв. Выключено: фото или видео целиком."),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(checked = crop, enabled = !busy, onCheckedChange = { crop = it; prefs.cropVideo = it })
@@ -222,14 +260,14 @@ internal fun IncomingVideoSettings(onBack: () -> Unit, preferences: MediaPrefere
             Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerLow,
                 shape = MaterialTheme.shapes.large) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(videoText(russian, "Video source", "Источник видео"), style = MaterialTheme.typography.titleLarge)
+                    Text(videoText(russian, "Background source", "Источник фона"), style = MaterialTheme.typography.titleLarge)
                     Text(when {
                         !targetValid -> videoText(russian, "Enter a valid phone number.", "Введите действительный номер телефона.")
-                        selected != null -> videoText(russian, "Video selected", "Видео выбрано")
+                        selected != null -> if (isPhoto) videoText(russian, "Photo selected", "Фото выбрано") else videoText(russian, "Video selected", "Видео выбрано")
                         effective != null -> videoText(russian, "Using the default background", "Используется общая заставка")
-                        else -> videoText(russian, "No video selected", "Видео не выбрано")
+                        else -> videoText(russian, "No media selected", "Фото или видео не выбрано")
                     }, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (effective != null && !detailsLoaded) Text(videoText(russian, "Checking video metadata…", "Проверка метаданных видео…"),
+                    if (effective != null && !detailsLoaded) Text(videoText(russian, "Checking media metadata…", "Проверка метаданных…"),
                         style = MaterialTheme.typography.bodySmall)
                     details?.let { info ->
                         Text("${info.width} × ${info.height}" + (info.durationMs?.let { ms ->
@@ -237,8 +275,13 @@ internal fun IncomingVideoSettings(onBack: () -> Unit, preferences: MediaPrefere
                         } ?: ""), style = MaterialTheme.typography.labelLarge)
                     }
                     if (effective != null && detailsLoaded && details == null)
-                        Text(videoText(russian, "The selected video is unavailable; the ordinary call background will be used.",
-                            "Выбранное видео недоступно; будет использован обычный фон вызова."), color = MaterialTheme.colorScheme.error)
+                        Text(videoText(russian, "The selected media is unavailable; the ordinary call background will be used.",
+                            "Файл недоступен; будет использован обычный фон вызова."), color = MaterialTheme.colorScheme.error)
+                    OutlinedButton(enabled = targetValid && !busy, modifier = Modifier.fillMaxWidth(), onClick = {
+                        pendingTarget = if (useNumber) requireNotNull(targetNumber) else ""
+                        try { choosePhoto.launch(arrayOf("image/*")) }
+                        catch (_: Exception) { pendingTarget = null; message = videoText(russian, "No document picker is available.", "Выбор файла недоступен.") }
+                    }) { Text(videoText(russian, "Choose a photo", "Выбрать фото")) }
                     OutlinedButton(enabled = targetValid && !busy, modifier = Modifier.fillMaxWidth(), onClick = {
                         pendingTarget = if (useNumber) requireNotNull(targetNumber) else ""
                         try { choose.launch(arrayOf("video/*")) }
@@ -258,15 +301,16 @@ internal fun IncomingVideoSettings(onBack: () -> Unit, preferences: MediaPrefere
                             scope.launch {
                                 try {
                                     val removed = withContext(Dispatchers.IO) { runCatching {
-                                        if (target != null) prefs.setVideoOverride(target, null)
-                                        else prefs.globalVideoUri = null
+                                        if (isPhoto) {
+                                            if (target != null) prefs.setPhotoOverride(target, null) else prefs.globalPhotoUri = null
+                                        } else if (target != null) prefs.setVideoOverride(target, null) else prefs.globalVideoUri = null
                                     }.isSuccess }
                                     if (removed) refresh++
                                     message = if (removed) videoText(russian, "Selection removed.", "Заставка убрана.")
                                         else videoText(russian, "Could not remove the selection.", "Не удалось убрать заставку.")
                                 } finally { busy = false }
                             }
-                        }) { Text(videoText(russian, "Remove video", "Снять видео")) }
+                        }) { Text(if (isPhoto) videoText(russian, "Remove photo", "Снять фото") else videoText(russian, "Remove video", "Снять видео")) }
                 }
             }
             Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -306,21 +350,25 @@ internal fun IncomingVideoSettings(onBack: () -> Unit, preferences: MediaPrefere
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             message?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             Text(videoText(russian,
-                "Preview is silent and never places a call. Real incoming calls skip video when battery saver is on; deleted or unsupported videos fall back to the ordinary screen.",
-                "Предпросмотр без звука и не совершает звонков. При реальном вызове видео не воспроизводится в режиме экономии; удалённый или неподдерживаемый файл заменяется обычным экраном."),
+                "Preview is silent and never places a call. The system ringtone is unchanged. Video is skipped in battery saver; unavailable media falls back to the ordinary screen.",
+                "Предпросмотр без звука, звонок не совершается. Системная мелодия не меняется. Видео пропускается в режиме экономии; недоступный файл заменяется обычным экраном."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    if (showPreview) IncomingVideoPreviewDialog(effective, crop) { showPreview = false }
+    if (showPreview) IncomingBackdropPreviewDialog(effective, crop, isPhoto) { showPreview = false }
 }
 
 /** Full-screen local simulation with the production call renderer and fake local bindings only. */
 @Composable
-internal fun IncomingVideoPreviewDialog(uri: Uri?, crop: Boolean, onClose: () -> Unit) {
+internal fun IncomingVideoPreviewDialog(uri: Uri?, crop: Boolean, onClose: () -> Unit) =
+    IncomingBackdropPreviewDialog(uri, crop, false, onClose)
+
+@Composable
+internal fun IncomingBackdropPreviewDialog(uri: Uri?, crop: Boolean, photo: Boolean, onClose: () -> Unit) {
     val russian = ru()
     var result by rememberSaveable { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
-    var playback by remember(uri, attempt) { mutableStateOf(VideoPreviewState.LOADING) }
+    var playback by remember(uri, photo, attempt) { mutableStateOf(VideoPreviewState.LOADING) }
     var silenced by remember { mutableStateOf(false) }
     val realCall by remember { Session.stream.map { it.calls.isNotEmpty() }.distinctUntilChanged() }.collectAsState(false)
     LaunchedEffect(realCall) { if (realCall) onClose() }
@@ -349,7 +397,10 @@ internal fun IncomingVideoPreviewDialog(uri: Uri?, crop: Boolean, onClose: () ->
                     Box(Modifier.fillMaxSize().background(
                         Brush.verticalGradient(listOf(Color(0xFF101B2A), Color(0xFF2C2841), Color(0xFF0C1420))))) {
                         if (uri != null && playback != VideoPreviewState.FAILED) {
-                            key(attempt) { SilentVideo(uri, crop, Modifier.fillMaxSize()) { playback = it } }
+                            key(attempt, photo) {
+                                if (photo) PhotoDocumentImage(uri, crop, Modifier.fillMaxSize()) { playback = it }
+                                else SilentVideo(uri, crop, Modifier.fillMaxSize()) { playback = it }
+                            }
                         }
                     }
                 },
@@ -364,15 +415,15 @@ internal fun IncomingVideoPreviewDialog(uri: Uri?, crop: Boolean, onClose: () ->
                                 Text(videoText(russian, "Close", "Закрыть"))
                             }
                         }
-                        if (uri == null) Text(videoText(russian, "No video selected", "Видео не выбрано"),
+                        if (uri == null) Text(if (photo) videoText(russian, "No photo selected", "Фото не выбрано") else videoText(russian, "No video selected", "Видео не выбрано"),
                             Modifier.testTag("video-preview-no-video"), style = MaterialTheme.typography.bodySmall)
                         else when (playback) {
-                            VideoPreviewState.LOADING -> Text(videoText(russian, "Loading video…", "Загрузка видео…"),
+                            VideoPreviewState.LOADING -> Text(if (photo) videoText(russian, "Loading photo…", "Загрузка фото…") else videoText(russian, "Loading video…", "Загрузка видео…"),
                                 Modifier.testTag("video-preview-loading"), style = MaterialTheme.typography.bodySmall)
-                            VideoPreviewState.READY -> Text(videoText(russian, "Video playing · muted", "Видео воспроизводится · без звука"),
+                            VideoPreviewState.READY -> Text(if (photo) videoText(russian, "Photo preview", "Предпросмотр фото") else videoText(russian, "Video playing · muted", "Видео воспроизводится · без звука"),
                                 Modifier.testTag("video-preview-ready"), style = MaterialTheme.typography.bodySmall)
                             VideoPreviewState.FAILED -> {
-                                Text(videoText(russian, "Video unavailable. Ordinary background shown.",
+                                Text(if (photo) videoText(russian, "Photo unavailable. Ordinary background shown.", "Фото недоступно. Показан обычный фон.") else videoText(russian, "Video unavailable. Ordinary background shown.",
                                     "Видео недоступно. Показан обычный фон."), Modifier.testTag("video-preview-failed"),
                                     style = MaterialTheme.typography.bodySmall)
                                 TextButton(onClick = { attempt++ }) { Text(videoText(russian, "Try again", "Повторить")) }

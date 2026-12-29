@@ -21,8 +21,10 @@ import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.telecom.TelecomManager
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,6 +57,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.testTag
@@ -64,6 +67,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.darkline.phone.R
 import com.darkline.phone.debug.DebugLabCode
+import com.darkline.phone.quickreply.QuickReplyEditor
 import com.darkline.phone.telecom.CallAlertCapabilities
 import com.darkline.phone.telecom.CallPrivacy
 import com.darkline.phone.telecom.DialerTelecom
@@ -72,7 +76,7 @@ import com.darkline.phone.telecom.Session
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private enum class CapabilityAction { PHONE_ROLE, SCREENING_ROLE, APP, NOTIFICATIONS, INCOMING, ACTIVE, FULL_SCREEN, BATTERY, NFC, SOUND }
+private enum class CapabilityAction { PHONE_ROLE, SCREENING_ROLE, APP, NOTIFICATIONS, INCOMING, ACTIVE, FULL_SCREEN, BATTERY, NFC, SOUND, DND }
 private data class CapabilityRow(
     val title: Int, val detail: Int, val state: CapabilityState, val action: CapabilityAction? = null,
     val amount: Int? = null, val extra: Int? = null, val limit: Int? = null,
@@ -173,7 +177,7 @@ private fun collectCapabilities(context: Context): List<CapabilityRow> {
             NotificationManager.INTERRUPTION_FILTER_ALARMS -> R.string.sc_dnd_alarms
             NotificationManager.INTERRUPTION_FILTER_NONE -> R.string.sc_dnd_none
             else -> R.string.sc_dnd_unknown
-        }, if (interruption == null || interruption == NotificationManager.INTERRUPTION_FILTER_UNKNOWN) CapabilityState.UNCHECKED else CapabilityState.INFO, CapabilityAction.SOUND),
+        }, if (interruption == null || interruption == NotificationManager.INTERRUPTION_FILTER_UNKNOWN) CapabilityState.UNCHECKED else CapabilityState.INFO, CapabilityAction.DND, extra = R.string.sc121_dnd_note),
         CapabilityRow(R.string.sc_ringer, when(ringerMode) {
             AudioManager.RINGER_MODE_NORMAL -> R.string.sc_ringer_normal
             AudioManager.RINGER_MODE_VIBRATE -> R.string.sc_ringer_vibrate
@@ -218,42 +222,45 @@ private fun collectCapabilities(context: Context): List<CapabilityRow> {
 }
 
 private enum class SettingsDestination {
-    SOUND, VIDEO, SCREENING, SPEED, SIM, EXPORT, CARD, CONTACTS, NOISE, BACKUP, ARCHIVE, UPDATE, DIAGNOSTICS, LAB, LEGAL, ABOUT, SOURCE, LEGACY
+    SOUND, APPEARANCE, VIDEO, SCREENING, SPEED, SIM, QUICK_REPLY, EXPORT, CARD, CONTACTS, NOISE, BACKUP, ARCHIVE, UPDATE, DIAGNOSTICS, LAB, LEGAL, ABOUT, SOURCE, LEGACY
 }
 private data class SettingsLink(val destination: SettingsDestination, val glyph: PhoneGlyph, val title: Int, val detail: Int?)
-private data class SettingsCategory(val title: Int, val keys: Int, val links: List<SettingsLink>)
+private data class SettingsCategory(val title: Int, val keys: Int, val summary: Int, val glyph: PhoneGlyph, val links: List<SettingsLink>)
 private val settingsCategories = listOf(
-    SettingsCategory(R.string.sc_calls_group, R.string.sc_calls_key, listOf(
+    SettingsCategory(R.string.sc_calls_group, R.string.sc_calls_key, R.string.sc121_calls_summary, PhoneGlyph.Keypad, listOf(
         SettingsLink(SettingsDestination.SPEED, PhoneGlyph.Keypad, R.string.ui_speed_setup, R.string.ui_speed_details),
         SettingsLink(SettingsDestination.SIM, PhoneGlyph.Tune, R.string.sc_sim_preferences, R.string.sc_sim_preferences_detail),
+        SettingsLink(SettingsDestination.LAB, PhoneGlyph.Tune, R.string.sc_lab_title, R.string.sc_lab_detail),
     )),
-    SettingsCategory(R.string.sc_sound_group, R.string.sc_sound_key, listOf(
+    SettingsCategory(R.string.sc121_privacy, R.string.sc121_privacy, R.string.sc121_privacy_summary, PhoneGlyph.Shield, emptyList()),
+    SettingsCategory(R.string.sc_screening_group, R.string.sc_screening_key, R.string.sc121_screen_summary, PhoneGlyph.Shield, listOf(
+        SettingsLink(SettingsDestination.SCREENING, PhoneGlyph.Shield, R.string.ui_screening, R.string.ui_screening_note),
+    )),
+    SettingsCategory(R.string.sc121_appearance, R.string.sc121_appearance, R.string.sc121_appearance_summary, PhoneGlyph.Tune, listOf(
+        SettingsLink(SettingsDestination.APPEARANCE, PhoneGlyph.Tune, R.string.sc121_theme_title, R.string.sc121_appearance_summary),
+    )),
+    SettingsCategory(R.string.sc_contacts_group, R.string.sc_contacts_key, R.string.sc121_contacts_summary, PhoneGlyph.Person, listOf(
+        SettingsLink(SettingsDestination.CONTACTS, PhoneGlyph.Person, R.string.sc_contacts_title, R.string.sc_contacts_detail),
+        SettingsLink(SettingsDestination.CARD, PhoneGlyph.Person, R.string.business_card_title, null),
+        SettingsLink(SettingsDestination.QUICK_REPLY, PhoneGlyph.Tune, R.string.quick_reply_title, R.string.quick_reply_settings_detail),
+    )),
+    SettingsCategory(R.string.sc_sound_group, R.string.sc_sound_key, R.string.sc121_sound_summary, PhoneGlyph.Tune, listOf(
         SettingsLink(SettingsDestination.SOUND, PhoneGlyph.Tune, R.string.sc_sound_title, R.string.sc_sound_detail),
         SettingsLink(SettingsDestination.VIDEO, PhoneGlyph.Tune, R.string.sc_video_title, R.string.sc_video_detail),
         SettingsLink(SettingsDestination.NOISE, PhoneGlyph.Tune, R.string.ui12_noise_preview, R.string.ui12_noise_preview_note),
-    )),
-    SettingsCategory(R.string.sc_contacts_group, R.string.sc_contacts_key, listOf(
-        SettingsLink(SettingsDestination.CONTACTS, PhoneGlyph.Person, R.string.sc_contacts_title, R.string.sc_contacts_detail),
-        SettingsLink(SettingsDestination.CARD, PhoneGlyph.Person, R.string.business_card_title, null),
-    )),
-    SettingsCategory(R.string.sc_screening_group, R.string.sc_screening_key, listOf(
-        SettingsLink(SettingsDestination.SCREENING, PhoneGlyph.Shield, R.string.ui_screening, R.string.ui_screening_note),
-    )),
-    SettingsCategory(R.string.sc_data_group, R.string.sc_data_key, listOf(
         SettingsLink(SettingsDestination.ARCHIVE, PhoneGlyph.History, R.string.sc_archive_title, R.string.sc_archive_detail),
-        SettingsLink(SettingsDestination.EXPORT, PhoneGlyph.History, R.string.ui_export_history, R.string.ui11_export_history_note),
-        SettingsLink(SettingsDestination.BACKUP, PhoneGlyph.Copy, R.string.sc_backup_title, R.string.sc_backup_detail),
-        SettingsLink(SettingsDestination.LEGACY, PhoneGlyph.Tune, R.string.sc_legacy_title, R.string.sc_legacy_detail),
     )),
-    SettingsCategory(R.string.sc_tools_group, R.string.sc_tools_key, listOf(
-        SettingsLink(SettingsDestination.DIAGNOSTICS, PhoneGlyph.Tune, R.string.ui11_diagnostics, null),
+    SettingsCategory(R.string.sc121_updates, R.string.sc121_updates, R.string.sc121_updates_summary, PhoneGlyph.Tune, listOf(
         SettingsLink(SettingsDestination.UPDATE, PhoneGlyph.Tune, R.string.sc_updates_title, R.string.sc_updates_detail),
-        SettingsLink(SettingsDestination.LAB, PhoneGlyph.Tune, R.string.sc_lab_title, R.string.sc_lab_detail),
     )),
-    SettingsCategory(R.string.sc_about_group, R.string.sc_about_key, listOf(
+    SettingsCategory(R.string.sc_about_group, R.string.sc_about_key, R.string.sc121_about_summary, PhoneGlyph.Link, listOf(
+        SettingsLink(SettingsDestination.DIAGNOSTICS, PhoneGlyph.Tune, R.string.ui11_diagnostics, null),
         SettingsLink(SettingsDestination.LEGAL, PhoneGlyph.Shield, R.string.legal_title, R.string.legal_settings_row_detail),
         SettingsLink(SettingsDestination.ABOUT, PhoneGlyph.Tune, R.string.about_title, null),
         SettingsLink(SettingsDestination.SOURCE, PhoneGlyph.Link, R.string.ui_app_source, null),
+        SettingsLink(SettingsDestination.EXPORT, PhoneGlyph.History, R.string.ui_export_history, R.string.ui11_export_history_note),
+        SettingsLink(SettingsDestination.BACKUP, PhoneGlyph.Copy, R.string.sc_backup_title, R.string.sc_backup_detail),
+        SettingsLink(SettingsDestination.LEGACY, PhoneGlyph.Tune, R.string.sc_legacy_title, R.string.sc_legacy_detail),
     )),
 )
 
@@ -278,11 +285,18 @@ internal fun SettingsCenter(
     onLab: (() -> Unit)? = null,
     onSim: (() -> Unit)? = null,
 ) {
+    var showQuickReplies by remember { mutableStateOf(false) }
+    if (showQuickReplies) {
+        QuickReplyEditor(activity) { showQuickReplies = false }
+        return
+    }
     val colors = MaterialTheme.colorScheme
     // This is a process-local observation, never a persistent call log or proof
     // of delivered sound/screen. No caller identity is accessed.
     val lastIncoming by Session.latestIncoming.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
+    var selectedCategory by rememberSaveable { mutableStateOf<Int?>(null) }
+    BackHandler(enabled = selectedCategory != null) { selectedCategory = null; query = "" }
     var openCaps by rememberSaveable { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
     var actionFailure by remember { mutableStateOf(false) }
@@ -323,6 +337,7 @@ internal fun SettingsCenter(
                 CapabilityAction.BATTERY -> activity.launch(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                 CapabilityAction.NFC -> activity.launch(Intent(Settings.ACTION_NFC_SETTINGS))
                 CapabilityAction.SOUND -> activity.launch(Intent(Settings.ACTION_SOUND_SETTINGS))
+                CapabilityAction.DND -> activity.launch(Intent("android.settings.ZEN_MODE_SETTINGS")) || activity.launch(Intent(Settings.ACTION_SOUND_SETTINGS))
             }
         }.getOrDefault(false)
     }
@@ -335,7 +350,7 @@ internal fun SettingsCenter(
     }
     fun navigate(destination: SettingsDestination) {
         when(destination) {
-            SettingsDestination.SOUND -> onPhone("alerts")
+            SettingsDestination.SOUND, SettingsDestination.APPEARANCE -> onPhone("alerts")
             SettingsDestination.VIDEO -> onPhone("video")
             SettingsDestination.ARCHIVE -> onPhone("recordings")
             SettingsDestination.BACKUP -> onPhone("backup")
@@ -344,6 +359,7 @@ internal fun SettingsCenter(
             SettingsDestination.SCREENING -> onScreening()
             SettingsDestination.SPEED -> onSpeed()
             SettingsDestination.SIM -> onSim?.invoke()
+            SettingsDestination.QUICK_REPLY -> showQuickReplies = true
             SettingsDestination.EXPORT -> onExportHistory()
             SettingsDestination.CARD -> onBusinessCard()
             SettingsDestination.CONTACTS -> onContacts?.invoke()
@@ -367,25 +383,29 @@ internal fun SettingsCenter(
                 else -> it.detail
             }))
     }
-    val showCapCard = query.isBlank() || policy.matches(query, capSearch) || matchingCaps.isNotEmpty()
+    val showCapCard = selectedCategory == null && (query.isBlank() || policy.matches(query, capSearch) || matchingCaps.isNotEmpty())
     val lockText = stringResource(R.string.sc_lock_name) + " " + stringResource(R.string.sc_lock_name_detail) + " " + stringResource(R.string.sc_calls_key)
     val showLock = policy.matches(query, lockText)
     val showScreenshots = policy.matches(query, stringResource(R.string.sc_call_screenshots) + " " + stringResource(R.string.sc_call_screenshots_detail) + " " + stringResource(R.string.sc_calls_key))
     val showLabCode = policy.matches(query, stringResource(R.string.sc_lab_code) + " " + stringResource(R.string.sc_lab_code_detail))
-    val visibleGroups = settingsCategories.mapNotNull { category ->
+    val catalog = selectedCategory == null && query.isBlank()
+    val visibleGroups = settingsCategories.filter { selectedCategory == null || it.title == selectedCategory }.mapNotNull { category ->
         val key = stringResource(category.title) + " " + stringResource(category.keys)
         val links = category.links.filter { link ->
             available(link.destination) && (policy.matches(query, key) ||
                 policy.matches(query, stringResource(link.title) + " " + (link.detail?.let { stringResource(it) } ?: "")))
         }
-        if (links.isEmpty() && !(category.title == R.string.sc_calls_group && (showLock || showScreenshots)) &&
-            !(category.title == R.string.sc_tools_group && showLabCode && onLab != null)) null
+        if (links.isEmpty() && !(category.title == R.string.sc121_privacy && (showLock || showScreenshots)) &&
+            !(category.title == R.string.sc_calls_group && showLabCode && onLab != null)) null
         else category.copy(links = links)
     }
     LazyColumn(state = rememberLazyListState(), modifier = Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item("search") {
+        if (selectedCategory != null) item("category_back") {
+            TextButton(onClick = { selectedCategory = null; query = "" }) { Text(stringResource(R.string.quick_reply_back)) }
+        }
+        if (selectedCategory == null) item("search") {
             OutlinedTextField(value = query, onValueChange = { query = it.take(120) },
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
                 label = { Text(stringResource(R.string.sc_search)) },
@@ -443,10 +463,32 @@ internal fun SettingsCenter(
                 item("cap-"+cap.title) { CapabilityItem(cap, ::open) }
             }
         }
-        visibleGroups.forEach { category ->
+        if (catalog) item("catalog") {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.sc121_sections), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+                SettingsCenterCard {
+                    settingsCategories.forEachIndexed { index, category ->
+                        if (index > 0) HorizontalDivider(modifier = Modifier.padding(start = 62.dp), color = colors.outlineVariant.copy(alpha = .65f))
+                        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable { selectedCategory = category.title }
+                            .padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Surface(shape = RoundedCornerShape(18.dp), color = colors.primaryContainer.copy(alpha = .64f)) {
+                                Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) { Glyph(category.glyph, Modifier.size(23.dp), tint = colors.onPrimaryContainer) }
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(stringResource(category.title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(category.summary), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Glyph(PhoneGlyph.Chevron, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+        if (!catalog) visibleGroups.forEach { category ->
             item("group-"+category.title) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(category.title), style = MaterialTheme.typography.titleMedium, color = colors.primary,
+                    Text(stringResource(category.title), style = if (selectedCategory != null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium, color = colors.primary,
                         modifier = Modifier.padding(start = 7.dp), fontWeight = FontWeight.SemiBold)
                     SettingsCenterCard {
                         category.links.forEachIndexed { i, link ->
@@ -469,7 +511,7 @@ internal fun SettingsCenter(
                                 Text(stringResource(R.string.sc_lab_code_detail), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                             }
                         }
-                        if (category.title == R.string.sc_calls_group && showLock) {
+                        if (category.title == R.string.sc121_privacy && showLock) {
                             if (category.links.isNotEmpty()) HorizontalDivider(color = colors.outlineVariant.copy(alpha = .65f))
                             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -487,7 +529,7 @@ internal fun SettingsCenter(
                                 Text(stringResource(R.string.sc_lock_name_detail), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                             }
                         }
-                        if (category.title == R.string.sc_calls_group && showScreenshots) {
+                        if (category.title == R.string.sc121_privacy && showScreenshots) {
                             if (category.links.isNotEmpty() || showLock) HorizontalDivider(color = colors.outlineVariant.copy(alpha = .65f))
                             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -509,7 +551,13 @@ internal fun SettingsCenter(
                 }
             }
         }
-        if (!showCapCard && visibleGroups.isEmpty()) item("empty") {
+        if (selectedCategory == R.string.sc_calls_group || selectedCategory == R.string.sc121_privacy) {
+            val wanted = if (selectedCategory == R.string.sc_calls_group) setOf(R.string.sc_role_phone, R.string.sc_fullscreen, R.string.sc_dnd, R.string.sc_proximity)
+                else setOf(R.string.sc_notifications, R.string.sc_incoming_channel, R.string.sc_active_channel, R.string.sc_fullscreen, R.string.sc_dnd)
+            item("category_cap_title") { Text(stringResource(R.string.sc121_device_checks), style = MaterialTheme.typography.titleMedium, color = colors.primary) }
+            rows.orEmpty().filter { it.title in wanted }.forEach { cap -> item("selected-cap-"+cap.title) { CapabilityItem(cap, ::open) } }
+        }
+        if (!catalog && !showCapCard && visibleGroups.isEmpty()) item("empty") {
             Text(stringResource(R.string.sc_empty), color = colors.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth().padding(12.dp))
         }
@@ -540,9 +588,9 @@ internal fun SettingsCenter(
 private fun SettingsCenterCard(content: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
-        color = colors.surfaceContainerLow, contentColor = colors.onSurface,
+        color = colors.surfaceContainer, contentColor = colors.onSurface,
         border = BorderStroke(1.dp, colors.outlineVariant)) {
-        Column(Modifier.fillMaxWidth()) { content() }
+        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(colors.surfaceVariant.copy(alpha = .38f), colors.surfaceContainer.copy(alpha = 0f))))) { content() }
     }
 }
 

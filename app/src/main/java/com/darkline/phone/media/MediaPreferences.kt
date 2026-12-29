@@ -118,12 +118,29 @@ class MediaPreferences(context: Context) {
     val hasGreeting: Boolean get() = recordedGreetingId != null || greetingUri != null
     var globalVideoUri: Uri?
         get() = uri("video_uri")
-        set(value) { putUri("video_uri", value) }
+        set(value) {
+            if (value == null || value.scheme == "content") synchronized(videoAssignmentLock) {
+                if (value == null) putUri("video_uri", null)
+                else secrets.putMany(mapOf("video_uri" to value.toString(), "photo_uri" to null))
+            }
+        }
+    var globalPhotoUri: Uri?
+        get() = uri("photo_uri")
+        set(value) {
+            if (value == null || value.scheme == "content") synchronized(videoAssignmentLock) {
+                if (value == null) putUri("photo_uri", null)
+                else secrets.putMany(mapOf("photo_uri" to value.toString(), "video_uri" to null))
+            }
+        }
     var cropVideo: Boolean
         get() = prefs.getBoolean("crop_video", true)
         set(value) { prefs.edit().putBoolean("crop_video", value).apply() }
 
-    fun videoUriFor(number: String?): Uri? = videoOverride(number) ?: globalVideoUri
+    fun videoUriFor(number: String?): Uri? = if (photoOverride(number) != null) null else videoOverride(number) ?: globalVideoUri
+    fun photoUriFor(number: String?): Uri? = if (videoOverride(number) != null) null else photoOverride(number) ?: globalPhotoUri
+    fun photoOverride(number: String?): Uri? = photoKey(number)?.let(::uri)
+    fun photoOverrideNumbers(): List<String> = synchronized(videoAssignmentLock) { readPhotoIndex().sorted() }
+    private fun photoKey(number: String?): String? = videoKey(number)?.replaceFirst("video_number_", "photo_number_")
     fun videoOverride(number: String?): Uri? = videoKey(number)?.let(::uri)
     /**
      * Encrypted index for assignments created/edited in 1.2. Old hashed keys remain valid
@@ -149,8 +166,39 @@ class MediaPreferences(context: Context) {
         require(updated.size <= 500) { "Too many video assignments" }
         // Both the protected URI and its optional discoverable number index are committed
         // together. Never replace an unreadable encrypted index with an empty value.
-        secrets.putMany(mapOf(key to value?.toString(),
-            "video_override_index_v1" to updated.sorted().joinToString("\n").takeIf(String::isNotEmpty)))
+        val changes = mutableMapOf<String,String?>(key to value?.toString(),
+            "video_override_index_v1" to updated.sorted().joinToString("\n").takeIf(String::isNotEmpty))
+        if (value != null) {
+            photoKey(normalized)?.let { changes[it] = null }
+            if (phone != null) changes["photo_override_index_v1"] = (readPhotoIndex() - phone).sorted().joinToString("\n").takeIf(String::isNotEmpty)
+        }
+        secrets.putMany(changes)
+    }
+
+    fun setPhotoOverride(number: String, value: Uri?) = synchronized(videoAssignmentLock) {
+        val normalized = normalizeMediaMatch(number) ?: return@synchronized
+        val key = photoKey(normalized) ?: return@synchronized
+        require(value == null || value.scheme == "content")
+        val phone = videoBackgroundNumber(normalized)
+        val existing = readPhotoIndex()
+        val updated = if (phone != null && value != null) existing + phone
+            else if (phone != null) existing - phone else existing
+        require(updated.size <= 500) { "Too many photo assignments" }
+        val changes = mutableMapOf<String,String?>(key to value?.toString(),
+            "photo_override_index_v1" to updated.sorted().joinToString("\n").takeIf(String::isNotEmpty))
+        // The selected local image replaces video for this exact number, atomically.
+        if (value != null) {
+            videoKey(normalized)?.let { changes[it] = null }
+            if (phone != null) changes["video_override_index_v1"] = (readVideoIndex() - phone).sorted().joinToString("\n").takeIf(String::isNotEmpty)
+        }
+        secrets.putMany(changes)
+    }
+
+    private fun readPhotoIndex(): Set<String> {
+        val raw = secrets.get("photo_override_index_v1") ?: return emptySet()
+        val lines = raw.split('\n')
+        require(lines.size <= 500 && lines.all { it.isNotBlank() && videoBackgroundNumber(it) == it })
+        return lines.toSet()
     }
 
     private fun readVideoIndex(): Set<String> {
@@ -164,7 +212,7 @@ class MediaPreferences(context: Context) {
      */
     internal fun referencesMediaUri(value: Uri): Boolean = runCatching {
         prefs.all.keys.any { key ->
-            (key == "video_uri" || key == "greeting_uri" || key.startsWith("video_number_")) &&
+            (key == "video_uri" || key == "photo_uri" || key == "greeting_uri" || key.startsWith("video_number_") || key.startsWith("photo_number_")) &&
                 secrets.get(key) == value.toString()
         }
     }.getOrDefault(true)

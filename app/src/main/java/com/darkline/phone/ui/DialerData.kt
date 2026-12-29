@@ -110,7 +110,7 @@ internal suspend fun Context.fetchContactsSnapshot(): DirectorySnapshot = fetchD
 internal suspend fun Context.fetchHistorySnapshot(): DirectorySnapshot = fetchDirectoryPart(false)
 
 internal fun Context.queryPhoneContacts(cancellation: CancellationSignal? = null): List<ContactNumber> {
-    // Keep the projection to phone rows; never read emails, addresses, or account details.
+    // Keep projection to phone rows and the owning account label for local list filtering. No contact emails or addresses are read.
     val columns = arrayOf(
         ContactsContract.CommonDataKinds.Phone._ID,
         ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
@@ -125,19 +125,24 @@ internal fun Context.queryPhoneContacts(cancellation: CancellationSignal? = null
         ContactsContract.CommonDataKinds.Phone.LABEL,
         ContactsContract.Contacts.PHOTO_THUMBNAIL_URI,
     )
+    // Raw-contact account belongs to the local Android contact provider, not a network lookup.
+    val accountColumns = arrayOf("account_name", "account_type")
     val uri = ContactsContract.CommonDataKinds.Phone.CONTENT_URI
     val sort = "${ContactsContract.CommonDataKinds.Phone.SORT_KEY_PRIMARY} ASC"
     // OEMs can refuse projection extensions. Retry with the existing supported projection
     // only for an unsupported column, not for errors, a null cursor or denied permission.
     val cursor = try {
-        contentResolver.query(uri, columns + metadata, null, null, sort, cancellation)
+        contentResolver.query(uri, columns + metadata + accountColumns, null, null, sort, cancellation)
     } catch (_: IllegalArgumentException) {
-        contentResolver.query(uri, columns, null, null, sort, cancellation)
+        try { contentResolver.query(uri, columns + metadata, null, null, sort, cancellation) }
+        catch (_: IllegalArgumentException) { contentResolver.query(uri, columns, null, null, sort, cancellation) }
     } ?: error("Contacts provider returned no cursor")
     return cursor.use { row ->
         val typeIndex = row.getColumnIndex(ContactsContract.CommonDataKinds.Phone.TYPE)
         val labelIndex = row.getColumnIndex(ContactsContract.CommonDataKinds.Phone.LABEL)
         val photoIndex = row.getColumnIndex(ContactsContract.Contacts.PHOTO_THUMBNAIL_URI)
+        val accountNameIndex = row.getColumnIndex("account_name")
+        val accountTypeIndex = row.getColumnIndex("account_type")
         val cursor = row
         buildList {
             while (cursor.moveToNext()) {
@@ -154,6 +159,8 @@ internal fun Context.queryPhoneContacts(cancellation: CancellationSignal? = null
                         starred = cursor.getInt(6) != 0,
                         type = typeIndex.takeIf { it >= 0 && !cursor.isNull(it) }?.let(cursor::getInt),
                         label = labelIndex.takeIf { it >= 0 }?.let(cursor::string)?.take(80),
+                        accountName = accountNameIndex.takeIf { it >= 0 }?.let(cursor::string),
+                        accountType = accountTypeIndex.takeIf { it >= 0 }?.let(cursor::string),
                         photoUri = photoIndex.takeIf { it >= 0 }?.let(cursor::string)?.takeIf {
                             it.length <= 2048 && it.startsWith("content://")
                         },
@@ -217,3 +224,27 @@ private fun Context.queryHistory(cancellation: CancellationSignal? = null): List
 
 private fun Cursor.string(index: Int): String? = if (isNull(index)) null else getString(index)
 
+
+
+/** User-confirmed, exact one-row deletion. No broad number/period deletion and no
+ * hidden, rejected or missed event can be deleted through this path. */
+@android.annotation.SuppressLint("MissingPermission")
+internal fun removeExactBlockedCall(context:Context,event:HistoryEvent):Boolean {
+    if(event.kind!=CallKind.Blocked || !context.hasGrant(android.Manifest.permission.WRITE_CALL_LOG) ||
+        !context.hasGrant(android.Manifest.permission.READ_CALL_LOG))return false
+    return runCatching {
+        if(context.getSystemService(android.app.role.RoleManager::class.java)?.isRoleHeld(android.app.role.RoleManager.ROLE_DIALER)!=true)return false
+        val uri=android.content.ContentUris.withAppendedId(CallLog.Calls.CONTENT_URI,event.id)
+        val baseSelection="${CallLog.Calls._ID}=? AND ${CallLog.Calls.DATE}=? AND ${CallLog.Calls.TYPE}=?"
+        val baseArgs=arrayOf(event.id.toString(),event.timestamp.toString(),CallLog.Calls.BLOCKED_TYPE.toString())
+        val selection=baseSelection+if(event.number!=null)" AND ${CallLog.Calls.NUMBER}=? AND ${CallLog.Calls.NUMBER_PRESENTATION}=?" else " AND ${CallLog.Calls.NUMBER_PRESENTATION}<>?"
+        val args=baseArgs+if(event.number!=null)arrayOf(event.number,CallLog.Calls.PRESENTATION_ALLOWED.toString())else arrayOf(CallLog.Calls.PRESENTATION_ALLOWED.toString())
+        val matches=context.contentResolver.query(CallLog.Calls.CONTENT_URI,arrayOf(CallLog.Calls._ID,CallLog.Calls.NUMBER,CallLog.Calls.NUMBER_PRESENTATION),selection,args,null)?.use{cursor->
+            cursor.moveToFirst() && cursor.getLong(0)==event.id &&
+                ((event.number==null && cursor.getInt(2)!=CallLog.Calls.PRESENTATION_ALLOWED) || (event.number!=null && cursor.getInt(2)==CallLog.Calls.PRESENTATION_ALLOWED && cursor.getString(1)==event.number)) &&
+                !cursor.moveToNext()
+        }==true
+        if(!matches)return false
+        context.contentResolver.delete(uri,selection,args)==1
+    }.getOrDefault(false)
+}

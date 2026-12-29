@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.1 — проверочная разработка / engineering candidate
+
+- Approved Prism call, contact, journal, navigation, fixed dialpad, search and settings design; focus on real incoming-call lifecycle, proximity and correct blocked notifications.
+- Plan includes native Android Contacts editor with optional system Google sync; local configurable quick-SMS templates and extensible social card fields; retain chosen NFC/QR share fields. No hidden SMS access, no separate contact server. No AON database or universal SIM call recording.
+- Improved archive/media/debug experience and actual capability checks; candidate/runtime verification and physical acceptance are separate. See [approved technical scope](docs/DESIGN-1.2.1-PRISM.md).
+- Google Play Protect warning for 1.2.0 requires independent clearance. **No public 1.2.1 release, physical acceptance, or legal clearance asserted here.**
+
+
 ## 1.2.0 — проверяемая тестовая сборка / candidate verification
 
 - Reworked call lifecycle, notification capability state, explicit system-only ringtone route, private lockscreen option and actual call controls; physical background incoming acceptance pending.

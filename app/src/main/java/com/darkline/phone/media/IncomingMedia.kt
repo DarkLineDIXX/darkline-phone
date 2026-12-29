@@ -1,6 +1,7 @@
 package com.darkline.phone.media
 
 import android.app.KeyguardManager
+import android.app.NotificationManager
 import android.content.Context
 import android.content.BroadcastReceiver
 import android.content.Intent
@@ -290,6 +291,10 @@ class CallAnnouncer(context: Context) : AutoCloseable {
 
     private fun guard(): Boolean = runCatching {
         if (closed || preferences.announceMode != mode) return@runCatching false
+        // Optional TTS must never become a separate DND bypass (especially media/headset usage).
+        // Telecom retains ringtone authority, including any system-starred exceptions.
+        if (app.getSystemService(NotificationManager::class.java)?.currentInterruptionFilter !=
+            NotificationManager.INTERRUPTION_FILTER_ALL) return@runCatching false
         val keyguard = app.getSystemService(KeyguardManager::class.java) ?: return@runCatching false
         val power = app.getSystemService(PowerManager::class.java) ?: return@runCatching false
         val locked = keyguard.isDeviceLocked || keyguard.isKeyguardLocked || !power.isInteractive

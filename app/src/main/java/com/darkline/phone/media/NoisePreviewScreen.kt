@@ -71,7 +71,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 private enum class PlatformNoiseResult { Unsupported, Enabled, Disabled, NotControlled }
-private data class UiComparison(val language: String, val strength: Int, val human: Boolean, val value: NoisePreviewPolicy.ReferenceComparison)
+private data class UiComparison(val language: String, val strength: Int, val scene: NoisePreviewPolicy.Scene,
+                                val noiseLevel: Int, val human: Boolean, val value: NoisePreviewPolicy.ReferenceComparison)
 private data class PreviewCapture(val samples: ShortArray, val platform: PlatformNoiseResult)
 
 private fun Context.activityOrNull(): Activity? {
@@ -220,6 +221,8 @@ internal fun NoisePreviewScreen(onBack: () -> Unit) {
     var captureStarted by remember { mutableLongStateOf(0L) }
     var captureRemaining by remember { mutableIntStateOf(3) }
     var referenceLanguage by remember(ru) { mutableStateOf(if (ru) "ru" else "en") }
+    var referenceScene by remember { mutableStateOf(NoisePreviewPolicy.Scene.Street) }
+    var referenceNoise by remember { mutableIntStateOf(50) }
     var comparison by remember { mutableStateOf<UiComparison?>(null) }
     var work by remember { mutableStateOf<Job?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
@@ -263,13 +266,15 @@ internal fun NoisePreviewScreen(onBack: () -> Unit) {
 
     // Recompute only the small numerical result off the UI thread; the generated reference
     // is wiped inside compareReference and is never kept as a media file.
-    LaunchedEffect(strength, referenceLanguage) {
+    LaunchedEffect(strength, referenceLanguage, referenceScene, referenceNoise) {
         delay(100)
         val amount = strength
         val language = referenceLanguage
+        val scene = referenceScene
+        val noise = referenceNoise
         val value = withContext(Dispatchers.IO) {
             val voice = VoiceReference.load(context.applicationContext, language)
-            try { UiComparison(language, amount, voice != null, NoisePreviewPolicy.compareReference(amount, voice)) }
+            try { UiComparison(language, amount, scene, noise, voice != null, NoisePreviewPolicy.compareReference(amount, voice, scene, noise)) }
             finally { voice?.fill(0) }
         }
         comparison = value
@@ -349,6 +354,8 @@ internal fun NoisePreviewScreen(onBack: () -> Unit) {
         }
         val amount = if (filtered) strength else 0
         val language = referenceLanguage
+        val scene = referenceScene
+        val noise = referenceNoise
         referencePlaying = true
         playing = true
         status = null
@@ -361,7 +368,7 @@ internal fun NoisePreviewScreen(onBack: () -> Unit) {
                             status = tr("Human reference unavailable; playing labeled synthetic fallback.",
                                 "Запись человеческой речи недоступна; воспроизводится синтетический запасной сигнал.")
                         }
-                        val local = NoisePreviewPolicy.reference(voice)
+                        val local = NoisePreviewPolicy.reference(voice, scene, noise)
                         try { replayPreview(context, foreground, local, amount, requireMicrophone = false) }
                         finally { local.fill(0) }
                     } finally { voice?.fill(0) }
@@ -382,8 +389,8 @@ internal fun NoisePreviewScreen(onBack: () -> Unit) {
         Text(tr("No files, no upload, no background recording. Speak for up to 3 seconds; temporary sound stays in memory and is cleared on leaving, locking or a call.",
             "Без файлов, отправки и фоновой записи. Говорите до 3 секунд: звук остаётся только в памяти и удаляется при выходе, блокировке или звонке."))
         Text(tr("Repeatable reference (no microphone)", "Эталон для сравнения (без микрофона)"), style = MaterialTheme.typography.titleLarge)
-        Text(tr("A real 3-second human reading in Russian or English from a public-domain LibriVox recording, with deterministic broadband noise and known quiet gaps. Compare exactly the same source at each filter level. If the bundled recording fails validation, the fallback is a clearly labeled synthetic test.",
-            "Трёхсекундная запись человеческой речи на русском или английском языке из общественного достояния LibriVox с воспроизводимым шумом и известными тихими участками. Сравнивайте один и тот же звук при разных уровнях фильтра. При недоступности записи используется явно обозначенный синтетический тест."),
+        Text(tr("A real 3-second human reading in Russian or English from a public-domain LibriVox recording, with synthetic selectable noise textures and known quiet gaps. Compare exactly the same source at each filter level. If the bundled recording fails validation, the fallback is a clearly labeled synthetic test.",
+            "Трёхсекундная запись человеческой речи на русском или английском языке из общественного достояния LibriVox с воспроизводимыми синтетическими шумами и известными тихими участками. Сравнивайте один и тот же звук при разных уровнях фильтра. При недоступности записи используется явно обозначенный синтетический тест."),
             style = MaterialTheme.typography.bodyMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = referenceLanguage == "ru", onClick = { referenceLanguage = "ru" }, enabled = work == null, label = { Text("Русский") })
@@ -392,6 +399,25 @@ internal fun NoisePreviewScreen(onBack: () -> Unit) {
         Text(if (referenceLanguage == "ru") tr("Voice: Anastasiia Solokha, Alexander Blok, Night, Street, Lamp, Drugstore, LibriVox (public domain).",
             "Голос: Анастасия Солоха, Александр Блок, «Ночь, улица, фонарь, аптека», LibriVox (общественное достояние).") else tr("Voice: Deborah Stafford, William Wordsworth, I Wandered Lonely as a Cloud, LibriVox (public domain).",
             "Голос: Дебора Стаффорд, Уильям Вордсворт, «I Wandered Lonely as a Cloud», LibriVox (общественное достояние)."),
+            style = MaterialTheme.typography.bodySmall)
+        Text(tr("Noise environment (synthetic)", "Шумовая обстановка (синтетическая)"),
+            style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(selected = referenceScene == NoisePreviewPolicy.Scene.Street,
+                onClick = { referenceScene = NoisePreviewPolicy.Scene.Street }, enabled = work == null,
+                label = { Text(tr("Street", "Улица")) })
+            FilterChip(selected = referenceScene == NoisePreviewPolicy.Scene.Office,
+                onClick = { referenceScene = NoisePreviewPolicy.Scene.Office }, enabled = work == null,
+                label = { Text(tr("Office", "Офис")) })
+            FilterChip(selected = referenceScene == NoisePreviewPolicy.Scene.Broadband,
+                onClick = { referenceScene = NoisePreviewPolicy.Scene.Broadband }, enabled = work == null,
+                label = { Text(tr("Even", "Ровный")) })
+        }
+        Text(tr("Added noise: $referenceNoise%", "Интенсивность добавленного шума: $referenceNoise%"))
+        Slider(value = referenceNoise.toFloat(), onValueChange = { referenceNoise = it.toInt().coerceIn(0, 100) },
+            valueRange = 0f..100f, enabled = work == null)
+        Text(tr("A/B uses the same voice and deterministic noise; only the software filter differs.",
+            "А/Б использует один и тот же голос и воспроизводимый шум; меняется только программный фильтр."),
             style = MaterialTheme.typography.bodySmall)
         OutlinedButton(onClick = { replayReference(false) }, enabled = work == null, modifier = Modifier.fillMaxWidth()) {
             Text(tr("Play original reference", "Прослушать исходный эталон"))
@@ -405,7 +431,7 @@ internal fun NoisePreviewScreen(onBack: () -> Unit) {
         OutlinedButton(onClick = { replayReference(true) }, enabled = work == null, modifier = Modifier.fillMaxWidth()) {
             Text(tr("Play filtered reference", "Прослушать эталон с фильтром"))
         }
-        comparison?.takeIf { it.language == referenceLanguage && it.strength == strength }?.let { result ->
+        comparison?.takeIf { it.language == referenceLanguage && it.strength == strength && it.scene == referenceScene && it.noiseLevel == referenceNoise }?.let { result ->
             Text(if (result.human) tr("Source: validated human recording", "Источник: проверенная запись голоса")
                 else tr("Source: synthetic fallback (not a real voice)", "Источник: синтетический запасной сигнал (не реальный голос)"), style = MaterialTheme.typography.labelMedium)
             val measured = result.value
