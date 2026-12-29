@@ -306,7 +306,8 @@ internal fun CallScreen(snapshot: LiveSnapshot, keypad: Boolean, locked: Boolean
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding()) {
-            val landscape = maxWidth > maxHeight && maxWidth >= 480.dp
+            val viewportHeight = maxHeight
+            val landscape = maxWidth > viewportHeight && maxWidth >= 480.dp
             val fontLarge = LocalDensity.current.fontScale >= 1.5f
             val compact = maxHeight < 580.dp || fontLarge
             val bodyHeavy = sheet != null || (keypad && live) || call.state == Call.STATE_SELECT_PHONE_ACCOUNT ||
@@ -321,7 +322,7 @@ internal fun CallScreen(snapshot: LiveSnapshot, keypad: Boolean, locked: Boolean
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                     hero(Modifier.weight(1f).fillMaxHeight())
                     Box(Modifier.weight(1f).fillMaxHeight().padding(8.dp), contentAlignment = Alignment.BottomCenter) {
-                        panel(Modifier.fillMaxWidth(), maxHeight - 16.dp)
+                        panel(Modifier.fillMaxWidth(), viewportHeight - 16.dp)
                     }
                 }
             } else {

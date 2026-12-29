@@ -218,7 +218,7 @@ internal class ContactRepository(private val context:Context) {
                 RawContacts.ACCOUNT_TYPE,RawContacts.DATA_SET,RawContacts.RAW_CONTACT_IS_READ_ONLY,
                 RawContacts.RAW_CONTACT_IS_USER_PROFILE,RawContacts.DELETED,RawContacts.STARRED)
             val raws=resolver.query(RawContacts.CONTENT_URI,rawColumns,RawContacts.CONTACT_ID+"=? AND "+RawContacts.DELETED+"=0",
-                arrayOf(header.id.toString()),RawContacts._ID)?.use{c->buildList{
+                arrayOf(header.id.toString()),RawContacts._ID)?.use{c->buildList<RawIdentity>{
                 while(c.moveToNext()){
                     require(!c.b(RawContacts.RAW_CONTACT_IS_USER_PROFILE)&&size<64)
                     add(RawIdentity(c.l(RawContacts._ID),c.l(RawContacts.CONTACT_ID),c.l(RawContacts.VERSION),
@@ -232,7 +232,7 @@ internal class ContactRepository(private val context:Context) {
                 Data.DATA1,Data.DATA2,Data.DATA3,Data.DATA4,Data.DATA5,Data.DATA6)
             val mimes=ContactFieldKind.entries.map{it.mime}.distinct()
             val inClause=mimes.joinToString(","){"?"}
-            val rows=resolver.query(Data.CONTENT_URI,cols,Data.CONTACT_ID+"=? AND "+Data.MIMETYPE+" IN ("+inClause+")",(listOf(header.id.toString())+mimes).toTypedArray(),Data._ID)?.use{c->buildList{
+            val rows=resolver.query(Data.CONTENT_URI,cols,Data.CONTACT_ID+"=? AND "+Data.MIMETYPE+" IN ("+inClause+")",(listOf(header.id.toString())+mimes).toTypedArray(),Data._ID)?.use{c->buildList<ContactRow>{
                 while(c.moveToNext()){
                     val kind=ContactFieldKind.entries.firstOrNull{it.mime==c.s(Data.MIMETYPE)}?:continue
                     if(kind==ContactFieldKind.BIRTHDAY && c.s(Data.DATA2)?.toIntOrNull()!=Event.TYPE_BIRTHDAY)continue

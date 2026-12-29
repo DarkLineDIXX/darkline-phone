@@ -141,7 +141,7 @@ private fun android.content.Context.fieldLabel(kind:ContactFieldKind)=when(kind)
                 TypeField(field,writable,onChange)
                 ContactEditInput(c.fieldLabel(field.kind),field.value(),writable,{edit(Data.DATA1,it)},Modifier.fillMaxWidth(),
                     keyboard=if(field.kind==ContactFieldKind.PHONE)KeyboardType.Phone else if(field.kind==ContactFieldKind.EMAIL)KeyboardType.Email else KeyboardType.Text,
-                    multiline=field.kind==ContactFieldKind.ADDRESS,tag=if(field.kind==ContactFieldKind.PHONE)"contact_phone_field"else null)
+                    multiline=field.kind==ContactFieldKind.ADDRESS,tag=if(field.kind==ContactFieldKind.PHONE)"contact_phone_field" else null)
             }
             ContactFieldKind.WEBSITE->{
                 var expanded by remember{mutableStateOf(false)}
