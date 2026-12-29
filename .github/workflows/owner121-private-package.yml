@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: Owner 1.2.1 private test envelope
+on:
+  push:
+    branches: ['verify/1.2.1-owner-private']
+    paths:
+      - .github/workflows/owner121-private-package.yml
+      - scripts/release11/owner121_private_package.sh
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: darkline-stable-release
+  cancel-in-progress: false
+jobs:
+  owner-private-package:
+    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.event_name == 'push' && github.ref == 'refs/heads/verify/1.2.1-owner-private' && github.event.sender.id == 204783000 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout exact independently verified source
+        uses: actions/checkout@v4
+        with:
+          ref: a6f02e409c5cd229323b537fe8dc75105496a39e
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Checkout exact packaging control
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: owner-control
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify actual prior 105 engineering checks without rerunning
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash owner-control/scripts/release11/owner121_private_package.sh preflight
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/wrapper-validation@v4
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-disabled: true
+      - name: Install reviewed release SDK only
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          if [ ! -f "$ANDROID_HOME/platforms/android-37.2/android.jar" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/platform-37.2_r02.zip -o "$RUNNER_TEMP/platform37.zip"
+            echo "d52b3062af96f7c4dfdca5a479cd1db33ae83762  $RUNNER_TEMP/platform37.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/platform37.zip" -d "$ANDROID_HOME/platforms"
+          fi
+          if [ ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/build-tools_r36_linux.zip -o "$RUNNER_TEMP/buildtools36.zip"
+            echo "b0b6376977657e8ad9b969bacf4093601da2c6fb  $RUNNER_TEMP/buildtools36.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/buildtools36.zip" -d "$ANDROID_HOME/build-tools"
+            mv "$ANDROID_HOME/build-tools/android-16" "$ANDROID_HOME/build-tools/36.0.0"
+          fi
+          test -s "$ANDROID_HOME/platforms/android-37.2/android.jar"
+      - name: Ordinary release build and release lint once
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = a6f02e409c5cd229323b537fe8dc75105496a39e
+          ./gradlew --no-daemon :app:lintRelease :app:assembleRelease
+          bash owner-control/scripts/release11/owner121_private_package.sh prepare
+      - name: Ordinary approved owner APK signature and private-transfer CMS
+        shell: bash
+        env:
+          RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        run: bash owner-control/scripts/release11/owner121_private_package.sh sign-and-encrypt
+      - name: Retain only encrypted owner transfer and digest metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: owner121-private-envelope
+          path: |
+            ${{ runner.temp }}/darkline-owner121-envelope/DarkLine-Phone-1.2.1.cms
+            ${{ runner.temp }}/darkline-owner121-envelope/owner-test-receipt.json
+          if-no-files-found: error
+          retention-days: 1
+      - name: Remove all disposable plaintext and encryption scratch
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf -- "$RUNNER_TEMP/darkline-owner121" "$RUNNER_TEMP/darkline-owner121-envelope" "$GITHUB_WORKSPACE/app/build"
