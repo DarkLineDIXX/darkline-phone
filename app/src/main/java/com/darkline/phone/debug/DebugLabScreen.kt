@@ -412,7 +412,7 @@ internal fun DebugLabScreen(
                     modifier = Modifier.fillMaxWidth()) { Text(stringResource(if (running.locked) R.string.lab_unlock else R.string.lab_lock)) }
                 HorizontalDivider()
                 running.events.asReversed().forEachIndexed { index, event ->
-                    Text("${'${running.events.size - index}'}. ${'${stringResource(event.label())}'}", style = MaterialTheme.typography.bodySmall)
+                    Text("${running.events.size - index}. ${stringResource(event.label())}", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }, confirmButton = { TextButton(onClick = { showCommands = false }) { Text(stringResource(R.string.lab_close)) } },

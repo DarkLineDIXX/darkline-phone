@@ -39,7 +39,7 @@
     <string name="screening12_audit_filter">Filter decisions</string>
     <string name="screening12_audit_all">All proposed actions</string>
     <string name="screening12_audit_rule_removed">The original rule was removed; the historical name is shown.</string>
-    <string name="screening12_audit_rule_changed">The rule\\'s current name or action has changed; the historical decision is shown.</string>
+    <string name="screening12_audit_rule_changed">The current rule name or action has changed; the historical decision is shown.</string>
     <string name="screening12_allow_exact">Allow this exact number</string>
     <string name="screening12_allow_note">Create an exact allowlist entry for %1$s. It takes priority over broader local rules. Other rules are not removed.</string>
     <string name="screening12_allow_label">Explicit exception</string>

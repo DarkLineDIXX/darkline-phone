@@ -308,6 +308,7 @@ internal fun CallScreen(snapshot: LiveSnapshot, keypad:Boolean, locked:Boolean, 
     Surface(Modifier.fillMaxSize(),color=palette.surface) {
         BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding()) {
             val landscape = maxWidth > maxHeight && maxWidth >= 480.dp
+            val identityHeight = (maxHeight * .40f).coerceAtLeast(72.dp)
             if(landscape) {
                 Row(Modifier.fillMaxSize()) {
                     Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -323,7 +324,7 @@ internal fun CallScreen(snapshot: LiveSnapshot, keypad:Boolean, locked:Boolean, 
                 Column(Modifier.fillMaxSize()) {
                     if(ringing!=null) {
                         Column(Modifier.fillMaxWidth().weight(1f)) {
-                            Column(Modifier.fillMaxWidth().heightIn(max=(maxHeight*.40f).coerceAtLeast(72.dp)).verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=12.dp)) { identity() }
+                            Column(Modifier.fillMaxWidth().heightIn(max=identityHeight).verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=12.dp)) { identity() }
                             focus(Modifier.fillMaxWidth().weight(1f))
                         }
                     } else {
