@@ -195,6 +195,18 @@ internal class ContactRepository(private val context:Context) {
     private fun Cursor.l(column:String):Long=getColumnIndexOrThrow(column).let{require(!isNull(it));getLong(it)}
     private fun Cursor.b(column:String)=l(column)!=0L
     private fun photoUri(value:String?)=value?.takeIf{it.length<=2048 && Uri.parse(it).scheme=="content" && Uri.parse(it).authority==ContactsContract.AUTHORITY}
+    /** AOSP query projection maps omit its read-only columns on many Android versions,
+     * although both flags are used in provider write WHERE guards. Request only IDs of
+     * rows explicitly matching flag=0. Unsupported/missing predicates fail closed to
+     * read-only; a permission revocation continues to produce the Permission result.
+     * No flag is ever inferred from account type or missing cursor columns.
+     * The atomic write batch independently rechecks raw and row flag/version/identity. */
+    private fun writableIds(uri:Uri,idColumn:String,selection:String,args:Array<String>,limit:Int):Set<Long> = try {
+        resolver.query(uri,arrayOf(idColumn),selection,args,null)?.use { cursor->
+            buildSet<Long>{while(cursor.moveToNext()){require(size<limit);add(cursor.l(idColumn))}}
+        }?:emptySet()
+    }catch(error:SecurityException){throw error}
+    catch(_:Exception){emptySet()}
     private data class Header(val id:Long,val lookup:String,val updated:Long,val display:String,val photo:String?,val starred:Boolean)
 
     fun load(contact:ContactNumber):ContactRead {
@@ -215,31 +227,38 @@ internal class ContactRepository(private val context:Context) {
                 if(!c.moveToFirst()||c.s(Data.DATA1)?.trim()!=contact.number)null else c.l(Data.RAW_CONTACT_ID)
             }?:return ContactRead.NotAvailable
             val rawColumns=arrayOf(RawContacts._ID,RawContacts.CONTACT_ID,RawContacts.VERSION,RawContacts.ACCOUNT_NAME,
-                RawContacts.ACCOUNT_TYPE,RawContacts.DATA_SET,RawContacts.RAW_CONTACT_IS_READ_ONLY,
+                RawContacts.ACCOUNT_TYPE,RawContacts.DATA_SET,
                 RawContacts.RAW_CONTACT_IS_USER_PROFILE,RawContacts.DELETED,RawContacts.STARRED)
-            val raws=resolver.query(RawContacts.CONTENT_URI,rawColumns,RawContacts.CONTACT_ID+"=? AND "+RawContacts.DELETED+"=0",
-                arrayOf(header.id.toString()),RawContacts._ID)?.use{c->buildList<RawIdentity>{
+            val rawWhere=RawContacts.CONTACT_ID+"=? AND "+RawContacts.DELETED+"=0"
+            val rawArgs=arrayOf(header.id.toString())
+            val writableRaws=writableIds(RawContacts.CONTENT_URI,RawContacts._ID,
+                rawWhere+" AND "+RawContacts.RAW_CONTACT_IS_READ_ONLY+"=0 AND "+RawContacts.RAW_CONTACT_IS_USER_PROFILE+"=0",rawArgs,64)
+            val raws=resolver.query(RawContacts.CONTENT_URI,rawColumns,rawWhere,rawArgs,RawContacts._ID)?.use{c->buildList<RawIdentity>{
                 while(c.moveToNext()){
                     require(!c.b(RawContacts.RAW_CONTACT_IS_USER_PROFILE)&&size<64)
                     add(RawIdentity(c.l(RawContacts._ID),c.l(RawContacts.CONTACT_ID),c.l(RawContacts.VERSION),
                         ContactSource(c.s(RawContacts.ACCOUNT_NAME),c.s(RawContacts.ACCOUNT_TYPE),c.s(RawContacts.DATA_SET)),
-                        c.b(RawContacts.RAW_CONTACT_IS_READ_ONLY),c.b(RawContacts.STARRED)))
+                        c.l(RawContacts._ID) !in writableRaws,c.b(RawContacts.STARRED)))
                 }
             }}?:return ContactRead.NotAvailable
             if(raws.none{it.id==selectedRaw})return ContactRead.NotAvailable
             val rawIds=raws.map{it.id}.toSet()
-            val cols=arrayOf(Data._ID,Data.RAW_CONTACT_ID,Data.DATA_VERSION,Data.MIMETYPE,Data.IS_READ_ONLY,
+            val cols=arrayOf(Data._ID,Data.RAW_CONTACT_ID,Data.DATA_VERSION,Data.MIMETYPE,
                 Data.DATA1,Data.DATA2,Data.DATA3,Data.DATA4,Data.DATA5,Data.DATA6)
             val mimes=ContactFieldKind.entries.map{it.mime}.distinct()
             val inClause=mimes.joinToString(","){"?"}
-            val rows=resolver.query(Data.CONTENT_URI,cols,Data.CONTACT_ID+"=? AND "+Data.MIMETYPE+" IN ("+inClause+")",(listOf(header.id.toString())+mimes).toTypedArray(),Data._ID)?.use{c->buildList<ContactRow>{
+            val dataWhere=Data.CONTACT_ID+"=? AND "+Data.MIMETYPE+" IN ("+inClause+")"
+            val dataArgs=(listOf(header.id.toString())+mimes).toTypedArray()
+            val writableRows=writableIds(Data.CONTENT_URI,Data._ID,dataWhere+" AND "+Data.IS_READ_ONLY+"=0",dataArgs,512)
+            val rows=resolver.query(Data.CONTENT_URI,cols,dataWhere,dataArgs,Data._ID)?.use{c->buildList<ContactRow>{
                 while(c.moveToNext()){
                     val kind=ContactFieldKind.entries.firstOrNull{it.mime==c.s(Data.MIMETYPE)}?:continue
                     if(kind==ContactFieldKind.BIRTHDAY && c.s(Data.DATA2)?.toIntOrNull()!=Event.TYPE_BIRTHDAY)continue
                     val rawId=c.l(Data.RAW_CONTACT_ID);require(rawId in rawIds&&size<512)
                     val values=kind.columns.associateWith{c.s(it)}
                     require(values.values.filterNotNull().all{it.length<=64*1024})
-                    add(ContactRow(c.l(Data._ID),rawId,c.l(Data.DATA_VERSION),kind,c.b(Data.IS_READ_ONLY),values))
+                    val rowId=c.l(Data._ID)
+                    add(ContactRow(rowId,rawId,c.l(Data.DATA_VERSION),kind,rowId !in writableRows || rawId !in writableRaws,values))
                 }
             }}?:return ContactRead.NotAvailable
             ContactRead.Ready(ContactSnapshot(header.id,header.lookup,header.updated,header.display.ifBlank{contact.name},

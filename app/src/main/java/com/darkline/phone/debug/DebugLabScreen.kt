@@ -206,6 +206,9 @@ internal fun DebugLabScreen(
         return
     }
     val running = state
+    // Preserve the user's position in the timer/contact setup when cancelling or
+    // finishing a synthetic run; the configuration subtree is replaced during countdown.
+    val configurationScroll = rememberScrollState()
     Column(Modifier.fillMaxSize().testTag("debug_lab_root")) {
         Surface(color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -315,7 +318,7 @@ internal fun DebugLabScreen(
                     }
                 }
             }
-            else -> Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+            else -> Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(configurationScroll).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.lab_explanation), style = MaterialTheme.typography.bodyMedium)
                 Card(Modifier.fillMaxWidth()) {

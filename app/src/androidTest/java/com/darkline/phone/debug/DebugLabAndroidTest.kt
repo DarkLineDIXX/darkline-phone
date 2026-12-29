@@ -4,6 +4,7 @@ package com.darkline.phone.debug
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -73,7 +74,11 @@ class DebugLabAndroidTest {
             compose.onNodeWithTag("debug_lab_start").performScrollTo().performClick()
             compose.onNodeWithTag("debug_lab_countdown").assertIsDisplayed()
             compose.onNodeWithTag("debug_lab_cancel").performClick()
-            compose.onNodeWithTag("debug_lab_start").assertIsDisplayed()
+            compose.onNodeWithTag("debug_lab_countdown").assertDoesNotExist()
+            compose.onNodeWithTag("debug_lab_preview").assertDoesNotExist()
+            // The restored configuration is scrollable; the action must be available,
+            // including on shorter displays or with larger runtime font scales.
+            compose.onNodeWithTag("debug_lab_start").performScrollTo().assertIsDisplayed().assertIsEnabled()
             compose.onNodeWithText(context.getString(R.string.lab_seconds_short, 3)).performScrollTo().performClick()
             compose.onNodeWithTag("debug_lab_start").performScrollTo().performClick()
             compose.waitUntil(12_000L) { compose.onAllNodesWithTag("debug_lab_preview").fetchSemanticsNodes().isNotEmpty() }
