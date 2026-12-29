@@ -236,6 +236,10 @@ internal class CallNotices(
 
     companion object {
         private const val NOTIFICATION_ID = 1909
+        /** Called from the main-thread Session only after Telecom confirms no call and no bound service. */
+        internal fun cancelOrphan(context: Context) {
+            runCatching { context.getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID) }
+        }
         private const val CONTENT_REQUEST = 1909
         private const val FULLSCREEN_REQUEST = 1910
     }

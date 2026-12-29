@@ -96,10 +96,16 @@ internal object Session {
         val inCall = runCatching { app.getSystemService(TelecomManager::class.java)?.isInCall }.getOrNull()
         if (service != null) { service?.requestRefresh(); return }
         val previous = stream.value
-        if (inCall == false) stream.value = LiveSnapshot(
-            availability = CallAvailability.Ready,
-            lastEnded = previous.lastEnded?.takeIf { SystemClock.elapsedRealtime() - it.atElapsed < 2_000L },
-        ) else if (inCall == true) stream.value = LiveSnapshot(availability = CallAvailability.Recovering)
+        if (CallRuntimePolicy.orphanNoticeMayBeCleared(service != null, inCall)) {
+            // A process killed without onDestroy may leave its ongoing notification behind.
+            // Only the permission-checked Telecom idle observation allows cold cleanup; the
+            // newly bound runtime will post its own notification for any later incoming call.
+            CallNotices.cancelOrphan(app)
+            stream.value = LiveSnapshot(
+                availability = CallAvailability.Ready,
+                lastEnded = previous.lastEnded?.takeIf { SystemClock.elapsedRealtime() - it.atElapsed < 2_000L },
+            )
+        } else if (inCall == true) stream.value = LiveSnapshot(availability = CallAvailability.Recovering)
     }
 }
 
@@ -265,7 +271,7 @@ class DarkLineInCallService : InCallService() {
             runCatching { getSystemService(TelecomManager::class.java)?.isInCall == false }.getOrDefault(false)
         else false
         receivedAuthoritativeState = reported.isNotEmpty() || noCall
-        if (reported.isEmpty() && !receivedAuthoritativeState) runCatching { notices.render(null) }
+        // Empty without confirmed idle can be a rebind in flight: leave existing notification untouched.
         if (noCall && endedVisible.isNotEmpty() && lastEnded == null)
             lastEnded = EndedCall(endedVisible.singleOrNull() ?: EndReason.Unknown, SystemClock.elapsedRealtime())
         if (Build.VERSION.SDK_INT < 34) runCatching { callAudioState?.let(::legacyAudio) }

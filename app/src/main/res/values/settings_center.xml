@@ -160,4 +160,7 @@
     <string name="sc_observed_notice_failed">Notification request failed. Compare a real system test call and device settings.</string>
     <string name="sc_candidate_docs">1.2 candidate documents (testing)</string>
     <string name="sc_candidate_docs_hint">Only for a pre-release candidate while the official 1.2 tag is unavailable. On a final release use the installed release documents.</string>
+    <string name="sc_call_screenshots">Allow screenshots during unlocked calls</string>
+    <string name="sc_call_screenshots_detail">Off by default. When enabled, only the real call screen while your device is unlocked may be captured. Locked calls and protected report/archive screens remain protected.</string>
+    <string name="sc_call_screenshots_confirm">A call screenshot may contain another person’s name, number or other private details. Only capture or share this information if you have a lawful reason and permission where required. DarkLine Phone does not automatically take or upload screenshots when you enable this option.</string>
 </resources>

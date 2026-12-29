@@ -286,9 +286,13 @@ internal fun SettingsCenter(
     var refresh by remember { mutableIntStateOf(0) }
     var actionFailure by remember { mutableStateOf(false) }
     var confirmName by remember { mutableStateOf(false) }
+    var confirmScreenshots by remember { mutableStateOf(false) }
     var enableLabCode by remember(activity) { mutableStateOf(DebugLabCode.enabled(activity.applicationContext)) }
     var showName by remember(activity, activity.changes) {
         mutableStateOf(CallPrivacy.showKnownContactOnLock(activity.applicationContext))
+    }
+    var allowScreenshots by remember(activity, activity.changes) {
+        mutableStateOf(CallPrivacy.allowUnlockedCallScreenshots(activity.applicationContext))
     }
     val revision = activity.changes
     val state by produceState<CapabilitiesSnapshot?>(null, activity, revision, refresh) {
@@ -365,6 +369,7 @@ internal fun SettingsCenter(
     val showCapCard = query.isBlank() || policy.matches(query, capSearch) || matchingCaps.isNotEmpty()
     val lockText = stringResource(R.string.sc_lock_name) + " " + stringResource(R.string.sc_lock_name_detail) + " " + stringResource(R.string.sc_calls_key)
     val showLock = policy.matches(query, lockText)
+    val showScreenshots = policy.matches(query, stringResource(R.string.sc_call_screenshots) + " " + stringResource(R.string.sc_call_screenshots_detail) + " " + stringResource(R.string.sc_calls_key))
     val showLabCode = policy.matches(query, stringResource(R.string.sc_lab_code) + " " + stringResource(R.string.sc_lab_code_detail))
     val visibleGroups = settingsCategories.mapNotNull { category ->
         val key = stringResource(category.title) + " " + stringResource(category.keys)
@@ -372,7 +377,7 @@ internal fun SettingsCenter(
             available(link.destination) && (policy.matches(query, key) ||
                 policy.matches(query, stringResource(link.title) + " " + (link.detail?.let { stringResource(it) } ?: "")))
         }
-        if (links.isEmpty() && !(category.title == R.string.sc_calls_group && showLock) &&
+        if (links.isEmpty() && !(category.title == R.string.sc_calls_group && (showLock || showScreenshots)) &&
             !(category.title == R.string.sc_tools_group && showLabCode && onLab != null)) null
         else category.copy(links = links)
     }
@@ -481,6 +486,24 @@ internal fun SettingsCenter(
                                 Text(stringResource(R.string.sc_lock_name_detail), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                             }
                         }
+                        if (category.title == R.string.sc_calls_group && showScreenshots) {
+                            if (category.links.isNotEmpty() || showLock) HorizontalDivider(color = colors.outlineVariant.copy(alpha = .65f))
+                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    val title = stringResource(R.string.sc_call_screenshots)
+                                    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                                    Switch(checked = allowScreenshots, onCheckedChange = { enabled ->
+                                        if (enabled) confirmScreenshots = true else {
+                                            runCatching { CallPrivacy.setAllowUnlockedCallScreenshots(activity, false) }
+                                            allowScreenshots = CallPrivacy.allowUnlockedCallScreenshots(activity)
+                                            actionFailure = allowScreenshots
+                                        }
+                                    }, modifier = Modifier.semantics { contentDescription = title })
+                                }
+                                Text(stringResource(R.string.sc_call_screenshots_detail), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
                     }
                 }
             }
@@ -500,6 +523,16 @@ internal fun SettingsCenter(
             actionFailure = !showName
         }) { Text(stringResource(R.string.sc_lock_enable)) } },
         dismissButton = { TextButton(onClick = { confirmName = false }) { Text(stringResource(R.string.sc_cancel)) } })
+    if (confirmScreenshots) AlertDialog(onDismissRequest = { confirmScreenshots = false },
+        title = { Text(stringResource(R.string.sc_call_screenshots)) },
+        text = { Text(stringResource(R.string.sc_call_screenshots_confirm)) },
+        confirmButton = { TextButton(onClick = {
+            confirmScreenshots = false
+            runCatching { CallPrivacy.setAllowUnlockedCallScreenshots(activity, true) }
+            allowScreenshots = CallPrivacy.allowUnlockedCallScreenshots(activity)
+            actionFailure = !allowScreenshots
+        }) { Text(stringResource(R.string.sc_lock_enable)) } },
+        dismissButton = { TextButton(onClick = { confirmScreenshots = false }) { Text(stringResource(R.string.sc_cancel)) } })
 }
 
 @Composable

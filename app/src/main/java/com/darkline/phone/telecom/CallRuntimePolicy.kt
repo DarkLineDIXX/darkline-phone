@@ -28,6 +28,10 @@ internal data class ParsedCallCommand(val command: CallCommand, val targetId: St
 
 /** Closed command vocabulary. Explicit merge targets are matched to current Telecom call IDs later. */
 internal object CallRuntimePolicy {
+    /** Cold restart/rebind: do not clear an orphan notification from an unknown or live call. */
+    fun orphanNoticeMayBeCleared(serviceBound: Boolean, telecomInCall: Boolean?): Boolean =
+        !serviceBound && telecomInCall == false
+
     fun parseAction(action: String): ParsedCallCommand? {
         if (action.startsWith("merge:")) {
             val target = action.substringAfter(':')
@@ -174,6 +178,17 @@ internal object CallPrivacy {
         context.applicationContext.getSharedPreferences("call_privacy_v1", android.content.Context.MODE_PRIVATE)
             .getBoolean("show_known_contact_on_lock", false)
     }.getOrDefault(false)
+
+    /** Screenshots may be explicitly enabled for an unlocked foreground call only. */
+    fun allowUnlockedCallScreenshots(context: android.content.Context): Boolean = runCatching {
+        context.applicationContext.getSharedPreferences("call_privacy_v1", android.content.Context.MODE_PRIVATE)
+            .getBoolean("allow_unlocked_call_screenshots", false)
+    }.getOrDefault(false)
+
+    fun setAllowUnlockedCallScreenshots(context: android.content.Context, enabled: Boolean) {
+        context.applicationContext.getSharedPreferences("call_privacy_v1", android.content.Context.MODE_PRIVATE)
+            .edit().putBoolean("allow_unlocked_call_screenshots", enabled).apply()
+    }
 
     fun setShowKnownContactOnLock(context: android.content.Context, enabled: Boolean) {
         context.applicationContext.getSharedPreferences("call_privacy_v1", android.content.Context.MODE_PRIVATE)

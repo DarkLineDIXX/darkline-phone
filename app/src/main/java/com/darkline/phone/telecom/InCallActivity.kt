@@ -41,6 +41,7 @@ import com.darkline.phone.ui.PhoneGlyph
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.darkline.phone.media.IncomingVideoBackdrop
@@ -53,19 +54,29 @@ class InCallActivity: ComponentActivity() {
     private var registered=false
     private val lockEvents=object:BroadcastReceiver() {
         override fun onReceive(context:Context,intent:Intent){
-            locked=intent.action==Intent.ACTION_SCREEN_OFF || secureScreen()
+            refreshWindowPrivacy(intent.action==Intent.ACTION_SCREEN_OFF)
         }
     }
-    private fun secureScreen()=getSystemService(KeyguardManager::class.java)?.isKeyguardLocked!=false
+    private fun secureScreen()=getSystemService(KeyguardManager::class.java)?.isKeyguardLocked!=false ||
+        getSystemService(android.os.PowerManager::class.java)?.isInteractive!=true
+    private fun refreshWindowPrivacy(forceLocked:Boolean=false) {
+        val privateScreen=forceLocked || secureScreen()
+        // Never allow capture on the lock screen or while device interactivity is unknown.
+        // Keep the secure window as the default and only clear it for an explicit local opt-in.
+        if (privateScreen || !CallPrivacy.allowUnlockedCallScreenshots(this))
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        locked=privateScreen
+    }
     override fun onStart() {
-        super.onStart(); locked=secureScreen()
+        super.onStart(); refreshWindowPrivacy()
         val filter=IntentFilter().apply {addAction(Intent.ACTION_SCREEN_OFF);addAction(Intent.ACTION_SCREEN_ON);addAction(Intent.ACTION_USER_PRESENT)}
         // Protected broadcasts originate from Android, not other applications.
         registerReceiver(lockEvents,filter);registered=true
     }
-    override fun onResume(){super.onResume();locked=secureScreen();Session.refreshIfBound(this)}
-    override fun onPause(){ Session.stream.value.calls.forEach { Session.service?.endToneFor(it.id) }; super.onPause() }
-    override fun onStop(){if(registered){unregisterReceiver(lockEvents);registered=false};locked=true;super.onStop()}
+    override fun onResume(){super.onResume();refreshWindowPrivacy();Session.refreshIfBound(this)}
+    override fun onPause(){ window.addFlags(WindowManager.LayoutParams.FLAG_SECURE); Session.stream.value.calls.forEach { Session.service?.endToneFor(it.id) }; super.onPause() }
+    override fun onStop(){window.addFlags(WindowManager.LayoutParams.FLAG_SECURE);if(registered){unregisterReceiver(lockEvents);registered=false};locked=true;super.onStop()}
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
         keypad=intent.getBooleanExtra("keypad",false)
@@ -110,7 +121,7 @@ class InCallActivity: ComponentActivity() {
         } }
     }
     override fun onNewIntent(intent:Intent) {
-        super.onNewIntent(intent); setIntent(intent); keypad=intent.getBooleanExtra("keypad",false)
+        super.onNewIntent(intent); setIntent(intent); refreshWindowPrivacy(); keypad=intent.getBooleanExtra("keypad",false)
     }
     companion object {
         fun intent(context:Context, keypad:Boolean) = Intent(context,InCallActivity::class.java)
@@ -179,6 +190,7 @@ internal fun CallScreen(snapshot: LiveSnapshot, keypad:Boolean, locked:Boolean, 
     val subtitle = if (privateIdentity) null else call.number?.takeIf { it.isNotBlank() && it != title }
     val account = if (privateIdentity) null else call.account?.takeUnless { it.isBlank() }
     val palette = MaterialTheme.colorScheme
+    val locale = LocalConfiguration.current.locales[0] ?: Locale.ROOT
     var menu by remember(call.id, locked, call.state) { mutableStateOf<String?>(null) }
     val pending = snapshot.pendingActions.any { it.startsWith(call.id + ":") }
     val act: (String)->Unit = { verb -> if(!pending) bindings.action(call.id, verb) }
@@ -222,7 +234,7 @@ internal fun CallScreen(snapshot: LiveSnapshot, keypad:Boolean, locked:Boolean, 
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(baseColor,palette.surfaceContainerLow,baseColor))))
             Surface(Modifier.size(76.dp),shape=CircleShape,color=palette.secondaryContainer,contentColor=palette.onSecondaryContainer) {
                 Box(contentAlignment=Alignment.Center) {
-                    val initials = if(privateIdentity || title.firstOrNull()?.isLetter()!=true) "" else title.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1) }.uppercase(Locale.getDefault())
+                    val initials = if(privateIdentity || title.firstOrNull()?.isLetter()!=true) "" else title.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1) }.uppercase(locale)
                     if (initials.isNotEmpty()) Text(initials,style=MaterialTheme.typography.headlineSmall)
                     else Glyph(if (privateIdentity) PhoneGlyph.Shield else PhoneGlyph.Person,Modifier.size(30.dp))
                 }

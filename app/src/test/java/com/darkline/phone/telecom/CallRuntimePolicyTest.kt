@@ -9,6 +9,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CallRuntimePolicyTest {
+    @Test fun orphanNoticeCleanupRequiresConfirmedIdleAndNoBoundService() {
+        val p = CallRuntimePolicy
+        assertTrue(p.orphanNoticeMayBeCleared(false, false))
+        assertFalse(p.orphanNoticeMayBeCleared(false, true))
+        assertFalse(p.orphanNoticeMayBeCleared(false, null))
+        assertFalse(p.orphanNoticeMayBeCleared(true, false))
+        assertFalse(p.orphanNoticeMayBeCleared(true, true))
+        assertFalse(p.orphanNoticeMayBeCleared(true, null))
+    }
+
     @Test fun confirmationAndStaleCommandsAreStateBound() {
         val p = CallRuntimePolicy
         assertTrue(p.permitted(CallCommand.Answer, Call.STATE_RINGING))
