@@ -33,4 +33,36 @@ class NoisePreviewPolicyTest {
             NoisePreviewPolicy.filter(ShortArray(NoisePreviewPolicy.maxSamples + 1), 25)
         }
     }
+    @Test fun referenceIsDeterministicAndQuietWindowMeasurementRespondsToIntensity() {
+        val first = NoisePreviewPolicy.reference()
+        val second = NoisePreviewPolicy.reference()
+        try {
+            assertEquals(NoisePreviewPolicy.maxSamples, first.size)
+            assertArrayEquals(first, second)
+            assertArrayEquals(first, NoisePreviewPolicy.filter(first, 0))
+            val zero = NoisePreviewPolicy.compareReference(0)
+            val medium = NoisePreviewPolicy.compareReference(50)
+            val strong = NoisePreviewPolicy.compareReference(100)
+            assertEquals(0.0, zero.quietReductionDb, 0.000001)
+            assertTrue(medium.quietReductionDb > 0.0)
+            assertTrue(strong.quietReductionDb > medium.quietReductionDb)
+            assertEquals(strong, NoisePreviewPolicy.compareReference(100))
+        } finally { first.fill(0); second.fill(0) }
+    }
+
+    @Test fun suppliedVoiceIsNotModifiedAndUsesKnownNoiseOnlyGaps() {
+        val voice = ShortArray(NoisePreviewPolicy.maxSamples) { i ->
+            if (i in 4000 until 44000) (if (i % 2 == 0) 8000 else -8000).toShort() else 0
+        }
+        val snapshot = voice.copyOf()
+        try {
+            val mix = NoisePreviewPolicy.reference(voice)
+            assertNotSame(voice, mix)
+            assertArrayEquals(snapshot, voice)
+            assertArrayEquals(mix, NoisePreviewPolicy.reference(voice))
+            assertEquals(0.0, NoisePreviewPolicy.compareReference(0, voice).quietReductionDb, 0.000001)
+            assertTrue(NoisePreviewPolicy.compareReference(100, voice).quietReductionDb > 0.0)
+        } finally { voice.fill(0); snapshot.fill(0) }
+    }
+
 }

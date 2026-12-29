@@ -46,4 +46,13 @@
     <string name="business_card_nfc_failed">NFC exchange was unavailable or the card was incompatible. Try again or use QR/vCard.</string>
     <string name="business_card_received">Received business card</string>
     <string name="business_card_received_help">Review this unverified card. No links were opened and nothing was added to your contacts. You can discard it or explicitly share it with a contact-capable app.</string>
+    <string name="business_card_mode_edit">Edit</string>
+    <string name="business_card_mode_share">Share</string>
+    <string name="business_card_mode_receive">Receive</string>
+    <string name="business_card_unsaved_notice">Unsaved edits</string>
+    <string name="business_card_unsaved_title">Save changes?</string>
+    <string name="business_card_unsaved_help">The local card has unsaved edits. Save, discard the changes, or return to editing.</string>
+    <string name="business_card_discard_changes">Discard edits</string>
+    <string name="business_card_clear_selection">Clear selection</string>
+    <string name="business_card_nfc_interrupted">Stopped for a real call. Nothing is being shared.</string>
 </resources>

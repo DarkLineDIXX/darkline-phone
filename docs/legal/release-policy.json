@@ -1,18 +1,18 @@
 {
   "schema": "darkline-legal-release-policy-v1",
-  "version": "1.1.2",
-  "legal_notice_revision": 2,
+  "version": "1.2.0",
+  "legal_notice_revision": 3,
   "diagnostics_policy_version": "DP-DIAG-6",
   "publication_status": "reviewed-versioned-release",
   "external_mail_mode": "reviewed-voluntary-test-report-outlook-no-third-party-data",
   "diagnostics_external_handoff_enabled": true,
   "diagnostics_document_url": "https://github.com/DarkLineDIXX/darkline-phone/blob/54e03568967d4842d0fb9cfe157359589201daeb/docs/legal/diagnostics-consent-v6.md",
   "legal_document_sha256": {
-    "docs/legal/README.md": "2735b7d08e32a5996fcb9b0a969bc72dd11082d92c4640c8003bc865a4a640fb",
-    "docs/legal/terms.md": "22b8a5e9a8c79d2489a85672d0a01a862adb2d46307ee0524fbcec9f3d1f02c0",
-    "docs/legal/privacy.md": "daa79e60920b9b545ae1bcbec0fef5313e1a55e0016940a6cbb9259702d14028",
-    "docs/legal/diagnostics-consent.md": "f94e76fa78342f657effe56da71fd0f88f9b19df6fad25f0bd8c4278c6502e24",
-    "docs/legal/diagnostics-consent-v6.md": "0672860de983a004b351ec758dbf97bc00ea63c99fb7ba23d0931feb4cac0568"
+    "docs/legal/README.md": "0f2b69683fac82bad183b0cab606ea94301debe5139f960edc44a53f45cf152a",
+    "docs/legal/diagnostics-consent-v6.md": "0672860de983a004b351ec758dbf97bc00ea63c99fb7ba23d0931feb4cac0568",
+    "docs/legal/diagnostics-consent.md": "fad9e2bd11f9f6fa61785a8edb1069e2ca0bb73de916505ede6c2da6e42f866b",
+    "docs/legal/privacy.md": "926f308165050177f76f803ab1f311b5feb5b166df7d61ad8863a845891a9523",
+    "docs/legal/terms.md": "332630644be2ce7a250e1e3ef7b5342bacb894b170bd17a93470f752b7476f79"
   },
   "legal_clearance_asserted": false
 }

@@ -77,10 +77,10 @@ class DebugLabAndroidTest {
             compose.waitUntil(12_000L) { compose.onAllNodesWithTag("debug_lab_preview").fetchSemanticsNodes().isNotEmpty() }
             val russian = context.resources.configuration.locales[0].language == "ru"
             compose.onNodeWithText(if (russian) "Входящий вызов" else "Incoming call").assertIsDisplayed()
-            compose.onNodeWithText(if (russian) "Ответить" else "Answer").performScrollTo().performClick()
-            compose.onNodeWithText(if (russian) "Разговор" else "Connected").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithTag("call_answer").performClick()
+            compose.onNodeWithText(if (russian) "Разговор" else "Connected").assertIsDisplayed()
             assertEquals(before, Session.stream.value.calls)
-            compose.onNodeWithText(if (russian) "Завершить" else "End call").performScrollTo().performClick()
+            compose.onNodeWithTag("call_end").performClick()
             compose.onNodeWithTag("debug_lab_outcome").assertIsDisplayed()
             assertEquals(before, Session.stream.value.calls)
         }

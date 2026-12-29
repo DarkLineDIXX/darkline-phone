@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="prism_incoming_channel_title">Входящие вызовы могут остаться без оповещения</string>
+    <string name="prism_incoming_channel_note">Включите высокую важность канала входящих вызовов, чтобы видеть оповещение поверх других приложений.</string>
+    <string name="prism_active_channel_title">Уведомления текущего вызова отключены</string>
+    <string name="prism_active_channel_note">Разрешите уведомления текущего звонка, чтобы вернуться к разговору после выхода из приложения.</string>
+</resources>

@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.darkline.phone.BuildConfig
 import com.darkline.phone.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -32,7 +33,7 @@ import kotlinx.coroutines.withContext
 internal object LegalAcknowledgement {
     internal const val PREFS = "darkline_legal_information"
     internal const val KEY = "information_revision"
-    internal const val REVISION = 2
+    internal const val REVISION = 3
 
     internal fun needsAcknowledgement(stored: Int, fromDialIntent: Boolean): Boolean =
         !fromDialIntent && stored != REVISION
@@ -61,10 +62,12 @@ internal enum class LegalDocument(val title: Int, val detail: Int, val glyph: Ph
 }
 
 @Composable
-private fun LegalCards(onOpen: (LegalDocument) -> Unit) {
+private fun LegalCards(compact: Boolean = false, onOpen: (LegalDocument) -> Unit) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        LegalDocument.entries.forEach { document ->
+        val documents = if (compact) listOf(LegalDocument.Terms, LegalDocument.Privacy, LegalDocument.License)
+            else LegalDocument.entries
+        documents.forEach { document ->
             Surface(onClick = { onOpen(document) }, modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
                 color = colors.surfaceContainerHigh.copy(alpha = .92f),
@@ -98,7 +101,23 @@ internal fun LegalInformationPane(activity: MainActivity) {
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.legal_settings_intro), style = MaterialTheme.typography.bodyLarge,
             color = colors.onSurfaceVariant)
+        Text(stringResource(R.string.sc_privacy_revision, LegalAcknowledgement.REVISION, BuildConfig.VERSION_NAME),
+            style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
         LegalCards { document -> openFailed = !activity.launch(document.intent()) }
+        TextButton(onClick = {
+            openFailed = !activity.launch(Intent(Intent.ACTION_VIEW, Uri.parse(
+                "https://github.com/DarkLineDIXX/darkline-phone/tree/v${BuildConfig.VERSION_NAME}/docs/legal"))
+                .addCategory(Intent.CATEGORY_BROWSABLE))
+        }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.sc_release_docs)) }
+        Text(stringResource(R.string.sc_release_docs_hint), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        if (BuildConfig.VERSION_NAME == "1.2.0") {
+            TextButton(onClick = {
+                openFailed = !activity.launch(Intent(Intent.ACTION_VIEW, Uri.parse(
+                    "https://github.com/DarkLineDIXX/darkline-phone/tree/verify/1.2.0-candidate/docs/legal"))
+                    .addCategory(Intent.CATEGORY_BROWSABLE))
+            }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.sc_candidate_docs)) }
+            Text(stringResource(R.string.sc_candidate_docs_hint), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        }
         if (openFailed) Text(stringResource(R.string.legal_external_unavailable), color = colors.error)
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
             color = colors.surfaceContainerLow.copy(alpha = .9f),
@@ -147,7 +166,20 @@ internal fun LegalWelcomeDialog(activity: MainActivity, onAcknowledged: () -> Un
                         }
                         Text(stringResource(R.string.legal_welcome_intro), style = MaterialTheme.typography.bodyMedium,
                             color = colors.onSurfaceVariant)
-                        LegalCards { document -> openFailed = !activity.launch(document.intent()) }
+                        Text(stringResource(R.string.sc_privacy_revision, LegalAcknowledgement.REVISION, BuildConfig.VERSION_NAME),
+                            style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                        LegalCards(compact = true) { document -> openFailed = !activity.launch(document.intent()) }
+                        Text(stringResource(R.string.legal_diagnostics_detail), style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant)
+                        if (BuildConfig.VERSION_NAME == "1.2.0") {
+                            TextButton(onClick = {
+                                openFailed = !activity.launch(Intent(Intent.ACTION_VIEW, Uri.parse(
+                                    "https://github.com/DarkLineDIXX/darkline-phone/tree/verify/1.2.0-candidate/docs/legal"))
+                                    .addCategory(Intent.CATEGORY_BROWSABLE))
+                            }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.sc_candidate_docs)) }
+                            Text(stringResource(R.string.sc_candidate_docs_hint), style = MaterialTheme.typography.bodySmall,
+                                color = colors.onSurfaceVariant)
+                        }
                         if (openFailed) Text(stringResource(R.string.legal_external_unavailable), color = colors.error)
                         Text(stringResource(R.string.legal_ack_explanation), style = MaterialTheme.typography.bodySmall,
                             color = colors.onSurfaceVariant)

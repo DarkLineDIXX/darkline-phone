@@ -87,4 +87,27 @@
     <string name="lab_event_no_role">Simulated dialer role unavailable</string>
     <string name="lab_delay_exact">Exact delay (seconds)</string>
     <string name="lab_delay_range">Enter 0–300 seconds.</string>
+    <string name="lab_background_title">Background test notification</string>
+    <string name="lab_background_help">Explicitly arm a one-time TEST notification in this app process. It does not simulate a real incoming call, ring, wake the screen, or bypass Android. Deep sleep may delay it; process death cancels it.</string>
+    <string name="lab_background_armed">The test stays armed when you leave this screen, as long as Android keeps the process alive. A real call cancels it.</string>
+    <string name="lab_background_ready">Test ready for up to one minute. Open here or tap the TEST notification.</string>
+    <string name="lab_background_open">Open test simulation</string>
+    <string name="lab_background_arm">Arm background test</string>
+    <string name="lab_background_permission">Allow this app’s notifications and the test channel to use this optional mode.</string>
+    <string name="lab_background_open_settings">Notification settings</string>
+    <string name="lab_background_unavailable">Test unavailable. Check phone state and notification permissions. Nothing was launched.</string>
+    <string name="lab_phone_state_unknown">Phone state is not confirmed. Give the app phone-state access and reopen the lab before starting a simulation.</string>
+    <string name="lab_test_channel">DarkLine test simulations</string>
+    <string name="lab_test_channel_description">Optional local test reminders; not a phone call or full-screen alert.</string>
+    <string name="lab_test_notification_title">TEST · DarkLine simulation</string>
+    <string name="lab_test_notification_text">Open a fictional call-screen test within one minute. This is not a phone call.</string>
+    <string name="lab_commands">Test actions</string>
+    <string name="lab_scenario_active_video">Active video call</string>
+    <string name="lab_scenario_active_no_hold">Active · holding unavailable</string>
+    <string name="lab_scenario_active_no_audio_route">Active · no audio route</string>
+    <string name="lab_scenario_active_no_add">Active · add call unavailable</string>
+    <string name="lab_scenario_two_calls_no_merge">Two calls · merge unavailable</string>
+    <string name="lab_scenario_disconnecting">Disconnecting</string>
+    <string name="lab_scenario_active_unknown_line">Active · unknown line</string>
+    <string name="lab_scenario_waiting_locked">Locked · waiting call</string>
 </resources>

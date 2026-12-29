@@ -4,4 +4,9 @@ No public 1.0 should be tagged solely because compilation or JVM tests pass. The
 
 For release, verify final merged manifest permissions, dependencies and licenses, APK signature and digest, and update path preserving settings. Do not claim full device coverage without a test matrix. Unsupported SIM audio recording and greeting injection must remain unavailable and explained; only documented integration paths and real tests count. SIP audio/recording/voicemail need a compatible test server; local test success must not be confused with real provider interoperability.
 
-Portable backup currently covers allowed configuration, local labels and rules only; audio files, journal and device-local media grants are not bundled. This is a known release acceptance gap if full archive backup is required.
+Portable backup in the 1.2.0 candidate covers allowed settings, labels and rules; optional audio records (up to 512/512 MiB, per-entry 128 MiB) and optional speed-dial slots 2–9. The system journal, contacts, DarkLine ordered favorites, SIM preferences/aliases, business card and device-local media grants are not bundled. Test old schema 1/2, consented schema3 speed fields, rollback and idempotency. Do not claim full archival portability.
+
+
+## 1.2.0 candidate
+
+Use the exact held candidate workflow and reviewed method matrix on the dedicated verification branch. Ordinary CI is skipped only on candidate/authorization branches because candidate verification performs compile/JVM/lint, actual changed-feature emulator checks (API29/34/37.2), and signed update from exact 1.1.2. An actual reference-device incoming and outgoing call check, including screen off/Home/lock and dual-SIM/sound, is mandatory before a stable public release. Emulator UI and ordinary TEST notifications are not carrier call evidence. Voice-reference integrity/fixture tests are local; actual microphone hardware and cellular audio are separate capabilities. See docs/RELEASE-1.2.0-CANDIDATE-ENGINEERING.md and docs/LOCALIZATION.md.

@@ -775,8 +775,16 @@ class DialerSurfaceAcceptanceTest {
     }
 
     private fun exerciseLegalSettings(scenario: ActivityScenario<MainActivity>, output: File, evidence: MutableList<String>) {
-        val legal = awaitNode("Legal information inside Settings") {
-            it.isClickable && nodeContains(it, context.getString(R.string.legal_title))
+        awaitText(R.string.sc_search)
+        val field = awaitNode("Settings search input") { it.isEditable && it.isEnabled &&
+            it.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_SET_TEXT } }
+        val legalQuery = context.getString(R.string.legal_title)
+        assertTrue(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, android.os.Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, legalQuery)
+        }))
+        val legal = awaitNode("Legal information search result inside Settings") {
+            !it.isEditable && it.isClickable && it.isEnabled && nodeContains(it, legalQuery) &&
+                !nodeContains(it, context.getString(R.string.sc_search))
         }
         assertTrue(legal.performAction(AccessibilityNodeInfo.ACTION_CLICK))
         awaitText(R.string.legal_title)
@@ -790,9 +798,8 @@ class DialerSurfaceAcceptanceTest {
         evidence += capture(scenario, output, "legal")
         evidence += "legal_settings_route=true"
         assertTrue(automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
-        awaitNode("Settings after legal information") {
-            it.isClickable && nodeContains(it, context.getString(R.string.ui_preferences))
-        }
+        awaitText(R.string.sc_search)
+        awaitNode("Preserved legal search on return to Settings") { it.isEditable && nodeContains(it, legalQuery) }
     }
 
     /** Real user font scale on the disposable emulator, independent of keypad geometry. */

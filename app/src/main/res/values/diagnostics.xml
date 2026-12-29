@@ -13,7 +13,7 @@
     <string name="diagnostics_shake_help">Off by default. Shake three times while the dialer is visible and unlocked, outside calls. Requires phone-state access on phones.</string>
     <string name="diagnostics_no_accelerometer">Accelerometer unavailable. Open reports here instead.</string>
     <string name="diagnostics_crash_toggle">Offer a report after a crash</string>
-    <string name="diagnostics_crash_help">Keep a minimal local crash summary, cleared after seven days when the app is used. Turning this off discards the saved summary. Native crashes and forced process stops may not produce a report.</string>
+    <string name="diagnostics_crash_help">Off by default. Keep a minimal local crash summary, cleared after seven days when the app is used. Turning this off discards the saved summary. Native crashes and forced process stops may not produce a report.</string>
     <string name="diagnostics_support_address">Support email address</string>
     <string name="diagnostics_support_help">Use the verified DarkLine support address. It is saved only on this device and is not part of the diagnostic archive.</string>
     <string name="diagnostics_save_address">Save support address</string>
@@ -72,4 +72,10 @@
     <string name="diagnostics_consent_link_failed">Unable to open the consent document. Cancel and review it in your browser before agreeing.</string>
     <string name="diagnostics_consent_check">I have read form DP-DIAG-6 (revision 6, 28 December 2026) and voluntarily consent to the processing of my own supplied data for diagnostics and a reply. My test report contains no third-party personal data.</string>
     <string name="diagnostics_test_data_check">I confirm this is a voluntary test report with synthetic examples and only my own minimal data and technical information, without third-party personal data.</string>
+    <string name="diagnostics_review_changed">The reviewed report or recipient changed. Review again before continuing.</string>
+    <string name="diagnostics_report_summary">Report summary</string>
+    <string name="diagnostics_report_identifier">Report ID: %1$s</string>
+    <string name="diagnostics_summary_version">App version: %1$s</string>
+    <string name="diagnostics_summary_android">Android: %1$s</string>
+    <string name="diagnostics_save_recipient_first">Save the edited address before opening a mail draft. Local ZIP export remains available.</string>
 </resources>

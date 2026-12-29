@@ -1,79 +1,257 @@
+// SPDX-License-Identifier: GPL-3.0-only
+@file:Suppress("DEPRECATION")
 package com.darkline.phone.telecom
 
+import android.annotation.SuppressLint
 import android.app.*
+import android.app.role.RoleManager
 import android.content.*
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.telecom.Call
+import android.telecom.TelecomManager
 
-internal class CallNotices(private val c: Context) {
-    private val nm=c.getSystemService(NotificationManager::class.java)
-    private var last: LiveCall? = null
+/** The notification contains no private call information, including the CallStyle person. */
+internal class CallNotices(
+    private val c: Context,
+    private val onIncomingStatus: (String, IncomingNoticeStatus) -> Unit = { _, _ -> },
+) {
+    private data class RenderKey(
+        val callId: String, val state: Int, val count: Int, val connectedElapsed: Long?,
+        val channel: String, val usable: Boolean, val fsi: Boolean,
+        val channelImportance: Int?, val fsiPermission: Boolean,
+    )
+    private val nm = c.getSystemService(NotificationManager::class.java)
+    private val handler = Handler(Looper.getMainLooper())
+    private var desired: Pair<LiveCall, Int>? = null
+    private val tracker = NoticeSubmissionTracker<RenderKey>()
     private var lastChannel: String? = null
-    fun render(call: LiveCall?) {
-        val nm = nm ?: return
-        if (call == null) { nm.cancel(1909); last=null; lastChannel=null; return }
-        if (last==call) return
-        val ringing=call.state==Call.STATE_RINGING
-        val channel=if(ringing) "incoming-calls-v1" else "active-calls-v1"
-        nm.createNotificationChannel(NotificationChannel(channel,if(ringing)c.tr("Incoming calls","Входящие вызовы") else c.tr("Active calls","Активные вызовы"),
-            if(ringing) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT).apply {
-            setSound(null,null); enableVibration(false); lockscreenVisibility=Notification.VISIBILITY_PRIVATE
-        })
-        // Switching channel requires re-posting rather than updating an existing notification.
-        if(lastChannel!=null && channel!=lastChannel) nm.cancel(1909)
-        last=call; lastChannel=channel
-        val posted = runCatching {
-            nm.notify(1909, buildNotification(call, channel))
-            nm.areNotificationsEnabled() && nm.getNotificationChannel(channel)?.importance != NotificationManager.IMPORTANCE_NONE
-        }.getOrDefault(false)
-        // A user-disabled notification may remove all means of answering; try the system-permitted in-call UI.
-        if(ringing && !posted) runCatching { c.startActivity(InCallActivity.intent(c,false).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    private var submittedCallId: String? = null
+    private var submittedIntents: Set<PendingIntent> = emptySet()
+    private var retry: Runnable? = null
+    private var fallbackAttemptedId: String? = null
+    // Never claim delivery: a successful notify() only submits to Android.
+    private fun report(call: LiveCall, status: IncomingNoticeStatus) {
+        if (call.state == Call.STATE_RINGING) runCatching { onIncomingStatus(call.id, status) }
     }
+
+    @SuppressLint("MissingPermission")
+    fun render(call: LiveCall?, count: Int = if (call == null) 0 else 1) {
+        if (call == null || call.state == Call.STATE_DISCONNECTED) {
+            desired = null
+            cancelRetry()
+            runCatching { nm?.cancel(NOTIFICATION_ID) }
+            clearSubmittedIntents()
+            tracker.reset(); lastChannel = null; fallbackAttemptedId = null
+            return
+        }
+        val manager = nm ?: run { report(call, IncomingNoticeStatus.Failed); return }
+        desired = call to count.coerceAtLeast(1)
+        CallAlertCapabilities.ensureChannels(c)
+        val gate = CallAlertCapabilities.inspect(c)
+        val ringing = call.state == Call.STATE_RINGING
+        val channel = if (ringing) CallAlertCapabilities.INCOMING_CHANNEL else CallAlertCapabilities.ACTIVE_CHANNEL
+        val usable = if (ringing) gate.incomingUsable else gate.activeUsable
+        val fsi = ringing && gate.incomingFullScreen
+        val key = RenderKey(call.id, call.state, count.coerceAtLeast(1), call.connectedElapsed, channel, usable, fsi,
+            if (ringing) gate.incomingImportance else gate.activeImportance, gate.fullScreenAllowed)
+        if (tracker.observe(key)) cancelRetry()
+        if ((lastChannel != null && channel != lastChannel) || (submittedCallId != null && submittedCallId != call.id)) {
+            // An ongoing notification may not be moved to a new channel. Remove stale ringing actions.
+            runCatching { manager.cancel(NOTIFICATION_ID) }
+            clearSubmittedIntents()
+            lastChannel = null
+        }
+        if (!tracker.maySubmit()) return
+
+        if (!usable) {
+            // A blocked notification cannot be counted as a successful post. Recheck only on a
+            // real call/capability event (or one retry after a transient submit failure), never poll.
+            tracker.blocked()
+            runCatching { manager.cancel(NOTIFICATION_ID) }
+            clearSubmittedIntents()
+            lastChannel = null
+            report(call, IncomingNoticeStatus.Blocked)
+            // The default dialer's Telecom-bound in-call UI is the only documented system path
+            // remaining if notifications cannot be submitted. Never defeat an explicit denial of
+            // full-screen alerts. This is at most one best-effort launch for the same ringing ID,
+            // and Android still decides whether background activity launch is allowed.
+            if (ringing && gate.fullScreenAllowed && gate.incomingImportance != NotificationManager.IMPORTANCE_NONE &&
+                fallbackAttemptedId != call.id && isCurrentDialer()) {
+                fallbackAttemptedId = call.id
+                runCatching { c.startActivity(openIntent(call, fullscreen = true)) }
+            }
+            return
+        }
+
+        if (!tracker.begin()) return
+        var prepared: Notification? = null
+        val posted = runCatching {
+            val notification = buildNotification(call, channel, count, fsi)
+            prepared = notification
+            manager.notify(NOTIFICATION_ID, notification)
+            // Capability may have changed between building and submitting. Do not cache success
+            // under a stale gate; a future resume/state change will retry the current gate safely.
+            val fresh = CallAlertCapabilities.inspect(c)
+            (if (ringing) fresh.incomingUsable else fresh.activeUsable) &&
+                (!fsi || fresh.incomingFullScreen)
+        }.getOrDefault(false)
+        tracker.completed(posted)
+        if (posted) {
+            val current = prepared?.let(::intentsOf).orEmpty()
+            submittedIntents.filterNot { it in current }.forEach { runCatching { it.cancel() } }
+            submittedIntents = current
+            submittedCallId = call.id
+            lastChannel = channel
+            report(call, IncomingNoticeStatus.Submitted)
+            cancelRetry()
+        } else {
+            prepared?.let(::intentsOf).orEmpty().filterNot { it in submittedIntents }
+                .forEach { runCatching { it.cancel() } }
+            report(call, IncomingNoticeStatus.Failed)
+            if (tracker.maySubmit()) {
+                cancelRetry()
+                retry = Runnable {
+                    retry = null
+                    val current = desired
+                    if (current != null && current.first.id == call.id && current.first.state == call.state)
+                        render(current.first, current.second)
+                }.also { handler.postDelayed(it, 700L) }
+            }
+        }
+    }
+
+    private fun intentsOf(n: Notification): Set<PendingIntent> = buildSet {
+        n.contentIntent?.let(::add)
+        n.fullScreenIntent?.let(::add)
+        n.actions.orEmpty().forEach { action -> action.actionIntent?.let(::add) }
+        // CallStyle stores system call-action intents in its specific extras as well as actions.
+        if (Build.VERSION.SDK_INT >= 31) {
+            listOf(Notification.EXTRA_ANSWER_INTENT, Notification.EXTRA_DECLINE_INTENT, Notification.EXTRA_HANG_UP_INTENT)
+                .forEach { key -> runCatching { n.extras.getParcelable<PendingIntent>(key) }.getOrNull()?.let(::add) }
+        }
+    }
+
+    private fun clearSubmittedIntents() {
+        submittedIntents.forEach { runCatching { it.cancel() } }
+        submittedIntents = emptySet()
+        submittedCallId = null
+    }
+
+    private fun cancelRetry() { retry?.let { handler.removeCallbacks(it) }; retry = null }
+
+    private fun isCurrentDialer() = runCatching {
+        c.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_DIALER) == true &&
+            c.getSystemService(TelecomManager::class.java)?.defaultDialerPackage == c.packageName
+    }.getOrDefault(false)
+
+    private fun openIntent(call: LiveCall, fullscreen: Boolean): Intent =
+        InCallActivity.intent(c, false)
+            .setData(Uri.Builder().scheme("darkline-local").authority("call-screen").appendPath(call.id).build())
+            .putExtra("expectedCallId", call.id)
+            .apply { if (fullscreen) addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION or Intent.FLAG_ACTIVITY_NEW_TASK) }
 
     /**
-     * Notification visibility is also controlled by the user/system. Never pass caller
-     * identifiers to Notification extras or CallStyle Person: VISIBILITY_PRIVATE can
-     * still expose full content on a lockscreen where sensitive content is allowed.
-     * The unlocked in-call Activity shows caller details separately.
+     * Notification taps remain ordinary content intents. For the actual, authorized ringing
+     * FullScreenIntent on target Android 15+, explicitly grant only this private Activity intent
+     * creator's applicable background launch privileges. Android NotificationManager still
+     * decides whether it may show a heads-up notification or launch the Activity on a dark screen.
+     * No broad overlay, exported activity, synthetic call, or background start service.
      */
-    internal fun buildNotification(call: LiveCall, channel: String): Notification {
+    private fun openPending(call: LiveCall, fullscreen: Boolean): PendingIntent {
+        val intent = openIntent(call, fullscreen)
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        return if (fullscreen && Build.VERSION.SDK_INT >= 35) {
+            val opts = ActivityOptions.makeBasic().apply {
+                setPendingIntentCreatorBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+            }
+            PendingIntent.getActivity(c, FULLSCREEN_REQUEST, intent, flags, opts.toBundle())
+        } else PendingIntent.getActivity(c, if (fullscreen) FULLSCREEN_REQUEST else CONTENT_REQUEST, intent, flags)
+    }
+
+    internal fun buildNotification(
+        call: LiveCall,
+        channel: String,
+        count: Int = 1,
+        fullScreenAllowed: Boolean = CallAlertCapabilities.inspect(c).incomingFullScreen,
+    ): Notification {
         val ringing = call.state == Call.STATE_RINGING
         val genericIdentity = c.tr("Phone call", "Телефонный вызов")
-        val open = PendingIntent.getActivity(c, 1909, InCallActivity.intent(c,false), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val privateVersion=Notification.Builder(c,channel)
-            .setSmallIcon(android.R.drawable.sym_action_call).setContentTitle("DarkLine Phone")
-            .setContentText(callState(c,call.state)).build()
-        val b=Notification.Builder(c,channel).setSmallIcon(android.R.drawable.sym_action_call)
-            .setContentTitle(genericIdentity).setContentText(callState(c,call.state))
-            .setCategory(Notification.CATEGORY_CALL).setContentIntent(open)
-            .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(privateVersion)
-            .setOnlyAlertOnce(true).setOngoing(true).setLocalOnly(true)
-        val end=action(call.id,if(ringing)"reject" else "end")
-        val answer=action(call.id,"answer")
-        if(Build.VERSION.SDK_INT>=31) {
-            val who=Person.Builder().setName(genericIdentity).build()
-            b.setStyle(if(ringing) Notification.CallStyle.forIncomingCall(who,end,answer) else Notification.CallStyle.forOngoingCall(who,end))
-        } else {
-            if(ringing) b.addAction(Notification.Action.Builder(null,c.tr("Answer","Ответить"),answer).build())
-            b.addAction(Notification.Action.Builder(null,if(ringing)c.tr("Decline","Отклонить") else c.tr("End","Завершить"),end).build())
+        val open = openPending(call, fullscreen = false)
+        val state = callState(c, call.state)
+        val status = if (count > 1) "$state · ${c.tr("Calls", "Вызовов")}: $count" else state
+        val publicVersion = Notification.Builder(c, channel)
+            .setSmallIcon(android.R.drawable.sym_action_call)
+            .setContentTitle(genericIdentity)
+            .setContentText(status)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setLocalOnly(true)
+            .build()
+        val builder = Notification.Builder(c, channel)
+            .setSmallIcon(android.R.drawable.sym_action_call)
+            .setContentTitle(genericIdentity).setContentText(status)
+            .setCategory(Notification.CATEGORY_CALL)
+            .setContentIntent(open)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion)
+            .setOnlyAlertOnce(true)
+            .setOngoing(true)
+            .setLocalOnly(true)
+            .setPriority(if (ringing) Notification.PRIORITY_HIGH else Notification.PRIORITY_DEFAULT)
+        val allowEnd = CallRuntimePolicy.permitted(CallCommand.End, call.state)
+        if (ringing || allowEnd) {
+            val end = action(call.id, if (ringing) "reject" else "end")
+            val answer = action(call.id, "answer")
+            if (Build.VERSION.SDK_INT >= 31) {
+                val who = Person.Builder().setName(genericIdentity).build()
+                builder.setStyle(if (ringing) Notification.CallStyle.forIncomingCall(who, end, answer)
+                    else Notification.CallStyle.forOngoingCall(who, end))
+            } else {
+                if (ringing) builder.addAction(Notification.Action.Builder(null, c.tr("Answer","Ответить"), answer).build())
+                builder.addAction(Notification.Action.Builder(null,
+                    if (ringing) c.tr("Decline","Отклонить") else c.tr("End","Завершить"), end).build())
+            }
         }
-        if(ringing) b.setFullScreenIntent(open,true)
-        if(call.state==Call.STATE_ACTIVE && call.since>0) b.setWhen(call.since).setUsesChronometer(true).setShowWhen(true)
-        return b.build()
+        if (ringing && channel == CallAlertCapabilities.INCOMING_CHANNEL && fullScreenAllowed)
+            builder.setFullScreenIntent(openPending(call, fullscreen = true), true)
+        // The elapsed time is derived once by the live runtime. NotificationManager maintains
+        // chronometer display from its reference time; never use caller address/name for metadata.
+        if (call.state == Call.STATE_ACTIVE) {
+            val elapsed = SystemClock.elapsedRealtime()
+            val anchor = call.connectedElapsed?.takeIf { it in 0L..elapsed }
+            if (anchor != null) builder.setWhen(System.currentTimeMillis() - (elapsed - anchor))
+                .setUsesChronometer(true).setShowWhen(true)
+        }
+        return builder.build()
     }
-    private fun action(id:String, verb:String): PendingIntent {
-        val intent=Intent(c,CallActionReceiver::class.java).setAction(verb)
+
+    private fun action(id: String, verb: String): PendingIntent {
+        val intent = Intent(c, CallActionReceiver::class.java).setAction(verb)
             .setData(Uri.Builder().scheme("darkline-local").authority("call").appendPath(id).build())
-        return PendingIntent.getBroadcast(c,0,intent,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        return PendingIntent.getBroadcast(c, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    companion object {
+        private const val NOTIFICATION_ID = 1909
+        private const val CONTENT_REQUEST = 1909
+        private const val FULLSCREEN_REQUEST = 1910
     }
 }
 
-class CallActionReceiver: BroadcastReceiver() {
-    override fun onReceive(context:Context,intent:Intent) {
-        val verb=intent.action ?: return
-        if(verb !in setOf("answer","reject","end")) return
-        val id=intent.data?.takeIf { it.scheme=="darkline-local" && it.authority=="call" }?.lastPathSegment ?: return
-        Session.service?.apply(id,verb)
+class CallActionReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val verb = intent.action ?: return
+        if (verb !in setOf("answer", "reject", "end")) return
+        val path = intent.data?.takeIf {
+            it.scheme == "darkline-local" && it.authority == "call" && it.pathSegments.size == 1 &&
+                it.query == null && it.fragment == null
+        } ?: return
+        val id = path.lastPathSegment ?: return
+        // The actual service revalidates the current ephemeral call ID, state and role before
+        // dispatch. A cold/old notification cannot create or target a new call.
+        Session.service?.apply(id, verb)
     }
 }

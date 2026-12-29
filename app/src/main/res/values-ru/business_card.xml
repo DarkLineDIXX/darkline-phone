@@ -46,4 +46,13 @@
     <string name="business_card_nfc_failed">Обмен через NFC недоступен или визитка несовместима. Попробуйте снова или воспользуйтесь QR/vCard.</string>
     <string name="business_card_received">Полученная визитка</string>
     <string name="business_card_received_help">Проверьте эту визитку: её подлинность не подтверждена. Ссылки не открывались, ничего не добавлено в контакты. Можно убрать её из предпросмотра или явно передать в приложение для работы с контактами.</string>
+    <string name="business_card_mode_edit">Моя</string>
+    <string name="business_card_mode_share">Передать</string>
+    <string name="business_card_mode_receive">Получить</string>
+    <string name="business_card_unsaved_notice">Есть несохранённые изменения</string>
+    <string name="business_card_unsaved_title">Сохранить изменения?</string>
+    <string name="business_card_unsaved_help">В локальной визитке есть несохранённые изменения. Сохраните их, отмените или вернитесь к редактированию.</string>
+    <string name="business_card_discard_changes">Не сохранять</string>
+    <string name="business_card_clear_selection">Убрать выбор</string>
+    <string name="business_card_nfc_interrupted">Остановлено из-за реального звонка. Передача не выполняется.</string>
 </resources>

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0 — проверяемая тестовая сборка / candidate verification
+
+- Reworked call lifecycle, notification capability state, explicit system-only ringtone route, private lockscreen option and actual call controls; physical background incoming acceptance pending.
+- Native adaptive system color palette (Android 12+), DarkLine fallback, compact call, keypad and history UI, separate archive title, unified settings/status/search.
+- Separate foreground/background lab test notification; synthetic calls never initiate Telecom. Local RU/EN human voice reference and adjustable local comparison, separate Android microphone effect test.
+- Local encrypted SIM preferences and ordered favorites, expanded screening explanation and bounded pause, optional encrypted speed-dial backup. No centralized AON, no SIM recording or greeting injection, no external account requirement.
+- Review-only release-note changes, legal acknowledgement revision 3; DP-DIAG-6 unchanged. No release publication or real phone acceptance is asserted here.
+
 Release-specific notes, checksums and corresponding source: [GitHub Releases](https://github.com/DarkLineDIXX/darkline-phone/releases).
 
 ## 1.1.2 — 2026-12-28

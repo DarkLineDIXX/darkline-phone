@@ -16,6 +16,8 @@ import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
 import kotlin.math.roundToInt
+import org.json.JSONObject
+import java.util.zip.ZipInputStream
 
 /** Separate private provider: the update APK provider is unchanged. */
 class DiagnosticsFileProvider : FileProvider()
@@ -48,6 +50,14 @@ internal object DiagnosticImages {
 }
 
 internal data class ExportPayload(val reportId: String, val exactPreview: String, val screenshotPng: ByteArray?)
+/** Match all reviewed bytes, not just the presence of an attachment or the report identifier. */
+internal fun sameExportPayload(a: ExportPayload?, b: ExportPayload?): Boolean {
+    if (a == null || b == null || a.reportId != b.reportId || a.exactPreview != b.exactPreview) return false
+    val left = a.screenshotPng
+    val right = b.screenshotPng
+    return if (left == null || right == null) left == null && right == null else left.contentEquals(right)
+}
+
 internal data class MailTarget(val label: String, val component: ComponentName)
 
 internal object DiagnosticExports {
@@ -55,6 +65,10 @@ internal object DiagnosticExports {
 
     @Synchronized fun create(context: Context, payload: ExportPayload): File {
         require(DiagnosticPrivacy.safeId(payload.reportId) != null)
+        val report = JSONObject(payload.exactPreview)
+        require(report.optString("schema") == "darkline-diagnostics-v1" &&
+            report.optString("report_id") == payload.reportId &&
+            report.getBoolean("screenshot_attached") == (payload.screenshotPng != null))
         return DiagnosticCache.create(context.cacheDir) { stream ->
             DiagnosticZip.write(stream, payload.exactPreview, payload.screenshotPng)
         }
@@ -90,6 +104,20 @@ internal object DiagnosticExports {
             }.distinctBy { it.component }.sortedBy { it.label.lowercase() }.take(32)
     }
 
+    internal fun fileMatchesPayload(file: File, payload: ExportPayload): Boolean = runCatching {
+        ZipInputStream(file.inputStream().buffered()).use { zip ->
+            if (zip.nextEntry?.name != "report.json") return@runCatching false
+            if (!boundedRead(zip, DiagnosticPrivacy.MAX_TEXT_BYTES).contentEquals(payload.exactPreview.toByteArray(Charsets.UTF_8)))
+                return@runCatching false
+            val image = payload.screenshotPng
+            if (image != null) {
+                if (zip.nextEntry?.name != "screenshot.png") return@runCatching false
+                if (!boundedRead(zip, DiagnosticPrivacy.MAX_SCREENSHOT_BYTES).contentEquals(image)) return@runCatching false
+            }
+            zip.nextEntry == null
+        }
+    }.getOrDefault(false)
+
     /** User has already reviewed the exact payload and chosen this explicit client.
      * The client, not DarkLine, controls sending and offline delivery. */
     fun mailIntent(context: Context, target: MailTarget, file: File, rawRecipient: String,
@@ -98,7 +126,11 @@ internal object DiagnosticExports {
         require(DiagnosticConsent.mailAllowed(recipient) && consent.matches(payload, recipient))
         val reportId = payload.reportId
         require(mailTargets(context).any { it.component == target.component })
-        val uri = uri(context, file)
+        // Check the actual private ZIP, not merely a request bearing the same report ID.
+        // Read bounded entries, require exact order and bytes, reject extra members.
+        val verified = DiagnosticCache.validateReport(context.cacheDir, file)
+        require(fileMatchesPayload(verified, payload))
+        val uri = uri(context, verified)
         return Intent(Intent.ACTION_SEND).setType("application/zip").setComponent(target.component)
             .putExtra(Intent.EXTRA_EMAIL, arrayOf(recipient))
             .putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.diagnostics_email_subject, reportId))

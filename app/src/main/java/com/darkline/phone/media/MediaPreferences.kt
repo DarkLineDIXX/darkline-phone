@@ -34,6 +34,13 @@ class MediaPreferences(context: Context) {
         get() = prefs.getString("theme_mode", "system")?.takeIf { it in themes } ?: "system"
         set(value) { if (value in themes) prefs.edit().putString("theme_mode", value).apply() }
 
+    var paletteMode: String
+        get() = prefs.getString("palette_mode", "system")?.takeIf { it in setOf("system", "prism") } ?: "system"
+        set(value) { if (value in setOf("system", "prism")) prefs.edit().putString("palette_mode", value).apply() }
+    var glassMode: String
+        get() = prefs.getString("glass_mode", "auto")?.takeIf { it in setOf("auto", "reduced", "off") } ?: "auto"
+        set(value) { if (value in setOf("auto", "reduced", "off")) prefs.edit().putString("glass_mode", value).apply() }
+
     // Legacy stored fields only, retained for encrypted backup/rollback compatibility.
     // No recording, answering or SIP transport is implemented in this release.
     var autoRecordSip: Boolean
@@ -118,8 +125,39 @@ class MediaPreferences(context: Context) {
 
     fun videoUriFor(number: String?): Uri? = videoOverride(number) ?: globalVideoUri
     fun videoOverride(number: String?): Uri? = videoKey(number)?.let(::uri)
-    fun setVideoOverride(number: String, value: Uri?) {
-        videoKey(number)?.let { putUri(it, value) }
+    /**
+     * Encrypted index for assignments created/edited in 1.2. Old hashed keys remain valid
+     * and can still be reached by entering the number; their identity is not reconstructible.
+     */
+    fun videoOverrideNumbers(): List<String> = synchronized(videoAssignmentLock) {
+        readVideoIndex().sorted()
+    }
+
+    fun legacyVideoAssignmentCount(): Int = synchronized(videoAssignmentLock) {
+        val indexed = readVideoIndex().mapNotNull(::videoKey).toSet()
+        prefs.all.keys.count { it.startsWith("video_number_") && it !in indexed }
+    }
+
+    fun setVideoOverride(number: String, value: Uri?) = synchronized(videoAssignmentLock) {
+        val normalized = normalizeMediaMatch(number) ?: return@synchronized
+        val key = videoKey(normalized) ?: return@synchronized
+        require(value == null || value.scheme == "content")
+        val existing = readVideoIndex()
+        val phone = videoBackgroundNumber(normalized)
+        val updated = if (phone != null && value != null) existing + phone
+            else if (phone != null) existing - phone else existing
+        require(updated.size <= 500) { "Too many video assignments" }
+        // Both the protected URI and its optional discoverable number index are committed
+        // together. Never replace an unreadable encrypted index with an empty value.
+        secrets.putMany(mapOf(key to value?.toString(),
+            "video_override_index_v1" to updated.sorted().joinToString("\n").takeIf(String::isNotEmpty)))
+    }
+
+    private fun readVideoIndex(): Set<String> {
+        val raw = secrets.get("video_override_index_v1") ?: return emptySet()
+        val lines = raw.split('\n')
+        require(lines.size <= 500 && lines.all { it.isNotBlank() && videoBackgroundNumber(it) == it })
+        return lines.toSet()
     }
     /** A failed picker save may release only a new grant known not to be used by any
      * stored media reference. Corrupt/unreadable protected settings fail closed.
@@ -165,6 +203,7 @@ class MediaPreferences(context: Context) {
     }
 
     companion object {
+        private val videoAssignmentLock = Any()
         private val portableNumberSetKeys = setOf("record_numbers", "answering_exceptions", "answering_immediate")
         private val signalFrequencies = setOf(650, 850, 1100)
         private val announcementModes = setOf("off", "headset", "always")

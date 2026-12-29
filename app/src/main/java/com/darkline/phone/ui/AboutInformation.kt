@@ -119,8 +119,17 @@ internal fun AboutInformationPane(activity: MainActivity) {
             }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.about_open_github)) }
             TextButton(onClick = {
                 launchFailed = !activity.launch(Intent(Intent.ACTION_VIEW,
+                    Uri.parse("https://github.com/DarkLineDIXX/darkline-phone/issues")))
+            }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.sc_issues)) }
+            TextButton(onClick = {
+                launchFailed = !activity.launch(Intent(Intent.ACTION_VIEW,
+                    Uri.parse("https://github.com/DarkLineDIXX/darkline-phone/releases")))
+            }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.sc_releases)) }
+            TextButton(onClick = {
+                launchFailed = !activity.launch(Intent(Intent.ACTION_VIEW,
                     Uri.parse("https://github.com/DarkLineDIXX/darkline-phone/tree/main/docs/legal")))
             }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.about_open_legal)) }
+            Text(stringResource(R.string.sc_email_notice), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = {
                 launchFailed = !activity.launch(Intent(Intent.ACTION_SENDTO,
                     Uri.parse("mailto:report_darklinedixx@outlook.com")))

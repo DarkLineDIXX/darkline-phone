@@ -84,4 +84,13 @@ class DiagnosticConsentTest {
             collectDiagnosticWithFallback({ throw CancellationException() }, { error("not permitted") })
         }
     }
+    @Test fun reviewBindingIncludesActualScreenshotBytesAndReportIdentifier() {
+        val original = payload(byteArrayOf(1, 2, 3), description = true)
+        assertTrue(sameExportPayload(original, original.copy(screenshotPng = byteArrayOf(1, 2, 3))))
+        assertFalse(sameExportPayload(original, original.copy(screenshotPng = byteArrayOf(1, 2, 4))))
+        assertFalse(sameExportPayload(original, original.copy(screenshotPng = null)))
+        assertFalse(sameExportPayload(original, original.copy(exactPreview = original.exactPreview + " ")))
+        assertFalse(sameExportPayload(original, original.copy(reportId = "another")))
+        assertFalse(sameExportPayload(null, original))
+    }
 }

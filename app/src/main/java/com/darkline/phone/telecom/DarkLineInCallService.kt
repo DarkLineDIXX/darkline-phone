@@ -1,245 +1,767 @@
+// SPDX-License-Identifier: GPL-3.0-only
 @file:Suppress("DEPRECATION")
 package com.darkline.phone.telecom
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.KeyguardManager
+import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.OutcomeReceiver
+import android.os.PowerManager
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.telecom.*
-import android.annotation.SuppressLint
-import android.app.role.RoleManager
-import android.widget.Toast
+import android.telephony.SubscriptionManager
 import androidx.annotation.RequiresApi
 import com.darkline.phone.media.CallAnnouncer
 import com.darkline.phone.media.MediaPreferences
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import java.util.UUID
 
 internal fun Context.tr(en: String, ru: String) = if (resources.configuration.locales[0].language == "ru") ru else en
-internal data class LiveCall(val id: String, val state: Int, val number: String?, val name: String?, val account: String?,
-    val hold: Boolean, val merge: Boolean, val swap: Boolean, val mute: Boolean, val conference: Boolean, val since: Long, val postDialWait:Boolean, val videoState:Int, val videoSession:Boolean)
+
+internal data class LiveCall(
+    val id: String, val state: Int, val number: String?, val name: String?, val account: String?,
+    val hold: Boolean, val merge: Boolean, val swap: Boolean, val mute: Boolean, val conference: Boolean,
+    val since: Long, val postDialWait: Boolean, val videoState: Int, val videoSession: Boolean,
+    val connectedElapsed: Long? = null,
+    val presentation: CallerPresentation = CallerPresentation.Unknown,
+    val knownContactName: String? = null,
+    val mergeTargets: List<String> = emptyList(),
+    val screeningSilenced: Boolean? = null,
+)
 internal data class AudioPort(val key: String, val label: String)
-internal data class LiveSnapshot(val calls: List<LiveCall> = emptyList(), val muted: Boolean = false,
-    val ports: List<AudioPort> = emptyList(), val selectedPort: String? = null, val routeError: Boolean = false, val canAdd: Boolean = false)
+internal data class LiveSnapshot(
+    val calls: List<LiveCall> = emptyList(), val muted: Boolean = false,
+    val ports: List<AudioPort> = emptyList(), val selectedPort: String? = null,
+    val routeError: Boolean = false, val canAdd: Boolean = false,
+    val availability: CallAvailability = CallAvailability.Ready,
+    val pendingActions: Set<String> = emptySet(),
+    val routePending: String? = null,
+    val operationError: CallOperationError? = null,
+    val lastEnded: EndedCall? = null,
+)
+
 internal object Session {
-    var service: DarkLineInCallService? = null
-    val stream = MutableStateFlow(LiveSnapshot())
+    @Volatile var service: DarkLineInCallService? = null
+    // Only the runtime starts unknown; isolated fixtures use LiveSnapshot's Ready default.
+    val stream = MutableStateFlow(LiveSnapshot(availability = CallAvailability.Unknown))
+    // Process-local diagnostic only: no address, name, account, persistent log, or network.
+    // Null means not observed in this process, not evidence that Telecom did not receive a call.
+    val latestIncoming = MutableStateFlow<IncomingObservation?>(null)
+    private var observedIncomingId: String? = null
+
+    fun observeIncoming(id: String, silent: Boolean?) {
+        if (observedIncomingId != id) {
+            observedIncomingId = id
+            latestIncoming.value = IncomingObservation(SystemClock.elapsedRealtime(), silent, IncomingNoticeStatus.NotAttempted)
+        } else latestIncoming.value?.let { previous ->
+            if (previous.silentRingingRequested != silent) latestIncoming.value = previous.copy(silentRingingRequested = silent)
+        }
+    }
+
+    fun observeNotice(id: String, status: IncomingNoticeStatus) {
+        if (observedIncomingId == id)
+            latestIncoming.value?.let { latestIncoming.value = it.copy(notification = status) }
+    }
+
+    /**
+     * The system alone binds InCallService. An activity returning to the foreground may request
+     * reconciliation of an existing binding; it never starts or binds an artificial phone service.
+     */
+    @SuppressLint("MissingPermission")
+    fun refreshIfBound(context: Context? = null) {
+        val bound = service
+        if (bound != null) { bound.requestRefresh(); return }
+        val app = context?.applicationContext ?: return
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            Handler(Looper.getMainLooper()).post { refreshIfBound(app) }
+            return
+        }
+        if (app.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) return
+        val inCall = runCatching { app.getSystemService(TelecomManager::class.java)?.isInCall }.getOrNull()
+        if (service != null) { service?.requestRefresh(); return }
+        val previous = stream.value
+        if (inCall == false) stream.value = LiveSnapshot(
+            availability = CallAvailability.Ready,
+            lastEnded = previous.lastEnded?.takeIf { SystemClock.elapsedRealtime() - it.atElapsed < 2_000L },
+        ) else if (inCall == true) stream.value = LiveSnapshot(availability = CallAvailability.Recovering)
+    }
 }
+
 internal fun LiveCall.title(c: Context): String = when {
     conference -> c.tr("Conference","Конференция")
+    presentation == CallerPresentation.Restricted -> c.tr("Hidden number","Номер скрыт")
     !name.isNullOrBlank() -> name
     !number.isNullOrBlank() -> number
     else -> c.tr("Unknown caller","Неизвестный абонент")
 }
 internal fun callState(c: Context, s: Int) = when(s) {
     Call.STATE_RINGING -> c.tr("Incoming call","Входящий вызов")
-    Call.STATE_DIALING, Call.STATE_CONNECTING -> c.tr("Calling…","Вызов…")
+    Call.STATE_DIALING -> c.tr("Calling…","Вызов…")
+    Call.STATE_CONNECTING -> c.tr("Connecting…","Соединение…")
     Call.STATE_SELECT_PHONE_ACCOUNT -> c.tr("Choose a line","Выберите линию")
     Call.STATE_ACTIVE -> c.tr("Connected","Разговор")
     Call.STATE_HOLDING -> c.tr("On hold","На удержании")
-    Call.STATE_DISCONNECTING, Call.STATE_DISCONNECTED -> c.tr("Call ended","Вызов завершён")
+    Call.STATE_DISCONNECTING -> c.tr("Ending call…","Завершение вызова…")
+    Call.STATE_DISCONNECTED -> c.tr("Call ended","Вызов завершён")
     else -> c.tr("Call","Вызов")
 }
+
 class DarkLineInCallService : InCallService() {
-    private data class Entry(val id: String, val callback: Call.Callback, var previous: Int, var postDialWait:Boolean=false)
+    private data class Entry(
+        val id: String, val callback: Call.Callback, var previous: Int,
+        var postDialWait: Boolean = false, var connectedElapsed: Long? = null,
+        var disconnectRecorded: Boolean = false, var wasVisible: Boolean = false,
+        var callbackRegistered: Boolean = false, var registrationAttempts: Int = 0,
+    )
+    private data class Pending(
+        val command: CallCommand, val oldState: Int, val topology: List<String>,
+        val desiredMute: Boolean?, val timeout: Runnable,
+    )
     private val main = Handler(Looper.getMainLooper())
     private val entries = linkedMapOf<Call, Entry>()
-    private val notices by lazy { CallNotices(this) }
+    private val pending = linkedMapOf<String, Pending>()
+    private val notices by lazy { CallNotices(this, Session::observeNotice) }
     private var announcer: CallAnnouncer? = null
     private var announcedId: String? = null
-    private var gestures:IncomingGestures?=null
-    private var gesturesFor:String?=null
+    private var gestures: IncomingGestures? = null
+    private var gesturesFor: String? = null
     private var ports: List<AudioPort> = emptyList()
     private var currentPort: String? = null
     private var muted = false
     private var routeError = false
+    private var routePending: String? = null
+    private var routeToken = 0L
+    private var routeTimeout: Runnable? = null
+    private var modernRoute: ((String, Long) -> Boolean)? = null
     private var delayedDtmf: Runnable? = null
     private var dtmfCall: Call? = null
-    override fun onCreate() { super.onCreate(); Session.service = this }
-    override fun onCallAdded(call: Call) {
-        super.onCallAdded(call); Session.service = this
-        if (entries.containsKey(call)) return
-        val cb = object : Call.Callback() {
-            override fun onStateChanged(call: Call, state: Int) { refresh() }
-            override fun onDetailsChanged(call: Call, details: Call.Details) { refresh() }
-            override fun onParentChanged(call: Call, parent: Call?) { refresh() }
-            override fun onChildrenChanged(call: Call, children: List<Call>) { refresh() }
-            override fun onConferenceableCallsChanged(call: Call, conferenceableCalls: List<Call>) { refresh() }
-            override fun onVideoCallChanged(call: Call, videoCall:InCallService.VideoCall?) { refresh() }
-            override fun onPostDialWait(call: Call, remainingPostDialSequence:String) {
-                entries[call]?.postDialWait = true; refresh()
-            }
-            override fun onCallDestroyed(call: Call) { forget(call) }
-        }
-        entries[call] = Entry(UUID.randomUUID().toString(), cb, call.state)
-        call.registerCallback(cb, main)
-        if (Build.VERSION.SDK_INT < 34) callAudioState?.let { legacyAudio(it) }
+    private var operationError: CallOperationError? = null
+    private var lastEnded: EndedCall? = null
+    private var receivedAuthoritativeState = false
+    private var sideEffects: Runnable? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var accountLoading: Job? = null
+    private var accountLabels: List<DialAccount> = emptyList()
+    private var subscriptionListener: SubscriptionManager.OnSubscriptionsChangedListener? = null
+
+    private fun ownsSession() = Session.service === this
+    private fun state(call: Call): Int = runCatching { if (Build.VERSION.SDK_INT >= 31) call.details.state else call.state }.getOrDefault(-1)
+    private fun terminal(call: Call) = state(call) == Call.STATE_DISCONNECTED
+    private fun onCallSignal(call: Call) {
+        if (!ownsSession() || call !in entries) return
+        receivedAuthoritativeState = true
         refresh()
-        if (call.state in setOf(Call.STATE_DIALING,Call.STATE_CONNECTING,Call.STATE_SELECT_PHONE_ACCOUNT))
+    }
+    private fun roleHeld(): Boolean = runCatching {
+        getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_DIALER) == true &&
+            getSystemService(TelecomManager::class.java)?.defaultDialerPackage == packageName
+    }.getOrDefault(false)
+
+    override fun onCreate() {
+        super.onCreate()
+        Session.service = this
+        Session.stream.value = LiveSnapshot(availability = CallAvailability.Recovering)
+        // Create channels before the first incoming callback; existing channel preferences are preserved.
+        runCatching { CallAlertCapabilities.ensureChannels(this) }
+    }
+
+    override fun onCallAdded(call: Call) {
+        super.onCallAdded(call)
+        if (!ownsSession()) return
+        val isNew = attach(call)
+        runCatching { calls.toList() }.getOrNull()?.forEach { if (it !in entries && !terminal(it)) attach(it) }
+        receivedAuthoritativeState = true
+        if (isNew && !terminal(call)) {
+            lastEnded = null
+            operationError = null
+        }
+        if (Build.VERSION.SDK_INT < 34) runCatching { callAudioState?.let(::legacyAudio) }
+        refresh()
+        if (isNew) loadAccountLabels()
+        if (isNew && state(call) in setOf(Call.STATE_DIALING, Call.STATE_CONNECTING, Call.STATE_SELECT_PHONE_ACCOUNT))
             openUi(false)
     }
-    override fun onCallRemoved(call: Call) { forget(call); super.onCallRemoved(call) }
+
+    private fun attach(call: Call): Boolean {
+        if (entries.containsKey(call)) return false
+        val cb = object : Call.Callback() {
+            override fun onStateChanged(call: Call, state: Int) { onCallSignal(call) }
+            override fun onDetailsChanged(call: Call, details: Call.Details) { onCallSignal(call) }
+            override fun onParentChanged(call: Call, parent: Call?) { onCallSignal(call) }
+            override fun onChildrenChanged(call: Call, children: List<Call>) { onCallSignal(call) }
+            override fun onConferenceableCallsChanged(call: Call, conferenceableCalls: List<Call>) { onCallSignal(call) }
+            override fun onVideoCallChanged(call: Call, videoCall: InCallService.VideoCall?) { onCallSignal(call) }
+            override fun onPostDialWait(call: Call, remainingPostDialSequence: String) {
+                if (!ownsSession()) return
+                entries[call]?.let { it.postDialWait = true; onCallSignal(call) }
+            }
+            override fun onCallDestroyed(call: Call) { if (ownsSession() && call in entries) forget(call) }
+        }
+        val s = state(call)
+        val entry = Entry(UUID.randomUUID().toString(), cb, s)
+        entries[call] = entry
+        // Keep the authoritative call even if an OEM callback registration fails; reconciliation on
+        // the next system callback or activity resume can still present it. Do not create a fake call.
+        registerCallbackIfNeeded(call, entry)
+        return true
+    }
+
+    private fun registerCallbackIfNeeded(call: Call, entry: Entry) {
+        if (entry.callbackRegistered || entry.registrationAttempts >= 2) return
+        entry.registrationAttempts++
+        entry.callbackRegistered = runCatching { call.registerCallback(entry.callback, main); true }.getOrDefault(false)
+    }
+
+    /** Invoked only by an already-bound runtime; this does not create a new service binding. */
+    @SuppressLint("MissingPermission")
+    internal fun requestRefresh() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            main.post { requestRefresh() }
+            return
+        }
+        if (!ownsSession()) return
+        val reported = runCatching { calls.toList() }.getOrNull()
+        if (reported == null) {
+            receivedAuthoritativeState = false
+            endTone()
+            Session.stream.value = LiveSnapshot(availability = CallAvailability.Recovering)
+            return
+        }
+        // InCallService.getCalls() is Telecom's current managed-call list. Drop absent handles,
+        // including old callback registrations; an old callback cannot regain dispatch authority.
+        val absent = entries.keys.filter { it !in reported }
+        val endedVisible = absent.mapNotNull { old ->
+            entries[old]?.takeIf { it.wasVisible }?.let {
+                if (terminal(old)) CallRuntimePolicy.endReason(
+                    runCatching { old.details.disconnectCause?.code }.getOrNull() ?: DisconnectCause.UNKNOWN
+                ) else EndReason.Unknown
+            }
+        }
+        absent.forEach { detach(it) }
+        reported.forEach {
+            if (!terminal(it) && it !in entries) attach(it)
+            else entries[it]?.let { entry -> registerCallbackIfNeeded(it, entry) }
+        }
+        // Empty before a first callback or a system rebind is ambiguous. A documented Telecom
+        // false result, with permission, lets us conclude that no managed call remains.
+        val noCall = if (reported.isEmpty() &&
+            checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED)
+            runCatching { getSystemService(TelecomManager::class.java)?.isInCall == false }.getOrDefault(false)
+        else false
+        receivedAuthoritativeState = reported.isNotEmpty() || noCall
+        if (reported.isEmpty() && !receivedAuthoritativeState) runCatching { notices.render(null) }
+        if (noCall && endedVisible.isNotEmpty() && lastEnded == null)
+            lastEnded = EndedCall(endedVisible.singleOrNull() ?: EndReason.Unknown, SystemClock.elapsedRealtime())
+        if (Build.VERSION.SDK_INT < 34) runCatching { callAudioState?.let(::legacyAudio) }
+        refresh()
+        if (entries.isNotEmpty()) loadAccountLabels()
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun loadAccountLabels() {
+        if (entries.isEmpty()) return
+        if (subscriptionListener == null &&
+            checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED) {
+            val manager = getSystemService(SubscriptionManager::class.java)
+            if (manager != null) {
+                val listener = object : SubscriptionManager.OnSubscriptionsChangedListener() {
+                    override fun onSubscriptionsChanged() {
+                        if (!ownsSession()) return
+                        accountLabels = emptyList()
+                        refresh()
+                        loadAccountLabels()
+                    }
+                }
+                subscriptionListener = listener
+                runCatching {
+                    if (Build.VERSION.SDK_INT >= 30) manager.addOnSubscriptionsChangedListener(mainExecutor, listener)
+                    else manager.addOnSubscriptionsChangedListener(listener)
+                }.onFailure { subscriptionListener = null }
+            }
+        }
+        accountLoading?.cancel()
+        accountLoading = scope.launch {
+            // Don't query subscription/provider details on the critical incoming-call callback.
+            val current = withContext(Dispatchers.IO) { DialerTelecom.accounts(applicationContext) }
+            if (ownsSession()) { accountLabels = current; refresh() }
+        }
+    }
+
+    override fun onCallRemoved(call: Call) {
+        if (ownsSession()) {
+            if (call in entries) forget(call)
+            else { receivedAuthoritativeState = true; refresh() }
+        }
+        super.onCallRemoved(call)
+    }
+
     private fun forget(call: Call) {
-        val entry = entries.remove(call) ?: return
-        call.unregisterCallback(entry.callback)
-        if (dtmfCall == call) endTone()
-        if (entry.previous == Call.STATE_ACTIVE || entry.previous == Call.STATE_HOLDING) vibrate(false)
+        val entry = entries[call] ?: return
+        if (!entry.disconnectRecorded && entry.wasVisible &&
+            entries.keys.none { it !== call && !terminal(it) && it.parent?.let { p -> p in entries } != true }) {
+            lastEnded = EndedCall(
+                if (terminal(call)) CallRuntimePolicy.endReason(call.details.disconnectCause?.code ?: DisconnectCause.UNKNOWN) else EndReason.Unknown,
+                SystemClock.elapsedRealtime(),
+            )
+            if (entry.previous == Call.STATE_ACTIVE || entry.previous == Call.STATE_HOLDING) vibrate(false)
+        }
+        detach(call)
+        receivedAuthoritativeState = true
         refresh()
     }
+
+    private fun detach(call: Call) {
+        val entry = entries.remove(call) ?: return
+        runCatching { call.unregisterCallback(entry.callback) }
+        if (dtmfCall === call) endTone()
+        clearPending(entry.id)
+    }
+
     private fun vibrate(connected: Boolean) {
-        runCatching {
-            val p = MediaPreferences(this)
-            if (if(connected) p.vibrateOnConnect else p.vibrateOnDisconnect)
-                getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createOneShot(45, VibrationEffect.DEFAULT_AMPLITUDE))
+        // Vibration is optional, and never runs ahead of the authoritative notification/UI snapshot.
+        main.post {
+            if (!ownsSession() && (connected || Session.service != null)) return@post
+            runCatching {
+                val p = MediaPreferences(this)
+                if (if (connected) p.vibrateOnConnect else p.vibrateOnDisconnect)
+                    getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createOneShot(45, VibrationEffect.DEFAULT_AMPLITUDE))
+            }
         }
     }
+
+    private fun topology(): List<String> = entries.map { (call, entry) ->
+        val parent = runCatching { call.parent?.let { entries[it]?.id } }.getOrNull().orEmpty()
+        val children = runCatching { call.children.mapNotNull { entries[it]?.id }.sorted() }.getOrDefault(emptyList())
+        "${entry.id}:${state(call)}:$parent:${children.joinToString(",")}"
+    }.sorted()
+
+    private fun observePending() {
+        val current = topology()
+        val done = pending.mapNotNull { (id, p) ->
+            val call = entries.entries.firstOrNull { it.value.id == id }?.key
+            val changed = CallRuntimePolicy.pendingFinished(p.command, p.oldState,
+                call?.let(::state), p.topology, current, p.desiredMute, muted)
+            id.takeIf { changed }
+        }
+        done.forEach(::clearPending)
+    }
+
     private fun refresh() {
-        val tm = getSystemService(TelecomManager::class.java)
-        val list = entries.mapNotNull { (call, entry) ->
-            val d = call.details; val state = call.state
-            if (entry.previous != state) {
-                if (state == Call.STATE_ACTIVE && entry.previous in setOf(Call.STATE_RINGING, Call.STATE_DIALING, Call.STATE_CONNECTING)) vibrate(true)
-                if (state == Call.STATE_DISCONNECTED && entry.previous in setOf(Call.STATE_ACTIVE,Call.STATE_HOLDING)) vibrate(false)
-                entry.previous = state
+        if (!ownsSession()) return
+        if (Looper.myLooper() != Looper.getMainLooper()) { main.post { refresh() }; return }
+        // Build and publish real call state first. Optional TTS/sensors/media cannot prevent or
+        // postpone posting the first real incoming notification.
+        val list = try {
+            val labels = if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED) accountLabels else emptyList()
+            val contactsGranted = checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+            val nowElapsed = SystemClock.elapsedRealtime()
+            val nowWall = System.currentTimeMillis()
+            val visible = entries.filter { (call, _) ->
+                !terminal(call) && call.parent?.let { it in entries } != true
             }
-            if (state == Call.STATE_DISCONNECTED || call.parent?.let { it in entries } == true) return@mapNotNull null
-            val allowed = d.handlePresentation == TelecomManager.PRESENTATION_ALLOWED
-            val number = CallerText.number(d.handle?.schemeSpecificPart, allowed)
-            val contact = if (allowed && Build.VERSION.SDK_INT >= 30) d.contactDisplayName else null
-            val name = CallerText.clean(contact ?: d.callerDisplayName?.takeIf { allowed && d.callerDisplayNamePresentation == TelecomManager.PRESENTATION_ALLOWED }, 120)
-            val account = d.accountHandle?.let { runCatching { tm?.getPhoneAccount(it)?.label?.toString() }.getOrNull() }
-            LiveCall(entry.id, state, number, name, account, d.can(Call.Details.CAPABILITY_HOLD),
-                d.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) || call.conferenceableCalls.isNotEmpty(),
-                d.can(Call.Details.CAPABILITY_SWAP_CONFERENCE), d.can(Call.Details.CAPABILITY_MUTE),
-                d.hasProperty(Call.Details.PROPERTY_CONFERENCE), d.connectTimeMillis,entry.postDialWait,d.videoState,call.videoCall!=null)
-        }.sortedBy { when(it.state) {Call.STATE_RINGING -> 0; Call.STATE_ACTIVE -> 1; Call.STATE_HOLDING -> 3; else -> 2} }
-        val ringing = list.firstOrNull { it.state == Call.STATE_RINGING }
-        val gestureTarget=ringing?.takeIf { list.size==1 && !it.number.isNullOrBlank() }
-        if(gesturesFor != gestureTarget?.id) {
-            gestures?.close(); gestures=null;gesturesFor=gestureTarget?.id
-            if(gestureTarget!=null) {
-                val source=entries.entries.find { it.value.id==gestureTarget.id }?.key
-                val normal=source!=null && !source.details.hasProperty(Call.Details.PROPERTY_EMERGENCY_CALLBACK_MODE) &&
-                    runCatching { getSystemService(android.telephony.TelephonyManager::class.java)?.isEmergencyNumber(gestureTarget.number.orEmpty())==false }.getOrDefault(false)
-                if(normal) gestures=IncomingGestures(this) { result ->
-                    val lone=Session.stream.value.calls.singleOrNull()
-                    if(lone?.id==gestureTarget.id && lone.state==Call.STATE_RINGING)
-                        apply(lone.id,if(result==GestureGate.Result.ANSWER)"answer" else "quiet")
-                }.also { it.start() }
+            entries.mapNotNull { (call, entry) ->
+                val details = call.details
+                val s = state(call)
+                val old = entry.previous
+                if (entry.connectedElapsed == null && s in setOf(Call.STATE_ACTIVE, Call.STATE_HOLDING)) {
+                    entry.connectedElapsed = CallRuntimePolicy.elapsedAnchor(details.connectTimeMillis, nowWall, nowElapsed)
+                        ?: nowElapsed.takeIf { old != s && s == Call.STATE_ACTIVE &&
+                            old in setOf(Call.STATE_RINGING, Call.STATE_DIALING, Call.STATE_CONNECTING) }
+                }
+                if (old != s) {
+                    if (s == Call.STATE_ACTIVE && old in setOf(Call.STATE_RINGING, Call.STATE_DIALING, Call.STATE_CONNECTING)) vibrate(true)
+                    if (s == Call.STATE_DISCONNECTED && old in setOf(Call.STATE_ACTIVE, Call.STATE_HOLDING)) vibrate(false)
+                }
+                entry.previous = s
+                if (s == Call.STATE_DISCONNECTED && !entry.disconnectRecorded) {
+                    entry.disconnectRecorded = true
+                    if (entry.wasVisible && visible.isEmpty())
+                        lastEnded = EndedCall(CallRuntimePolicy.endReason(details.disconnectCause?.code ?: DisconnectCause.UNKNOWN), nowElapsed)
+                }
+                if (s == Call.STATE_DISCONNECTED || (old == Call.STATE_ACTIVE && s != Call.STATE_ACTIVE)) entry.postDialWait = false
+                if (call !in visible) return@mapNotNull null
+                entry.wasVisible = true
+                val presentation = CallRuntimePolicy.presentation(details.handlePresentation)
+                val allowed = presentation == CallerPresentation.Allowed
+                val number = CallerText.number(details.handle?.schemeSpecificPart, allowed)
+                val contact = if (allowed && contactsGranted && Build.VERSION.SDK_INT >= 30)
+                    CallerText.clean(details.contactDisplayName, 120) else null
+                val name = CallerText.clean(contact ?: details.callerDisplayName?.takeIf {
+                    allowed && details.callerDisplayNamePresentation == TelecomManager.PRESENTATION_ALLOWED
+                }, 120)
+                val account = details.accountHandle?.let { handle ->
+                    labels.find { it.handle == handle }?.label
+                }
+                val candidates = call.conferenceableCalls.filterNot { it === call || terminal(it) }
+                    .mapNotNull { entries[it]?.id }.distinct()
+                LiveCall(entry.id, s, number, name, account, details.can(Call.Details.CAPABILITY_HOLD),
+                    details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) || candidates.isNotEmpty(),
+                    details.can(Call.Details.CAPABILITY_SWAP_CONFERENCE), details.can(Call.Details.CAPABILITY_MUTE),
+                    details.hasProperty(Call.Details.PROPERTY_CONFERENCE), details.connectTimeMillis,
+                    entry.postDialWait, details.videoState, call.videoCall != null,
+                    connectedElapsed = entry.connectedElapsed, presentation = presentation,
+                    knownContactName = contact, mergeTargets = candidates,
+                    screeningSilenced = runCatching { details.extras?.takeIf {
+                        it.containsKey(Call.EXTRA_SILENT_RINGING_REQUESTED)
+                    }?.getBoolean(Call.EXTRA_SILENT_RINGING_REQUESTED) }.getOrNull())
+            }.sortedBy { when (it.state) {
+                Call.STATE_RINGING -> 0; Call.STATE_ACTIVE -> 1; Call.STATE_HOLDING -> 3; else -> 2
+            } }
+        } catch (_: RuntimeException) {
+            // No stale identities/actions on a failed snapshot. A later bound callback or resume may
+            // recover. Preserve the existing notification until the system state can be reconciled.
+            endTone()
+            Session.stream.value = LiveSnapshot(availability = CallAvailability.Recovering)
+            return
+        }
+
+        if (list.isNotEmpty()) lastEnded = null
+        lastEnded = lastEnded?.takeIf { SystemClock.elapsedRealtime() - it.atElapsed < 2_000L }
+        if (dtmfCall?.let { it !in entries || state(it) != Call.STATE_ACTIVE } == true) endTone()
+        observePending()
+        if (list.isEmpty()) {
+            pending.keys.toList().forEach(::clearPending)
+            clearRoutePending()
+            operationError = null
+        }
+        val pendingKeys = pending.map { (id, p) -> "$id:${p.command.wire}" }.toMutableSet()
+        if (pending.values.any { it.command == CallCommand.Mute }) list.forEach { pendingKeys += "${it.id}:mute" }
+        Session.stream.value = LiveSnapshot(list, muted, ports, currentPort, routeError,
+            runCatching { canAddCall() }.getOrDefault(false),
+            availability = if (receivedAuthoritativeState) CallAvailability.Ready else CallAvailability.Recovering,
+            pendingActions = pendingKeys, routePending = routePending,
+            operationError = operationError, lastEnded = lastEnded)
+        if (receivedAuthoritativeState) {
+            list.firstOrNull { it.state == Call.STATE_RINGING }?.let {
+                Session.observeIncoming(it.id, it.screeningSilenced)
             }
+            runCatching { notices.render(list.firstOrNull(), list.size) }
         }
-        if (announcedId != ringing?.id) {
-            announcer?.close(); announcer = null; announcedId = ringing?.id
-            if (ringing != null) runCatching { announcer = CallAnnouncer(this).also { it.announce(ringing.number,ringing.name) } }
-        }
-        Session.stream.value = LiveSnapshot(list,muted,ports,currentPort,routeError,canAddCall())
-        notices.render(list.firstOrNull())
+        scheduleOptionalIncomingEffects(list)
     }
-    override fun onCanAddCallChanged(canAddCall:Boolean) { refresh() }
-    override fun onBringToForeground(showDialpad: Boolean) { openUi(showDialpad) }
+
+    private fun scheduleOptionalIncomingEffects(list: List<LiveCall>) {
+        val ringing = list.firstOrNull { it.state == Call.STATE_RINGING }
+        val gestureTarget = ringing?.takeIf { list.size == 1 && !it.number.isNullOrBlank() }
+        if (gesturesFor != gestureTarget?.id) { runCatching { gestures?.close() }; gestures = null; gesturesFor = null }
+        if (announcedId != ringing?.id) { runCatching { announcer?.close() }; announcer = null; announcedId = null }
+        if (ringing?.screeningSilenced == true) {
+            runCatching { announcer?.close() }; announcer = null; announcedId = ringing.id
+        }
+        sideEffects?.let { main.removeCallbacks(it) }
+        sideEffects = null
+        if (ringing == null) return
+        sideEffects = Runnable {
+            sideEffects = null
+            if (!ownsSession()) return@Runnable
+            val current = Session.stream.value.calls
+            val actual = current.firstOrNull { it.state == Call.STATE_RINGING && it.id == ringing.id } ?: return@Runnable
+            if (gestureTarget != null && current.size == 1 && gesturesFor != actual.id) {
+                gesturesFor = actual.id
+                val source = entries.entries.find { it.value.id == actual.id }?.key
+                val normal = runCatching { source != null &&
+                    !source.details.hasProperty(Call.Details.PROPERTY_EMERGENCY_CALLBACK_MODE) &&
+                    getSystemService(android.telephony.TelephonyManager::class.java)?.isEmergencyNumber(actual.number.orEmpty()) == false
+                }.getOrDefault(false)
+                if (normal) {
+                    val candidate = IncomingGestures(this) { result ->
+                        val lone = Session.stream.value.calls.singleOrNull()
+                        if (lone?.id == actual.id && lone.state == Call.STATE_RINGING)
+                            apply(lone.id, if (result == GestureGate.Result.ANSWER) "answer" else "quiet")
+                    }
+                    gestures = candidate
+                    runCatching { candidate.start() }.onFailure { runCatching { candidate.close() }; gestures = null }
+                }
+            }
+            if (announcedId != actual.id) {
+                announcedId = actual.id
+                if (actual.screeningSilenced == true) return@Runnable
+                val locked = runCatching {
+                    getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != false ||
+                        getSystemService(KeyguardManager::class.java)?.isDeviceLocked != false ||
+                        getSystemService(PowerManager::class.java)?.isInteractive != true
+                }.getOrDefault(true)
+                runCatching {
+                    CallAnnouncer(this).also { candidate ->
+                        announcer = candidate
+                        // Never synthesize caller identity if the screen is already hidden/locked.
+                        candidate.announce(actual.number.takeUnless { locked }, actual.name.takeUnless { locked })
+                    }
+                }.onFailure { runCatching { announcer?.close() }; announcer = null }
+            }
+        }.also { main.post(it) }
+    }
+
+    override fun onCanAddCallChanged(canAddCall: Boolean) { if (ownsSession()) refresh() }
+    override fun onBringToForeground(showDialpad: Boolean) {
+        if (!ownsSession()) return
+        requestRefresh()
+        openUi(showDialpad)
+    }
+
     private fun openUi(keypad: Boolean) {
+        if (!ownsSession() || !roleHeld()) return
         runCatching { startActivity(InCallActivity.intent(this, keypad).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
+
     override fun onCallAudioStateChanged(state: CallAudioState) {
-        if (Build.VERSION.SDK_INT < 34) { legacyAudio(state); refresh() }
+        if (ownsSession() && Build.VERSION.SDK_INT < 34) { legacyAudio(state); refresh() }
     }
     private fun legacyAudio(a: CallAudioState) {
-        muted = a.isMuted; currentPort = a.route.toString()
-        ports = listOf(CallAudioState.ROUTE_EARPIECE to tr("Phone","Телефон"),CallAudioState.ROUTE_SPEAKER to tr("Speaker","Динамик"),
-            CallAudioState.ROUTE_WIRED_HEADSET to tr("Headset","Гарнитура"),CallAudioState.ROUTE_BLUETOOTH to "Bluetooth")
-            .filter { (route,_) -> (a.supportedRouteMask and route) != 0 }.map { AudioPort(it.first.toString(),it.second) }
+        muted = a.isMuted
+        currentPort = a.route.toString()
+        ports = listOf(
+            CallAudioState.ROUTE_EARPIECE to tr("Phone", "Телефон"),
+            CallAudioState.ROUTE_SPEAKER to tr("Speaker", "Динамик"),
+            CallAudioState.ROUTE_WIRED_HEADSET to tr("Headset", "Гарнитура"),
+            CallAudioState.ROUTE_BLUETOOTH to "Bluetooth",
+        ).filter { (route, _) -> (a.supportedRouteMask and route) != 0 }
+            .map { AudioPort(it.first.toString(), it.second) }
+        reconcileRoute()
     }
+
     @RequiresApi(34)
     override fun onAvailableCallEndpointsChanged(availableEndpoints: List<CallEndpoint>) {
-        ports = availableEndpoints.map { AudioPort(it.identifier.toString(), it.endpointName.toString()) }
-        modernRoute = { key -> availableEndpoints.find { it.identifier.toString()==key }?.let { endpoint ->
-            requestCallEndpointChange(endpoint,mainExecutor,object: OutcomeReceiver<Void, CallEndpointException> {
-                override fun onResult(result: Void?) { routeError=false; refresh() }
-                override fun onError(error: CallEndpointException) { routeError=true; refresh() }
-            })
-        }; Unit }
+        if (!ownsSession()) return
+        ports = availableEndpoints.map { endpoint ->
+            AudioPort(endpoint.identifier.toString(),
+                CallerText.clean(endpoint.endpointName?.toString(), 80) ?: tr("Audio output","Выход звука"))
+        }.distinctBy { it.key }
+        modernRoute = { key, token ->
+            val endpoint = availableEndpoints.firstOrNull { it.identifier.toString() == key }
+            if (endpoint == null) false
+            else {
+                requestCallEndpointChange(endpoint, mainExecutor, object : OutcomeReceiver<Void, CallEndpointException> {
+                    // A successful request is not evidence that the device actually switched.
+                    override fun onResult(result: Void?) { if (ownsSession() && token == routeToken) refresh() }
+                    override fun onError(error: CallEndpointException) {
+                        if (ownsSession() && token == routeToken && routePending == key) failRoute()
+                    }
+                })
+                true
+            }
+        }
+        reconcileRoute()
         refresh()
     }
     @RequiresApi(34) override fun onCallEndpointChanged(callEndpoint: CallEndpoint) {
-        currentPort=callEndpoint.identifier.toString(); routeError=false; refresh()
+        if (!ownsSession()) return
+        currentPort = callEndpoint.identifier.toString()
+        reconcileRoute()
+        refresh()
     }
-    @RequiresApi(34) override fun onMuteStateChanged(isMuted: Boolean) { muted=isMuted; refresh() }
-    private var modernRoute: ((String)->Unit)? = null
-    internal fun route(key: String) {
-        if (ports.none { it.key==key }) return
-        runCatching { if(Build.VERSION.SDK_INT>=34) modernRoute?.invoke(key) else key.toIntOrNull()?.let { setAudioRoute(it) } }
-            .onFailure { routeError=true; refresh() }
-    }
-    override fun onSilenceRinger() {
-        // Also respect Android's own hardware-volume silencing action for spoken caller announcements.
-        announcer?.close()
-        announcer = null
+    @RequiresApi(34) override fun onMuteStateChanged(isMuted: Boolean) {
+        if (ownsSession()) { muted = isMuted; refresh() }
     }
 
-    /**
-     * Public Android Telecom API explicitly permits the current default dialer as an alternative
-     * to the signature-only permission which lint models:
-     * https://developer.android.com/reference/android/telecom/TelecomManager#silenceRinger()
-     * Guard the documented role at runtime; Telecom remains authoritative.
-     */
-    @SuppressLint("MissingPermission")
-    private fun silenceIncomingRinger() {
-        val tm = getSystemService(TelecomManager::class.java)
-        val success = try {
-            if (tm != null && getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_DIALER) == true &&
-                tm.defaultDialerPackage == packageName && entries.keys.any { it.state == Call.STATE_RINGING }) {
-                tm.silenceRinger()
-                onSilenceRinger()
-                true
-            } else false
-        } catch (_: SecurityException) { false }
-          catch (_: RuntimeException) { false }
-        if (!success) Toast.makeText(this, tr("Use a volume button to silence the ringtone", "Чтобы заглушить мелодию, нажмите кнопку громкости"), Toast.LENGTH_SHORT).show()
-    }
-    internal fun apply(id: String, action: String) {
-        val c = entries.entries.firstOrNull { it.value.id==id }?.key ?: return
-        val d=c.details
-        when(action) {
-            "continue-dtmf", "cancel-dtmf" -> if (entries[c]?.postDialWait==true && c.state==Call.STATE_ACTIVE) {
-                entries[c]?.postDialWait=false; c.postDialContinue(action=="continue-dtmf"); refresh()
-            }
-            "quiet" -> if(c.state==Call.STATE_RINGING) silenceIncomingRinger()
-            "answer-video" -> if(c.state==Call.STATE_RINGING && c.videoCall != null && VideoProfile.isVideo(c.details.videoState)) c.answer(c.details.videoState)
-            "answer" -> if(c.state==Call.STATE_RINGING) c.answer(VideoProfile.STATE_AUDIO_ONLY)
-            "reject" -> if(c.state==Call.STATE_RINGING) c.reject(false,null)
-            "end" -> if(c.state !in setOf(Call.STATE_RINGING,Call.STATE_DISCONNECTED,Call.STATE_DISCONNECTING)) c.disconnect()
-            "hold" -> if(c.state==Call.STATE_ACTIVE && d.can(Call.Details.CAPABILITY_HOLD)) c.hold()
-            "resume" -> if(c.state==Call.STATE_HOLDING && d.can(Call.Details.CAPABILITY_HOLD)) c.unhold()
-            "merge" -> if(d.can(Call.Details.CAPABILITY_MERGE_CONFERENCE)) c.mergeConference() else c.conferenceableCalls.firstOrNull()?.let { c.conference(it) }
-            "swap" -> if(d.can(Call.Details.CAPABILITY_SWAP_CONFERENCE)) c.swapConference()
-            "mute" -> if(d.can(Call.Details.CAPABILITY_MUTE)) setMuted(!muted)
+    private fun reconcileRoute() {
+        val requested = routePending ?: return
+        when {
+            currentPort == requested -> { clearRoutePending(); routeError = false }
+            ports.none { it.key == requested } -> { clearRoutePending(); routeError = true }
         }
     }
-    internal fun videoProvider(id:String): VideoCall? = entries.entries.find { it.value.id==id }?.key?.videoCall
-    internal fun selectLine(id:String,handle:PhoneAccountHandle) {
-        val c=entries.entries.find { it.value.id==id }?.key ?: return
-        if(c.state==Call.STATE_SELECT_PHONE_ACCOUNT && DialerTelecom.accounts(this).any { it.handle==handle }) c.phoneAccountSelected(handle,false)
+    private fun clearRoutePending() {
+        routeTimeout?.let { main.removeCallbacks(it) }
+        routeTimeout = null
+        routePending = null
+        routeToken++
     }
-    internal fun digit(id:String,tone:Char) {
-        if(tone !in "0123456789*#") return
-        val c=entries.entries.find { it.value.id==id }?.key ?: return
-        if(c.state!=Call.STATE_ACTIVE) return
-        endTone(); c.playDtmfTone(tone); dtmfCall=c
-        delayedDtmf=Runnable { endTone() }.also { main.postDelayed(it,160) }
+    private fun failRoute() { clearRoutePending(); routeError = true; refresh() }
+
+    internal fun route(key: String) {
+        if (Looper.myLooper() != Looper.getMainLooper()) { main.post { route(key) }; return }
+        if (!ownsSession() || !roleHeld() || Session.stream.value.availability != CallAvailability.Ready || Session.stream.value.calls.isEmpty()) return
+        if (key == currentPort) { clearRoutePending(); routeError = false; refresh(); return }
+        if (ports.none { it.key == key }) { failRoute(); return }
+        if (routePending == key) return
+        clearRoutePending()
+        routeError = false
+        routePending = key
+        val token = routeToken
+        routeTimeout = Runnable {
+            if (ownsSession() && token == routeToken && routePending == key) failRoute()
+        }.also { main.postDelayed(it, 4_000) }
+        val dispatched = runCatching {
+            if (Build.VERSION.SDK_INT >= 34) modernRoute?.invoke(key, token) == true
+            else key.toIntOrNull()?.let { setAudioRoute(it); true } ?: false
+        }.getOrDefault(false)
+        if (!dispatched) failRoute() else refresh()
+    }
+
+    override fun onSilenceRinger() {
+        runCatching { announcer?.close() }
+        announcer = null
+        Session.stream.value.calls.firstOrNull { it.state == Call.STATE_RINGING }?.let { announcedId = it.id }
+    }
+    /** Public Telecom API permits the default dialer. Never substitute app audio or bypass DND. */
+    @SuppressLint("MissingPermission")
+    private fun silenceIncomingRinger(): Boolean = runCatching {
+        val tm = getSystemService(TelecomManager::class.java)
+        if (tm != null && roleHeld() && entries.keys.any { state(it) == Call.STATE_RINGING }) {
+            tm.silenceRinger(); onSilenceRinger(); true
+        } else false
+    }.getOrDefault(false)
+
+    private fun clearPending(id: String) { pending.remove(id)?.let { main.removeCallbacks(it.timeout) } }
+
+    private fun beginPending(id: String, command: CallCommand, oldState: Int, desiredMute: Boolean? = null) {
+        val timeout = Runnable {
+            if (ownsSession() && pending[id]?.command == command) {
+                clearPending(id)
+                operationError = CallOperationError.Timeout
+                refresh()
+            }
+        }
+        pending[id] = Pending(command, oldState, topology(), desiredMute, timeout)
+        main.postDelayed(timeout, 4_000)
+    }
+
+    private fun reportError(error: CallOperationError) { operationError = error; refresh() }
+
+    internal fun apply(id: String, action: String) {
+        if (Looper.myLooper() != Looper.getMainLooper()) { main.post { apply(id, action) }; return }
+        if (!ownsSession() || Session.stream.value.availability != CallAvailability.Ready) return
+        val parsed = CallRuntimePolicy.parseAction(action) ?: return
+        val command = parsed.command
+        val call = entries.entries.firstOrNull { it.value.id == id }?.key ?: return
+        if (!roleHeld()) { reportError(CallOperationError.Unavailable); return }
+        if (pending[id] != null && command != CallCommand.Quiet) return
+        if (command == CallCommand.Mute && pending.values.any { it.command == CallCommand.Mute }) return
+        val d = runCatching { call.details }.getOrNull() ?: run { reportError(CallOperationError.Unavailable); return }
+        val s = state(call)
+        val entry = entries[call] ?: return
+        val conferenceable = runCatching { call.conferenceableCalls.toList() }.getOrDefault(emptyList())
+        val mergeCandidates = conferenceable.filterNot { it === call || terminal(it) }
+            .mapNotNull { entries[it]?.id }.distinct()
+        if (!CallRuntimePolicy.permitted(command, s,
+                hold = d.can(Call.Details.CAPABILITY_HOLD),
+                merge = d.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) || mergeCandidates.isNotEmpty(),
+                swap = d.can(Call.Details.CAPABILITY_SWAP_CONFERENCE),
+                mute = d.can(Call.Details.CAPABILITY_MUTE),
+                video = call.videoCall != null && VideoProfile.isVideo(d.videoState),
+                waiting = entry.postDialWait)) {
+            reportError(CallOperationError.Rejected); return
+        }
+        val directConference = command == CallCommand.Merge && parsed.targetId == null &&
+            d.can(Call.Details.CAPABILITY_MERGE_CONFERENCE)
+        val conferenceTarget = if (command == CallCommand.Merge && !directConference)
+            CallRuntimePolicy.mergeTarget(parsed.targetId, mergeCandidates)?.let { target ->
+                entries.entries.firstOrNull { it.value.id == target && it.key in conferenceable }?.key
+            } else null
+        if (command == CallCommand.Merge && !directConference && conferenceTarget == null) {
+            reportError(CallOperationError.Rejected); return
+        }
+        operationError = null
+        val immediate = command in setOf(CallCommand.Quiet, CallCommand.ContinueDtmf, CallCommand.CancelDtmf)
+        val muteTarget = (!muted).takeIf { command == CallCommand.Mute }
+        if (!immediate) beginPending(id, command, s, muteTarget)
+        val accepted = runCatching {
+            when(command) {
+                CallCommand.ContinueDtmf, CallCommand.CancelDtmf -> {
+                    call.postDialContinue(command == CallCommand.ContinueDtmf)
+                    entry.postDialWait = false
+                }
+                CallCommand.Quiet -> if (!silenceIncomingRinger()) return@runCatching false
+                CallCommand.AnswerVideo -> call.answer(d.videoState)
+                CallCommand.Answer -> call.answer(VideoProfile.STATE_AUDIO_ONLY)
+                CallCommand.Reject -> call.reject(false, null)
+                CallCommand.End -> call.disconnect()
+                CallCommand.Hold -> call.hold()
+                CallCommand.Resume -> call.unhold()
+                CallCommand.Merge -> if (directConference) call.mergeConference() else call.conference(requireNotNull(conferenceTarget))
+                CallCommand.Swap -> call.swapConference()
+                CallCommand.Mute -> setMuted(requireNotNull(muteTarget))
+                CallCommand.SelectLine -> return@runCatching false
+            }
+            true
+        }.getOrDefault(false)
+        if (!accepted) { if (!immediate) clearPending(id); operationError = CallOperationError.Rejected }
+        refresh()
+    }
+
+    internal fun videoProvider(id: String): VideoCall? = if (!ownsSession() || Session.stream.value.availability != CallAvailability.Ready) null else
+        runCatching { entries.entries.firstOrNull { it.value.id == id && !terminal(it.key) }?.key?.videoCall }.getOrNull()
+
+    internal fun selectLine(id: String, handle: PhoneAccountHandle) {
+        if (Looper.myLooper() != Looper.getMainLooper()) { main.post { selectLine(id, handle) }; return }
+        if (!ownsSession() || !roleHeld() || Session.stream.value.availability != CallAvailability.Ready || pending.containsKey(id)) return
+        val call = entries.entries.firstOrNull { it.value.id == id }?.key ?: return
+        val s = state(call)
+        if (!CallRuntimePolicy.permitted(CallCommand.SelectLine, s) || !DialerTelecom.canUseAccount(this, handle)) {
+            reportError(CallOperationError.Rejected); return
+        }
+        operationError = null
+        beginPending(id, CallCommand.SelectLine, s)
+        runCatching { call.phoneAccountSelected(handle, false) }.onFailure {
+            clearPending(id); operationError = CallOperationError.Rejected
+        }
+        refresh()
+    }
+
+    internal fun digit(id: String, tone: Char) {
+        if (Looper.myLooper() != Looper.getMainLooper()) { main.post { digit(id, tone) }; return }
+        if (!ownsSession() || !roleHeld() || Session.stream.value.availability != CallAvailability.Ready || tone !in "0123456789*#" || pending.containsKey(id)) return
+        val call = entries.entries.firstOrNull { it.value.id == id }?.key ?: return
+        if (state(call) != Call.STATE_ACTIVE) return
+        endTone()
+        dtmfCall = call
+        runCatching { call.playDtmfTone(tone) }.onFailure {
+            endTone(); reportError(CallOperationError.Rejected); return
+        }
+        delayedDtmf = Runnable { endTone() }.also { main.postDelayed(it, 160) }
+    }
+    internal fun endToneFor(id: String) {
+        if (Looper.myLooper() != Looper.getMainLooper()) { main.post { endToneFor(id) }; return }
+        val c = dtmfCall ?: return
+        if (entries[c]?.id == id) endTone()
     }
     private fun endTone() {
-        delayedDtmf?.let { main.removeCallbacks(it) }; delayedDtmf=null
-        dtmfCall?.stopDtmfTone(); dtmfCall=null
+        delayedDtmf?.let { main.removeCallbacks(it) }; delayedDtmf = null
+        val c = dtmfCall
+        dtmfCall = null
+        runCatching { c?.stopDtmfTone() }
     }
+
     override fun onDestroy() {
-        entries.forEach { (c,e) -> c.unregisterCallback(e.callback) }; entries.clear(); endTone()
-        announcer?.close(); announcer=null; gestures?.close(); gestures=null; modernRoute=null
-        if (Session.service === this) { Session.service=null; Session.stream.value=LiveSnapshot(); notices.render(null) }
+        val wasLive = entries.keys.any { runCatching { !terminal(it) }.getOrDefault(true) }
+        sideEffects?.let { main.removeCallbacks(it) }; sideEffects = null
+        subscriptionListener?.let { listener ->
+            runCatching { getSystemService(SubscriptionManager::class.java)?.removeOnSubscriptionsChangedListener(listener) }
+        }
+        subscriptionListener = null
+        accountLoading?.cancel(); accountLoading = null; scope.cancel(); accountLabels = emptyList()
+        pending.keys.toList().forEach(::clearPending)
+        clearRoutePending()
+        entries.forEach { (c,e) -> runCatching { c.unregisterCallback(e.callback) } }
+        entries.clear(); endTone()
+        runCatching { announcer?.close() }; announcer = null
+        runCatching { gestures?.close() }; gestures = null
+        modernRoute = null
+        if (ownsSession()) {
+            Session.service = null
+            Session.stream.value = LiveSnapshot(
+                availability = if (wasLive || !receivedAuthoritativeState) CallAvailability.Recovering else CallAvailability.Ready,
+                lastEnded = lastEnded?.takeUnless { wasLive },
+            )
+            runCatching { notices.render(null) }
+        }
         super.onDestroy()
     }
 }

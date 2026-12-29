@@ -8,7 +8,7 @@ import android.net.Uri
 import android.os.CancellationSignal
 import android.content.res.AssetFileDescriptor
 
-internal data class VideoDocumentInfo(val width: Int, val height: Int)
+internal data class VideoDocumentInfo(val width: Int, val height: Int, val durationMs: Long? = null)
 
 /** Open only the document returned by Android's document picker, never network/file schemes. */
 internal fun openVideoDocument(context: Context, uri: Uri, signal: CancellationSignal? = null): AssetFileDescriptor? {
@@ -31,8 +31,9 @@ internal fun inspectVideoDocument(context: Context, uri: Uri, signal: Cancellati
             }
             val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()
             val height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()
+            val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.takeIf { it > 0 }
             if (width != null && height != null && width > 0 && height > 0)
-                VideoDocumentInfo(width, height) else null
+                VideoDocumentInfo(width, height, duration) else null
         } finally { retriever.release() }
     }
 }.getOrNull()

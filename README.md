@@ -17,6 +17,10 @@
 > Android 10+ · Один универсальный APK / One universal APK · GPLv3 · Без root / No root  
 > [Файлы релиза, SHA-256, исходники / Release assets, SHA-256, source](https://github.com/DarkLineDIXX/darkline-phone/releases/latest)
 
+> **Разработка 1.2.0 / 1.2.0 development:** ветка проверки предназначена для тестовой сборки. Не считать её опубликованным стабильным выпуском. Реальный входящий звонок в фоне на Infinix Android 16 проверяется отдельно после автоматизированных проверок. / The verification branch is for a test candidate, not a published stable release. Actual background incoming calls on the reference Infinix Android 16 device require physical testing.
+
+> [Локализация и голосовые эталоны / Localization and voice references](docs/LOCALIZATION.md) · [RU/EN voice references](docs/VOICE-REFERENCE.md)
+
 ---
 
 ## Русский

@@ -36,6 +36,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.key
+import androidx.compose.ui.platform.LocalContext
+import com.darkline.phone.telecom.tr
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -98,7 +101,11 @@ internal fun HistoryPane(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier.fillMaxSize(),
     compactOverlay: Boolean = false,
+    onSelectLine: ((String)->Unit)?=null,onOpenRelated:((ContactNumber)->Unit)?=null,onLocalLabel:((String)->Unit)?=null,
+    onFacets: (() -> Unit)?=null, onStats: (() -> Unit)?=null,
+    facetsActive:Boolean=false, onClearFacets:()->Unit={},
 ) {
+    val c=LocalContext.current
     val localLabelIndex = remember(localLabels) { CallerLabelIndex(localLabels) }
     val options = listOf(
         null to R.string.ui_kind_all,
@@ -125,9 +132,13 @@ internal fun HistoryPane(
         }
         if (isDialer && alertGate != NotificationGate.None) item {
             val full = alertGate == NotificationGate.FullScreen
-            PermissionCard(
-                if (full) R.string.ui_fullscreen_title else R.string.ui_notifications_title,
-                if (full) R.string.ui_fullscreen_body else R.string.ui_notifications_body,
+            val (title,note)=when(alertGate) {
+                NotificationGate.FullScreen -> R.string.ui_fullscreen_title to R.string.ui_fullscreen_body
+                NotificationGate.IncomingChannel -> R.string.prism_incoming_channel_title to R.string.prism_incoming_channel_note
+                NotificationGate.ActiveChannel -> R.string.prism_active_channel_title to R.string.prism_active_channel_note
+                else -> R.string.ui_notifications_title to R.string.ui_notifications_body
+            }
+            PermissionCard(title,note,
                 R.string.ui_alerts_action,
                 onAlerts,
                 if (full) null else onAppSettings,
@@ -155,6 +166,8 @@ internal fun HistoryPane(
                     Box {
                         GlyphButton(PhoneGlyph.More, stringResource(R.string.ui11_more_filters), { more = true })
                         DropdownMenu(more, { more = false }) {
+                            if(onFacets!=null) DropdownMenuItem(text={Text(c.tr("Period and line","Период и линия"))},onClick={more=false;onFacets()})
+                            if(onStats!=null) DropdownMenuItem(text={Text(c.tr("Statistics","Статистика"))},onClick={more=false;onStats()})
                             options.drop(2).forEach { (kind, label) ->
                                 DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = {
                                     more = false
@@ -165,6 +178,7 @@ internal fun HistoryPane(
                     }
                 }
                 }
+                if(facetsActive) TextButton(onClearFacets){Text(c.tr("Clear period and line filters","Сбросить фильтры периода и линии"))}
                 if (filter != null && filter != CallKind.Missed) {
                     FilterChip(selected = true, onClick = { onFilter(null) },
                         label = { Text(stringResource(options.first { it.first == filter }.second)) },
@@ -193,7 +207,7 @@ internal fun HistoryPane(
                     val event = group.latest
                     val number = event.number
                     val display = event.formatted ?: number?.let { displayNumber(it, region) }
-                    val localLabel = localLabelIndex.lookup(group.key)
+                    val localLabel = localLabelIndex.lookup(canonicalNumber(number,event.regionIso ?: region) ?: group.key)
                     val label = contacts[group.key]?.name ?: localLabel ?: event.cachedName ?: display ?: stringResource(R.string.ui_hidden_caller)
                     var metadata = stringResource(event.kind.title) + " • " + timeLabel(event.timestamp)
                     event.accountId?.let(accounts::get)?.let { metadata += " • $it" }
@@ -208,9 +222,9 @@ internal fun HistoryPane(
                         Surface(
                             modifier = Modifier.fillMaxWidth().clip(shape).combinedClickable(
                                 role = Role.Button,
-                                onClick = { if (repeated) expanded = !expanded else onOpen(group) },
+                                onClick = { onOpen(group) },
                                 onLongClick = { menu = true }, onLongClickLabel = longLabel,
-                            ).semantics { if (repeated) stateDescription = expansionDescription },
+                            ),
                             shape = shape,
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .48f)),
@@ -224,10 +238,17 @@ internal fun HistoryPane(
                                             color = if (event.kind == CallKind.Missed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
                                         Text(metadata, maxLines = 2, overflow = TextOverflow.Ellipsis,
                                             style = MaterialTheme.typography.bodySmall.copy(letterSpacing = 0.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        if (repeated) Text(stringResource(if (expanded) R.string.ui12_history_collapse else R.string.ui12_history_expand, group.entries.size),
-                                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                        if(repeated){
+                                            val parts=group.breakdown
+                                            val summary=buildList<String>{
+                                                parts.forEach { b -> add(stringResource(b.kind.title)+" ×"+b.count+
+                                                    (b.accountId?.let(accounts::get)?.let { " · "+it } ?: "")) }
+                                            }.joinToString("   ")
+                                            Text(summary,style=MaterialTheme.typography.labelSmall,color=if(parts.any{it.kind==CallKind.Missed})MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines=2,overflow=TextOverflow.Ellipsis)
+                                        }
                                     }
-                                    if (repeated) GlyphButton(PhoneGlyph.Chevron, stringResource(R.string.ui_call_details), { onOpen(group) })
+                                    if (repeated) GlyphButton(PhoneGlyph.Chevron, stringResource(if (expanded) R.string.ui12_history_collapse else R.string.ui12_history_expand,group.entries.size), { expanded=!expanded })
                                     if (number != null) GlyphButton(PhoneGlyph.Call, stringResource(R.string.ui_call), { onDial(number) })
                                     else if (!repeated) Glyph(PhoneGlyph.Chevron, Modifier.padding(end = 10.dp).size(20.dp))
                                 }
@@ -256,7 +277,11 @@ internal fun HistoryPane(
                             if (number != null) {
                                 DropdownMenuItem(text = { Text(stringResource(R.string.ui_copy_number)) }, onClick = { menu = false; onCopy(number) })
                                 DropdownMenuItem(text = { Text(stringResource(R.string.ui12_open_keypad)) }, onClick = { menu = false; onFillDialer(number) })
-                                DropdownMenuItem(text = { Text(stringResource(R.string.ui_add_contact)) }, onClick = { menu = false; onAddContact(number) })
+                                val related=contacts[group.key]
+                                if(related==null)DropdownMenuItem(text={Text(stringResource(R.string.ui_add_contact))},onClick={menu=false;onAddContact(number)})
+                                else if(onOpenRelated!=null)DropdownMenuItem(text={Text(stringResource(R.string.ui_contact_view))},onClick={menu=false;onOpenRelated(related)})
+                                if(onSelectLine!=null)DropdownMenuItem(text={Text(stringResource(R.string.ui_choose_sim))},onClick={menu=false;onSelectLine(number)})
+                                if(onLocalLabel!=null && canonicalNumber(number,event.regionIso ?: region)!=null)DropdownMenuItem(text={Text(c.tr("My local label","Моя локальная метка"))},onClick={menu=false;onLocalLabel(number)})
                             }
                         }
                     }
@@ -286,7 +311,9 @@ internal fun ContactsPane(
     onAppSettings: () -> Unit,
     onRetry: () -> Unit,
     region: String?,
+    pinned:List<ContactNumber> = emptyList(), onPin:((ContactNumber,String)->Unit)?=null,
 ) {
+    val c=LocalContext.current
     val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0] ?: Locale.ROOT
     val presentation by produceState<Triple<List<ContactNumber>, Pair<String?, Locale>, ContactPresentation>?>(null, allRows, region, locale) {
         value = withContext(Dispatchers.Default) { Triple(allRows, region to locale, contactPresentation(allRows, region, locale)) }
@@ -294,24 +321,25 @@ internal fun ContactsPane(
     val currentPresentation = presentation?.takeIf { it.first == allRows && it.second == (region to locale) }?.third
     val allGroups = currentPresentation ?: ContactPresentation(emptyList(), emptySet())
     val directoryLoading = loading || currentPresentation == null
-    val grouped = remember(rows, allGroups, hideDuplicates, search, favoritesOnly, ascending) {
-        val visibleIds = rows.mapTo(hashSetOf()) { it.contactId }
-        val filtered = allGroups.contacts.filter { it.contactId in visibleIds && (!favoritesOnly || it.starred) &&
-            (!hideDuplicates || search.isNotBlank() || it.contactId !in allGroups.hiddenIds) }
-        if (ascending) filtered else filtered.filter { contactSection(it.name, locale) != "#" }.asReversed() +
-            filtered.filter { contactSection(it.name, locale) == "#" }.asReversed()
+    val presented by key(rows,allGroups,hideDuplicates,search,favoritesOnly,ascending,locale) {
+        produceState<Triple<List<ContactNumber>,List<ContactNumber>,Map<String,List<ContactNumber>>>?>(null) {
+            value=withContext(Dispatchers.Default) {
+                val visibleIds=rows.mapTo(hashSetOf()){it.contactId}
+                val filtered=allGroups.contacts.filter { it.contactId in visibleIds && (!favoritesOnly || it.starred) &&
+                    (!hideDuplicates || search.isNotBlank() || it.contactId !in allGroups.hiddenIds) }
+                val sorted=if(ascending)filtered else filtered.filter{contactSection(it.name,locale)!="#"}.asReversed()+filtered.filter{contactSection(it.name,locale)=="#"}.asReversed()
+                val fav=if(search.isBlank())sorted.filter{it.starred} else emptyList()
+                val ids=fav.mapTo(hashSetOf()){it.contactId}
+                Triple(sorted,fav,sorted.filter{it.contactId !in ids}.groupBy{contactSection(it.name,locale)})
+            }
+        }
     }
-    val favorites = remember(grouped, search) { if (search.isBlank()) grouped.filter { it.starred } else emptyList() }
-    val sections = remember(grouped, favorites, locale) {
-        // Favorites already have their own visible section. Do not repeat the
-        // same contact again below it; the index targets actual list positions.
-        val favoriteIds = favorites.mapTo(hashSetOf()) { it.contactId }
-        grouped.filter { it.contactId !in favoriteIds }.groupBy { contactSection(it.name, locale) }
-    }
+    val grouped=presented?.first.orEmpty();val favorites=presented?.second.orEmpty();val sections=presented?.third.orEmpty()
+    val localRows=if(search.isBlank() && allowed && !directoryLoading) pinned else emptyList()
     val state = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val hasDuplicates = allGroups.hiddenIds.isNotEmpty()
-    val headerCount = 1 + (if (search.isBlank()) 1 else 0) + (if (hasDuplicates && search.isBlank()) 1 else 0) + (if (favorites.isNotEmpty()) 1 + favorites.size else 0)
+    val headerCount = 1 + (if(localRows.isNotEmpty())1+localRows.size else 0) + (if (search.isBlank()) 1 else 0) + (if (hasDuplicates && search.isBlank()) 1 else 0) + (if (favorites.isNotEmpty()) 1 + favorites.size else 0)
     Row(Modifier.fillMaxSize()) {
         LazyColumn(
             state = state,
@@ -340,21 +368,43 @@ internal fun ContactsPane(
                         Modifier.padding(start = 4.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyMedium.copy(letterSpacing = 0.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (hasDuplicates && search.isBlank()) item {
-                    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(stringResource(R.string.ui11_duplicates_title, allGroups.hiddenIds.size),
-                                style = MaterialTheme.typography.titleMedium)
-                            Text(stringResource(R.string.ui11_duplicates_note), style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            TextButton(onClick = { setHideDuplicates(!hideDuplicates) }) {
-                                Text(stringResource(if (hideDuplicates) R.string.ui11_show_duplicates else R.string.ui11_hide_duplicates))
+                if(localRows.isNotEmpty()) {
+                    item {SectionLabel(c.tr("Pinned in DarkLine","Закреплено в DarkLine"))}
+                    itemsIndexed(localRows,key={_,r->"pinned-"+r.id}){index,r->
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                            TextButton({onContact(r)},Modifier.weight(1f)) {
+                                Column {Text(r.name,style=MaterialTheme.typography.titleSmall);Text(r.number,style=MaterialTheme.typography.labelSmall)}
+                            }
+                            var menu by remember{mutableStateOf(false)}
+                            Box {
+                                GlyphButton(PhoneGlyph.More,c.tr("Pinned number actions","Действия с закреплённым номером"),{menu=true})
+                                DropdownMenu(menu,{menu=false}){
+                                    if(index>0)DropdownMenuItem(text={Text(c.tr("Move up","Переместить выше"))},onClick={menu=false;onPin?.invoke(r,"up")})
+                                    if(index<localRows.lastIndex)DropdownMenuItem(text={Text(c.tr("Move down","Переместить ниже"))},onClick={menu=false;onPin?.invoke(r,"down")})
+                                    DropdownMenuItem(text={Text(c.tr("Unpin","Открепить"))},onClick={menu=false;onPin?.invoke(r,"unpin")})
+                                }
                             }
                         }
                     }
                 }
+                if (hasDuplicates && search.isBlank()) item {
+                    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                        Column(Modifier.padding(horizontal=12.dp,vertical=4.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(stringResource(R.string.ui11_duplicates_title, allGroups.hiddenIds.size),
+                                style = MaterialTheme.typography.titleMedium)
+                            var details by rememberSaveable {mutableStateOf(false)}
+                            if(details) Text(stringResource(R.string.ui11_duplicates_note),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(verticalAlignment=Alignment.CenterVertically) {
+                                TextButton({details=!details}){Text(c.tr("Details","Подробнее"))}
+                            
+                            TextButton(onClick = { setHideDuplicates(!hideDuplicates) }) {
+                                Text(stringResource(if (hideDuplicates) R.string.ui11_show_duplicates else R.string.ui11_hide_duplicates))
+                            } }
+                        }
+                    }
+                }
                 when {
-                    directoryLoading -> item { LoadingIndicator() }
+                    directoryLoading || presented==null -> item { LoadingIndicator() }
                     failed -> item { StateContent(PhoneGlyph.Person, R.string.ui_contact_error, button = R.string.ui_retry, onClick = onRetry) }
                     grouped.isEmpty() -> item {
                         StateContent(
@@ -408,7 +458,8 @@ private fun ContactIndexRail(targets: List<Pair<String, Int>>, onJump: (Int) -> 
         val available = maxHeight
         val colors = MaterialTheme.colorScheme
         if (available >= (targets.size * 48).dp) {
-            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(colors.surfaceContainerLow).padding(vertical=4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
                 targets.forEach { (letter, target) ->
                     val jumpLabel = stringResource(R.string.ui11_jump_letter, letter)
                     val ripple = colors.primary.copy(alpha = .16f).toArgb()
@@ -605,6 +656,7 @@ internal fun DialPad(
     onContact: () -> Unit,
     modifier: Modifier = Modifier.fillMaxSize(),
 ) {
+    val c=LocalContext.current
     val valid = dialString(number) != null
     val basic = accounts.take(2)
     val ru = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]?.language == "ru"
@@ -616,15 +668,10 @@ internal fun DialPad(
         val compact = maxHeight < 540.dp || maxWidth < 400.dp
         val sidePadding = if (compact) 14.dp else 22.dp
         val spacing = if (compact) 4.dp else 7.dp
-        val keyHeight = if (compact) 52.dp else 62.dp
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            LazyColumn(
-                Modifier.weight(1f).fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                contentPadding = PaddingValues(horizontal = sidePadding, vertical = spacing),
-                verticalArrangement = Arrangement.spacedBy(spacing, Alignment.Bottom),
-            ) {
-                item {
+        val landscape=maxWidth>maxHeight && maxWidth>=450.dp
+        val tight=maxHeight<380.dp
+        val keyHeight=if(tight)48.dp else if(compact)50.dp else 60.dp
+        val numberBar:@Composable ()->Unit={
                     Surface(
                         Modifier.widthIn(max = 500.dp).fillMaxWidth(),
                         shape = RoundedCornerShape(26.dp),
@@ -633,9 +680,7 @@ internal fun DialPad(
                     ) {
                         Column(Modifier.padding(start = if (compact) 8.dp else 10.dp, end = 6.dp,
                             top = if (compact) 4.dp else 14.dp, bottom = if (compact) 4.dp else 8.dp)) {
-                            if (!compact) SectionLabel(stringResource(R.string.ui_status_keypad)) {
-                                TextButton(onClick = onPaste) { Text(stringResource(R.string.ui_paste_number)) }
-                            }
+
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 48.dp)) {
                                 Text(
                                     number.ifBlank { stringResource(R.string.ui_number_hint) },
@@ -648,10 +693,23 @@ internal fun DialPad(
                                     color = if (number.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                                     maxLines = 2,
                                 )
-                                if (number.isNotEmpty()) GlyphButton(PhoneGlyph.Copy, stringResource(R.string.ui_copy_number), onCopyNumber)
-                                else if (compact) GlyphButton(PhoneGlyph.Paste, stringResource(R.string.ui_paste_number), onPaste)
+                                var more by remember {mutableStateOf(false)}
+                                Box {
+                                    GlyphButton(PhoneGlyph.More,c.tr("More dialpad actions","Другие действия набора"),{more=true})
+                                    DropdownMenu(more,{more=false}) {
+                                        DropdownMenuItem(text={Text(stringResource(R.string.ui_paste_number))},onClick={more=false;onPaste()})
+                                        if(number.isNotEmpty())DropdownMenuItem(text={Text(stringResource(R.string.ui_copy_number))},onClick={more=false;onCopyNumber()})
+                                        if(valid)DropdownMenuItem(text={Text(stringResource(R.string.ui_add_contact))},onClick={more=false;onContact()})
+                                        HorizontalDivider()
+                                        listOf(CallProvider.Meet to R.string.ui11_meet,CallProvider.Telegram to R.string.ui_telegram,
+                                            CallProvider.WhatsApp to R.string.ui_whatsapp).forEach{(provider,label)->
+                                            DropdownMenuItem(text={Text(stringResource(label))},enabled=valid || provider==CallProvider.Meet,onClick={more=false;onProvider(provider)})
+                                        }
+                                    }
+                                }
                                 val eraseLabel = stringResource(R.string.ui_delete_digit)
                                 val clearLabel = stringResource(R.string.ui_clear_number)
+                                if(number.isEmpty()) GlyphButton(PhoneGlyph.Paste,stringResource(R.string.ui_paste_number),onPaste)
                                 if (number.isNotEmpty()) Box(
                                     Modifier.size(48.dp).clip(CircleShape),
                                     contentAlignment = Alignment.Center,
@@ -671,8 +729,8 @@ internal fun DialPad(
                             }
                         }
                     }
-                }
-                if (suggestions.isNotEmpty()) item {
+        }
+        val suggestionsBar:@Composable ()->Unit={ if(suggestions.isNotEmpty()){
                     LazyRow(Modifier.widthIn(max = 500.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         items(suggestions, key = { it.id }) { c ->
                             val target = c.suggestedDialString() ?: return@items
@@ -696,9 +754,9 @@ internal fun DialPad(
                             }
                         }
                     }
-                }
-                item {
-                    Column(Modifier.widthIn(max = 380.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing)) {
+        } }
+        val digitGrid:@Composable ()->Unit={
+                    Column(Modifier.widthIn(max = 388.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing)) {
                         val all = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#")
                         all.chunked(3).forEach { trio ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -712,7 +770,7 @@ internal fun DialPad(
                                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                                     val colors = MaterialTheme.colorScheme
                                     Surface(
-                                        Modifier.width(keyHeight).heightIn(min = keyHeight).clip(CircleShape)
+                                        Modifier.fillMaxWidth().heightIn(min = keyHeight).clip(RoundedCornerShape(18.dp))
                                             .testTag("dialpad_digit_$digit")
                                             .combinedClickable(
                                                 role = Role.Button,
@@ -720,18 +778,17 @@ internal fun DialPad(
                                                 onLongClick = if (holdLabel != null) { { onDigitHold(digit) } } else null,
                                                 onLongClickLabel = holdLabel,
                                             ),
-                                        shape = CircleShape,
+                                        shape = RoundedCornerShape(18.dp),
                                         color = colors.surfaceContainerHigh,
-                                        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .88f)),
                                     ) {
-                                        Column(Modifier.background(Brush.radialGradient(listOf(colors.surfaceContainerHighest, colors.surfaceContainerHigh))).padding(vertical = if (compact) 3.dp else 6.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                                        Column(Modifier.padding(vertical = if (compact) 3.dp else 6.dp), horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.Center) {
                                             Text(digit, style = MaterialTheme.typography.headlineSmall.copy(
                                                 fontSize = if (compact) 26.sp else 30.sp,
                                                 lineHeight = if (compact) 29.sp else 34.sp,
                                                 fontWeight = FontWeight.Normal, letterSpacing = (-0.3).sp))
-                                            if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.labelSmall.copy(
-                                                fontSize = 10.sp, lineHeight = 12.sp, letterSpacing = 0.85.sp, fontWeight = FontWeight.Medium),
+                                            if (sub.isNotEmpty() && (!tight || LocalDensity.current.fontScale<1.5f)) Text(sub, style = MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.65.sp, fontWeight = FontWeight.Medium),
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
@@ -740,35 +797,8 @@ internal fun DialPad(
                             }
                         }
                     }
-                }
-                item {
-                    // Never leave a half-visible trailing chip. Compact layouts
-                    // wrap secondary actions; the primary call target stays pinned.
-                    FlowRow(
-                        modifier = Modifier.widthIn(max = 500.dp).fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        AssistChip(
-                            onClick = { onProvider(CallProvider.Meet) },
-                            shape = CircleShape,
-                            label = { Text(stringResource(R.string.ui11_meet), style = MaterialTheme.typography.labelMedium) },
-                            leadingIcon = { Glyph(PhoneGlyph.Video, Modifier.size(16.dp)) },
-                        )
-                        AssistChip(onClick = { onProvider(CallProvider.Telegram) }, enabled = valid, shape = CircleShape,
-                            label = { Text(stringResource(R.string.ui_telegram), style = MaterialTheme.typography.labelMedium) })
-                        AssistChip(onClick = { onProvider(CallProvider.WhatsApp) }, enabled = valid, shape = CircleShape,
-                            label = { Text(stringResource(R.string.ui_whatsapp), style = MaterialTheme.typography.labelMedium) })
-                        if (compact && number.isNotEmpty()) AssistChip(onClick = onPaste, shape = CircleShape,
-                            label = { Text(stringResource(R.string.ui_paste_number), style = MaterialTheme.typography.labelMedium) })
-                        val addLabel = stringResource(R.string.ui_add_contact)
-                        AssistChip(
-                            onClick = onContact, enabled = valid, shape = CircleShape,
-                            label = { Glyph(PhoneGlyph.Add, Modifier.size(18.dp).semantics { contentDescription = addLabel }) },
-                        )
-                    }
-                }
-            }
+        }
+        val actionsBar:@Composable ()->Unit={
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = MaterialTheme.colorScheme.surfaceContainer,
@@ -788,7 +818,8 @@ internal fun DialPad(
                                 PinnedCallAction(label, "$callLabel • $label", valid, shape) { onDial(account) }
                             }
                         } else {
-                            PinnedCallAction(callLabel, callLabel, valid) { onDial(basic.singleOrNull()) }
+                            val known=basic.singleOrNull()?.let(lineLabel)
+                            PinnedCallAction(known ?: callLabel,if(known==null)callLabel else callLabel+" • "+known,valid){onDial(null)}
                         }
                         if (accounts.size > 2) {
                             PinnedSimChooser(valid) { onDial(null) }
@@ -796,6 +827,26 @@ internal fun DialPad(
                     }
                 }
             }
+        }
+        if(landscape) {
+            Row(Modifier.fillMaxSize().padding(horizontal=10.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f).fillMaxHeight(),horizontalAlignment=Alignment.CenterHorizontally) {
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                        numberBar();suggestionsBar()
+                    }
+                    actionsBar()
+                }
+                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                    verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){digitGrid()}
+            }
+        } else Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally){
+            // Phone-sized portrait keeps the number and 3×4 grid contiguous. Only genuinely
+            // undersized/multi-window or enlarged-font layouts need to scroll; call stays fixed.
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=sidePadding,vertical=spacing),
+                horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(spacing)) {
+                numberBar();suggestionsBar();digitGrid()
+            }
+            actionsBar()
         }
     }
 }
@@ -934,6 +985,12 @@ internal fun HistoryDetail(
     onBlock: (QuickBlock) -> Unit,
 ) {
     val recent = group.latest
+    val c=LocalContext.current
+    val matched by key(recent.id,recent.number,recent.timestamp) { produceState<String?>(null) {
+        if(recent.kind==CallKind.Blocked && recent.number!=null) value=withContext(Dispatchers.IO) {
+            runCatching{com.darkline.phone.screening.ScreeningStore.explanationForBlocked(c,recent.number,recent.timestamp)?.decision?.ruleLabel}.getOrNull()
+        }
+    }}
     val raw = recent.number
     val formatted = recent.formatted ?: raw?.let { displayNumber(it, region) }
     val name = contacts[group.key]?.name ?: label ?: recent.cachedName ?: formatted ?: stringResource(R.string.ui_hidden_caller)
@@ -947,6 +1004,12 @@ internal fun HistoryDetail(
             if (raw != null) {
                 NumberActions(raw, onDial, onCopy, onProvider)
                 TextButton(onClick = { onContact(raw) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_add_contact)) }
+            }
+            if(recent.kind==CallKind.Blocked) {
+                val rule=matched
+                Text(if(rule!=null)c.tr("Android marked this call blocked. Matching local decision: ","Android отметил вызов заблокированным. Совпадающее локальное решение: ")+rule
+                    else c.tr("Android marked this call blocked; the exact rule is unknown.","Android отметил вызов заблокированным; точное правило неизвестно."),
+                    style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (quickBlock != null) {
                 TextButton(onClick = { onBlock(quickBlock) }, modifier = Modifier.fillMaxWidth()) {
@@ -984,18 +1047,50 @@ internal fun ContactDetail(
     onCopy: (String) -> Unit,
     onContact: () -> Unit,
     onProvider: (CallProvider, String) -> Unit,
+    onSim: ((ContactNumber)->Unit)?=null,
+    pinned:List<ContactNumber> = emptyList(), onPin:((ContactNumber,String)->Unit)?=null,
+    onEdit:(()->Unit)?=null,history:List<HistoryEvent> = emptyList(),region:String?=null,onHistory:((HistoryGroup)->Unit)?=null,
 ) {
+    val c=LocalContext.current
+    val matching by key(related,contact,history,region){produceState<List<HistoryEvent>>(emptyList()){
+        value=withContext(Dispatchers.Default){
+            val keys=related.ifEmpty{listOf(contact)}.mapNotNull{canonicalNumber(it.number,region)}.toSet()
+            history.filter{ e->e.number!=null && canonicalNumber(e.number,e.regionIso ?: region) in keys }.sortedByDescending{it.timestamp}.take(40)
+        }
+    }}
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             DetailHeader(contact.name, null)
-            TextButton(onContact, Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_contact_view)) }
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center) {
+                TextButton(onContact) { Text(stringResource(R.string.ui_contact_view)) }
+                if(onEdit!=null)TextButton(onEdit){Text(c.tr("Edit","Изменить"))}
+            }
         }
         item { SectionLabel(stringResource(R.string.ui_contact_numbers), Modifier.padding(start = 4.dp)) }
         items(related.ifEmpty { listOf(contact) }.distinctBy { it.normalized ?: it.number }, key = { it.id }) { row ->
             Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
                 Column(Modifier.fillMaxWidth().padding(12.dp)) {
                     Text(row.number, style = MaterialTheme.typography.titleMedium)
+                    row.type?.let { kind ->
+                        val label=android.provider.ContactsContract.CommonDataKinds.Phone.getTypeLabel(c.resources,kind,row.label).toString()
+                        if(label.isNotBlank()) Text(label,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     NumberActions(row.suggestedDialString() ?: row.number, onDial, onCopy, onProvider)
+                    if(onPin!=null && !row.lookupKey.isNullOrBlank()){
+                        val isPinned=pinned.any{it.lookupKey==row.lookupKey && it.number==row.number}
+                        TextButton({onPin(row,if(isPinned)"unpin" else "pin")}){Text(if(isPinned)c.tr("Unpin in DarkLine","Открепить в DarkLine") else c.tr("Pin in DarkLine","Закрепить в DarkLine"))}
+                    }
+                    if(onSim!=null && !row.lookupKey.isNullOrBlank()) TextButton(onClick={onSim(row)}) { Text(c.tr("Preferred SIM for this number","Предпочитаемая SIM для номера")) }
+                }
+            }
+        }
+        if(matching.isNotEmpty() && onHistory!=null) {
+            item{SectionLabel(c.tr("Calls to these numbers","Вызовы по этим номерам"))}
+            items(matching,key={"event-"+it.id}){event->
+                TextButton({onHistory(HistoryGroup(canonicalNumber(event.number,event.regionIso?:region) ?: "hidden:"+event.id,listOf(event)))},Modifier.fillMaxWidth()){
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        CallIcon(event.kind,event.video);Text(eventDate(event.timestamp)+" · "+timeLabel(event.timestamp)+" · "+stringResource(event.kind.title))
+                    }
                 }
             }
         }

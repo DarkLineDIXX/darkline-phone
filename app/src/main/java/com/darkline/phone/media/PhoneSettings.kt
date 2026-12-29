@@ -31,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -50,6 +51,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,11 +76,12 @@ import kotlin.math.roundToInt
 private fun t(ru: Boolean, en: String, russian: String) = if (ru) russian else en
 
 @Composable
-fun PhoneSettings(onBack: () -> Unit) {
+fun PhoneSettings(initialPage: String = "main", onBack: () -> Unit) {
     val russian = ru()
     val context = LocalContext.current
-    var page by remember { mutableStateOf("main") }
-    val back = { page = "main" }
+    val entry = initialPage.takeIf { it in setOf("main", "recordings", "video", "alerts", "backup", "updates", "legacy") } ?: "main"
+    var page by rememberSaveable(entry) { mutableStateOf(entry) }
+    val back = { if (entry == "main") page = "main" else onBack() }
     when (page) {
         "recordings" -> RecordingOptions(back)
         "video" -> IncomingVideoSettings(back)
@@ -87,9 +90,10 @@ fun PhoneSettings(onBack: () -> Unit) {
             if (com.darkline.phone.data.PortableBackupRecovery.hasPending(context)) onBack() else back()
         }
         "updates" -> UpdateSettings(back)
+        "legacy" -> SettingsLayout(t(russian, "Earlier SIP account", "Старая SIP-учётная запись"), back) { LegacyAccountCleanup(showEmpty = true) }
         else -> SettingsLayout(t(russian, "Settings", "Настройки"), onBack) {
             PhoneSettingsGroup {
-                LinkRow(t(russian, "Call recording", "Запись звонков"),
+                LinkRow(t(russian, "Local audio archive", "Локальный архив аудио"),
                     t(russian, "Import and protected local archive", "Импорт и защищённый локальный архив")) { page = "recordings" }
             }
             PhoneSettingsGroup {
@@ -110,17 +114,23 @@ fun PhoneSettings(onBack: () -> Unit) {
 }
 
 @Composable
-private fun LegacyAccountCleanup() {
+private fun LegacyAccountCleanup(showEmpty: Boolean = false) {
     val context = LocalContext.current
     val russian = ru()
     val scope = rememberCoroutineScope()
     var exists by remember(context) { mutableStateOf(false) }
+    var checked by remember(context) { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf(false) }
     LaunchedEffect(context) {
-        exists = withContext(Dispatchers.IO) { runCatching { LegacySipCredentials.hasSavedProfile(context) }.getOrDefault(false) }
+        val previous = withContext(Dispatchers.IO) { runCatching { LegacySipCredentials.hasSavedProfile(context) } }
+        exists = previous.getOrDefault(false)
+        failure = previous.isFailure
+        checked = true
     }
+    if (showEmpty && !exists && !failure) Info(if (checked) t(russian, "No earlier account saved on this device.", "На устройстве не сохранена старая учётная запись.")
+        else t(russian, "Checking local account…", "Проверяем локальную учётную запись…"))
     if (exists || failure) {
         SettingsRule()
         LinkRow(t(russian, "Forget old SIP account", "Удалить данные старого SIP-аккаунта"),
@@ -175,7 +185,7 @@ private fun RecordingOptions(onBack: () -> Unit) {
             prefs.archiveLock = false
         }
     }
-    SettingsLayout(t(russian, "Call recording", "Запись звонков"), onBack) {
+    SettingsLayout(t(russian, "Local audio archive", "Локальный архив аудио"), onBack) {
         Info(t(russian, "Automatic SIM call recording and answering with an audio greeting are unavailable through standard Android APIs. You can import recordings you already have.",
             "Стандартные API Android не позволяют автоматически записывать SIM-звонки и передавать голосовое приветствие автоответчика. Можно импортировать уже имеющиеся записи."))
         ChoiceRows(t(russian, "Retention", "Срок хранения"), listOf(
@@ -224,12 +234,22 @@ private fun AlertSettings(onBack: () -> Unit) {
     val accelerometer = sensors?.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER) != null
     val proximity = sensors?.getDefaultSensor(android.hardware.Sensor.TYPE_PROXIMITY) != null
     var theme by remember { mutableStateOf(prefs.themeMode) }
+    var palette by remember { mutableStateOf(prefs.paletteMode) }
+    var glass by remember { mutableStateOf(prefs.glassMode) }
     var failed by remember { mutableStateOf(false) }
     fun open(action: String) { failed = runCatching { context.startActivity(Intent(action)) }.isFailure }
     SettingsLayout(t(russian, "Sounds and appearance", "Звуки и внешний вид"), onBack) {
         ChoiceRows(t(russian, "Theme", "Тема"), listOf(
             "system" to t(russian, "System", "Системная"), "light" to t(russian, "Light", "Светлая"),
             "dark" to t(russian, "Dark", "Тёмная"), "amoled" to "AMOLED"), theme) { theme = it; prefs.themeMode = it }
+        ChoiceRows(t(russian, "Color palette", "Цветовая палитра"), listOf(
+            "system" to t(russian, "System colors (Android 12+)", "Цвета системы (Android 12+)"),
+            "prism" to "DarkLine Prism"), palette) { palette = it; prefs.paletteMode = it }
+        ChoiceRows(t(russian, "Glass effects", "Эффекты стекла"), listOf(
+            "auto" to t(russian, "Adaptive", "Адаптивные"), "reduced" to t(russian, "Reduced", "Упрощённые"),
+            "off" to t(russian, "Off", "Выкл.")), glass) { glass = it; prefs.glassMode = it }
+        Info(t(russian, "System colors follow Android’s palette where available. AMOLED keeps a black background. Effects fall back to clear surfaces when needed.",
+            "Цвета следуют системной палитре Android, если она доступна. AMOLED сохраняет чёрный фон. Эффекты отключаются, когда это необходимо для читаемости."))
         ChoiceRows(t(russian, "Announce incoming callers", "Озвучивание звонящего"), listOf(
             "off" to t(russian, "Off", "Выкл."), "headset" to t(russian, "Headset only (generic alert)", "Только гарнитура (без имени)"),
             "always" to t(russian, "Always", "Всегда")), announcement) { announcement = it; prefs.announceMode = it }
@@ -270,6 +290,31 @@ private fun AlertSettings(onBack: () -> Unit) {
     )
 }
 
+/** A single honest archive: recordings and imported voice messages, never an answering service. */
+@Composable
+internal fun ArchiveHub(embedded: Boolean = false, onBack: () -> Unit) {
+    val russian = ru()
+    var messages by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize()) {
+        if (!embedded) Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack) { Text(t(russian, "Back", "Назад")) }
+            Text(t(russian, "Local archive", "Локальный архив"), style = MaterialTheme.typography.titleLarge)
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = !messages, onClick = { messages = false },
+                label = { Text(t(russian, "Recordings", "Записи")) }, modifier = Modifier.weight(1f))
+            FilterChip(selected = messages, onClick = { messages = true },
+                label = { Text(t(russian, "Messages", "Сообщения")) }, modifier = Modifier.weight(1f))
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            // Remount on category changes so credentials, playback and private query state cannot
+            // bleed from one archive category into another.
+            androidx.compose.runtime.key(messages) { ArchiveScreen(messagesOnly = messages, embedded = true, onBack = onBack) }
+        }
+    }
+}
+
 @Composable
 internal fun ArchiveScreen(messagesOnly: Boolean, embedded: Boolean = false, onBack: () -> Unit) {
     val russian = ru()
@@ -282,11 +327,15 @@ internal fun ArchiveScreen(messagesOnly: Boolean, embedded: Boolean = false, onB
     var authenticated by remember { mutableStateOf(!prefs.archiveLock) }
     var entries by remember { mutableStateOf<List<RecordingEntry>?>(null) }
     var query by remember { mutableStateOf("") }
+    var favoritesOnly by remember { mutableStateOf(false) }
+    var unreadOnly by remember { mutableStateOf(false) }
+    var newestFirst by remember { mutableStateOf(true) }
     var page by remember { mutableIntStateOf(0) }
     var playback by remember { mutableStateOf<Pair<RecordingEntry, MediaDataSource>?>(null) }
     val playbackAccess = remember { AtomicBoolean(false) }
     var deleteCandidate by remember { mutableStateOf<RecordingEntry?>(null) }
     var exportCandidate by remember { mutableStateOf<RecordingEntry?>(null) }
+    var exportWarning by remember { mutableStateOf<RecordingEntry?>(null) }
     var busy by remember { mutableStateOf(false) }
     var pendingImport by remember { mutableStateOf<Uri?>(null) }
     var pendingExport by remember { mutableStateOf<Pair<RecordingEntry, Uri>?>(null) }
@@ -305,6 +354,7 @@ internal fun ArchiveScreen(messagesOnly: Boolean, embedded: Boolean = false, onB
         runCatching { playback?.second?.close() }
         playback = null
         deleteCandidate = null
+        exportWarning = null
     }
     DisposableEffect(activity, lifecycle) {
         val window = activity?.window
@@ -400,12 +450,22 @@ internal fun ArchiveScreen(messagesOnly: Boolean, embedded: Boolean = false, onB
                 else status = t(russian, "Device authentication is not available.", "Проверка подлинности устройства недоступна.")
             }) { Text(t(russian, "Unlock", "Открыть")) }
         } else {
+            if (!messagesOnly) Info(t(russian, "Saved or imported local recordings. SIM calls are not automatically recorded.", "Сохранённые или импортированные локальные записи. SIM-разговоры автоматически не записываются."))
             if (messagesOnly) Info(t(russian, "Archived or explicitly imported voice messages only. Android does not allow automatic SIM answering and audio capture through the standard APIs.", "Только архивные или импортированные вами голосовые сообщения. Стандартные API Android не позволяют автоматически отвечать на SIM-звонки и записывать аудио."))
             OutlinedButton(onClick = { open.launch(arrayOf("audio/*")) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                 Text(if (messagesOnly) t(russian, "Import voice message", "Импортировать голосовое сообщение") else t(russian, "Import audio", "Импортировать аудио"))
             }
             OutlinedTextField(query, { if (it.length <= 160) { query = it; page = 0 } }, singleLine = true,
                 label = { Text(t(russian, "Search", "Поиск")) }, modifier = Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected = favoritesOnly, onClick = { favoritesOnly = !favoritesOnly; page = 0 },
+                    label = { Text(t(russian, "Favorites", "Избранное")) }, modifier = Modifier.weight(1f))
+                if (messagesOnly) FilterChip(selected = unreadOnly, onClick = { unreadOnly = !unreadOnly; page = 0 },
+                    label = { Text(t(russian, "Unread", "Не прослушано")) }, modifier = Modifier.weight(1f))
+            }
+            TextButton(onClick = { newestFirst = !newestFirst; page = 0 }) {
+                Text(if (newestFirst) t(russian, "Date: newest first", "Дата: сначала новые") else t(russian, "Date: oldest first", "Дата: сначала старые"))
+            }
             playback?.let { (entry, source) ->
                 Text(entry.displayName, style = MaterialTheme.typography.titleMedium)
                 ArchiveAudioPlayer(source, onFailure = { status = t(russian, "Audio playback failed.", "Не удалось воспроизвести аудио.") }, onStarted = {
@@ -417,8 +477,10 @@ internal fun ArchiveScreen(messagesOnly: Boolean, embedded: Boolean = false, onB
                 TextButton(onClick = { playback = null }) { Text(t(russian, "Close player", "Закрыть плеер")) }
                 HorizontalDivider()
             }
-            val matches = entries?.filter { it.displayName.contains(query, ignoreCase = true) }.orEmpty()
-            val found = if (messagesOnly) matches.sortedBy { it.listened } else matches
+            val matches = entries?.filter { it.displayName.contains(query, ignoreCase = true) &&
+                (!favoritesOnly || it.favorite) && (!messagesOnly || !unreadOnly || !it.listened) }.orEmpty()
+            val sorted = if (newestFirst) matches.sortedByDescending { it.recordedAt } else matches.sortedBy { it.recordedAt }
+            val found = if (messagesOnly) sorted.sortedBy { it.listened } else sorted
             if (entries?.isEmpty() == true) Info(if (messagesOnly) androidx.compose.ui.res.stringResource(com.darkline.phone.R.string.ui11_messages_empty) else t(russian, "No saved audio.", "Нет сохранённого аудио."))
             else if (entries == null && status == null) Info(t(russian, "Reading archive…", "Читаем архив…"))
             else if (entries != null && found.isEmpty()) Info(t(russian, "No matches.", "Совпадений нет."))
@@ -442,7 +504,7 @@ internal fun ArchiveScreen(messagesOnly: Boolean, embedded: Boolean = false, onB
                     "sim" -> "SIM"
                     else -> t(russian, "Earlier call recording", "Ранее записанный звонок")
                 }
-                Text("$source • ${DateFormat.getDateTimeInstance().format(Date(entry.recordedAt))} • ${timeText(entry.durationMs)}",
+                Text("$source • ${DateFormat.getDateTimeInstance().format(Date(entry.recordedAt))} • ${timeText(entry.durationMs)} • ${android.text.format.Formatter.formatFileSize(context, entry.sizeBytes)}",
                     style = MaterialTheme.typography.bodySmall)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(enabled = !busy, onClick = {
@@ -475,18 +537,7 @@ internal fun ArchiveScreen(messagesOnly: Boolean, embedded: Boolean = false, onB
                             catch (_: Exception) { status = t(russian, "Unable to update entry.", "Не удалось изменить запись.") }
                         }
                     }) { Text(if (entry.favorite) "★" else "☆") }
-                    TextButton(enabled = !busy, onClick = {
-                        val extension = when (entry.mimeType) {
-                            "audio/mpeg" -> "mp3"
-                            "audio/mp4", "audio/x-m4a" -> "m4a"
-                            "audio/aac" -> "aac"
-                            "audio/ogg", "audio/opus" -> "ogg"
-                            "audio/wav", "audio/x-wav" -> "wav"
-                            else -> "audio"
-                        }
-                        exportCandidate = entry
-                        save.launch("darkline-${entry.id.take(8)}.$extension")
-                    }) { Text(t(russian, "Export", "Экспорт")) }
+                    TextButton(enabled = !busy, onClick = { exportWarning = entry }) { Text(t(russian, "Export", "Экспорт")) }
                     TextButton(enabled = !busy, onClick = { deleteCandidate = entry }) { Text(t(russian, "Delete", "Удалить")) }
                 }
                 if (messagesOnly && entry.listened) TextButton(enabled = !busy, onClick = {
@@ -514,6 +565,26 @@ internal fun ArchiveScreen(messagesOnly: Boolean, embedded: Boolean = false, onB
     if (embedded) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp), content = body)
     else SettingsLayout(if (messagesOnly) androidx.compose.ui.res.stringResource(com.darkline.phone.R.string.ui11_archived_messages) else t(russian, "Recordings", "Записи"), onBack, body)
+    exportWarning?.takeIf { archiveCanReveal(authenticated, foreground, screenUsable()) }?.let { entry ->
+        AlertDialog(onDismissRequest = { exportWarning = null },
+            title = { Text(t(russian, "Export unencrypted audio?", "Экспортировать незашифрованное аудио?")) },
+            text = { Text(t(russian, "The selected destination receives a normal audio file without archive encryption. Choose a location you trust.",
+                "В выбранном месте появится обычный аудиофайл без шифрования архива. Выберите доверенное место хранения.")) },
+            confirmButton = { TextButton(onClick = {
+                exportWarning = null
+                if (archiveCanReveal(authenticated, foreground, screenUsable())) {
+                    val extension = when (entry.mimeType) {
+                        "audio/mpeg" -> "mp3"; "audio/mp4", "audio/x-m4a" -> "m4a"; "audio/aac" -> "aac"
+                        "audio/ogg", "audio/opus" -> "ogg"; "audio/wav", "audio/x-wav" -> "wav"; else -> "audio"
+                    }
+                    exportCandidate = entry
+                    runCatching { save.launch("darkline-${entry.id.take(8)}.$extension") }.onFailure {
+                        exportCandidate = null; status = t(russian, "Save location unavailable.", "Место сохранения недоступно.")
+                    }
+                }
+            }) { Text(t(russian, "Choose destination", "Выбрать место")) } },
+            dismissButton = { TextButton(onClick = { exportWarning = null }) { Text(t(russian, "Cancel", "Отмена")) } })
+    }
     deleteCandidate?.takeIf { authenticated && foreground }?.let { entry ->
         AlertDialog(onDismissRequest = { deleteCandidate = null },
             title = { Text(t(russian, "Delete this recording?", "Удалить эту запись?")) },

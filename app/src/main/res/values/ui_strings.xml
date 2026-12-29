@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ui_brand">DarkLine Phone</string>
-    <string name="ui_recent">Recents</string>
+    <string name="ui_recent">Calls</string>
     <string name="ui_contacts">Contacts</string>
     <string name="ui_autoanswer">Answering machine</string>
     <string name="ui_keypad">Keypad</string>

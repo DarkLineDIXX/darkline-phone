@@ -25,11 +25,23 @@ internal data class HistoryEvent(
     val video: Boolean,
 )
 
+internal data class HistoryBreakdown(
+    val kind: CallKind,
+    val accountId: String?,
+    val count: Int,
+)
+
 internal data class HistoryGroup(
     val key: String,
     val entries: List<HistoryEvent>,
 ) {
     val latest: HistoryEvent get() = entries.first()
+    /** The latest direction must not silently hide missed or blocked calls in a collapsed group. */
+    val breakdown: List<HistoryBreakdown> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        entries.groupingBy { it.kind to it.accountId }.eachCount().map { (pair, count) ->
+            HistoryBreakdown(pair.first, pair.second, count)
+        }
+    }
 }
 
 internal data class ContactNumber(
@@ -40,6 +52,9 @@ internal data class ContactNumber(
     val number: String,
     val normalized: String?,
     val starred: Boolean,
+    val type: Int? = null,
+    val label: String? = null,
+    val photoUri: String? = null,
 )
 
 /** Accept formatted telephone digits and USSD symbols, not URLs or post-dial instructions. */
@@ -65,6 +80,19 @@ internal fun compactDigits(text: String): String =
     text.mapNotNull { Character.digit(it, 10).takeIf { d -> d >= 0 } }.joinToString("")
 
 private val phoneUtil by lazy { PhoneNumberUtil.getInstance() }
+private val combiningMarks = Regex("\\p{M}+")
+private val nameWhitespace = Regex("\\s+")
+
+/** Durable identity is allowed only for a fully qualified, validated E.164 destination.
+ * Raw regional/service strings can be dialed but must never bind a saved SIM preference. */
+internal fun strictCanonicalNumber(value: String?, region: String?): String? {
+    val clean = value?.let(::dialString) ?: return null
+    if (clean.any { it == '*' || it == '#' } || (!clean.startsWith('+') && region.isNullOrBlank())) return null
+    return runCatching {
+        val parsed = phoneUtil.parse(clean, region ?: "ZZ")
+        if (phoneUtil.isValidNumber(parsed)) phoneUtil.format(parsed, PhoneNumberUtil.PhoneNumberFormat.E164) else null
+    }.getOrNull()
+}
 
 internal fun canonicalNumber(value: String?, region: String?): String? {
     val clean = value?.let(::dialString) ?: return null
@@ -89,7 +117,7 @@ private fun formatDialString(clean: String, region: String?, format: PhoneNumber
 
 internal fun foldSearch(text: String): String = Normalizer
     .normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD)
-    .replace(Regex("\\p{M}+"), "")
+    .replace(combiningMarks, "")
     .trim()
 
 private val t9Alpha = listOf("abcабвг", "defдежз", "ghiийкл", "jklмноп", "mnoрсту", "pqrsфхцч", "tuvшщъы", "wxyzьэюя")
@@ -164,7 +192,7 @@ internal class ContactSearchIndex(rows: List<ContactNumber>, region: String?) {
         // A provider can return both a national-format raw number and its E.164 form.
         val forms = listOfNotNull(dialString(row.number), target, canonical).distinct()
         Entry(row, target, canonical, forms, foldSearch(row.name), t9Digits(row.name),
-            row.name.split(Regex("\\s+")).map(::t9Digits))
+            row.name.split(nameWhitespace).map(::t9Digits))
     }
 
     fun search(query: String, limit: Int = Int.MAX_VALUE, suggestionsOnly: Boolean = false): List<ContactNumber> {
@@ -172,16 +200,72 @@ internal class ContactSearchIndex(rows: List<ContactNumber>, region: String?) {
         val folded = foldSearch(query)
         val normalizedQuery = dialString(folded)
         val eligible = entries.asSequence().filter { !suggestionsOnly || it.destination != null }
-        val ranked = if (folded.isEmpty()) eligible else eligible
-            .mapNotNull { e -> e.rank(folded, normalizedQuery)?.let { rank -> e to rank } }
-            .sortedWith(compareBy<Pair<Entry, Int>> { it.second }.thenByDescending { it.first.row.starred })
-            .map { it.first }
+        // Every rank is in 0..3. Stable buckets avoid sorting all 10k matches on each
+        // keystroke. Within each rank keep the provider's order, favorites first.
+        val ranked = if (folded.isEmpty()) eligible else {
+            val buckets = Array(8) { ArrayList<Entry>() }
+            for (entry in eligible) {
+                val rank = entry.rank(folded, normalizedQuery) ?: continue
+                buckets[rank * 2 + if (entry.row.starred) 0 else 1].add(entry)
+            }
+            buckets.asSequence().flatMap { it.asSequence() }
+        }
         return ranked
             .distinctBy { it.row.contactId to (it.canonical ?: it.destination ?: "row:${it.row.id}") }
             .take(limit)
             .map { it.row }
             .toList()
     }
+}
+
+/** Immutable derived snapshot; build once on a worker thread. An ambiguous shared number
+ * must not choose a random person's display name or saved line. */
+internal class ContactDirectoryIndex internal constructor(
+    val searchIndex: ContactSearchIndex,
+    val contactByNumber: Map<String, ContactNumber>,
+    private val stableLookupByNumber: Map<String, String>,
+) {
+    fun uniqueLookupKey(raw: String, region: String?): String? =
+        strictCanonicalNumber(raw, region)?.let(stableLookupByNumber::get)
+
+    fun resolveFavorite(ref: FavoriteContact): ContactNumber? =
+        contactByNumber[ref.canonical]?.takeIf { stableLookupByNumber[ref.canonical] == ref.lookupKey &&
+            it.lookupKey == ref.lookupKey }
+}
+
+internal fun buildContactDirectoryIndex(rows: List<ContactNumber>, region: String?): ContactDirectoryIndex {
+    val candidates = linkedMapOf<String, ContactNumber>()
+    val stable = linkedMapOf<String, Pair<Long, String>>()
+    val ambiguous = hashSetOf<String>()
+    val unstable = hashSetOf<String>()
+    for (row in rows) {
+        val target = row.suggestedDialString()
+        val displayKey = canonicalNumber(target, region)
+        if (displayKey != null && displayKey !in ambiguous) {
+            val prior = candidates[displayKey]
+            if (prior == null) candidates[displayKey] = row
+            else if (prior.contactId != row.contactId) {
+                ambiguous.add(displayKey)
+                candidates.remove(displayKey)
+            }
+        }
+        val durable = strictCanonicalNumber(target, region) ?: continue
+        val lookup = row.lookupKey?.takeIf { it.isNotBlank() && it.length <= 512 }
+        if (lookup == null) {
+            unstable.add(durable)
+            stable.remove(durable)
+        } else if (durable !in unstable) {
+            val prior = stable[durable]
+            if (prior == null) stable[durable] = row.contactId to lookup
+            else if (prior != (row.contactId to lookup)) {
+                unstable.add(durable)
+                stable.remove(durable)
+            }
+        }
+    }
+    // Remove canonical ambiguity even if two provider rows have the same lookup key.
+    for (key in ambiguous) stable.remove(key)
+    return ContactDirectoryIndex(ContactSearchIndex(rows, region), candidates.toMap(), stable.mapValues { it.value.second })
 }
 
 internal fun contactMatches(row: ContactNumber, query: String): Boolean =
@@ -209,7 +293,15 @@ internal fun groupHistory(
             phoneMatchRank(listOfNotNull(event.number?.let(::dialString), normalized), searchNumber) == null
         ) continue
         // Hidden/unknown callers cannot be identified as one single caller.
-        val key = normalized ?: "hidden:${event.id}"
+        val key = when {
+            normalized == null -> "hidden:${event.id}"
+            strictCanonicalNumber(event.number, event.regionIso?.uppercase(Locale.ROOT) ?: region) != null -> normalized
+            // Avoid merging an ambiguous unqualified number from different regions.
+            else -> {
+                val knownRegion = event.regionIso?.uppercase(Locale.ROOT) ?: region?.uppercase(Locale.ROOT)
+                if (knownRegion == null) "raw:${event.id}" else "raw:$knownRegion:$normalized"
+            }
+        }
         groups.getOrPut(key) { mutableListOf() }.add(event)
     }
     return groups.map { (key, rows) -> HistoryGroup(key, rows) }
@@ -233,6 +325,55 @@ internal fun groupHistoryByDay(
         val groups = groupHistory(rows, search, filter, region, contactByNumber, localLabels)
         groups.takeIf { it.isNotEmpty() }?.let { HistoryDay(day, it) }
     }
+
+/** Date bounds are inclusive in the selected local zone. Null account filter means all;
+ * an explicit set containing null selects rows whose line was not reported by Telecom. */
+internal data class HistoryFilter(
+    val kinds: Set<CallKind>? = null,
+    val accountIds: Set<String?>? = null,
+    val fromDay: LocalDate? = null,
+    val throughDay: LocalDate? = null,
+) {
+    init { require(fromDay == null || throughDay == null || !throughDay.isBefore(fromDay)) }
+}
+
+internal fun filterHistory(events: List<HistoryEvent>, filter: HistoryFilter,
+    zone: ZoneId = ZoneId.systemDefault()): List<HistoryEvent> {
+    val from = filter.fromDay?.atStartOfDay(zone)?.toInstant()?.toEpochMilli()
+    val end = filter.throughDay?.plusDays(1)?.atStartOfDay(zone)?.toInstant()?.toEpochMilli()
+    return events.filter { row ->
+        (filter.kinds == null || row.kind in filter.kinds) &&
+            (filter.accountIds == null || row.accountId in filter.accountIds) &&
+            (from == null || row.timestamp >= from) &&
+            (end == null || row.timestamp < end)
+    }
+}
+
+/** Local CallLog only: not a claim the provider reports every call, and no audit double-count. */
+internal data class HistoryStats(
+    val count: Int,
+    val countsByKind: Map<CallKind, Int>,
+    val countsByLine: Map<String?, Int>,
+    val positiveDurationCalls: Int,
+    val totalConnectedSeconds: Long,
+    val averageConnectedSeconds: Double?,
+)
+
+internal fun historyStats(events: List<HistoryEvent>): HistoryStats {
+    var count = 0
+    var seconds = 0L
+    for (row in events) {
+        if (row.kind in setOf(CallKind.Incoming, CallKind.Outgoing) && row.durationSeconds > 0) {
+            count++
+            // A corrupt provider row must not wrap the total into negative duration.
+            seconds = if (Long.MAX_VALUE - seconds < row.durationSeconds) Long.MAX_VALUE
+                else seconds + row.durationSeconds
+        }
+    }
+    return HistoryStats(events.size, events.groupingBy { it.kind }.eachCount(),
+        events.groupingBy { it.accountId }.eachCount(), count, seconds,
+        if (count == 0) null else seconds.toDouble() / count)
+}
 
 internal fun csvField(value: String): String {
     // A text cell must not turn untrusted provider text into a spreadsheet formula.

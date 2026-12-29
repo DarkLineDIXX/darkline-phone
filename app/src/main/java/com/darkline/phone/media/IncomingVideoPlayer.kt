@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.darkline.phone.media
 
+import android.animation.ValueAnimator
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.ContextWrapper
@@ -81,8 +82,16 @@ private fun StoredVideoBackdrop(number: String?, globalOnly: Boolean, skipInPowe
         onDispose { if (registered) runCatching { context.unregisterReceiver(receiver) } }
     }
     val chosen = uri
-    if (chosen != null && (!skipInPowerSaver || !saving)) {
-        SilentVideo(chosen, crop, modifier)
+    val motionAllowed = !skipInPowerSaver || ValueAnimator.areAnimatorsEnabled()
+    if (chosen != null && (!skipInPowerSaver || !saving) && motionAllowed) {
+        SilentVideo(chosen, crop, modifier) { state ->
+            if (state == VideoPreviewState.FAILED && uri == chosen) {
+                // A broken number override must never keep the call waiting or obscure its
+                // controls. Try the distinct global URI once, then the ordinary backdrop.
+                val global = prefs.globalVideoUri
+                uri = if (!globalOnly && prefs.videoOverride(number) == chosen && global != chosen) global else null
+            }
+        }
     }
 }
 

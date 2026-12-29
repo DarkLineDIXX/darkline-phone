@@ -6,52 +6,91 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
+import android.annotation.SuppressLint
 import android.telecom.PhoneAccount
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.telecom.VideoProfile
 import android.telephony.TelephonyManager
+import android.telephony.SubscriptionManager
 
-data class DialAccount(val handle: PhoneAccountHandle, val label: String, val supportsVideo: Boolean)
+/** Slot is the one-based logical slot only when Android supplies an unambiguous active mapping.
+ * The display label is never used to select a line; only the original opaque handle is. */
+data class DialAccount(
+    val handle: PhoneAccountHandle, val label: String, val supportsVideo: Boolean,
+    val slot: Int? = null, val carrierLabel: String? = null,
+)
 enum class DialResult { Placed, NoRole, NoPermission, InvalidNumber, Unavailable }
 
 object DialerTelecom {
+    @SuppressLint("MissingPermission")
     fun accounts(context: Context): List<DialAccount> {
         if (context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) return emptyList()
         return try {
             val tm = context.getSystemService(TelecomManager::class.java) ?: return emptyList()
-            tm.callCapablePhoneAccounts.mapIndexedNotNull { index, handle ->
-                // AOSP TelecomServiceImpl.canGetPhoneAccount permits the default dialer
-                // without READ_PHONE_NUMBERS. On an OEM that refuses details, retain only
-                // the enabled system handle, without inspecting or exposing the line number.
-                val a = try { tm.getPhoneAccount(handle) } catch (_: SecurityException) { null }
-                    catch (_: RuntimeException) { null }
-                if (a != null && !a.supportsUriScheme(PhoneAccount.SCHEME_TEL)) return@mapIndexedNotNull null
-                val fallback = if (context.resources.configuration.locales[0].language == "ru")
-                    "Линия ${index + 1}" else "Line ${index + 1}"
-                val label = CallerText.clean(a?.label?.toString(), 80) ?: fallback
-                DialAccount(handle, label, a?.hasCapabilities(PhoneAccount.CAPABILITY_VIDEO_CALLING) == true)
+            val telephony = context.getSystemService(TelephonyManager::class.java)
+            val subscriptions = context.getSystemService(SubscriptionManager::class.java)
+            data class Row(val handle: PhoneAccountHandle, val carrier: String?, val video: Boolean, val slot: Int?)
+            val rows = tm.callCapablePhoneAccounts.distinct().mapNotNull { handle ->
+                // Keep call-capable handles even if an OEM refuses optional PhoneAccount details.
+                // Never inspect or expose line numbers, ICCID or IMSI.
+                val account = runCatching { tm.getPhoneAccount(handle) }.getOrNull()
+                if (account != null && !account.supportsUriScheme(PhoneAccount.SCHEME_TEL)) return@mapNotNull null
+                val slot = if (Build.VERSION.SDK_INT >= 30 && telephony != null && subscriptions != null) runCatching {
+                    val id = telephony.getSubscriptionId(handle)
+                    if (!SubscriptionManager.isValidSubscriptionId(id)) null
+                    else subscriptions.getActiveSubscriptionInfo(id)?.simSlotIndex?.takeIf { it >= 0 }?.plus(1)
+                }.getOrNull() else null
+                Row(handle, CallerText.clean(account?.label?.toString(), 80),
+                    account?.hasCapabilities(PhoneAccount.CAPABILITY_VIDEO_CALLING) == true, slot)
+            }
+            val labels = CallRuntimePolicy.lineLabels(rows.map { it.slot }, rows.map { it.carrier },
+                context.resources.configuration.locales[0].language == "ru")
+            rows.mapIndexed { index, row ->
+                val (label, slot) = labels[index]
+                DialAccount(row.handle, label, row.video, slot, row.carrier)
             }
         } catch (_: SecurityException) { emptyList() }
           catch (_: RuntimeException) { emptyList() }
     }
 
+    /** Validate only the selected enabled voice-capable handle; do not reread all SIM labels on a tap. */
+    @SuppressLint("MissingPermission")
+    internal fun canUseAccount(context: Context, handle: PhoneAccountHandle, video: Boolean = false): Boolean {
+        if (context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) return false
+        return runCatching {
+            val manager = context.getSystemService(TelecomManager::class.java) ?: return@runCatching false
+            if (handle !in manager.callCapablePhoneAccounts) return@runCatching false
+            val account = runCatching { manager.getPhoneAccount(handle) }.getOrNull()
+            if (account != null && !account.supportsUriScheme(PhoneAccount.SCHEME_TEL)) return@runCatching false
+            !video || account?.hasCapabilities(PhoneAccount.CAPABILITY_VIDEO_CALLING) == true
+        }.getOrDefault(false)
+    }
+
     /** Only call on an explicit user press, never on parsing an incoming ACTION_DIAL intent. */
+    @SuppressLint("MissingPermission")
     fun placeCall(context: Context, raw: String, account: PhoneAccountHandle? = null, video: Boolean = false): DialResult {
         val number = DialString.normalize(raw) ?: return DialResult.InvalidNumber
         val tm = context.getSystemService(TelecomManager::class.java) ?: return DialResult.Unavailable
-        if (context.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_DIALER) != true) return DialResult.NoRole
+        if (!runCatching { context.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_DIALER) == true }.getOrDefault(false)) return DialResult.NoRole
         if (context.checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) return DialResult.NoPermission
         val emergency = runCatching { context.getSystemService(TelephonyManager::class.java)?.isEmergencyNumber(number) }.getOrNull()
         val extras = Bundle()
         // Telecom is authoritative for emergency routing. If locally uncertain, omit all routing hints.
         if (emergency == false) {
             if (account != null) {
-                val selected = accounts(context).find { it.handle == account } ?: return DialResult.Unavailable
-                if (video && !selected.supportsVideo) return DialResult.Unavailable
+                if (!canUseAccount(context, account, video)) return DialResult.Unavailable
                 extras.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, account)
             }
-            if (video) extras.putInt(TelecomManager.EXTRA_START_CALL_WITH_VIDEO_STATE, VideoProfile.STATE_BIDIRECTIONAL)
+            if (video) {
+                if (account == null) {
+                    if (context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) return DialResult.Unavailable
+                    val default = runCatching { tm.getDefaultOutgoingPhoneAccount(PhoneAccount.SCHEME_TEL) }.getOrNull()
+                    if (default == null || !canUseAccount(context, default, true)) return DialResult.Unavailable
+                }
+                extras.putInt(TelecomManager.EXTRA_START_CALL_WITH_VIDEO_STATE, VideoProfile.STATE_BIDIRECTIONAL)
+            }
         }
         return try {
             tm.placeCall(Uri.fromParts(PhoneAccount.SCHEME_TEL, number, null), extras)

@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.darkline.phone.debug
 
+import android.content.ContextWrapper
+import android.content.Intent
+import android.os.SystemClock
+import android.provider.Settings
 import android.telecom.Call
 import androidx.activity.compose.BackHandler
 import androidx.activity.ComponentActivity
@@ -9,7 +13,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -17,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -28,6 +32,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import com.darkline.phone.R
 import com.darkline.phone.telecom.AudioPort
+import com.darkline.phone.telecom.CallAvailability
 import com.darkline.phone.telecom.CallScreen
 import com.darkline.phone.telecom.CallScreenBindings
 import com.darkline.phone.telecom.LiveCall
@@ -38,9 +43,10 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * Local lab, not a Telecom activity: no Session writes, notifications, contact lookup, caller-ID
- * provider, microphone, camera, report, phone-account changes or outbound intents. Fields and
- * simulated state exist only while this composable is mounted. The optional media slots are
+ * Local lab, not a Telecom activity: no Session writes, real call notifications, contact lookup,
+ * caller-ID provider, microphone, camera, report, phone-account changes or outbound intents.
+ * Fixture data remains in memory. An explicitly armed background test only offers an ordinary
+ * TEST notification; its one-time tap opens a synthetic screen. The optional media slots are
  * separately entered user-initiated local previews; they are not call actions.
  */
 @Composable
@@ -48,11 +54,18 @@ internal fun DebugLabScreen(
     onBack: () -> Unit,
     videoPreview: (@Composable (Modifier) -> Unit)? = null,
     noisePreview: (@Composable (() -> Unit) -> Unit)? = null,
+    initialFixture: BackgroundLabFixture? = null,
 ) {
     val context = LocalContext.current
     // Read only a Boolean priority signal; never retain caller identity or modify the real Session.
-    val realCallSignal: Boolean? by remember { Session.stream.map { it.calls.isNotEmpty() }.distinctUntilChanged() }
-        .collectAsState(initial = null)
+    val realCallSignal: Boolean? by remember {
+        Session.stream.map { snapshot -> when {
+            snapshot.calls.isNotEmpty() -> true
+            snapshot.availability == CallAvailability.Ready -> false
+            else -> null
+        } }.distinctUntilChanged()
+    }.collectAsState(initial = null)
+    LaunchedEffect(context) { Session.refreshIfBound(context) }
     // Unknown is fail-closed for starting a simulation, but only a confirmed real call exits the lab.
     val realCallInProgress = realCallSignal != false
     val defaultContact = DebugContact(
@@ -62,19 +75,27 @@ internal fun DebugLabScreen(
         country = stringResource(R.string.lab_default_region),
         secondaryName = stringResource(R.string.lab_default_secondary),
     )
-    var contact by remember { mutableStateOf(defaultContact) }
-    var scenario by remember { mutableStateOf(DebugScenario.INCOMING) }
+    var contact by remember(initialFixture) { mutableStateOf(initialFixture?.contact ?: defaultContact) }
+    var scenario by remember(initialFixture) { mutableStateOf(initialFixture?.scenario ?: DebugScenario.INCOMING) }
     var delaySeconds by remember { mutableIntStateOf(3) }
     var delayInput by remember { mutableStateOf("3") }
     val validDelay = delayInput.toIntOrNull()?.takeIf { it in 0..300 }
     fun updateDelay(seconds: Int) { delaySeconds = seconds; delayInput = seconds.toString() }
     var remaining by remember { mutableIntStateOf(0) }
+    var foregroundDue by remember { mutableLongStateOf(0L) }
+    var backgroundMode by remember { mutableStateOf(false) }
+    val backgroundStatus by DebugLabBackground.status.collectAsState()
+    val backgroundPending = backgroundStatus is BackgroundLabStatus.Counting || backgroundStatus == BackgroundLabStatus.Ready
+    var backgroundRemaining by remember { mutableIntStateOf(0) }
+    var backgroundAvailable by remember { mutableStateOf(DebugLabBackground.available(context)) }
+    var initialConsumed by remember(initialFixture) { mutableStateOf(false) }
+    var showCommands by remember { mutableStateOf(false) }
     var runId by remember { mutableIntStateOf(0) }
     var counting by remember { mutableStateOf(false) }
     var state by remember { mutableStateOf<DebugLabState?>(null) }
     var keypad by remember { mutableStateOf(false) }
     var chooseScenario by remember { mutableStateOf(false) }
-    var useVideo by remember { mutableStateOf(false) }
+    var useVideo by remember(initialFixture) { mutableStateOf(initialFixture?.useVideo == true) }
     var showNoise by remember { mutableStateOf(false) }
     val ports = listOf(
         AudioPort("debug-earpiece", stringResource(R.string.lab_port_earpiece)),
@@ -88,51 +109,90 @@ internal fun DebugLabScreen(
         runId++
         state = null
         keypad = false
+        showCommands = false
     }
     fun openRun() {
-        state = DebugLabEngine.start(scenario, contact, System.currentTimeMillis(), ports)
+        state = DebugLabEngine.start(scenario, contact, System.currentTimeMillis(), ports, SystemClock.elapsedRealtime())
         keypad = false
         counting = false
         remaining = 0
     }
+    fun openBackground() {
+        val fixture = DebugLabBackground.takeReady() ?: return
+        contact = fixture.contact
+        scenario = fixture.scenario
+        useVideo = fixture.useVideo
+        openRun()
+    }
     fun start() {
-        if (counting || state != null || realCallInProgress || validDelay == null) return
+        if (counting || backgroundPending || state != null || realCallInProgress || validDelay == null) return
+        Session.refreshIfBound(context)
+        val live = Session.stream.value
+        if (live.calls.isNotEmpty() || live.availability != CallAvailability.Ready) return
         contact = contact.bounded()
+        if (backgroundMode && initialFixture == null) {
+            DebugLabBackground.start(context, BackgroundLabFixture(scenario, contact, useVideo), delaySeconds)
+            return
+        }
         remaining = delaySeconds
+        foregroundDue = SystemClock.elapsedRealtime() + delaySeconds * 1_000L
         runId++
         if (remaining == 0) openRun() else counting = true
     }
 
-    // Leaving the app cancels the lab timer/preview; no synthetic call appears in the background.
-    val activity = context as? ComponentActivity
+    // A local foreground countdown/preview is cancelled at stop. The separately armed,
+    // bounded notification test is process-owned and survives Activity stop.
+    val activity = generateSequence(context) { (it as? ContextWrapper)?.baseContext }
+        .filterIsInstance<ComponentActivity>().firstOrNull()
     DisposableEffect(activity) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) resetRun()
+            if (event == Lifecycle.Event.ON_RESUME) {
+                Session.refreshIfBound(context)
+                backgroundAvailable = DebugLabBackground.available(context)
+            }
         }
         activity?.lifecycle?.addObserver(observer)
         onDispose { activity?.lifecycle?.removeObserver(observer) }
     }
     LaunchedEffect(realCallSignal) {
         if (realCallSignal == true) {
+            DebugLabBackground.cancel()
             resetRun()
             onBack()
+        } else if (realCallSignal == null && (counting || state != null)) resetRun()
+        else if (realCallSignal == false && initialFixture != null && !initialConsumed) {
+            initialConsumed = true
+            openRun()
         }
     }
-    // Cancellation is tied to composition lifecycle and explicit run token.
+    // Local countdown uses elapsed time, not wall-clock changes or one-second tick drift.
     LaunchedEffect(runId, counting) {
         if (counting) {
-            while (remaining > 0) {
-                delay(1000)
-                remaining--
+            while (counting) {
+                remaining = ((foregroundDue - SystemClock.elapsedRealtime()).coerceAtLeast(0L) + 999L).div(1000L).toInt()
+                if (remaining == 0) break
+                delay(200)
             }
-            if (counting && !realCallInProgress) openRun()
+            val live = Session.stream.value
+            if (counting && live.calls.isEmpty() && live.availability == CallAvailability.Ready) openRun()
+            else if (counting) resetRun()
+        }
+    }
+    LaunchedEffect(backgroundStatus) {
+        val pending = backgroundStatus as? BackgroundLabStatus.Counting ?: return@LaunchedEffect
+        while (backgroundStatus is BackgroundLabStatus.Counting) {
+            backgroundRemaining = ((pending.dueElapsed - SystemClock.elapsedRealtime()).coerceAtLeast(0L) + 999L).div(1000L).toInt()
+            delay(200)
         }
     }
     BackHandler {
         when {
             showNoise -> showNoise = false
             chooseScenario -> chooseScenario = false
-            counting || state != null -> resetRun()
+            showCommands -> showCommands = false
+            backgroundPending -> DebugLabBackground.cancel()
+            counting || state != null -> if (initialFixture != null) onBack() else resetRun()
             else -> onBack()
         }
     }
@@ -145,8 +205,14 @@ internal fun DebugLabScreen(
         Surface(color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { if (counting || running != null) resetRun() else onBack() }) {
-                    Text(stringResource(if (counting || running != null) R.string.lab_back_to_config else R.string.lab_close))
+                TextButton(onClick = {
+                    when {
+                        backgroundPending -> DebugLabBackground.cancel()
+                        counting || running != null -> if (initialFixture != null) onBack() else resetRun()
+                        else -> onBack()
+                    }
+                }) {
+                    Text(stringResource(if (counting || running != null || backgroundPending) R.string.lab_back_to_config else R.string.lab_close))
                 }
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.lab_title), style = MaterialTheme.typography.titleMedium,
@@ -154,9 +220,31 @@ internal fun DebugLabScreen(
                     Text(stringResource(R.string.lab_simulation_badge), style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onTertiaryContainer)
                 }
+                if (running != null && running.snapshot.calls.isNotEmpty()) {
+                    TextButton(onClick = { showCommands = true }, modifier = Modifier.testTag("debug_lab_commands")) {
+                        Text(stringResource(R.string.lab_commands))
+                    }
+                }
             }
         }
         when {
+            backgroundPending -> Column(Modifier.weight(1f).fillMaxWidth().padding(24.dp),
+                verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(stringResource(R.string.lab_background_title), style = MaterialTheme.typography.titleLarge)
+                if (backgroundStatus is BackgroundLabStatus.Counting) {
+                    Text(backgroundRemaining.toString(), style = MaterialTheme.typography.displayLarge,
+                        modifier = Modifier.testTag("debug_lab_background_countdown"))
+                    Text(stringResource(R.string.lab_background_armed), style = MaterialTheme.typography.bodyMedium)
+                } else {
+                    Text(stringResource(R.string.lab_background_ready), style = MaterialTheme.typography.bodyMedium)
+                    Button(onClick = ::openBackground, modifier = Modifier.fillMaxWidth().testTag("debug_lab_background_open")) {
+                        Text(stringResource(R.string.lab_background_open))
+                    }
+                }
+                Button(onClick = { DebugLabBackground.cancel() }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp).testTag("debug_lab_background_cancel")) {
+                    Text(stringResource(R.string.lab_cancel_countdown))
+                }
+            }
             counting -> Column(Modifier.weight(1f).fillMaxWidth().padding(24.dp),
                 verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(R.string.lab_countdown), style = MaterialTheme.typography.titleLarge)
@@ -172,7 +260,7 @@ internal fun DebugLabScreen(
             running != null -> {
                 val snapshot = running.snapshot
                 val applyAction: (String, String) -> Unit = { id, action ->
-                    state?.let { state = DebugLabEngine.action(it, id, action, System.currentTimeMillis()) }
+                    state?.let { state = DebugLabEngine.action(it, id, action, System.currentTimeMillis(), SystemClock.elapsedRealtime()) }
                 }
                 val bindings = CallScreenBindings(
                     action = applyAction,
@@ -208,31 +296,8 @@ internal fun DebugLabScreen(
                                 modifier = Modifier.testTag("debug_lab_outcome"))
                             Spacer(Modifier.height(8.dp))
                             Text(stringResource(R.string.lab_outcome_help), style = MaterialTheme.typography.bodyMedium)
-                            Button(onClick = { resetRun() }, modifier = Modifier.padding(top = 16.dp)) {
+                            Button(onClick = { if (initialFixture != null) onBack() else resetRun() }, modifier = Modifier.padding(top = 16.dp)) {
                                 Text(stringResource(R.string.lab_back_to_config))
-                            }
-                        }
-                    }
-                }
-                Surface(Modifier.fillMaxWidth(), tonalElevation = 3.dp) {
-                    Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(stringResource(R.string.lab_latest, stringResource(running.latest.label())),
-                            style = MaterialTheme.typography.labelMedium,
-                            modifier = Modifier.testTag("debug_lab_latest").semantics { liveRegion = LiveRegionMode.Polite })
-                        if (snapshot.calls.isNotEmpty()) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                if (snapshot.calls.any { it.state in setOf(Call.STATE_DIALING, Call.STATE_CONNECTING) }) {
-                                    FilledTonalButton(onClick = { state?.let { state = DebugLabEngine.connect(it, System.currentTimeMillis()) } },
-                                        modifier = Modifier.weight(1f)) { Text(stringResource(R.string.lab_connect)) }
-                                }
-                                if (snapshot.calls.size == 1 && snapshot.calls.single().state in setOf(Call.STATE_ACTIVE, Call.STATE_HOLDING)) {
-                                    FilledTonalButton(onClick = { state?.let { state = DebugLabEngine.add(it, contact, true, System.currentTimeMillis()) } },
-                                        modifier = Modifier.weight(1f)) { Text(stringResource(R.string.lab_second_incoming)) }
-                                }
-                                OutlinedButton(onClick = { state = running.copy(locked = !running.locked) },
-                                    modifier = Modifier.weight(1f)) {
-                                    Text(stringResource(if (running.locked) R.string.lab_unlock else R.string.lab_lock))
-                                }
                             }
                         }
                     }
@@ -264,8 +329,30 @@ internal fun DebugLabScreen(
                                     label = { Text(stringResource(R.string.lab_seconds_short, seconds)) }, modifier = Modifier.weight(1f))
                             }
                         }
-                        Button(onClick = { start() }, enabled = !realCallInProgress && validDelay != null, modifier = Modifier.fillMaxWidth().testTag("debug_lab_start")) {
-                            Text(stringResource(R.string.lab_start))
+                        if (initialFixture == null) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(stringResource(R.string.lab_background_title))
+                                    Text(stringResource(R.string.lab_background_help), style = MaterialTheme.typography.bodySmall)
+                                }
+                                Switch(checked = backgroundMode, onCheckedChange = { backgroundMode = it },
+                                    modifier = Modifier.testTag("debug_lab_background_switch"))
+                            }
+                            if (backgroundMode && !backgroundAvailable) {
+                                Text(stringResource(R.string.lab_background_permission), color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodySmall)
+                                TextButton(onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) } }) {
+                                    Text(stringResource(R.string.lab_background_open_settings))
+                                }
+                            }
+                        }
+                        if (realCallSignal == null) Text(stringResource(R.string.lab_phone_state_unknown), color = MaterialTheme.colorScheme.error)
+                        if (backgroundStatus == BackgroundLabStatus.Unavailable)
+                            Text(stringResource(R.string.lab_background_unavailable), color = MaterialTheme.colorScheme.error)
+                        Button(onClick = { start() }, enabled = !realCallInProgress && validDelay != null &&
+                            (!backgroundMode || backgroundAvailable), modifier = Modifier.fillMaxWidth().testTag("debug_lab_start")) {
+                            Text(stringResource(if (backgroundMode) R.string.lab_background_arm else R.string.lab_start))
                         }
                     }
                 }
@@ -307,6 +394,29 @@ internal fun DebugLabScreen(
             }
         }
     }
+    if (showCommands && running != null && running.snapshot.calls.isNotEmpty()) AlertDialog(
+        onDismissRequest = { showCommands = false },
+        title = { Text(stringResource(R.string.lab_commands)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.lab_latest, stringResource(running.latest.label())),
+                    modifier = Modifier.testTag("debug_lab_latest").semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.labelLarge)
+                if (running.snapshot.calls.any { it.state in setOf(Call.STATE_DIALING, Call.STATE_CONNECTING) })
+                    OutlinedButton(onClick = { state?.let { state = DebugLabEngine.connect(it, System.currentTimeMillis(), SystemClock.elapsedRealtime()) }; showCommands = false },
+                        modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.lab_connect)) }
+                if (running.snapshot.calls.size == 1 && running.snapshot.calls.single().state in setOf(Call.STATE_ACTIVE, Call.STATE_HOLDING))
+                    OutlinedButton(onClick = { state?.let { state = DebugLabEngine.add(it, contact, true, System.currentTimeMillis()) }; showCommands = false },
+                        modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.lab_second_incoming)) }
+                OutlinedButton(onClick = { state = running.copy(locked = !running.locked); showCommands = false },
+                    modifier = Modifier.fillMaxWidth()) { Text(stringResource(if (running.locked) R.string.lab_unlock else R.string.lab_lock)) }
+                HorizontalDivider()
+                running.events.asReversed().forEachIndexed { index, event ->
+                    Text("${'${running.events.size - index}'}. ${'${stringResource(event.label())}'}", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }, confirmButton = { TextButton(onClick = { showCommands = false }) { Text(stringResource(R.string.lab_close)) } },
+    )
     if (chooseScenario) AlertDialog(onDismissRequest = { chooseScenario = false },
         title = { Text(stringResource(R.string.lab_scenario)) },
         text = {
@@ -331,21 +441,11 @@ private fun LabField(value: String, label: Int, limit: Int, modifier: Modifier =
 
 @Composable
 private fun DebugCallerCard(call: LiveCall, contact: DebugContact) {
-    if (call.number.isNullOrBlank() && call.name.isNullOrBlank()) return
-    val second = call.id == "debug-secondary"
-    // A fixture never requests a real contact thumbnail or caller-ID lookup.
-    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(64.dp)) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(if (second) contact.secondaryName.take(2).uppercase() else contact.initials.ifBlank { "?" },
-                style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-        }
-    }
-    if (!call.number.isNullOrBlank() && !call.name.isNullOrBlank()) Text(call.number)
-    if (!second && !call.name.isNullOrBlank()) {
-        if (contact.company.isNotBlank()) Text(contact.company)
-        if (contact.label.isNotBlank()) Text(contact.label, style = MaterialTheme.typography.labelLarge)
-        if (contact.country.isNotBlank()) Text(contact.country, style = MaterialTheme.typography.bodySmall)
-    }
+    if (call.id == "debug-secondary" || call.name.isNullOrBlank()) return
+    // Renderer owns identity, initials, number and SIM. This slot is a single optional detail.
+    val detail = listOf(contact.company, contact.label, contact.country).filter(String::isNotBlank).joinToString(" · ")
+    if (detail.isNotBlank()) Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        style = MaterialTheme.typography.bodySmall)
 }
 
 private fun DebugScenario.label(): Int = when (this) {
@@ -370,6 +470,14 @@ private fun DebugScenario.label(): Int = when (this) {
     DebugScenario.NO_SIM -> R.string.lab_scenario_no_sim
     DebugScenario.NO_ROLE -> R.string.lab_scenario_no_role
     DebugScenario.ENDED -> R.string.lab_scenario_ended
+    DebugScenario.ACTIVE_VIDEO -> R.string.lab_scenario_active_video
+    DebugScenario.ACTIVE_NO_HOLD -> R.string.lab_scenario_active_no_hold
+    DebugScenario.ACTIVE_NO_AUDIO_ROUTE -> R.string.lab_scenario_active_no_audio_route
+    DebugScenario.ACTIVE_NO_ADD -> R.string.lab_scenario_active_no_add
+    DebugScenario.TWO_CALLS_NO_MERGE -> R.string.lab_scenario_two_calls_no_merge
+    DebugScenario.DISCONNECTING -> R.string.lab_scenario_disconnecting
+    DebugScenario.ACTIVE_UNKNOWN_LINE -> R.string.lab_scenario_active_unknown_line
+    DebugScenario.WAITING_LOCKED -> R.string.lab_scenario_waiting_locked
 }
 
 private fun DebugEvent.label(): Int = when (this) {

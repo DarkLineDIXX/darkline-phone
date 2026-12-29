@@ -2,6 +2,9 @@
 package com.darkline.phone.media
 
 import kotlin.math.sqrt
+import kotlin.math.sin
+import kotlin.math.PI
+import kotlin.math.log10
 
 /** Bounded, preview-only amplitude gate. It is not a modem or AI noise canceller. */
 internal object NoisePreviewPolicy {
@@ -42,4 +45,60 @@ internal object NoisePreviewPolicy {
             (input[index] * gain).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
         }
     }
+
+    /** Deterministic non-musical noise added to either the validated public-domain human voice
+     * fixture or, only if unavailable, original speech-like bursts. Known noise-only gaps are
+     * exclusively for local amplitude-gate comparison. The caller owns and clears voice. */
+    internal fun reference(voice: ShortArray? = null): ShortArray {
+        require(voice == null || voice.size == maxSamples)
+        var seed = 0x54BD3A19
+        var phase = 0.0
+        return ShortArray(maxSamples) { i ->
+            // Signed overflow of an Int is intentional for the deterministic generator.
+            seed = 1664525 * seed + 1013904223
+            val broadband = ((seed ushr 16) / 32768.0 - 1.0) * 1200.0
+            val t = i.toDouble() / sampleRate
+            val start = when {
+                t >= 0.40 && t < 1.10 -> 0.40
+                t >= 1.50 && t < 2.20 -> 1.50
+                else -> -1.0
+            }
+            phase += 2.0 * PI * (113.0 + 11.0 * sin(t * 8.0)) / sampleRate
+            val voiced = if (voice != null) voice[i].toDouble() else if (start >= 0.0) {
+                val x = t - start
+                val envelope = (x / 0.035).coerceIn(0.0, 1.0) * ((0.70 - x) / 0.045).coerceIn(0.0, 1.0)
+                // Rough speech-like timbre, intentionally no words, melody, external samples or TTS.
+                envelope * (sin(phase) * 6200.0 + sin(phase * 2.0) * 2000.0 + sin(phase * 3.0) * 900.0)
+            } else 0.0
+            (broadband + voiced).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+    }
+
+    internal data class ReferenceComparison(val quietBeforeDbfs: Double, val quietAfterDbfs: Double) {
+        val quietReductionDb: Double get() = quietBeforeDbfs - quietAfterDbfs
+    }
+
+    /** Measure exactly the same known noise-only intervals before/after the local gate, not
+     * perceived speech quality or SIM-call SNR. Skip attack/release edges. */
+    internal fun compareReference(strength: Int, voice: ShortArray? = null): ReferenceComparison {
+        val before = reference(voice)
+        val after = filter(before, strength)
+        fun quietDbfs(data: ShortArray): Double {
+            val intervals = if (voice != null) listOf(0.07 to 0.22, 2.85 to 2.97)
+            else listOf(0.10 to 0.35, 1.22 to 1.44, 2.34 to 2.94)
+            var sum = 0.0
+            var count = 0
+            for ((start, end) in intervals) {
+                val a = (start * sampleRate).toInt()
+                val b = (end * sampleRate).toInt()
+                val e = rms(data, a, b - a)
+                sum += e * e * (b - a)
+                count += b - a
+            }
+            return 20.0 * log10(sqrt(sum / count).coerceAtLeast(1e-9))
+        }
+        return try { ReferenceComparison(quietDbfs(before), quietDbfs(after)) }
+        finally { before.fill(0); after.fill(0) }
+    }
+
 }

@@ -87,4 +87,27 @@
     <string name="lab_event_no_role">Симулированное отсутствие роли звонилки</string>
     <string name="lab_delay_exact">Точная задержка (секунды)</string>
     <string name="lab_delay_range">Введите от 0 до 300 секунд.</string>
+    <string name="lab_background_title">Фоновое ТЕСТ-уведомление</string>
+    <string name="lab_background_help">Явно включите одноразовое ТЕСТ-уведомление. Оно не звонит, не будит экран и не обходит ограничения Android. Сон может задержать таймер; выгрузка процесса отменяет его.</string>
+    <string name="lab_background_armed">Тест останется активен после сворачивания, пока Android не завершит процесс. Реальный звонок отменяет тест.</string>
+    <string name="lab_background_ready">Тест готов до одной минуты. Откройте его здесь или через ТЕСТ-уведомление.</string>
+    <string name="lab_background_open">Открыть имитацию</string>
+    <string name="lab_background_arm">Запустить фоновый тест</string>
+    <string name="lab_background_permission">Разрешите уведомления приложения и тестового канала для этого дополнительного режима.</string>
+    <string name="lab_background_open_settings">Настройки уведомлений</string>
+    <string name="lab_background_unavailable">Тест недоступен. Проверьте состояние телефона и разрешения уведомлений. Ничего не запущено.</string>
+    <string name="lab_phone_state_unknown">Состояние телефона не подтверждено. Разрешите доступ к состоянию телефона и откройте лабораторию снова.</string>
+    <string name="lab_test_channel">Тестовые имитации DarkLine</string>
+    <string name="lab_test_channel_description">Дополнительные локальные напоминания о тестах; не телефонные звонки и не полноэкранные оповещения.</string>
+    <string name="lab_test_notification_title">ТЕСТ · Имитация DarkLine</string>
+    <string name="lab_test_notification_text">Откройте вымышленный экран вызова в течение минуты. Это не звонок.</string>
+    <string name="lab_commands">Действия теста</string>
+    <string name="lab_scenario_active_video">Активный видеовызов</string>
+    <string name="lab_scenario_active_no_hold">Разговор · удержание недоступно</string>
+    <string name="lab_scenario_active_no_audio_route">Разговор · нет аудиомаршрутов</string>
+    <string name="lab_scenario_active_no_add">Разговор · второй вызов недоступен</string>
+    <string name="lab_scenario_two_calls_no_merge">Два вызова · объединение недоступно</string>
+    <string name="lab_scenario_disconnecting">Завершение вызова</string>
+    <string name="lab_scenario_active_unknown_line">Разговор · линия неизвестна</string>
+    <string name="lab_scenario_waiting_locked">На блокировке · ожидающий вызов</string>
 </resources>

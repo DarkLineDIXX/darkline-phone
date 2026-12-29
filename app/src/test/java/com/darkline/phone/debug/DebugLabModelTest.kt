@@ -107,4 +107,38 @@ class DebugLabModelTest {
         assertEquals("abc123", dirty.number)
         assertEquals("1234", dirty.initials)
     }
+    @Test fun boundedBackgroundWindowUsesElapsedTimeAndNeverExtendsExpiry() {
+        assertNull(BackgroundLabWindow.create(0L, -1))
+        assertNull(BackgroundLabWindow.create(0L, 301))
+        assertNull(BackgroundLabWindow.create(Long.MAX_VALUE - 100L, 300))
+        val window = requireNotNull(BackgroundLabWindow.create(10_000L, 300))
+        assertEquals(310_000L, window.due)
+        assertFalse(window.ready(window.due - 1))
+        assertTrue(window.ready(window.due))
+        assertTrue(window.ready(window.expires - 1))
+        assertFalse(window.ready(window.expires))
+        assertTrue(window.expired(window.expires + 100_000L))
+        val instant = requireNotNull(BackgroundLabWindow.create(100L, 0))
+        assertTrue(instant.ready(100L))
+    }
+
+    @Test fun expandedScenariosHonorUnavailableControlsAndMonotonicAnchor() {
+        val noHold = DebugLabEngine.start(DebugScenario.ACTIVE_NO_HOLD, contact, now, ports, 123L)
+        val active = noHold.snapshot.calls.single()
+        assertEquals(123L, active.connectedElapsed)
+        assertEquals(noHold, DebugLabEngine.action(noHold, active.id, "hold", now + 100L))
+        val noRoute = start(DebugScenario.ACTIVE_NO_AUDIO_ROUTE)
+        assertTrue(noRoute.snapshot.ports.isEmpty())
+        assertNull(noRoute.snapshot.selectedPort)
+        assertTrue(noRoute.snapshot.routeError)
+        val noAdd = start(DebugScenario.ACTIVE_NO_ADD)
+        assertEquals(noAdd, DebugLabEngine.add(noAdd, contact, false, now))
+        val noMerge = start(DebugScenario.TWO_CALLS_NO_MERGE)
+        val first = noMerge.snapshot.calls.first()
+        assertEquals(noMerge, DebugLabEngine.action(noMerge, first.id, "merge", now))
+        assertTrue(DebugLabEngine.action(noMerge, first.id, "swap", now).snapshot.calls.none { it.merge })
+        assertTrue(start(DebugScenario.WAITING_LOCKED).locked)
+        assertTrue(start(DebugScenario.ACTIVE_VIDEO).snapshot.calls.single().videoSession)
+    }
+
 }

@@ -45,10 +45,12 @@ import java.util.Locale
 fun DarkLinePhoneTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val preferences = remember(context) { MediaPreferences(context) }
-    var mode by remember { mutableStateOf(preferences.themeMode) }
+    var mode by remember(preferences) { mutableStateOf(preferences.themeMode) }
+    var palette by remember(preferences) { mutableStateOf(preferences.paletteMode) }
     DisposableEffect(preferences) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, k ->
             if (k == "theme_mode" || k == null) mode = preferences.themeMode
+            if (k == "palette_mode" || k == null) palette = preferences.paletteMode
         }
         preferences.prefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { preferences.prefs.unregisterOnSharedPreferenceChangeListener(listener) }
@@ -56,7 +58,7 @@ fun DarkLinePhoneTheme(content: @Composable () -> Unit) {
     val dark = when (mode) { "light" -> false; "dark", "amoled" -> true; else -> isSystemInDarkTheme() }
     // A deliberate high-contrast dialer palette. User-controlled theme modes
     // remain independent of the OS default, and AMOLED keeps true black.
-    val colors = if (dark) darkColorScheme(
+    val fallback = if (dark) darkColorScheme(
         primary = Color(0xFFC4AEFF),
         onPrimary = Color(0xFF21104F),
         primaryContainer = Color(0xFF3E2B68),
@@ -106,6 +108,18 @@ fun DarkLinePhoneTheme(content: @Composable () -> Unit) {
         outlineVariant = Color(0xFFD6CBE5),
         error = Color(0xFFB32632),
     )
+    // Read the system palette, never the wallpaper/image. A configuration change (including
+    // an overlay/color change) invalidates the scheme without resetting navigation.
+    val configuration = LocalConfiguration.current
+    val system = remember(context, configuration, dark, palette) {
+        if (palette == "system" && Build.VERSION.SDK_INT >= 31) runCatching {
+            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        }.getOrNull() else null
+    }
+    val chosen = system ?: fallback
+    val colors = if (mode == "amoled") chosen.copy(
+        background = Color.Black, surface = Color.Black, surfaceContainerLowest = Color.Black,
+    ) else chosen
     DisposableEffect(context, colors.surface, dark) {
         (context as? android.app.Activity)?.let { applyPhoneSystemBars(it, colors.surface.toArgb(), !dark) }
         onDispose { }
@@ -154,12 +168,13 @@ class CallAnnouncer(context: Context) : AutoCloseable {
     private var routeDeadline = 0L
     private var routeConfirmed = false
     private var text: String? = null
+    private var identityIncluded = false
     private val utteranceId = java.util.UUID.randomUUID().toString()
     private var stateReceiverRegistered = false
     private val stateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             // Lock/ringer changes invalidate pending synthesis and currently playing audio immediately.
-            if (intent?.action == Intent.ACTION_SCREEN_OFF && !preferences.announceOnLock) close()
+            if (intent?.action == Intent.ACTION_SCREEN_OFF && (identityIncluded || !preferences.announceOnLock)) close()
             else if (!guard()) close()
         }
     }
@@ -195,10 +210,11 @@ class CallAnnouncer(context: Context) : AutoCloseable {
         if (!guard()) return
 
         val locale = app.resources.configuration.locales[0] ?: Locale.getDefault()
-        val caller = if (AnnouncementPrivacy.permitIdentity(mode)) {
+        val caller = if (!screenPrivate() && AnnouncementPrivacy.permitIdentity(mode)) {
             displayName?.filterNot(Char::isISOControl)?.take(80)?.takeIf { it.isNotBlank() }
                 ?: number?.filter { it.isDigit() || it == '+' }?.take(20)?.toList()?.joinToString(" ")?.takeIf { it.isNotBlank() }
         } else null
+        identityIncluded = caller != null
         text = if (locale.language == "ru") {
             if (caller == null) "Входящий звонок" else "Звонит $caller"
         } else { if (caller == null) "Incoming call" else "Call from $caller" }
@@ -266,11 +282,18 @@ class CallAnnouncer(context: Context) : AutoCloseable {
         } catch (_: Exception) { close() }
     }
 
+    private fun screenPrivate(): Boolean = runCatching {
+        val keyguard = app.getSystemService(KeyguardManager::class.java) ?: return@runCatching true
+        val power = app.getSystemService(PowerManager::class.java) ?: return@runCatching true
+        keyguard.isDeviceLocked || keyguard.isKeyguardLocked || !power.isInteractive
+    }.getOrDefault(true)
+
     private fun guard(): Boolean = runCatching {
         if (closed || preferences.announceMode != mode) return@runCatching false
         val keyguard = app.getSystemService(KeyguardManager::class.java) ?: return@runCatching false
         val power = app.getSystemService(PowerManager::class.java) ?: return@runCatching false
         val locked = keyguard.isDeviceLocked || keyguard.isKeyguardLocked || !power.isInteractive
+        if (locked && identityIncluded) return@runCatching false
         val normal = audio?.ringerMode == AudioManager.RINGER_MODE_NORMAL
         val headset = mode != "headset" || availableHeadsets().any { it.id == preferredId }
         AnnouncementPrivacy.permitted(mode, locked, preferences.announceOnLock, normal, headset)

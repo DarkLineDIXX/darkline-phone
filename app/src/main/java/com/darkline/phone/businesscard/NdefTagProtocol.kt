@@ -24,8 +24,17 @@ internal class NdefTagProtocol(private val message: ByteArray) {
     )
     private var selectedApplication = false
     private var selectedFile: ByteArray? = null
+    private var cleared = false
 
-    fun response(command: ByteArray): ByteArray {
+    @Synchronized fun clear() {
+        file.fill(0)
+        selectedApplication = false
+        selectedFile = null
+        cleared = true
+    }
+
+    @Synchronized fun response(command: ByteArray): ByteArray {
+        if (cleared) return DENIED
         if (command.contentEquals(SELECT_AID) || command.contentEquals(SELECT_AID.copyOf(SELECT_AID.size - 1))) {
             selectedApplication = true
             selectedFile = null

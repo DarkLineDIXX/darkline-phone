@@ -13,7 +13,7 @@
     <string name="diagnostics_shake_help">По умолчанию выключено. Трижды встряхните разблокированный телефон, когда звонилка открыта и нет звонков. На телефонах требуется разрешение состояния вызовов.</string>
     <string name="diagnostics_no_accelerometer">Нет акселерометра. Открывайте отчёты здесь.</string>
     <string name="diagnostics_crash_toggle">Предлагать отчёт после сбоя</string>
-    <string name="diagnostics_crash_help">Хранить краткий локальный отчёт о сбое; после семи дней он очищается при использовании приложения. Выключение удаляет сохранённый отчёт. Нативные сбои и принудительная остановка процесса могут не создавать отчёт.</string>
+    <string name="diagnostics_crash_help">По умолчанию выключено. Хранить краткий локальный отчёт о сбое; после семи дней он очищается при использовании приложения. Выключение удаляет сохранённый отчёт. Нативные сбои и принудительная остановка процесса могут не создавать отчёт.</string>
     <string name="diagnostics_support_address">Адрес почты поддержки</string>
     <string name="diagnostics_support_help">Укажите проверенный адрес поддержки DarkLine. Он хранится только на этом устройстве и не входит в диагностический архив.</string>
     <string name="diagnostics_save_address">Сохранить адрес поддержки</string>
@@ -72,4 +72,10 @@
     <string name="diagnostics_consent_link_failed">Не удалось открыть документ. Отмените действие и ознакомьтесь с ним в браузере перед согласием.</string>
     <string name="diagnostics_consent_check">Я ознакомился с формой DP-DIAG-6 (редакция 6 от 28.12.2026), добровольно разрешаю обработку моих собственных данных для диагностики и ответа. Чужих персональных данных в тест-отчёте нет.</string>
     <string name="diagnostics_test_data_check">Подтверждаю, что это добровольный тест-отчёт с синтетическими примерами, только моими минимально необходимыми данными и техническими сведениями, без персональных данных третьих лиц.</string>
+    <string name="diagnostics_review_changed">Просмотренный отчёт или получатель изменились. Просмотрите заново перед продолжением.</string>
+    <string name="diagnostics_report_summary">Краткая сводка отчёта</string>
+    <string name="diagnostics_report_identifier">ID отчёта: %1$s</string>
+    <string name="diagnostics_summary_version">Версия приложения: %1$s</string>
+    <string name="diagnostics_summary_android">Android: %1$s</string>
+    <string name="diagnostics_save_recipient_first">Сохраните изменённый адрес перед открытием черновика письма. Локальное сохранение ZIP доступно.</string>
 </resources>

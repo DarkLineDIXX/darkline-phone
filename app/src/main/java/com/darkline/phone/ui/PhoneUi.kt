@@ -49,6 +49,7 @@ import java.util.concurrent.TimeUnit
 internal enum class PhoneGlyph {
     Call, History, Person, Keypad, AnswerMachine, Settings, Search, Back, More,
     Add, In, Out, Missed, Block, Delete, Close, Copy, Paste, Video, Chevron, Shield, Link, Tune,
+    Microphone, Speaker, Hold, Play, Swap, Merge, Silent,
 }
 
 @Composable
@@ -105,6 +106,20 @@ internal fun Glyph(
                 circle(12, 7.5, 3.3)
                 path(4 to 20, 5 to 17, 7 to 15.1, 10 to 14, 14 to 14, 17 to 15.1, 19 to 17, 20 to 20)
             }
+            PhoneGlyph.Microphone -> {
+                drawRoundRect(tint, o(9, 3), Size(6 * sx, 11 * sy), CornerRadius(3 * sx), style=Stroke(stroke))
+                path(5 to 11, 6 to 15, 9 to 17, 12 to 18, 15 to 17, 18 to 15, 19 to 11)
+                line(12,18,12,21); line(9,21,15,21)
+            }
+            PhoneGlyph.Speaker -> {
+                path(3 to 9, 7 to 9, 12 to 5, 12 to 19, 7 to 15, 3 to 15, close=true)
+                path(15 to 9, 17 to 12, 15 to 15); path(18 to 6, 21 to 12, 18 to 18)
+            }
+            PhoneGlyph.Hold -> { line(8,5,8,19); line(16,5,16,19) }
+            PhoneGlyph.Play -> path(7 to 5, 18 to 12, 7 to 19, close=true)
+            PhoneGlyph.Swap -> { path(3 to 8,20 to 8,16 to 4); path(21 to 16,4 to 16,8 to 20) }
+            PhoneGlyph.Merge -> {path(4 to 20,12 to 12,12 to 4); path(20 to 20,12 to 12); path(8 to 8,12 to 4,16 to 8)}
+            PhoneGlyph.Silent -> {path(4 to 16,6 to 14,7 to 8,10 to 5,14 to 5,17 to 8,18 to 14,20 to 16); line(4,16,20,16); line(10,20,14,20); line(3,3,21,21)}
             PhoneGlyph.Keypad -> for (x in listOf(6, 12, 18)) for (y in listOf(6, 12, 18)) circle(x, y, 1.45, true)
             PhoneGlyph.AnswerMachine -> {
                 circle(6.5, 11, 3.4)
@@ -201,22 +216,16 @@ internal val CallKind.title
         CallKind.Other -> R.string.ui_call_other
     }
 
-internal fun timeLabel(date: Long): String = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(date))
+internal fun timeLabel(date: Long): String = java.text.SimpleDateFormat("HH:mm",Locale.getDefault()).format(Date(date))
 
 internal fun exactTimeLabel(date: Long): String = DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(date))
 
 @Composable
 internal fun eventDate(date: Long): String {
-    val today = Calendar.getInstance()
-    val then = Calendar.getInstance().apply { timeInMillis = date }
-    if (today.get(Calendar.YEAR) == then.get(Calendar.YEAR) && today.get(Calendar.DAY_OF_YEAR) == then.get(Calendar.DAY_OF_YEAR)) {
-        return stringResource(R.string.ui_today)
-    }
-    today.add(Calendar.DAY_OF_YEAR, -1)
-    if (today.get(Calendar.YEAR) == then.get(Calendar.YEAR) && today.get(Calendar.DAY_OF_YEAR) == then.get(Calendar.DAY_OF_YEAR)) {
-        return stringResource(R.string.ui_yesterday)
-    }
-    return DateFormat.getDateInstance(DateFormat.MEDIUM).format(then.time)
+    val (zone,today)=LocalCallCalendar.current
+    val day=java.time.Instant.ofEpochMilli(date).atZone(zone).toLocalDate()
+    return when(day){today->stringResource(R.string.ui_today);today.minusDays(1)->stringResource(R.string.ui_yesterday)
+        else->DateFormat.getDateInstance(DateFormat.MEDIUM).apply{timeZone=java.util.TimeZone.getTimeZone(zone)}.format(Date(date))}
 }
 
 internal fun durationLabel(seconds: Long): String {

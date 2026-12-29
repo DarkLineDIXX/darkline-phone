@@ -67,6 +67,7 @@
         <service android:name=".update.UpdateCheckJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <activity android:name=".update.UpdateActivity" android:exported="false"/>
         <activity android:name=".diagnostics.DiagnosticsActivity" android:exported="false" />
+        <activity android:name=".debug.DebugLabNotificationActivity" android:exported="false" android:excludeFromRecents="true" />
         <service android:name=".businesscard.BusinessCardNfcService" android:exported="true" android:permission="android.permission.BIND_NFC_SERVICE">
             <intent-filter><action android:name="android.nfc.cardemulation.action.HOST_APDU_SERVICE" /></intent-filter>
             <meta-data android:name="android.nfc.cardemulation.host_apdu_service" android:resource="@xml/business_card_hce" />

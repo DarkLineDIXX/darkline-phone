@@ -86,9 +86,11 @@ class DiagnosticsAndroidTest {
 
     @Test fun actualPrivateProviderCarriesOnlyReviewedZip() {
         disposableOnly()
-        val id = UUID.randomUUID().toString()
-        val report = DiagnosticsCollector.collect(context, ReportOrigin.MANUAL, null).toString(2)
-        val file = DiagnosticExports.create(context, ExportPayload(id, report, null))
+        val json = DiagnosticsCollector.collect(context, ReportOrigin.MANUAL, null).put("screenshot_attached", false)
+        val id = json.getString("report_id")
+        val report = json.toString(2)
+        val reviewed = ExportPayload(id, report, null)
+        val file = DiagnosticExports.create(context, reviewed)
         val outside = File(context.filesDir, "synthetic-diagnostic-outside-" + id)
         try {
             val uri = DiagnosticExports.uri(context, file)
@@ -107,6 +109,11 @@ class DiagnosticsAndroidTest {
                 }
             }
             assertEquals(listOf(report), members)
+            assertTrue(DiagnosticExports.fileMatchesPayload(file, reviewed))
+            assertFalse(DiagnosticExports.fileMatchesPayload(file, reviewed.copy(exactPreview = report + " ")))
+            assertThrows(IllegalArgumentException::class.java) {
+                DiagnosticExports.create(context, reviewed.copy(reportId = UUID.randomUUID().toString()))
+            }
             outside.writeText("synthetic")
             assertThrows(IllegalArgumentException::class.java) {
                 FileProvider.getUriForFile(context, uri.authority!!, outside)

@@ -103,7 +103,7 @@ internal class DiagnosticViewModel : ViewModel() {
     var screenshot by mutableStateOf<UserImage?>(null)
     var includeScreenshot by mutableStateOf(false)
     var shakeEnabled by mutableStateOf(false)
-    var crashEnabled by mutableStateOf(true)
+    var crashEnabled by mutableStateOf(false)
     var support by mutableStateOf("")
     var savedSupport by mutableStateOf("")
     var initialized by mutableStateOf(false)
@@ -126,6 +126,9 @@ private fun DiagnosticsScreen(activity: DiagnosticsActivity, model: DiagnosticVi
     var mailRequest by remember { mutableStateOf<MailRequest?>(null) }
     var discardCrash by remember { mutableStateOf(false) }
     var previewVisible by remember { mutableStateOf(false) }
+    // The review must bind the exact JSON and the chosen image bytes. Recreated UI
+    // never restores this acknowledgement or a previous consent decision.
+    var reviewedPayload by remember { mutableStateOf<ExportPayload?>(null) }
     var consentChecked by remember { mutableStateOf(false) }
     var ownDataChecked by remember { mutableStateOf(false) }
 
@@ -170,11 +173,27 @@ private fun DiagnosticsScreen(activity: DiagnosticsActivity, model: DiagnosticVi
         }
     }
 
+    // Build from the live model, not an older composition captured by an asynchronous
+    // composer launch. The construction and field order mirror the visible JSON exactly.
     fun payload(): ExportPayload? {
-        val exact = preview ?: return null
-        val id = model.base?.optString("report_id")?.let(DiagnosticPrivacy::safeId) ?: return null
-        return ExportPayload(id, exact, model.screenshot?.png?.takeIf { screenshotAttached })
+        val base = model.base ?: return null
+        val id = DiagnosticPrivacy.safeId(base.optString("report_id")) ?: return null
+        val image = model.screenshot?.png?.takeIf { model.includeScreenshot }
+        val description = DiagnosticPrivacy.redactDescription(model.description)
+        val exact = JSONObject(base.toString()).apply {
+            if (!model.includeCrash) remove("crash")
+            if (description.isNotEmpty()) put("user_description", description)
+            put("screenshot_attached", image != null)
+        }.toString(2)
+        return ExportPayload(id, exact, image)
     }
+
+    fun currentReviewMatches(request: ExportPayload): Boolean =
+        previewVisible && sameExportPayload(reviewedPayload, payload()) && sameExportPayload(request, payload())
+
+    fun currentMailMatches(request: ExportPayload, recipient: String, consent: DiagnosticConsentReceipt): Boolean =
+        currentReviewMatches(request) && model.support.trim() == model.savedSupport &&
+            model.savedSupport == recipient && DiagnosticConsent.mailAllowed(recipient) && consent.matches(request, recipient)
 
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
@@ -214,6 +233,7 @@ private fun DiagnosticsScreen(activity: DiagnosticsActivity, model: DiagnosticVi
     }
 
     fun prepareSave(request: ExportPayload) {
+        if (!currentReviewMatches(request)) return
         model.busy = true
         scope.launch {
             try {
@@ -228,11 +248,14 @@ private fun DiagnosticsScreen(activity: DiagnosticsActivity, model: DiagnosticVi
     }
 
     fun chooseMail(request: ExportPayload, recipient: String, consent: DiagnosticConsentReceipt) {
+        if (!currentMailMatches(request, recipient, consent)) return
         model.busy = true
         scope.launch {
             try {
                 val targets = withContext(Dispatchers.IO) { DiagnosticExports.mailTargets(activity.applicationContext) }
-                if (targets.isEmpty()) model.message = R.string.diagnostics_no_mail
+                if (!currentMailMatches(request, recipient, consent)) {
+                    model.message = R.string.diagnostics_review_changed
+                } else if (targets.isEmpty()) model.message = R.string.diagnostics_no_mail
                 else mailRequest = MailRequest(request, recipient, consent, targets)
             } catch (cancel: CancellationException) { throw cancel }
             catch (_: Exception) { model.message = R.string.diagnostics_no_mail }
@@ -241,14 +264,21 @@ private fun DiagnosticsScreen(activity: DiagnosticsActivity, model: DiagnosticVi
     }
 
     fun launchMail(request: MailRequest, target: MailTarget) {
-        if (!DiagnosticConsent.mailAllowed(model.savedSupport) || model.savedSupport != request.recipient ||
-            !request.consent.matches(request.payload, request.recipient)) return
+        if (!currentMailMatches(request.payload, request.recipient, request.consent)) {
+            model.message = R.string.diagnostics_review_changed
+            return
+        }
         model.busy = true
         scope.launch {
             try {
                 val outgoing = withContext(Dispatchers.IO) {
                     val file = DiagnosticExports.create(activity.applicationContext, request.payload)
                     DiagnosticExports.mailIntent(activity.applicationContext, target, file, request.recipient, request.payload, request.consent)
+                }
+                // Recheck after the background ZIP work; a stale chooser must never hand off.
+                if (!currentMailMatches(request.payload, request.recipient, request.consent)) {
+                    model.message = R.string.diagnostics_review_changed
+                    return@launch
                 }
                 activity.startActivity(outgoing)
                 // A launched composer is not evidence of a sent message.
@@ -275,15 +305,28 @@ private fun DiagnosticsScreen(activity: DiagnosticsActivity, model: DiagnosticVi
     }
     val supportValid = model.support.isBlank() || DiagnosticPrivacy.supportAddress(model.support) != null
     // Export only the exact text visible in the expanded preview, including explicit text redactions.
-    val canExport = !model.busy && model.pendingSave == null && preview != null && previewVisible
-    val mailAllowed = DiagnosticConsent.mailAllowed(model.savedSupport)
+    val currentPreviewPayload = preview?.let { exact ->
+        model.base?.optString("report_id")?.let(DiagnosticPrivacy::safeId)?.let { id ->
+            ExportPayload(id, exact, model.screenshot?.png?.takeIf { screenshotAttached })
+        }
+    }
+    val reviewMatches = previewVisible && sameExportPayload(reviewedPayload, currentPreviewPayload)
+    val canExport = !model.busy && model.pendingSave == null && reviewMatches
+    val unsavedRecipient = model.support.trim() != model.savedSupport
+    val mailAllowed = !unsavedRecipient && DiagnosticConsent.mailAllowed(model.savedSupport)
     // Consent never persists across recreation; any change to the exact report or recipient
     // invalidates a pending confirmation. The receipt also binds the full payload digest.
-    LaunchedEffect(preview, screenshotAttached, model.savedSupport, previewVisible) {
+    LaunchedEffect(preview, model.screenshot, screenshotAttached, model.savedSupport, model.support, previewVisible) {
         consentChecked = false
         ownDataChecked = false
         confirm = null
         if (mailRequest != null) mailRequest = null
+        // Do not retain a removed screenshot's previous review copy in memory.
+        // If the live report changed while displayed, require opening a fresh exact review.
+        if (!previewVisible || !sameExportPayload(reviewedPayload, payload())) {
+            reviewedPayload = null
+            previewVisible = false
+        }
     }
 
     Scaffold(topBar = {
@@ -332,6 +375,27 @@ private fun DiagnosticsScreen(activity: DiagnosticsActivity, model: DiagnosticVi
                 }
             }
             Text(stringResource(R.string.diagnostics_report_title), style = MaterialTheme.typography.titleLarge)
+            model.base?.let { report ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stringResource(R.string.diagnostics_report_summary), style = MaterialTheme.typography.titleMedium)
+                        val reportId = DiagnosticPrivacy.safeId(report.optString("report_id"))
+                        if (reportId != null) Text(stringResource(R.string.diagnostics_report_identifier, reportId),
+                            style = MaterialTheme.typography.bodySmall)
+                        report.optJSONObject("app")?.optString("version_name")?.takeIf { it.isNotBlank() }?.let {
+                            Text(stringResource(R.string.diagnostics_summary_version, it), style = MaterialTheme.typography.bodyMedium)
+                        }
+                        report.optJSONObject("device")?.optString("android_release")?.takeIf { it.isNotBlank() }?.let {
+                            Text(stringResource(R.string.diagnostics_summary_android, it), style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Text(stringResource(R.string.diagnostics_consent_scope,
+                            stringResource(if (model.includeCrash && model.crashId != null) R.string.diagnostics_scope_yes else R.string.diagnostics_scope_no),
+                            stringResource(if (sanitized.isNotEmpty()) R.string.diagnostics_scope_yes else R.string.diagnostics_scope_no),
+                            stringResource(if (screenshotAttached) R.string.diagnostics_scope_yes else R.string.diagnostics_scope_no)),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
             if (model.crashId != null) {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
@@ -387,7 +451,17 @@ private fun DiagnosticsScreen(activity: DiagnosticsActivity, model: DiagnosticVi
                     Text(stringResource(R.string.diagnostics_step_review), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.diagnostics_review_help), style = MaterialTheme.typography.bodyMedium)
             if (preview != null) {
-                OutlinedButton(enabled = !model.busy, onClick = { previewVisible = !previewVisible },
+                OutlinedButton(enabled = !model.busy, onClick = {
+                    if (previewVisible) {
+                        previewVisible = false
+                        reviewedPayload = null
+                    } else {
+                        // Snapshot before displaying; no edited content can silently inherit review.
+                        val exact = payload()
+                        reviewedPayload = exact?.copy(screenshotPng = exact.screenshotPng?.copyOf())
+                        previewVisible = exact != null
+                    }
+                },
                     modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(if (previewVisible) R.string.diagnostics_hide_preview else R.string.diagnostics_show_preview))
                 }
@@ -421,12 +495,13 @@ private fun DiagnosticsScreen(activity: DiagnosticsActivity, model: DiagnosticVi
                         model.busy || model.pendingSave != null -> R.string.diagnostics_export_busy
                         preview == null && !model.initialized -> R.string.diagnostics_loading
                         preview == null -> R.string.diagnostics_collect_total_failed
-                        !previewVisible -> R.string.diagnostics_export_review_required
+                        !reviewMatches -> R.string.diagnostics_export_review_required
                         else -> R.string.diagnostics_export_review_ready
                     }
                     Text(stringResource(exportHint), style = MaterialTheme.typography.bodyMedium)
                     if (!mailAllowed) Text(stringResource(
-                        if (model.savedSupport.isBlank()) R.string.diagnostics_no_recipient
+                        if (unsavedRecipient) R.string.diagnostics_save_recipient_first
+                        else if (model.savedSupport.isBlank()) R.string.diagnostics_no_recipient
                         else if (!DiagnosticConsent.EXTERNAL_MAIL_AVAILABLE) R.string.diagnostics_mail_policy_pending
                         else R.string.diagnostics_mail_recipient_unapproved
                     ), style = MaterialTheme.typography.bodySmall)
@@ -493,7 +568,8 @@ private fun DiagnosticsScreen(activity: DiagnosticsActivity, model: DiagnosticVi
                 TextButton(enabled = canExport && request != null &&
                     (!isMail || (mailAllowed && ownDataChecked && consentChecked && !linkFailed)), onClick = {
                     val exact = payload() ?: return@TextButton
-                    if (!canExport || !model.savedSupport.equals(recipient)) return@TextButton
+                    if (!canExport || !currentReviewMatches(exact) || !model.savedSupport.equals(recipient)) return@TextButton
+                    if (isMail && unsavedRecipient) return@TextButton
                     if (isMail) {
                         val snapshot = exact.copy(screenshotPng = exact.screenshotPng?.copyOf())
                         val receipt = DiagnosticConsent.accept(snapshot, recipient, consentChecked, ownDataChecked)

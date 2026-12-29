@@ -42,11 +42,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,12 +63,20 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.darkline.phone.R
+import com.darkline.phone.telecom.DialerTelecom
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.time.DayOfWeek
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Date
@@ -83,12 +94,20 @@ fun ScreeningSettings(onBack: () -> Unit) {
     var active by remember { mutableStateOf(false) }
     var contactsGranted by remember { mutableStateOf(false) }
     var snapshot by remember { mutableStateOf<ScreeningStore.Snapshot?>(null) }
-    var busy by remember { mutableStateOf(true) }
+    var loading by remember { mutableStateOf(true) }
+    var mutating by remember { mutableStateOf(false) }
+    val busy = loading || mutating
     var error by remember { mutableStateOf<Int?>(null) }
     var editing by remember { mutableStateOf<ScreeningRule?>(null) }
     var pendingDelete by remember { mutableStateOf<ScreeningRule?>(null) }
     var clearHistory by remember { mutableStateOf(false) }
     var auditVisible by remember { mutableStateOf(false) }
+    var auditAction by remember { mutableStateOf<ScreeningAction?>(null) }
+    var auditPeriod by remember { mutableStateOf(0) }
+    var auditRule by remember { mutableStateOf(AuditRuleOption(null, true)) }
+    var pendingAllow by remember { mutableStateOf<String?>(null) }
+    var paused by remember { mutableStateOf(false) }
+    var advancedLookups by remember { mutableStateOf(false) }
     var onlineLookup by remember { mutableStateOf(false) }
     var previewVisible by remember { mutableStateOf(false) }
     var labelsVisible by remember { mutableStateOf(false) }
@@ -100,26 +119,50 @@ fun ScreeningSettings(onBack: () -> Unit) {
     val roleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { reload++ }
     val contactsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { reload++ }
 
+    val lifecycle = (context as? LifecycleOwner)?.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) reload++ }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer) }
+    }
+
     LaunchedEffect(reload) {
+        loading = true
         active = runCatching { roleManager?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) == true }.getOrDefault(false)
         contactsGranted = context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
-        val updated = withContext(Dispatchers.IO) { runCatching { ScreeningStore.snapshot(app) } }
-        if (updated.isSuccess) snapshot = updated.getOrNull()
-        else {
+        val updated = withContext(Dispatchers.IO) {
+            runCatching { ScreeningStore.snapshot(app).let { it to ScreeningStore.isPaused(app, it.pause) } }
+        }
+        val value = updated.getOrNull()
+        if (value != null) {
+            snapshot = value.first
+            paused = value.second
+        } else {
             snapshot = null
+            paused = false
             error = R.string.screening_storage_error
         }
-        busy = false
+        loading = false
+    }
+    LaunchedEffect(paused, reload) {
+        if (paused) {
+            // A foreground-only refresh while the pause is visible. No background task.
+            delay(15_000)
+            reload++
+        }
     }
 
     val mutate: (suspend () -> Boolean) -> Unit = { operation ->
-        if (!busy) {
-            busy = true
+        if (!loading && !mutating) {
+            mutating = true
             error = null
             scope.launch {
-                val ok = withContext(Dispatchers.IO) { runCatching { operation() }.getOrDefault(false) }
-                if (!ok) error = R.string.screening_storage_error
-                reload++
+                try {
+                    val ok = withContext(Dispatchers.IO) { runCatching { operation() }.getOrDefault(false) }
+                    if (!ok) error = R.string.screening_storage_error
+                    loading = true
+                    reload++
+                } finally { mutating = false }
             }
         }
     }
@@ -172,9 +215,37 @@ fun ScreeningSettings(onBack: () -> Unit) {
                             runCatching { roleLauncher.launch(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
                                 .onFailure { error = R.string.screening_settings_error }
                         }) { Text(stringResource(R.string.screening_external)) }
-                        Text(stringResource(R.string.screening_provider_note), style = MaterialTheme.typography.bodySmall)
-                        TextButton(onClick = { onlineLookup = true }) {
-                            Text(stringResource(R.string.screening_twilio_title))
+                        Text(stringResource(R.string.screening12_pause_title), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.screening12_pause_note), style = MaterialTheme.typography.bodySmall)
+                        if (paused) {
+                            snapshot?.pause?.let {
+                                Text(stringResource(R.string.screening12_paused_until,
+                                    DateFormat.getDateTimeInstance().format(Date(it.expiresWallMs))))
+                            }
+                            OutlinedButton(enabled = !busy && snapshot != null,
+                                onClick = { mutate { ScreeningStore.resume(app) } }) {
+                                Text(stringResource(R.string.screening12_pause_resume))
+                            }
+                        } else {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(enabled = active && !busy && snapshot != null,
+                                    onClick = { mutate { ScreeningStore.pause(app, 15) } }) {
+                                    Text(stringResource(R.string.screening12_pause_15))
+                                }
+                                OutlinedButton(enabled = active && !busy && snapshot != null,
+                                    onClick = { mutate { ScreeningStore.pause(app, 60) } }) {
+                                    Text(stringResource(R.string.screening12_pause_60))
+                                }
+                            }
+                        }
+                        TextButton(onClick = { advancedLookups = !advancedLookups }) {
+                            Text(stringResource(R.string.screening12_advanced_lookup))
+                        }
+                        if (advancedLookups) {
+                            Text(stringResource(R.string.screening_provider_note), style = MaterialTheme.typography.bodySmall)
+                            TextButton(onClick = { onlineLookup = true }) {
+                                Text(stringResource(R.string.screening_twilio_title))
+                            }
                         }
                         if (!contactsGranted) {
                             Text(stringResource(R.string.screening_contacts_note), style = MaterialTheme.typography.bodySmall)
@@ -193,7 +264,7 @@ fun ScreeningSettings(onBack: () -> Unit) {
                     Text(stringResource(R.string.screening_rules), style = MaterialTheme.typography.titleLarge)
                     Button(enabled = !busy && snapshot != null && snapshot?.rules.orEmpty().size < RuleEngine.MAX_RULES,
                         onClick = {
-                            editing = ScreeningRule(UUID.randomUUID().toString(), "", ScreeningAction.REJECT, ScreeningTarget.EXACT)
+                            editing = ScreeningRule(UUID.randomUUID().toString(), "", ScreeningAction.SILENCE, ScreeningTarget.EXACT)
                         }) { Text(stringResource(R.string.screening_add)) }
                 }
                 Text(stringResource(R.string.screening_priority), style = MaterialTheme.typography.bodySmall)
@@ -277,24 +348,93 @@ fun ScreeningSettings(onBack: () -> Unit) {
                 Text(stringResource(R.string.screening_audit_note), style = MaterialTheme.typography.bodySmall)
             }
             if (auditVisible) {
-                val events = snapshot?.events.orEmpty().asReversed()
+                val allEvents = snapshot?.events.orEmpty().asReversed()
+                val historicalRules = allEvents.mapNotNull {
+                    val id = it.decision.ruleId ?: return@mapNotNull null
+                    id to it.decision.ruleLabel
+                }.distinctBy { it.first }
+                val zone = ZoneId.systemDefault()
+                val cutoff = if (auditPeriod == 0) null else LocalDate.now(zone)
+                    .minusDays((auditPeriod - 1).toLong()).atStartOfDay(zone).toInstant()
+                val events = allEvents.filter { entry ->
+                    (auditAction == null || auditAction == entry.decision.action) &&
+                        (auditRule.all || auditRule.id == entry.decision.ruleId) &&
+                        (cutoff == null || !entry.at.isBefore(cutoff))
+                }
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(enabled = !busy, onClick = { reload++ }) { Text(stringResource(R.string.screening_refresh)) }
-                        TextButton(enabled = events.isNotEmpty() && !busy, onClick = { clearHistory = true }) {
+                        TextButton(enabled = allEvents.isNotEmpty() && !busy, onClick = { clearHistory = true }) {
                             Text(stringResource(R.string.screening_clear))
+                        }
+                    }
+                    Picker(stringResource(R.string.screening12_audit_filter), auditAction,
+                        listOf<ScreeningAction?>(null) + ScreeningAction.entries, { auditAction = it }) {
+                        if (it == null) stringResource(R.string.screening12_audit_all) else stringResource(actionText(it))
+                    }
+                    Picker(stringResource(R.string.screening12_audit_period), auditPeriod,
+                        listOf(0, 1, 7, 30), { auditPeriod = it }) {
+                        stringResource(when (it) {
+                            1 -> R.string.screening12_audit_period_today
+                            7 -> R.string.screening12_audit_period_week
+                            30 -> R.string.screening12_audit_period_month
+                            else -> R.string.screening12_audit_period_all
+                        })
+                    }
+                    val ruleOptions = listOf(AuditRuleOption(null, true), AuditRuleOption(null)) +
+                        (historicalRules.map { AuditRuleOption(it.first) } +
+                            listOfNotNull(auditRule.takeIf { !it.all && it.id != null })).distinct()
+                    Picker(stringResource(R.string.screening12_audit_rule), auditRule, ruleOptions,
+                        { auditRule = it }) { option ->
+                        when {
+                            option.all -> stringResource(R.string.screening12_audit_rule_all)
+                            option.id == null -> stringResource(R.string.screening12_audit_rule_no_rule)
+                            else -> historicalRules.firstOrNull { it.first == option.id }?.second
+                                ?: stringResource(R.string.screening12_audit_rule_historical)
                         }
                     }
                 }
                 itemsIndexed(events) { _, entry ->
                     val formatted = remember(entry.at) { DateFormat.getDateTimeInstance().format(Date.from(entry.at)) }
-                    Column {
-                        Text(entry.number ?: stringResource(R.string.screening_no_number), style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            listOfNotNull(formatted, stringResource(actionText(entry.decision.action)),
-                                entry.decision.ruleLabel ?: stringResource(reasonText(entry.decision.reason))).joinToString(" · "),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
+                    val currentRule = rules.firstOrNull { it.id == entry.decision.ruleId }
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(entry.number ?: stringResource(R.string.screening_no_number), style = MaterialTheme.typography.titleSmall)
+                            Text(listOf(formatted, stringResource(actionText(entry.decision.action)),
+                                stringResource(reasonText(entry.decision.reason))).joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall)
+                            entry.decision.ruleLabel?.let {
+                                Text(it, style = MaterialTheme.typography.titleSmall)
+                                if (currentRule == null) Text(stringResource(R.string.screening12_audit_rule_removed),
+                                    style = MaterialTheme.typography.bodySmall)
+                                else if (currentRule.label != it || currentRule.action != entry.decision.action)
+                                    Text(stringResource(R.string.screening12_audit_rule_changed), style = MaterialTheme.typography.bodySmall)
+                            }
+                            Text(stringResource(when (entry.response) {
+                                ScreeningResponse.SUBMITTED -> R.string.screening12_audit_status_sent
+                                ScreeningResponse.FAILED -> R.string.screening12_audit_status_failed
+                                null -> R.string.screening12_audit_status_unknown
+                            }), style = MaterialTheme.typography.bodySmall)
+                            entry.accountKnown?.let { Text(stringResource(if (it) R.string.screening12_audit_account_known
+                                else R.string.screening12_audit_account_unknown), style = MaterialTheme.typography.bodySmall) }
+                            entry.contactStatus?.let { Text(stringResource(when (it) {
+                                ContactStatus.KNOWN -> R.string.screening12_audit_contact_known
+                                ContactStatus.ABSENT -> R.string.screening12_audit_contact_absent
+                                ContactStatus.UNAVAILABLE -> R.string.screening12_audit_contact_unknown
+                            }), style = MaterialTheme.typography.bodySmall) }
+                            entry.priorObserved?.let { Text(stringResource(R.string.screening12_audit_number_observed, it),
+                                style = MaterialTheme.typography.bodySmall) }
+                            if (currentRule != null) TextButton(enabled = !busy, onClick = { editing = currentRule }) {
+                                Text(stringResource(R.string.screening_edit))
+                            }
+                            val visibleNumber = entry.number
+                            if (entry.decision.action != ScreeningAction.ALLOW && visibleNumber != null &&
+                                RuleEngine.normalizePattern(ScreeningTarget.EXACT, visibleNumber) != null) {
+                                TextButton(enabled = !busy, onClick = { pendingAllow = visibleNumber }) {
+                                    Text(stringResource(R.string.screening12_allow_exact))
+                                }
+                            }
+                        }
                     }
                 }
                 if (events.isEmpty()) item { Text(stringResource(R.string.screening_empty_audit)) }
@@ -366,6 +506,21 @@ fun ScreeningSettings(onBack: () -> Unit) {
             dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text(stringResource(R.string.screening_cancel)) } },
         )
     }
+    pendingAllow?.let { number ->
+        val label = stringResource(R.string.screening12_allow_label)
+        AlertDialog(
+            onDismissRequest = { pendingAllow = null },
+            title = { Text(stringResource(R.string.screening12_allow_exact)) },
+            text = { Text(stringResource(R.string.screening12_allow_note, number)) },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = {
+                    mutate { ScreeningStore.allowExact(app, number, label) }
+                    pendingAllow = null
+                }) { Text(stringResource(R.string.screening_save)) }
+            },
+            dismissButton = { TextButton(onClick = { pendingAllow = null }) { Text(stringResource(R.string.screening_cancel)) } },
+        )
+    }
     if (clearHistory) {
         AlertDialog(
             onDismissRequest = { clearHistory = false },
@@ -376,6 +531,8 @@ fun ScreeningSettings(onBack: () -> Unit) {
         )
     }
 }
+
+private data class AuditRuleOption(val id: String?, val all: Boolean = false)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -394,24 +551,14 @@ private fun RuleEditor(initial: ScreeningRule, confirm: (ScreeningRule) -> Unit,
     var count by remember(initial.id) { mutableStateOf(initial.frequency?.count?.toString() ?: "3") }
     var minutes by remember(initial.id) { mutableStateOf(initial.frequency?.windowMinutes?.toString() ?: "60") }
     var sample by remember(initial.id) { mutableStateOf("") }
+    var pendingBroad by remember(initial.id) { mutableStateOf<ScreeningRule?>(null) }
     // SIM-specific screening is optional. Do not prompt for additional permissions
     // just to enumerate SIMs; continue with unrestricted rules or the saved selector.
     val accountAccess = context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
-    val accounts = remember(context, accountAccess) {
-        if (context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
-            emptyList()
-        } else try {
-            val tm = context.getSystemService(TelecomManager::class.java) ?: return@remember emptyList()
-            tm.callCapablePhoneAccounts.mapNotNull { handle ->
-                val info = tm.getPhoneAccount(handle) ?: return@mapNotNull null
-                if (!info.hasCapabilities(PhoneAccount.CAPABILITY_SIM_SUBSCRIPTION)) return@mapNotNull null
-                ScreeningPlatform.accountKey(handle) to info.label?.toString().orEmpty()
-            }
-        } catch (_: SecurityException) {
-            // The caller can revoke this permission between the check and the system request.
-            emptyList()
-        } catch (_: IllegalStateException) {
-            emptyList()
+    val accounts by produceState<List<Pair<String, String>>>(emptyList(), context, accountAccess) {
+        value = withContext(Dispatchers.IO) {
+            if (!accountAccess) emptyList()
+            else DialerTelecom.accounts(context).map { ScreeningPlatform.accountKey(it.handle) to it.label }
         }
     }
 
@@ -561,13 +708,26 @@ private fun RuleEditor(initial: ScreeningRule, confirm: (ScreeningRule) -> Unit,
             Button(
                 enabled = validation.ready,
                 onClick = {
-                    if (validation.ready) confirm(initial.copy(label = label.trim(), action = action, target = target,
-                        pattern = requireNotNull(normalized), schedule = validation.schedule,
-                        frequency = validation.frequency, accountKey = account))
+                    if (validation.ready) {
+                        val proposed = initial.copy(label = label.trim(), action = action, target = target,
+                            pattern = requireNotNull(normalized), schedule = validation.schedule,
+                            frequency = validation.frequency, accountKey = account)
+                        if (proposed.action == ScreeningAction.REJECT && proposed.target != ScreeningTarget.EXACT &&
+                            proposed != initial) pendingBroad = proposed else confirm(proposed)
+                    }
                 },
                 modifier = Modifier.align(Alignment.End),
             ) { Text(stringResource(R.string.screening_save)) }
         }
+    }
+    pendingBroad?.let { proposed ->
+        AlertDialog(
+            onDismissRequest = { pendingBroad = null },
+            title = { Text(stringResource(R.string.screening12_broad_reject_title)) },
+            text = { Text(stringResource(R.string.screening12_broad_reject_note)) },
+            confirmButton = { TextButton(onClick = { pendingBroad = null; confirm(proposed) }) { Text(stringResource(R.string.screening_save)) } },
+            dismissButton = { TextButton(onClick = { pendingBroad = null }) { Text(stringResource(R.string.screening_cancel)) } },
+        )
     }
 }
 
@@ -595,14 +755,29 @@ private fun ruleEditorIssueText(issue: RuleEditorIssue, target: ScreeningTarget)
 private fun RulesPreviewScreen(rules: List<ScreeningRule>, onBack: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
+    val currentRules by rememberUpdatedState(rules)
     var input by remember { mutableStateOf("") }
     var hidden by remember { mutableStateOf(false) }
     var contact by remember { mutableStateOf(ContactStatus.ABSENT) }
     var count by remember { mutableStateOf("0") }
-    var result by remember { mutableStateOf<Pair<String?, ScreeningDecision>?>(null) }
+    var account by remember { mutableStateOf<String?>(null) }
+    var dateText by remember { mutableStateOf(LocalDateTime.now()
+        .format(DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm"))) }
+    var zoneText by remember { mutableStateOf(ZoneId.systemDefault().id) }
+    var paused by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<Pair<String?, ScreeningEvaluation>?>(null) }
     var busy by remember { mutableStateOf(false) }
+    val accountAccess = context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
+    val accounts by produceState<List<Pair<String, String>>>(emptyList(), context, accountAccess) {
+        value = withContext(Dispatchers.IO) {
+            if (!accountAccess) emptyList() else DialerTelecom.accounts(context)
+                .map { ScreeningPlatform.accountKey(it.handle) to it.label }
+        }
+    }
+    LaunchedEffect(rules) { result = null }
     val prior = count.toIntOrNull()
-    val valid = hidden || RuleEngine.compactNumber(input) != null
+    val parsedTime = remember(dateText, zoneText) { parseRulePreviewTime(dateText, zoneText) }
+    val valid = (hidden || RuleEngine.compactNumber(input) != null) && parsedTime != null
     Scaffold(topBar = {
         TopAppBar(title = { Text(stringResource(R.string.screening_preview_rules)) },
             navigationIcon = { TextButton(onClick = onBack) { Text(stringResource(R.string.screening_back)) } })
@@ -627,30 +802,58 @@ private fun RulesPreviewScreen(rules: List<ScreeningRule>, onBack: () -> Unit) {
                     label = { Text(stringResource(R.string.screening_preview_prior)) },
                     modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                Text(stringResource(R.string.screening12_preview_observed_note), style = MaterialTheme.typography.bodySmall)
             }
+            val accountOptions = listOf<String?>(null) + (accounts.map { it.first } +
+                rules.mapNotNull { it.accountKey } + listOfNotNull(account)).distinct()
+            Picker(stringResource(R.string.screening12_preview_account), account, accountOptions,
+                { account = it; result = null }) { key ->
+                if (key == null) stringResource(R.string.screening12_preview_account_unknown)
+                else accounts.firstOrNull { it.first == key }?.second ?: stringResource(R.string.screening_unavailable_sim)
+            }
+            OutlinedTextField(dateText, { dateText = it.take(16); result = null },
+                label = { Text(stringResource(R.string.screening12_preview_date)) },
+                singleLine = true, modifier = Modifier.fillMaxWidth(), isError = parsedTime == null, enabled = !busy)
+            OutlinedTextField(zoneText, { zoneText = it.take(50); result = null },
+                label = { Text(stringResource(R.string.screening12_preview_zone)) },
+                singleLine = true, modifier = Modifier.fillMaxWidth(), isError = parsedTime == null, enabled = !busy)
+            if (parsedTime == null) Text(stringResource(R.string.screening12_preview_invalid_time),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            SwitchLine(stringResource(R.string.screening12_preview_pause), paused) { paused = it; result = null }
             Button(enabled = !busy && valid && (hidden || prior != null && prior in 0..99), onClick = {
                 val sample = input
                 val simulatedHidden = hidden
                 val simulatedContact = contact
                 val simulatedPrior = if (hidden) 0 else requireNotNull(prior)
+                val simulatedAccount = account
+                val sampleDate = dateText
+                val sampleZone = zoneText
+                val simulatedPause = paused
+                val (at, zone) = requireNotNull(parsedTime)
+                val capturedRules = rules.toList()
                 busy = true
                 result = null
                 scope.launch {
-                    val evaluated = withContext(Dispatchers.IO) {
-                        runCatching {
-                            val normalized = if (simulatedHidden) null else ScreeningPlatform.normalize(context, sample)
-                            normalized to RulePreview.evaluate(normalized, simulatedHidden, simulatedContact,
-                                simulatedPrior, Instant.now(), ZoneId.systemDefault(), rules,
-                                protected = !simulatedHidden && ScreeningPlatform.protectNumber(context, RuleEngine.compactNumber(sample)))
-                        }.getOrElse { null to ScreeningDecision(reason = ScreeningReason.ERROR) }
-                    }
-                    if (input == sample && hidden == simulatedHidden && contact == simulatedContact &&
-                        (simulatedHidden || count.toIntOrNull() == simulatedPrior)) result = evaluated
-                    busy = false
+                    try {
+                        val evaluated = withContext(Dispatchers.IO) {
+                            runCatching {
+                                val normalized = if (simulatedHidden) null else ScreeningPlatform.normalize(context, sample)
+                                normalized to RulePreview.evaluateDetailed(normalized, simulatedHidden, simulatedContact,
+                                    simulatedPrior, at, zone, capturedRules,
+                                    protected = !simulatedHidden && ScreeningPlatform.protectNumber(context, RuleEngine.compactNumber(sample)),
+                                    accountKey = simulatedAccount, paused = simulatedPause)
+                            }.getOrElse { null to ScreeningEvaluation(ScreeningDecision(reason = ScreeningReason.ERROR), emptyList()) }
+                        }
+                        if (input == sample && hidden == simulatedHidden && contact == simulatedContact &&
+                            account == simulatedAccount && dateText == sampleDate && zoneText == sampleZone &&
+                            paused == simulatedPause && currentRules == capturedRules &&
+                            (simulatedHidden || count.toIntOrNull() == simulatedPrior)) result = evaluated
+                    } finally { busy = false }
                 }
             }) { Text(stringResource(R.string.screening_preview_run)) }
             if (busy) Text(stringResource(R.string.screening_preview_busy))
-            result?.let { (number, decision) ->
+            result?.let { (number, evaluation) ->
+                val decision = evaluation.decision
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(stringResource(actionText(decision.action)), style = MaterialTheme.typography.headlineSmall)
@@ -659,9 +862,31 @@ private fun RulesPreviewScreen(rules: List<ScreeningRule>, onBack: () -> Unit) {
                         Text(stringResource(reasonText(decision.reason)), style = MaterialTheme.typography.bodySmall)
                     }
                 }
+                if (evaluation.trace.isNotEmpty()) {
+                    Text(stringResource(R.string.screening12_preview_trace), style = MaterialTheme.typography.titleMedium)
+                    for (trace in evaluation.trace) {
+                        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                            Text(trace.rule.label, style = MaterialTheme.typography.titleSmall)
+                            Text(listOf(stringResource(actionText(trace.rule.action)),
+                                stringResource(if (trace.selected) R.string.screening12_trace_selected else traceText(trace.status))).joinToString(" · "),
+                                color = if (trace.selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
             }
         }
     }
+}
+
+private fun traceText(status: RuleMatchStatus): Int = when (status) {
+    RuleMatchStatus.DISABLED -> R.string.screening12_trace_disabled
+    RuleMatchStatus.ACCOUNT_MISMATCH -> R.string.screening12_trace_account
+    RuleMatchStatus.SCHEDULE_MISMATCH -> R.string.screening12_trace_schedule
+    RuleMatchStatus.TARGET_MISMATCH -> R.string.screening12_trace_target
+    RuleMatchStatus.FREQUENCY_NOT_MET -> R.string.screening12_trace_frequency
+    RuleMatchStatus.FACT_UNAVAILABLE -> R.string.screening12_trace_unknown
+    RuleMatchStatus.MATCH -> R.string.screening12_trace_match
 }
 
 @Composable
@@ -713,4 +938,6 @@ private fun reasonText(reason: ScreeningReason): Int = when (reason) {
     ScreeningReason.TIMEOUT -> R.string.screening_timeout
     ScreeningReason.ERROR -> R.string.screening_error
     ScreeningReason.PLATFORM -> R.string.screening_platform
+    ScreeningReason.FACT_UNAVAILABLE -> R.string.screening12_reason_unknown
+    ScreeningReason.PAUSED -> R.string.screening12_reason_paused
 }

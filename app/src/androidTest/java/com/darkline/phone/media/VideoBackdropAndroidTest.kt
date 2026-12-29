@@ -47,7 +47,7 @@ class VideoBackdropAndroidTest {
     private fun uri(file: File) = FileProvider.getUriForFile(context, context.packageName + ".updates", file)
     private fun waitForTag(tag: String) {
         compose.waitUntil(20_000L) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(tag).assertIsDisplayed()
     }
 
     private fun isolatedPreferences(isolatedName: String): MediaPreferences {
@@ -76,7 +76,9 @@ class VideoBackdropAndroidTest {
         val isolatedName = "video-preview-fixture-${UUID.randomUUID()}"
         try {
             val video = uri(file)
-            assertEquals(VideoDocumentInfo(96, 160), inspectVideoDocument(context, video))
+            val info = requireNotNull(inspectVideoDocument(context, video))
+            assertEquals(96, info.width); assertEquals(160, info.height)
+            assertTrue((info.durationMs ?: 0L) > 0L)
             assertNull(inspectVideoDocument(context, Uri.fromFile(file)))
             // Same-app provider URI is readable but not an Android persistable picker grant.
             // The save path must reject it and preserve prior preferences.
@@ -86,7 +88,9 @@ class VideoBackdropAndroidTest {
             assertFalse(prefs.referencesMediaUri(video))
             prefs.setVideoOverride("+12025550100", video)
             assertTrue(prefs.referencesMediaUri(video))
+            assertEquals(listOf(requireNotNull(videoBackgroundNumber("+12025550100"))), prefs.videoOverrideNumbers())
             prefs.setVideoOverride("+12025550100", null)
+            assertTrue(prefs.videoOverrideNumbers().isEmpty())
             prefs.greetingUri = video
             assertTrue(prefs.referencesMediaUri(video))
             prefs.greetingUri = null
@@ -100,10 +104,10 @@ class VideoBackdropAndroidTest {
                 scenario.moveToState(Lifecycle.State.STARTED)
                 scenario.moveToState(Lifecycle.State.RESUMED)
                 waitForTag("video-preview-ready")
-                compose.onNodeWithTag("video-preview-answer").performScrollTo().performClick()
+                compose.onNodeWithTag("call_answer").performClick()
                 waitForTag("video-preview-result")
                 assertTrue(compose.onAllNodesWithTag("video-preview-ready").fetchSemanticsNodes().isEmpty())
-                compose.onNodeWithTag("video-preview-close").performScrollTo().performClick()
+                compose.onNodeWithTag("video-preview-close").performClick()
                 compose.waitUntil(5_000L) { compose.onAllNodesWithTag("video-preview-result").fetchSemanticsNodes().isEmpty() }
             }
         } finally { file.delete(); context.deleteSharedPreferences("$isolatedName.darkline_media") }
@@ -122,9 +126,9 @@ class VideoBackdropAndroidTest {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 display(scenario, prefs)
                 waitForTag("video-preview-failed")
-                compose.onNodeWithTag("video-preview-decline").performScrollTo().performClick()
+                compose.onNodeWithTag("call_decline").performClick()
                 waitForTag("video-preview-result")
-                compose.onNodeWithTag("video-preview-close").performScrollTo().performClick()
+                compose.onNodeWithTag("video-preview-close").performClick()
                 compose.waitUntil(5_000L) { compose.onAllNodesWithTag("video-preview-result").fetchSemanticsNodes().isEmpty() }
             }
         } finally { file.delete(); context.deleteSharedPreferences("$isolatedName.darkline_media") }

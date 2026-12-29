@@ -9,6 +9,7 @@ import android.util.AtomicFile
 import com.darkline.phone.media.MediaPreferences
 import com.darkline.phone.media.RecordingArchive
 import com.darkline.phone.screening.ScreeningStore
+import com.darkline.phone.ui.SpeedDialStore
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -58,6 +59,7 @@ internal object PortableBackupRecovery {
         val oldMedia: Map<String, Any>,
         val oldNumberSets: Map<String, Set<String>>?,
         val oldRules: String,
+        val oldShortcuts: Map<String, String>? = null,
     )
     private data class State(
         val created: List<String> = emptyList(),
@@ -78,6 +80,7 @@ internal object PortableBackupRecovery {
         fun beforeConfig(snapshot: Configuration) {
             check(state.config == null && !state.committed)
             require(snapshot.keys.all { it in allowedKeys } && snapshot.oldMedia.keys.all { it in snapshot.keys })
+            require(snapshot.oldShortcuts == null || SpeedDialStore.validPortable(snapshot.oldShortcuts))
             val updated = state.copy(config = snapshot)
             persist(context, updated)
             state = updated
@@ -145,6 +148,9 @@ internal object PortableBackupRecovery {
                     if (!runCatching { MediaPreferences(context).restorePortableNumberSets(it) }.isSuccess) ok = false
                 }
                 if (!runCatching { ScreeningStore.restorePortableSnapshot(context, snapshot.oldRules) }.getOrDefault(false)) ok = false
+                snapshot.oldShortcuts?.let {
+                    if (!runCatching { SpeedDialStore(context).restorePortableSnapshot(it) }.getOrDefault(false)) ok = false
+                }
             }
             val archive = RecordingArchive(context)
             for (id in state.created) {
@@ -246,6 +252,7 @@ internal object PortableBackupRecovery {
                 }
                 put("config", JSONObject().put("keys", JSONArray(snapshot.keys.toList()))
                     .put("media", media).put("rules", snapshot.oldRules).apply {
+                        snapshot.oldShortcuts?.let { put("shortcuts", JSONObject(it)) }
                         snapshot.oldNumberSets?.let { lists ->
                             put("numbers", JSONObject().apply {
                                 lists.forEach { (key, values) -> put(key, JSONArray(values.toList())) }
@@ -276,7 +283,15 @@ internal object PortableBackupRecovery {
                     setOf("record_numbers", "answering_exceptions", "answering_immediate"))
                 values.keys().asSequence().associateWith { key -> values.getJSONArray(key).strings(500).toSet() }
             }
-            Configuration(keys, old, numbers, value.getString("rules"))
+            val shortcuts = value.optJSONObject("shortcuts")?.let { json ->
+                val map = json.keys().asSequence().associateWith { k ->
+                    json.get(k) as? String ?: error("Invalid shortcut")
+                }
+                require(SpeedDialStore.validPortable(map))
+                map
+            }
+            require(!value.has("shortcuts") || shortcuts != null)
+            Configuration(keys, old, numbers, value.getString("rules"), shortcuts)
         }
         require(!committed || (created.isEmpty() && config == null))
         return State(created, config, committed)

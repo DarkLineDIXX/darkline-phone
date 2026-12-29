@@ -71,20 +71,30 @@ class UpdateCheckJob : JobService() {
         active = CoroutineScope(Dispatchers.Main.immediate).launch {
             try {
                 val candidate = withContext(Dispatchers.IO) {
-                    val release = UpdateClient.latestRelease() ?: return@withContext null
-                    val installed = UpdateClient.installedVersion(this@UpdateCheckJob) ?: return@withContext null
-                    val latest = ReleaseVersion.parse(release.tag) ?: return@withContext null
+                    val context = this@UpdateCheckJob
+                    val release = UpdateClient.latestRelease()
+                    if (release == null) {
+                        UpdateHistory.completed(context, CheckOutcome.NO_STABLE)
+                        return@withContext null
+                    }
+                    val installed = UpdateClient.installedVersion(context) ?: throw UpdateClient.Failure(UpdateClient.FailureKind.VERSION)
+                    val latest = ReleaseVersion.parse(release.tag) ?: throw UpdateClient.Failure(UpdateClient.FailureKind.VERSION)
+                    UpdateHistory.completed(context, if (latest > installed) CheckOutcome.AVAILABLE else CheckOutcome.CURRENT)
                     release.takeIf { latest > installed && it.apk != null && (it.apk.digest != null || it.checksumAsset != null) }
                 }
                 if (candidate != null && canNotify() && UpdateScheduler.enabled(this@UpdateCheckJob) &&
                     !UpdateScheduler.alreadyNotified(this@UpdateCheckJob, candidate.tag)) {
-                    notifyRelease(candidate.tag)
-                    UpdateScheduler.notified(this@UpdateCheckJob, candidate.tag)
+                    // Failed notification handoff must not rewrite a completed metadata check as failed.
+                    runCatching {
+                        notifyRelease(candidate.tag)
+                        UpdateScheduler.notified(this@UpdateCheckJob, candidate.tag)
+                    }
                 }
                 jobFinished(params, false)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
+                withContext(Dispatchers.IO) { UpdateHistory.completed(this@UpdateCheckJob, CheckOutcome.ERROR) }
                 // Periodic checks can retry on their next scheduled run; failures never interrupt calls.
                 jobFinished(params, false)
             }

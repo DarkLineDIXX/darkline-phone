@@ -41,7 +41,7 @@ internal class DiagnosticPreferences(context: Context) {
         get() = runCatching { prefs.getBoolean("shake", false) }.getOrDefault(false)
         set(value) { prefs.edit().putBoolean("shake", value).apply() }
     var crashEnabled: Boolean
-        get() = runCatching { prefs.getBoolean("crash_prompt", true) }.getOrDefault(false)
+        get() = runCatching { prefs.getBoolean("crash_prompt", false) }.getOrDefault(false)
         set(value) { prefs.edit().putBoolean("crash_prompt", value).apply() }
     var supportEmail: String
         get() = runCatching { DiagnosticPrivacy.effectiveSupportRecipient(prefs.getString("support_email", null)) }

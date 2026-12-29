@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="prism_incoming_channel_title">Incoming alerts are limited</string>
+    <string name="prism_incoming_channel_note">Enable high-importance incoming-call notifications for the phone to alert you while another app is open.</string>
+    <string name="prism_active_channel_title">Ongoing call alerts are off</string>
+    <string name="prism_active_channel_note">Allow the ongoing-call notification to return to the call after leaving the app.</string>
+</resources>

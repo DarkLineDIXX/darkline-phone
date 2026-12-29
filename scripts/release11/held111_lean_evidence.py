@@ -32,7 +32,7 @@ def validate_signed_static(p,source,new,unsigned=None):
     need(set(p["native"])=={"lib/"+abi+"/libandroidx.graphics.path.so" for abi in b.ABIS},"only reviewed four graphics native entries")
     for k in ("v2","v3","zipalign_16k","equal_unsigned_zip_payload","all_signed_static_verified","exact_reviewed_native_origins","generated_vcs_metadata_absent","no_sip_sdk_runtime"):need(p[k] is True,"actual static gate "+k)
     for k in ("physical_device_runtime_verified","public_release_approved","api24_27_runtime_verified"):need(p[k] is False,"actual static scope "+k)
-    if VERSION=="1.1.2":
+    if VERSION in ("1.1.2","1.2.0"):
         need(p["actual_optional_nfc_hce_and_scoped_microphone_permissions_verified"] is True,"actual optional NFC/HCE and scoped microphone permissions")
         if unsigned is not None:need(unsigned["actual_optional_nfc_hce_and_scoped_microphone_permissions_verified"] is True,"actual unsigned permission scope")
     if unsigned is not None:
@@ -44,12 +44,13 @@ def validate_upgrade(p,api,source,new):
          p["new_version"]==VERSION and p["new_version_code"]==VERSION_CODE and p["new_abi"]=="universal" and p["new_apk"]==new,"actual signed higher-version proof")
     for k in ("old_published_exact_installed","signed_higher_version_upgrade_verified","uid_retained","dialer_and_screening_role_retained","ui_markers_seeded_and_verified_before_upgrade","ui_markers_verified_after_upgrade_reinstall_wrong_signer","same_version_signed_reinstall_verified","wrong_signature_same_version_rejected","actual_upgrade_legal_notice_later_pending_reviewed_persisted","same_version_reinstall_legal_notice_not_repeated"):
         need(p[k] is True,"actual signed upgrade "+k)
-    if VERSION=="1.1.2":need(p["actual_old_legal_revision_acknowledged_before_upgrade"] is True,"actual old acknowledgement before higher legal revision")
+    if VERSION in ("1.1.2","1.2.0"):need(p["actual_old_legal_revision_acknowledged_before_upgrade"] is True,"actual old acknowledgement before higher legal revision")
     for k in ("uninstall_or_clear_used","built_in_updater_installation_tested","physical_device_runtime_verified","real_calls_made","private_credentials_accessed","diagnostic_report_sent_or_consent_granted_in_signed_probe","public_release_approved","publication_authorized"):
         need(p[k] is False,"actual signed scope "+k)
     need(set(p["ui_markers_preserved"])=={"vibration preference","encrypted screening rule","encrypted local caller label","encrypted speed dial"},"exact seeded state preserved")
     need(b.hexstr(p["wrong_signature_certificate_sha256"],64) and p["wrong_signature_certificate_sha256"]!=CERT,"wrong-signer negative control")
     for k in ("installed_sha256_after_upgrade","installed_sha256_after_same_version_reinstall","installed_sha256_after_wrong_signer"):need(p[k]==new["sha256"],"installed exact APK "+k)
+    if VERSION=="1.2.0":need(p["version_downgrade_rejected"] is True and p["installed_sha256_after_downgrade"]==new["sha256"],"actual lower-version rejection and exact candidate retention")
 def validate_runtime(r,baseline,api,source,expected_mail_enabled=None):
     need(r["schema"]=="darkline-1.1-lean-actual-emulator-v1" and r["api"]==api and r["source_commit"]==source,"actual lean emulator identity")
     for k in ("actual_baseline_diagnostics_privacy_passed","actual_ui_four_variants_passed","actual_backup_process_death_passed","actual_legacy_archive_migration_passed","actual_archived_message_state_migration_passed","actual_legal_acknowledgement_ui_passed"):need(r[k] is True,"actual emulator gate "+k)

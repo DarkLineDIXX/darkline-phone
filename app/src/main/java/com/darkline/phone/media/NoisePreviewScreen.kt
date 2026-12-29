@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -41,6 +43,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -63,10 +66,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 private enum class PlatformNoiseResult { Unsupported, Enabled, Disabled, NotControlled }
+private data class UiComparison(val language: String, val strength: Int, val human: Boolean, val value: NoisePreviewPolicy.ReferenceComparison)
 private data class PreviewCapture(val samples: ShortArray, val platform: PlatformNoiseResult)
 
 private fun Context.activityOrNull(): Activity? {
@@ -82,9 +87,9 @@ private fun Context.activityOrNull(): Activity? {
 
 /** Only the application's own foreground local AudioRecord; no Telecom audio access,
  * no screen-off recording, no file/network I/O, no microphone foreground service. */
-private fun previewSafe(context: Context, foreground: AtomicBoolean): Boolean = runCatching {
+private fun previewSafe(context: Context, foreground: AtomicBoolean, requireMicrophone: Boolean = true): Boolean = runCatching {
     if (!foreground.get()) return@runCatching false
-    if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return@runCatching false
+    if (requireMicrophone && ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return@runCatching false
     val power = context.getSystemService(PowerManager::class.java) ?: return@runCatching false
     val keyguard = context.getSystemService(KeyguardManager::class.java) ?: return@runCatching false
     if (!power.isInteractive || keyguard.isDeviceLocked) return@runCatching false
@@ -164,9 +169,10 @@ private suspend fun capturePreview(
     }
 }
 
-private suspend fun replayPreview(context: Context, foreground: AtomicBoolean, samples: ShortArray, strength: Int) =
+private suspend fun replayPreview(context: Context, foreground: AtomicBoolean, samples: ShortArray, strength: Int,
+                                  requireMicrophone: Boolean = true) =
     withContext(Dispatchers.IO) {
-        check(previewSafe(context, foreground))
+        check(previewSafe(context, foreground, requireMicrophone))
         val data = NoisePreviewPolicy.filter(samples, strength)
         var track: AudioTrack? = null
         try {
@@ -179,12 +185,12 @@ private suspend fun replayPreview(context: Context, foreground: AtomicBoolean, s
             track = player
             check(player.state == AudioTrack.STATE_INITIALIZED)
             check(player.write(data, 0, data.size) == data.size)
-            check(previewSafe(context, foreground))
+            check(previewSafe(context, foreground, requireMicrophone))
             player.play()
             val deadline = SystemClock.elapsedRealtime() + 4_000L
             while (player.playbackHeadPosition < data.size && SystemClock.elapsedRealtime() < deadline) {
                 currentCoroutineContext().ensureActive()
-                check(previewSafe(context, foreground))
+                check(previewSafe(context, foreground, requireMicrophone))
                 delay(15)
             }
         } finally {
@@ -210,6 +216,11 @@ internal fun NoisePreviewScreen(onBack: () -> Unit) {
     var sample by remember { mutableStateOf<PreviewCapture?>(null) }
     var recording by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf(false) }
+    var referencePlaying by remember { mutableStateOf(false) }
+    var captureStarted by remember { mutableLongStateOf(0L) }
+    var captureRemaining by remember { mutableIntStateOf(3) }
+    var referenceLanguage by remember(ru) { mutableStateOf(if (ru) "ru" else "en") }
+    var comparison by remember { mutableStateOf<UiComparison?>(null) }
     var work by remember { mutableStateOf<Job?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
 
@@ -221,6 +232,7 @@ internal fun NoisePreviewScreen(onBack: () -> Unit) {
         sample = null
         recording = false
         playing = false
+        referencePlaying = false
     }
 
     DisposableEffect(lifecycle) {
@@ -243,11 +255,32 @@ internal fun NoisePreviewScreen(onBack: () -> Unit) {
     // screen lock or permission loss starts, even if this screen remains visible.
     LaunchedEffect(context, foreground) {
         while (true) {
-            if ((sample != null || work != null) && !previewSafe(context, foreground)) clear()
+            if ((sample != null && !previewSafe(context, foreground)) ||
+                (work != null && !previewSafe(context, foreground, requireMicrophone = !referencePlaying))) clear()
             delay(100)
         }
     }
 
+    // Recompute only the small numerical result off the UI thread; the generated reference
+    // is wiped inside compareReference and is never kept as a media file.
+    LaunchedEffect(strength, referenceLanguage) {
+        delay(100)
+        val amount = strength
+        val language = referenceLanguage
+        val value = withContext(Dispatchers.IO) {
+            val voice = VoiceReference.load(context.applicationContext, language)
+            try { UiComparison(language, amount, voice != null, NoisePreviewPolicy.compareReference(amount, voice)) }
+            finally { voice?.fill(0) }
+        }
+        comparison = value
+    }
+    LaunchedEffect(recording, captureStarted) {
+        while (recording) {
+            captureRemaining = (((captureStarted + 3_000L - SystemClock.elapsedRealtime()).coerceAtLeast(0L) + 999L) / 1_000L).toInt()
+            if (captureRemaining == 0) break
+            delay(100)
+        }
+    }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         status = if (granted) tr("Permission granted. Tap Start test to begin.", "Разрешение выдано. Нажмите «Начать тест».")
             else tr("Microphone permission was not granted.", "Доступ к микрофону не предоставлен.")
@@ -268,6 +301,8 @@ internal fun NoisePreviewScreen(onBack: () -> Unit) {
         val requested = requestPlatform
         val transfer = AtomicReference<PreviewCapture?>(null)
         recording = true
+        captureStarted = SystemClock.elapsedRealtime()
+        captureRemaining = 3
         status = null
         work = scope.launch {
             try {
@@ -305,15 +340,90 @@ internal fun NoisePreviewScreen(onBack: () -> Unit) {
         }
     }
 
+    fun replayReference(filtered: Boolean) {
+        if (work != null) return
+        if (!previewSafe(context, foreground, requireMicrophone = false)) {
+            status = tr("Reference playback needs an unlocked foreground screen and confirmed idle phone state.",
+                "Для воспроизведения эталона откройте приложение, разблокируйте экран и завершите разговор.")
+            return
+        }
+        val amount = if (filtered) strength else 0
+        val language = referenceLanguage
+        referencePlaying = true
+        playing = true
+        status = null
+        work = scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val voice = VoiceReference.load(context.applicationContext, language)
+                    try {
+                        if (voice == null) withContext(Dispatchers.Main.immediate) {
+                            status = tr("Human reference unavailable; playing labeled synthetic fallback.",
+                                "Запись человеческой речи недоступна; воспроизводится синтетический запасной сигнал.")
+                        }
+                        val local = NoisePreviewPolicy.reference(voice)
+                        try { replayPreview(context, foreground, local, amount, requireMicrophone = false) }
+                        finally { local.fill(0) }
+                    } finally { voice?.fill(0) }
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { status = tr("Reference playback unavailable.", "Воспроизведение эталона недоступно.") }
+            finally { referencePlaying = false; playing = false; work = null }
+        }
+    }
+
     BackHandler { clear(); onBack() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         TextButton(onClick = { clear(); onBack() }) { Text(tr("Back", "Назад")) }
-        Text(tr("Noise suppression", "Шумоподавление"), style = MaterialTheme.typography.headlineMedium)
+        Text(tr("Local microphone test", "Локальный тест микрофона"), style = MaterialTheme.typography.headlineMedium)
         Text(tr("Local microphone preview only. Android does not let a normal dialer control SIM-call audio, or audio inside other calling apps.",
             "Только локальный тест микрофона. Android не позволяет обычной звонилке управлять звуком SIM-разговора и других приложений."))
         Text(tr("No files, no upload, no background recording. Speak for up to 3 seconds; temporary sound stays in memory and is cleared on leaving, locking or a call.",
             "Без файлов, отправки и фоновой записи. Говорите до 3 секунд: звук остаётся только в памяти и удаляется при выходе, блокировке или звонке."))
+        Text(tr("Repeatable reference (no microphone)", "Эталон для сравнения (без микрофона)"), style = MaterialTheme.typography.titleLarge)
+        Text(tr("A real 3-second human reading in Russian or English from a public-domain LibriVox recording, with deterministic broadband noise and known quiet gaps. Compare exactly the same source at each filter level. If the bundled recording fails validation, the fallback is a clearly labeled synthetic test.",
+            "Трёхсекундная запись человеческой речи на русском или английском языке из общественного достояния LibriVox с воспроизводимым шумом и известными тихими участками. Сравнивайте один и тот же звук при разных уровнях фильтра. При недоступности записи используется явно обозначенный синтетический тест."),
+            style = MaterialTheme.typography.bodyMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = referenceLanguage == "ru", onClick = { referenceLanguage = "ru" }, enabled = work == null, label = { Text("Русский") })
+            FilterChip(selected = referenceLanguage == "en", onClick = { referenceLanguage = "en" }, enabled = work == null, label = { Text("English") })
+        }
+        Text(if (referenceLanguage == "ru") tr("Voice: Anastasiia Solokha, Alexander Blok, Night, Street, Lamp, Drugstore, LibriVox (public domain).",
+            "Голос: Анастасия Солоха, Александр Блок, «Ночь, улица, фонарь, аптека», LibriVox (общественное достояние).") else tr("Voice: Deborah Stafford, William Wordsworth, I Wandered Lonely as a Cloud, LibriVox (public domain).",
+            "Голос: Дебора Стаффорд, Уильям Вордсворт, «I Wandered Lonely as a Cloud», LibriVox (общественное достояние)."),
+            style = MaterialTheme.typography.bodySmall)
+        OutlinedButton(onClick = { replayReference(false) }, enabled = work == null, modifier = Modifier.fillMaxWidth()) {
+            Text(tr("Play original reference", "Прослушать исходный эталон"))
+        }
+        Text(tr("Software preview filter: $strength%", "Сила фильтра для теста: $strength%"))
+        Slider(value = strength.toFloat(), onValueChange = { strength = it.toInt().coerceIn(0, 100) },
+            valueRange = 0f..100f, enabled = work == null)
+        Text(tr("Soft amplitude gate for the saved-in-memory sample only; not a system noise-control intensity.",
+            "Мягкий фильтр громкости только для тестового звука в памяти; не системная регулировка шумоподавления."),
+            style = MaterialTheme.typography.bodySmall)
+        OutlinedButton(onClick = { replayReference(true) }, enabled = work == null, modifier = Modifier.fillMaxWidth()) {
+            Text(tr("Play filtered reference", "Прослушать эталон с фильтром"))
+        }
+        comparison?.takeIf { it.language == referenceLanguage && it.strength == strength }?.let { result ->
+            Text(if (result.human) tr("Source: validated human recording", "Источник: проверенная запись голоса")
+                else tr("Source: synthetic fallback (not a real voice)", "Источник: синтетический запасной сигнал (не реальный голос)"), style = MaterialTheme.typography.labelMedium)
+            val measured = result.value
+            val before = String.format(Locale.ROOT, "%.1f", measured.quietBeforeDbfs)
+            val after = String.format(Locale.ROOT, "%.1f", measured.quietAfterDbfs)
+            val reduction = String.format(Locale.ROOT, "%.1f", measured.quietReductionDb)
+            Text(tr("Noise-only intervals: $before → $after dBFS; attenuation $reduction dB.",
+                "Тихие шумовые участки: $before → $after дБFS; ослабление $reduction дБ."), style = MaterialTheme.typography.labelLarge)
+        }
+        Text(tr("These are measurements of the known reference with added noise, not speech quality or actual call SNR.",
+            "Это измерения известного эталона с добавленным шумом, а не качество речи или SNR звонка."),
+            style = MaterialTheme.typography.bodySmall)
+        if (referencePlaying) OutlinedButton(onClick = { work?.cancel() }) { Text(tr("Stop reference", "Остановить эталон")) }
+        HorizontalDivider()
+        Text(tr("Physical microphone comparison", "Сравнение физического микрофона"), style = MaterialTheme.typography.titleLarge)
+        Text(tr("For a repeatable hardware check, play the original reference on a consenting second device at a fixed volume/distance. Capture once with the Android effect off and once on, explicitly tapping Start each time. Hardware suppression is binary; the slider below is only our local software gate.",
+            "Для повторяемого аппаратного теста запустите исходный эталон на втором устройстве с одинаковой громкостью и расстоянием. Один раз запишите с системным эффектом выключенным, затем включённым — каждый раз явно нажмите «Начать». Системное подавление только вкл./выкл.; ползунок регулирует лишь локальный программный фильтр."),
+            style = MaterialTheme.typography.bodyMedium)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(tr("Android noise suppressor", "Системное шумоподавление"))
@@ -323,19 +433,15 @@ internal fun NoisePreviewScreen(onBack: () -> Unit) {
             Switch(checked = requestPlatform, onCheckedChange = { requestPlatform = it },
                 enabled = platformAvailable && work == null)
         }
-        Text(tr("Software preview filter: $strength%", "Сила фильтра для теста: $strength%"))
-        Slider(value = strength.toFloat(), onValueChange = { strength = it.toInt().coerceIn(0, 100) },
-            valueRange = 0f..100f, enabled = work == null)
-        Text(tr("Soft amplitude gate for the saved-in-memory sample only; not a system noise-control intensity.",
-            "Мягкий фильтр громкости только для тестового звука в памяти; не системная регулировка шумоподавления."),
-            style = MaterialTheme.typography.bodySmall)
         if (recording) {
-            Text(tr("● Recording microphone", "● Запись микрофона"), color = MaterialTheme.colorScheme.error)
+            Text(tr("● Recording microphone · $captureRemaining s", "● Запись микрофона · $captureRemaining с"), color = MaterialTheme.colorScheme.error)
             OutlinedButton(onClick = { clear() }) { Text(tr("Stop and discard", "Остановить и удалить")) }
         } else Button(onClick = ::startTest, enabled = work == null) {
             Text(tr("Start 3-second test", "Начать тест на 3 секунды"))
         }
         sample?.let { captured ->
+            val length = String.format(Locale.ROOT, "%.2f", captured.samples.size.toDouble() / NoisePreviewPolicy.sampleRate)
+            Text(tr("Sample length: $length s", "Длина образца: $length с"), style = MaterialTheme.typography.bodySmall)
             Text(when (captured.platform) {
                 PlatformNoiseResult.Unsupported -> tr("System effect: unsupported", "Системный эффект: недоступен")
                 PlatformNoiseResult.Enabled -> tr("System effect enabled on this sample", "Системный эффект включён для этого теста")

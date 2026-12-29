@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.darkline.phone.debug
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.SystemClock
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.darkline.phone.R
+import com.darkline.phone.telecom.Session
+import com.darkline.phone.ui.MainActivity
+import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Actual app timer and actual notification metadata on a disposable emulator. No Telecom actions,
+ * no writes to Session/CallLog/Contacts, no sending and no real network call. The runner must grant
+ * only the normal app phone-state and notification permissions before instrumentation.
+ */
+@RunWith(AndroidJUnit4::class)
+class DebugLabBackgroundAndroidTest {
+    @get:Rule val compose = createEmptyComposeRule()
+    private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+    private val context get() = instrumentation.targetContext
+    private val manager get() = requireNotNull(context.getSystemService(NotificationManager::class.java))
+    private fun notices() = manager.activeNotifications.filter { it.id == DebugLabBackground.NOTIFICATION_ID }
+
+    private fun disposableOnly() {
+        assumeTrue(Build.HARDWARE in setOf("ranchu", "goldfish"))
+        assertEquals(PackageManager.PERMISSION_GRANTED, context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE))
+        if (Build.VERSION.SDK_INT >= 33) assertEquals(PackageManager.PERMISSION_GRANTED,
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS))
+        assertTrue(manager.areNotificationsEnabled())
+        assertTrue(Session.stream.value.calls.isEmpty())
+        instrumentation.runOnMainSync { DebugLabBackground.cancel() }
+    }
+
+    private fun labIntent() = Intent(context, MainActivity::class.java)
+        .setAction(Intent.ACTION_DIAL).setData(Uri.fromParts("tel", "1", null))
+
+    private fun openLab() {
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("dialpad_digit_2").fetchSemanticsNodes().isNotEmpty() }
+        for (digit in '2'..'9') compose.onNodeWithTag("dialpad_digit_$digit").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("debug_lab_root").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun arm() {
+        compose.onNodeWithText(context.getString(R.string.lab_seconds_short, 3)).performScrollTo().performClick()
+        compose.onNodeWithTag("debug_lab_background_switch").performScrollTo().performClick()
+        compose.onNodeWithTag("debug_lab_start").performScrollTo().performClick()
+        compose.onNodeWithTag("debug_lab_background_countdown").assertIsDisplayed()
+    }
+
+    @Test fun backgroundTimeoutProducesSilentTestNotificationAndOneTimeSyntheticOpen() {
+        disposableOnly()
+        val before = Session.stream.value.calls
+        try {
+            ActivityScenario.launch<MainActivity>(labIntent()).use { scenario ->
+                openLab(); arm()
+                scenario.moveToState(Lifecycle.State.CREATED) // actual Activity ON_STOP
+                assertTrue("Test must survive Activity stop in the same process",
+                    DebugLabBackground.status.value is BackgroundLabStatus.Counting ||
+                        DebugLabBackground.status.value == BackgroundLabStatus.Ready)
+                val deadline = SystemClock.elapsedRealtime() + 12_000L
+                while (notices().isEmpty() && SystemClock.elapsedRealtime() < deadline) Thread.sleep(100)
+                val notification = notices().single().notification
+                assertEquals(DebugLabBackground.CHANNEL_ID, notification.channelId)
+                assertEquals(Notification.CATEGORY_STATUS, notification.category)
+                assertNull(notification.fullScreenIntent)
+                assertTrue(notification.actions.isNullOrEmpty())
+                assertEquals(context.getString(R.string.lab_test_notification_title),
+                    notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+                assertEquals(context.getString(R.string.lab_test_notification_text),
+                    notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+                assertTrue(notification.timeoutAfter in 1L..60_000L)
+                assertNotNull(notification.contentIntent)
+                assertEquals(context.packageName, requireNotNull(notification.contentIntent).creatorPackage)
+                assertEquals(NotificationManager.IMPORTANCE_LOW,
+                    requireNotNull(manager.getNotificationChannel(DebugLabBackground.CHANNEL_ID)).importance)
+                assertEquals(before, Session.stream.value.calls)
+
+                // The existing Lab may consume the same one-time test directly on return,
+                // without manufacturing a real incoming notification or calling anybody.
+                scenario.moveToState(Lifecycle.State.RESUMED)
+                compose.waitUntil(10_000) { compose.onAllNodesWithTag("debug_lab_background_open").fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithTag("debug_lab_background_open").performClick()
+                compose.onNodeWithTag("debug_lab_preview").assertIsDisplayed()
+                compose.onNodeWithTag("call_answer").performClick()
+                compose.onNodeWithTag("call_end").performClick()
+                compose.onNodeWithTag("debug_lab_outcome").assertIsDisplayed()
+                instrumentation.runOnMainSync {
+                    assertNull(DebugLabBackground.takeReady())
+                    assertNull(DebugLabBackground.takeIntent(Intent()))
+                }
+                assertEquals(before, Session.stream.value.calls)
+            }
+        } finally { instrumentation.runOnMainSync { DebugLabBackground.cancel() } }
+        assertEquals(before, Session.stream.value.calls)
+    }
+
+    @Test fun cancelledBackgroundTimerNeverPostsNotification() {
+        disposableOnly()
+        val before = Session.stream.value.calls
+        try {
+            ActivityScenario.launch<MainActivity>(labIntent()).use {
+                openLab(); arm()
+                compose.onNodeWithTag("debug_lab_background_cancel").performClick()
+                compose.waitUntil(5_000) { DebugLabBackground.status.value == null }
+                Thread.sleep(3_400)
+                assertTrue(notices().isEmpty())
+                assertNull(DebugLabBackground.status.value)
+                assertEquals(before, Session.stream.value.calls)
+            }
+        } finally { instrumentation.runOnMainSync { DebugLabBackground.cancel() } }
+    }
+}

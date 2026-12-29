@@ -2,7 +2,6 @@
 package com.darkline.phone.ui
 
 import android.Manifest
-import android.app.NotificationManager
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -27,10 +26,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.darkline.phone.R
-import com.darkline.phone.debug.DebugLabCode
 import com.darkline.phone.data.PhoneBackup
 import com.darkline.phone.data.PortableBackupRecovery
 import com.darkline.phone.media.DarkLinePhoneTheme
+import com.darkline.phone.telecom.CallAlertCapabilities
+import com.darkline.phone.telecom.Session
 import com.darkline.phone.telecom.DialResult
 import com.darkline.phone.telecom.DialerTelecom
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +40,10 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     internal var changes by mutableIntStateOf(0)
         private set
+    internal var contactsRevision by mutableIntStateOf(0)
+        private set
+    internal var historyRevision by mutableIntStateOf(0)
+        private set
     internal var roleHelpRequested by mutableStateOf(false)
         private set
     internal var recoveryRetry by mutableStateOf(false)
@@ -48,27 +52,36 @@ class MainActivity : ComponentActivity() {
         private set
     private var dialIntentSequence = 0
     private val refreshHandler = Handler(Looper.getMainLooper())
-    private val refresh = Runnable { changes++ }
-    private val observer = object : ContentObserver(refreshHandler) {
+    private val refreshContacts = Runnable { contactsRevision++ }
+    private val refreshHistory = Runnable { historyRevision++ }
+    private fun directoryObserver(refresh: Runnable) = object : ContentObserver(refreshHandler) {
         override fun onChange(selfChange: Boolean) {
             refreshHandler.removeCallbacks(refresh)
             refreshHandler.postDelayed(refresh, 150)
         }
+    }
+    private val contactsObserver = directoryObserver(refreshContacts)
+    private val historyObserver = directoryObserver(refreshHistory)
+    private fun directoryChanged() {
+        changes++
+        contactsRevision++
+        historyRevision++
     }
 
     private val roleResult = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         // A canceled or refused result is not proof of any particular OS restriction.
         roleHelpRequested = !isDefaultDialer()
         registerContentObserver()
-        changes++
+        directoryChanged()
     }
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         registerContentObserver()
-        changes++
+        directoryChanged()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CallAlertCapabilities.ensureChannels(this)
         com.darkline.phone.update.UpdateScheduler.ensureScheduled(applicationContext)
         if (savedInstanceState == null) acceptDialIntent(intent)
         setContent { DarkLinePhoneTheme { PhoneHome(this) } }
@@ -82,24 +95,29 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        Session.refreshIfBound(this)
         if (isDefaultDialer()) roleHelpRequested = false
         registerContentObserver()
-        changes++
+        directoryChanged()
     }
 
     override fun onPause() {
-        refreshHandler.removeCallbacks(refresh)
-        runCatching { contentResolver.unregisterContentObserver(observer) }
+        refreshHandler.removeCallbacks(refreshContacts)
+        refreshHandler.removeCallbacks(refreshHistory)
+        runCatching { contentResolver.unregisterContentObserver(contactsObserver) }
+        runCatching { contentResolver.unregisterContentObserver(historyObserver) }
         super.onPause()
     }
 
     private fun registerContentObserver() {
-        runCatching { contentResolver.unregisterContentObserver(observer) }
-        if (hasGrant(Manifest.permission.READ_CONTACTS)) runCatching {
-            contentResolver.registerContentObserver(ContactsContract.Contacts.CONTENT_URI, true, observer)
+        runCatching { contentResolver.unregisterContentObserver(contactsObserver) }
+        runCatching { contentResolver.unregisterContentObserver(historyObserver) }
+        if (hasGrant(Manifest.permission.READ_CONTACTS)) {
+            runCatching { contentResolver.registerContentObserver(ContactsContract.Contacts.CONTENT_URI, true, contactsObserver) }
+            runCatching { contentResolver.registerContentObserver(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, true, contactsObserver) }
         }
         if (hasGrant(Manifest.permission.READ_CALL_LOG)) runCatching {
-            contentResolver.registerContentObserver(CallLog.Calls.CONTENT_URI, true, observer)
+            contentResolver.registerContentObserver(CallLog.Calls.CONTENT_URI, true, historyObserver)
         }
     }
 
@@ -173,15 +191,23 @@ class MainActivity : ComponentActivity() {
     }
 
     internal fun notificationGate(): NotificationGate {
-        val manager = getSystemService(NotificationManager::class.java) ?: return NotificationGate.None
-        if (!manager.areNotificationsEnabled()) return NotificationGate.Notifications
-        if (Build.VERSION.SDK_INT >= 34 && !manager.canUseFullScreenIntent()) return NotificationGate.FullScreen
+        val caps = CallAlertCapabilities.inspect(this)
+        if (!caps.notificationsEnabled) return NotificationGate.Notifications
+        if (!caps.incomingCanInterrupt) return NotificationGate.IncomingChannel
+        if (!caps.activeUsable) return NotificationGate.ActiveChannel
+        if (Build.VERSION.SDK_INT >= 34 && !caps.fullScreenAllowed) return NotificationGate.FullScreen
         return NotificationGate.None
     }
 
     internal fun openAlertSettings(gate: NotificationGate): Boolean {
         if (gate == NotificationGate.FullScreen && Build.VERSION.SDK_INT >= 34) {
             return launch(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.fromParts("package", packageName, null)))
+        }
+        if (gate == NotificationGate.IncomingChannel || gate == NotificationGate.ActiveChannel) {
+            val channel = if (gate == NotificationGate.IncomingChannel) CallAlertCapabilities.INCOMING_CHANNEL else CallAlertCapabilities.ACTIVE_CHANNEL
+            return launch(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName).putExtra(Settings.EXTRA_CHANNEL_ID, channel))
+                || launch(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
         }
         if (gate == NotificationGate.Notifications) {
             if (Build.VERSION.SDK_INT >= 33 && !hasGrant(Manifest.permission.POST_NOTIFICATIONS)) {
@@ -200,8 +226,7 @@ class MainActivity : ComponentActivity() {
         number: String,
         account: android.telecom.PhoneAccountHandle? = null,
         video: Boolean = false,
-    ): Int? = if (DebugLabCode.matches(dialString(number).orEmpty())) R.string.ui_call_invalid
-    else when (DialerTelecom.placeCall(this, number, account, video)) {
+    ): Int? = when (DialerTelecom.placeCall(this, number, account, video)) {
         DialResult.Placed -> null
         DialResult.NoRole -> {
             // Safe fallback: open the system dialer with the number, without placing the call.
@@ -251,6 +276,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-internal enum class NotificationGate { None, Notifications, FullScreen }
+internal enum class NotificationGate { None, Notifications, IncomingChannel, ActiveChannel, FullScreen }
 
 internal enum class SettingsRecoveryGate { Open, Active, Blocked }

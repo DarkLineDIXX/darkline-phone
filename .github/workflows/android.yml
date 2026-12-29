@@ -1,6 +1,12 @@
 name: Android verification
 on:
   push:
+    # Exact candidate branch uses held-release120-candidate.yml for the mandatory
+    # same-run compile/JVM/lint/static/runtime checks; do not duplicate its build.
+    branches-ignore: ['verify/1.2.0-candidate', 'release120-candidate-authorization/**', 'release120-publication/**']
+    paths-ignore:
+      - 'docs/RELEASE-1.2.0-CANDIDATE-VERIFY-REQUEST.json'
+      - 'docs/RELEASE-NOTES-1.2.0-CANDIDATE.md'
   pull_request:
   workflow_dispatch:
 permissions:

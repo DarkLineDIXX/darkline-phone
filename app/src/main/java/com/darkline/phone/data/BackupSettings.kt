@@ -25,6 +25,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import com.darkline.phone.screening.ScreeningStore
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -56,8 +58,8 @@ import kotlinx.coroutines.withContext
 
 private sealed interface BackupTransfer {
     val audio: Boolean
-    data class Export(val uri: Uri, val password: CharArray, override val audio: Boolean) : BackupTransfer
-    data class Restore(val preview: PhoneBackup.Preview, override val audio: Boolean) : BackupTransfer
+    data class Export(val uri: Uri, val password: CharArray, override val audio: Boolean, val shortcuts: Boolean) : BackupTransfer
+    data class Restore(val preview: PhoneBackup.Preview, override val audio: Boolean, val options: PhoneBackup.RestoreOptions) : BackupTransfer
 }
 
 @Composable
@@ -78,6 +80,10 @@ fun BackupSettings(onBack: () -> Unit) {
     var exporting by remember { mutableStateOf(false) }
     var includeRecordings by remember { mutableStateOf(false) }
     var restoreRecordings by remember { mutableStateOf(false) }
+    var includeShortcuts by remember { mutableStateOf(false) }
+    var restoreShortcuts by remember { mutableStateOf(false) }
+    var ruleMode by remember { mutableStateOf(ScreeningStore.RestoreMode.MERGE_DORMANT) }
+    var replaceAcknowledged by remember { mutableStateOf(false) }
     var importFile by remember { mutableStateOf<Uri?>(null) }
     var preview by remember { mutableStateOf<PhoneBackup.Preview?>(null) }
     var password by remember { mutableStateOf("") }
@@ -88,6 +94,7 @@ fun BackupSettings(onBack: () -> Unit) {
     val foregroundFlag = remember { AtomicBoolean(foreground) }
     val exportSecret = remember { arrayOfNulls<CharArray>(1) }
     val exportAudio = remember { AtomicBoolean(false) }
+    val exportSpeed = remember { AtomicBoolean(false) }
 
     fun cancelPending() {
         (pending as? BackupTransfer.Export)?.password?.fill('\u0000')
@@ -100,6 +107,9 @@ fun BackupSettings(onBack: () -> Unit) {
         preview?.close()
         preview = null
         restoreRecordings = false
+        restoreShortcuts = false
+        ruleMode = ScreeningStore.RestoreMode.MERGE_DORMANT
+        replaceAcknowledged = false
     }
 
     DisposableEffect(activity, lifecycle) {
@@ -225,10 +235,10 @@ fun BackupSettings(onBack: () -> Unit) {
                     }
                     when (request) {
                         is BackupTransfer.Export -> {
-                            PhoneBackup.export(context, request.uri, request.password, archive, requireTransferActive)
+                            PhoneBackup.exportWithOptions(context, request.uri, request.password, archive, request.shortcuts, requireTransferActive)
                             null
                         }
-                        is BackupTransfer.Restore -> PhoneBackup.restore(context, request.preview, archive, requireTransferActive)
+                        is BackupTransfer.Restore -> PhoneBackup.restoreWithOptions(context, request.preview, archive, request.options, requireTransferActive)
                     }
                 }
                 if (request is BackupTransfer.Restore) {
@@ -266,7 +276,7 @@ fun BackupSettings(onBack: () -> Unit) {
         } else if (uri == null) {
             secret.fill('\u0000')
             busy = false
-        } else queue(BackupTransfer.Export(uri, secret, exportAudio.getAndSet(false)))
+        } else queue(BackupTransfer.Export(uri, secret, exportAudio.getAndSet(false), exportSpeed.getAndSet(false)))
     }
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         importFile = uri
@@ -286,9 +296,9 @@ fun BackupSettings(onBack: () -> Unit) {
         Text(tr("Резервная копия", "Backup"), style = MaterialTheme.typography.headlineSmall)
         Text(tr(
             "Локальная зашифрованная копия правил, меток и настроек. Записи можно добавить отдельно. " +
-                "История звонков, контакты, данные старых SIP-аккаунтов, выбранные видео/приветствия и разрешения доступа к файлам не переносятся. Автоответ и автозапись больше недоступны; старые настройки не активируют их. Очистка архива и его блокировка не меняются.",
+                "История, контакты, избранное, SIM-привязки, визитка, данные старых SIP-аккаунтов, выбранные видео/приветствия и разрешения доступа к файлам не переносятся. Автоответ и автозапись больше недоступны; старые настройки не активируют их. Очистка архива и его блокировка не меняются.",
             "Local encrypted backup of rules, labels and preferences. Recordings are optional. " +
-                "Call history, contacts, legacy SIP account data, selected videos/greetings and file access grants are not transferred. Automatic answering and recording are no longer available; legacy settings cannot enable them. Archive retention and lock are unchanged.",
+                "Call history, contacts, favorites, SIM routing, business card, legacy SIP account data, selected videos/greetings and file access grants are not transferred. Automatic answering and recording are no longer available; legacy settings cannot enable them. Archive retention and lock are unchanged.",
         ))
         if (!ready && !busy) {
             OutlinedButton(onClick = { notice = ""; retryRecovery++ }) {
@@ -298,7 +308,7 @@ fun BackupSettings(onBack: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(enabled = !busy && ready, onClick = {
                 exporting = true; importFile = null; discardPreview()
-                password = ""; repeat = ""; includeRecordings = false; notice = ""
+                password = ""; repeat = ""; includeRecordings = false; includeShortcuts = false; notice = ""
             }) { Text(tr("Создать", "Create")) }
             OutlinedButton(enabled = !busy && ready, onClick = {
                 exporting = false; importFile = null; discardPreview()
@@ -332,6 +342,10 @@ fun BackupSettings(onBack: () -> Unit) {
                         onCheckedChange = { includeRecordings = it })
                     Text(tr("Добавить записи и сообщения автоответчика (до 512 МБ)", "Include recordings and answering messages (up to 512 MB)"))
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = includeShortcuts, enabled = !busy, onCheckedChange = { includeShortcuts = it })
+                    Text(tr("Добавить номера быстрого набора (слоты 2–9)", "Include speed dial numbers (slots 2–9)"))
+                }
                 Text(tr(
                     "Перенос записей требует блокировки экрана и подтверждения PIN/паролем.",
                     "Recording transfer requires a secure screen lock and device credential confirmation.",
@@ -339,6 +353,7 @@ fun BackupSettings(onBack: () -> Unit) {
                 Button(enabled = !busy && ready && password.length >= 10 && password == repeat && (!includeRecordings || deviceSecure), onClick = {
                     exportSecret[0] = password.toCharArray()
                     exportAudio.set(includeRecordings)
+                    exportSpeed.set(includeShortcuts)
                     password = ""; repeat = ""; exporting = false; busy = true
                     createFile.launch("DarkLinePhone.dlpb")
                 }) { Text(tr("Выбрать файл для сохранения", "Choose where to save")) }
@@ -373,10 +388,42 @@ fun BackupSettings(onBack: () -> Unit) {
             val audioMiB = (details.recordingBytes + 1_048_575) / 1_048_576
             Text(tr(
                 "В файле: настроек — ${details.settingsCount}, правил — ${details.ruleCount}, меток — ${details.labelCount}, записей — ${details.recordingCount} ($audioMiB МБ). " +
-                    "Указанные параметры будут заменены. Списки номеров будут объединены. Правила с тем же ID и метки того же номера будут заменены. Журнал звонков не изменится.",
+                    "Указанные параметры будут заменены. Списки номеров будут объединены. Выберите режим импорта правил ниже. Журнал звонков и журнал решений не изменятся.",
                 "In the file: ${details.settingsCount} preferences, ${details.ruleCount} rules, ${details.labelCount} labels and ${details.recordingCount} recordings ($audioMiB MB). " +
-                    "These preferences will be replaced. Number lists are merged. Matching rule IDs and caller labels are replaced. The call log is unchanged.",
+                    "These preferences will be replaced. Number lists are merged. Choose rule import mode below. Call history and decision audit remain unchanged.",
             ))
+            details.screeningDiff?.let { diff ->
+                Text(tr(
+                    "Новых правил: ${diff.newRules}; совпадающих ID: ${diff.matchingRuleIds} (отличаются ${diff.changedRuleIds}); новых меток: ${diff.newLabels}.",
+                    "New rules: ${diff.newRules}; matching IDs: ${diff.matchingRuleIds} (${diff.changedRuleIds} changed); new labels: ${diff.newLabels}.",
+                ))
+                if (!diff.mergeFits) Text(tr("Объединение превысит предел. Выберите другой режим.", "Merge exceeds the storage limit. Choose another mode."))
+            }
+            ScreeningStore.RestoreMode.entries.forEach { mode ->
+                val title = when (mode) {
+                    ScreeningStore.RestoreMode.KEEP_CURRENT -> tr("Оставить свои правила и метки", "Keep current rules and labels")
+                    ScreeningStore.RestoreMode.MERGE_DORMANT -> tr("Добавить новые выключенными; совпадения оставить", "Add new rules disabled; preserve matching entries")
+                    ScreeningStore.RestoreMode.REPLACE_DORMANT -> tr("Заменить правила и метки; все правила выключить", "Replace rules and labels; disable all imported rules")
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = ruleMode == mode, enabled = !busy, onClick = {
+                        ruleMode = mode; replaceAcknowledged = false
+                    })
+                    Text(title)
+                }
+            }
+            if (ruleMode == ScreeningStore.RestoreMode.REPLACE_DORMANT) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = replaceAcknowledged, enabled = !busy, onCheckedChange = { replaceAcknowledged = it })
+                    Text(tr("Понимаю: текущие правила и метки будут заменены.", "I understand that existing rules and labels will be replaced."))
+                }
+            }
+            if (details.shortcutCount > 0) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = restoreShortcuts, enabled = !busy, onCheckedChange = { restoreShortcuts = it })
+                    Text(tr("Добавить быстрый набор (${details.shortcutCount}), только в пустые слоты", "Add speed dial (${details.shortcutCount}) to empty slots only"))
+                }
+            }
             if (details.recordingCount > 0) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = restoreRecordings, enabled = !busy && deviceSecure,
@@ -387,8 +434,11 @@ fun BackupSettings(onBack: () -> Unit) {
                     "To transfer recordings, configure a screen lock."))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(enabled = !busy && ready && (!restoreRecordings || deviceSecure), onClick = {
-                    notice = ""; queue(BackupTransfer.Restore(details, restoreRecordings))
+                Button(enabled = !busy && ready && (!restoreRecordings || deviceSecure) &&
+                    (ruleMode != ScreeningStore.RestoreMode.REPLACE_DORMANT || replaceAcknowledged) &&
+                    (ruleMode != ScreeningStore.RestoreMode.MERGE_DORMANT || details.screeningDiff?.mergeFits != false), onClick = {
+                    notice = ""; queue(BackupTransfer.Restore(details, restoreRecordings,
+                        PhoneBackup.RestoreOptions(ruleMode, restoreShortcuts)))
                 }) { Text(tr("Восстановить", "Restore")) }
                 TextButton(enabled = !busy, onClick = { discardPreview() }) { Text(tr("Отмена", "Cancel")) }
             }

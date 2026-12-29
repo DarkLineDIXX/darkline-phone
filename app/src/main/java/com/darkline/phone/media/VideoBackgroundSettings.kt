@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.darkline.phone.media
 
+import android.app.Activity
+import android.content.Intent
 import android.net.Uri
+import android.provider.ContactsContract
 import android.os.CancellationSignal
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,6 +40,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -56,6 +62,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
+import com.darkline.phone.debug.DebugContact
+import com.darkline.phone.debug.DebugLabEngine
+import com.darkline.phone.debug.DebugScenario
+import com.darkline.phone.telecom.CallScreen
+import com.darkline.phone.telecom.CallScreenBindings
+import com.darkline.phone.telecom.Session
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -74,6 +89,12 @@ internal fun IncomingVideoSettings(onBack: () -> Unit, preferences: MediaPrefere
     // null = no outstanding picker, empty = default background, otherwise normalized number.
     var pendingTarget by rememberSaveable { mutableStateOf<String?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
+    var assignments by remember { mutableStateOf<List<String>?>(null) }
+    var assignmentError by remember { mutableStateOf(false) }
+    var legacyCount by remember { mutableIntStateOf(0) }
+    var assignmentPage by rememberSaveable { mutableIntStateOf(0) }
+    var details by remember { mutableStateOf<VideoDocumentInfo?>(null) }
+    var detailsLoaded by remember { mutableStateOf(false) }
     var crop by rememberSaveable { mutableStateOf(prefs.cropVideo) }
     var busy by remember { mutableStateOf(false) }
     var validationSignal by remember { mutableStateOf<CancellationSignal?>(null) }
@@ -87,6 +108,37 @@ internal fun IncomingVideoSettings(onBack: () -> Unit, preferences: MediaPrefere
     }
     val defaultVideo = remember(refresh) { prefs.globalVideoUri }
     val effective = selected ?: if (useNumber && targetValid) defaultVideo else null
+    LaunchedEffect(refresh, prefs) {
+        val result = withContext(Dispatchers.IO) { runCatching { prefs.videoOverrideNumbers() to prefs.legacyVideoAssignmentCount() } }
+        result.onSuccess { (numbers, old) -> assignments = numbers; legacyCount = old; assignmentError = false }
+            .onFailure { assignments = null; assignmentError = true }
+    }
+    val metadataSignal = remember(effective, refresh) { CancellationSignal() }
+    DisposableEffect(metadataSignal) { onDispose { metadataSignal.cancel() } }
+    LaunchedEffect(effective, refresh) {
+        details = null; detailsLoaded = false
+        val uri = effective
+        if (uri != null) details = withContext(Dispatchers.IO) { inspectVideoDocument(context.applicationContext, uri, metadataSignal) }
+        detailsLoaded = true
+    }
+    val chooseContact = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = result.data?.data?.takeIf { result.resultCode == Activity.RESULT_OK && it.scheme == "content" &&
+            it.authority == ContactsContract.AUTHORITY }
+        if (uri != null) {
+            busy = true
+            scope.launch {
+                try {
+                    val raw = withContext(Dispatchers.IO) { runCatching {
+                        context.contentResolver.query(uri, arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER), null, null, null)
+                            ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                    }.getOrNull() }
+                    val normalized = raw?.let(::videoBackgroundNumber)
+                    if (normalized == null) message = videoText(russian, "The selected contact number is unavailable.", "Выбранный номер контакта недоступен.")
+                    else { useNumber = true; number = normalized; message = null }
+                } finally { busy = false }
+            }
+        }
+    }
 
     val choose = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { picked ->
         val target = pendingTarget
@@ -150,6 +202,10 @@ internal fun IncomingVideoSettings(onBack: () -> Unit, preferences: MediaPrefere
                             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone),
                             singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth(),
                             isError = number.isNotBlank() && !targetValid)
+                        OutlinedButton(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = {
+                            try { chooseContact.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) }
+                            catch (_: Exception) { message = videoText(russian, "No supported contact picker; enter a number manually.", "Выбор контакта недоступен; введите номер вручную.") }
+                        }) { Text(videoText(russian, "Choose a contact number", "Выбрать номер контакта")) }
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f).padding(end = 12.dp)) {
@@ -173,6 +229,16 @@ internal fun IncomingVideoSettings(onBack: () -> Unit, preferences: MediaPrefere
                         effective != null -> videoText(russian, "Using the default background", "Используется общая заставка")
                         else -> videoText(russian, "No video selected", "Видео не выбрано")
                     }, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (effective != null && !detailsLoaded) Text(videoText(russian, "Checking video metadata…", "Проверка метаданных видео…"),
+                        style = MaterialTheme.typography.bodySmall)
+                    details?.let { info ->
+                        Text("${info.width} × ${info.height}" + (info.durationMs?.let { ms ->
+                            " · " + String.format(java.util.Locale.ROOT, "%.1f", ms / 1000.0) + videoText(russian, " s", " с")
+                        } ?: ""), style = MaterialTheme.typography.labelLarge)
+                    }
+                    if (effective != null && detailsLoaded && details == null)
+                        Text(videoText(russian, "The selected video is unavailable; the ordinary call background will be used.",
+                            "Выбранное видео недоступно; будет использован обычный фон вызова."), color = MaterialTheme.colorScheme.error)
                     OutlinedButton(enabled = targetValid && !busy, modifier = Modifier.fillMaxWidth(), onClick = {
                         pendingTarget = if (useNumber) requireNotNull(targetNumber) else ""
                         try { choose.launch(arrayOf("video/*")) }
@@ -187,14 +253,53 @@ internal fun IncomingVideoSettings(onBack: () -> Unit, preferences: MediaPrefere
                     }
                     if (selected != null) TextButton(enabled = !busy, modifier = Modifier.fillMaxWidth(),
                         onClick = {
-                            message = if (runCatching {
-                                    if (useNumber) prefs.setVideoOverride(requireNotNull(targetNumber), null)
-                                    else prefs.globalVideoUri = null
-                                }.isSuccess) {
-                                refresh++
-                                videoText(russian, "Selection removed.", "Заставка убрана.")
-                            } else videoText(russian, "Could not remove the selection.", "Не удалось убрать заставку.")
+                            val target = if (useNumber) targetNumber else null
+                            busy = true
+                            scope.launch {
+                                try {
+                                    val removed = withContext(Dispatchers.IO) { runCatching {
+                                        if (target != null) prefs.setVideoOverride(target, null)
+                                        else prefs.globalVideoUri = null
+                                    }.isSuccess }
+                                    if (removed) refresh++
+                                    message = if (removed) videoText(russian, "Selection removed.", "Заставка убрана.")
+                                        else videoText(russian, "Could not remove the selection.", "Не удалось убрать заставку.")
+                                } finally { busy = false }
+                            }
                         }) { Text(videoText(russian, "Remove video", "Снять видео")) }
+                }
+            }
+            Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = MaterialTheme.shapes.large) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(videoText(russian, "Assignments by number", "Назначения по номерам"), style = MaterialTheme.typography.titleLarge)
+                    if (assignmentError) Text(videoText(russian, "Could not read protected assignment list.",
+                        "Не удалось прочитать защищённый список назначений."), color = MaterialTheme.colorScheme.error)
+                    else assignments?.let { numbers ->
+                        if (numbers.isEmpty()) Text(videoText(russian, "No indexed number-specific backgrounds.", "Нет назначений по номерам в списке."))
+                        val last = (numbers.size - 1).coerceAtLeast(0) / 15
+                        val page = assignmentPage.coerceIn(0, last)
+                        numbers.drop(page * 15).take(15).forEach { assigned ->
+                            TextButton(onClick = { useNumber = true; number = assigned; message = null },
+                                enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                                Text(assigned)
+                            }
+                        }
+                        if (last > 0) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(enabled = page > 0, onClick = { assignmentPage = page - 1 }) {
+                                Text(videoText(russian, "Previous", "Назад"))
+                            }
+                            Text("${page + 1} / ${last + 1}")
+                            TextButton(enabled = page < last, onClick = { assignmentPage = page + 1 }) {
+                                Text(videoText(russian, "Next", "Дальше"))
+                            }
+                        }
+                    }
+                    if (legacyCount > 0) Text(videoText(russian,
+                        "Earlier protected assignments still work. Enter their exact number to view or update; the old version did not preserve a discoverable number list.",
+                        "Старые защищённые назначения продолжают работать. Введите точный номер для просмотра или изменения: прежняя версия не сохраняла список номеров."),
+                        style = MaterialTheme.typography.bodySmall)
                 }
             }
             if (busy) Text(videoText(russian, "Checking the selected file…", "Проверка выбранного файла…"),
@@ -209,103 +314,91 @@ internal fun IncomingVideoSettings(onBack: () -> Unit, preferences: MediaPrefere
     if (showPreview) IncomingVideoPreviewDialog(effective, crop) { showPreview = false }
 }
 
-/** Full-screen local simulation. Its buttons mutate only the preview, with no call or camera actions. */
+/** Full-screen local simulation with the production call renderer and fake local bindings only. */
 @Composable
 internal fun IncomingVideoPreviewDialog(uri: Uri?, crop: Boolean, onClose: () -> Unit) {
     val russian = ru()
     var result by rememberSaveable { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     var playback by remember(uri, attempt) { mutableStateOf(VideoPreviewState.LOADING) }
-    val white = Color(0xFFF9FAFC)
+    var silenced by remember { mutableStateOf(false) }
+    val realCall by remember { Session.stream.map { it.calls.isNotEmpty() }.distinctUntilChanged() }.collectAsState(false)
+    LaunchedEffect(realCall) { if (realCall) onClose() }
+    if (realCall) return
+    val fixture = remember(attempt, russian) {
+        DebugLabEngine.start(DebugScenario.INCOMING,
+            DebugContact(name = videoText(russian, "Test caller", "Тестовый абонент"), number = "+1 202 555 0100",
+                company = "", label = "", country = "", initials = ""),
+            System.currentTimeMillis(), emptyList(), SystemClock.elapsedRealtime()).snapshot
+    }
     Dialog(onDismissRequest = onClose,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(Color(0xFF101B2A), Color(0xFF2C2841), Color(0xFF0C1420))))) {
-            val bodyHeight = (maxHeight - 72.dp).coerceAtLeast(0.dp)
-            if (uri != null && result == null && playback != VideoPreviewState.FAILED) {
-                key(attempt) { SilentVideo(uri, crop, Modifier.fillMaxSize()) { playback = it } }
-            }
-            Box(Modifier.fillMaxSize().background(
-                Brush.verticalGradient(listOf(Color(0xAA000000), Color(0x18000000), Color(0xCB000000)))))
-            Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())
-                .heightIn(min = bodyHeight).padding(horizontal = 24.dp, vertical = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(videoText(russian, "CALL PREVIEW · NO REAL CALL", "ПРЕДПРОСМОТР · БЕЗ ЗВОНКА"),
-                            Modifier.weight(1f), color = white, style = MaterialTheme.typography.labelMedium)
-                        TextButton(onClick = onClose, colors = ButtonDefaults.textButtonColors(contentColor = white),
-                            modifier = Modifier.testTag("video-preview-close")) {
-                            Text(videoText(russian, "Close", "Закрыть"))
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false,
+            securePolicy = SecureFlagPolicy.SecureOn)) {
+        if (result == null) {
+            val bindings = CallScreenBindings(
+                action = { _, action ->
+                    when (action) {
+                        "answer" -> result = "answered"
+                        "reject", "end" -> result = "declined"
+                        "quiet" -> silenced = true
+                    }
+                },
+                digit = { _, _ -> }, route = { _ -> }, addCall = {},
+                callerCard = { _ -> }, carrierVideo = { _ -> }, chooseLine = { _ -> },
+                incomingBackdrop = { _ ->
+                    Box(Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(listOf(Color(0xFF101B2A), Color(0xFF2C2841), Color(0xFF0C1420))))) {
+                        if (uri != null && playback != VideoPreviewState.FAILED) {
+                            key(attempt) { SilentVideo(uri, crop, Modifier.fillMaxSize()) { playback = it } }
                         }
                     }
-                    if (uri == null) Text(videoText(russian, "No video selected", "Видео не выбрано"),
-                        Modifier.testTag("video-preview-no-video"), color = white, textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.bodySmall)
-                    else if (result == null) when (playback) {
-                        VideoPreviewState.LOADING -> Text(videoText(russian, "Loading video…", "Загрузка видео…"),
-                            Modifier.testTag("video-preview-loading"), color = white)
-                        VideoPreviewState.READY -> Text(videoText(russian, "Video playing · muted", "Видео воспроизводится · без звука"),
-                            Modifier.testTag("video-preview-ready"), color = white)
-                        VideoPreviewState.FAILED -> {
-                            Text(videoText(russian, "Video unavailable. Ordinary background shown.",
-                                "Видео недоступно. Показан обычный фон."), Modifier.testTag("video-preview-failed"),
-                                color = white, textAlign = TextAlign.Center)
-                            TextButton(onClick = { attempt++ },
-                                colors = ButtonDefaults.textButtonColors(contentColor = white)) {
-                                Text(videoText(russian, "Try again", "Повторить"))
+                },
+            )
+            Surface(Modifier.fillMaxSize()) {
+                CallScreen(fixture, false, false, {}, bindings, banner = {
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(videoText(russian, "TEST · NO REAL CALL", "ТЕСТ · БЕЗ ЗВОНКА"),
+                                Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                            TextButton(onClick = onClose, modifier = Modifier.testTag("video-preview-close")) {
+                                Text(videoText(russian, "Close", "Закрыть"))
                             }
                         }
+                        if (uri == null) Text(videoText(russian, "No video selected", "Видео не выбрано"),
+                            Modifier.testTag("video-preview-no-video"), style = MaterialTheme.typography.bodySmall)
+                        else when (playback) {
+                            VideoPreviewState.LOADING -> Text(videoText(russian, "Loading video…", "Загрузка видео…"),
+                                Modifier.testTag("video-preview-loading"), style = MaterialTheme.typography.bodySmall)
+                            VideoPreviewState.READY -> Text(videoText(russian, "Video playing · muted", "Видео воспроизводится · без звука"),
+                                Modifier.testTag("video-preview-ready"), style = MaterialTheme.typography.bodySmall)
+                            VideoPreviewState.FAILED -> {
+                                Text(videoText(russian, "Video unavailable. Ordinary background shown.",
+                                    "Видео недоступно. Показан обычный фон."), Modifier.testTag("video-preview-failed"),
+                                    style = MaterialTheme.typography.bodySmall)
+                                TextButton(onClick = { attempt++ }) { Text(videoText(russian, "Try again", "Повторить")) }
+                            }
+                        }
+                        if (silenced) Text(videoText(russian, "Silenced (simulation)", "Тишина (имитация)"),
+                            style = MaterialTheme.typography.bodySmall)
                     }
+                })
+            }
+        } else {
+            Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).safeDrawingPadding().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Text(videoText(russian, "TEST · NO REAL CALL", "ТЕСТ · БЕЗ ЗВОНКА"),
+                    style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(16.dp))
+                Text(if (result == "answered") videoText(russian, "Simulated answer. No call was made.",
+                    "Имитация ответа. Звонок не совершён.") else videoText(russian, "Simulated rejection. No call was made.",
+                    "Имитация отклонения. Звонок не совершён."), Modifier.testTag("video-preview-result"),
+                    style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(16.dp))
+                Button(onClick = { result = null; silenced = false; attempt++ }, modifier = Modifier.fillMaxWidth()) {
+                    Text(videoText(russian, "Replay preview", "Повторить предпросмотр"))
                 }
-                Spacer(Modifier.height(20.dp))
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Surface(Modifier.size(88.dp), shape = CircleShape, color = Color(0xDD222B40)) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text("D", color = white, style = MaterialTheme.typography.displaySmall,
-                                fontWeight = FontWeight.Medium)
-                        }
-                    }
-                    Surface(shape = MaterialTheme.shapes.large, color = Color(0xB0151720)) {
-                        Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(videoText(russian, "Incoming call", "Входящий звонок"), color = white.copy(alpha = .8f),
-                                style = MaterialTheme.typography.labelLarge)
-                            Text(videoText(russian, "Test caller", "Тестовый абонент"), color = white,
-                                style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
-                            Text(videoText(russian, "Simulated number", "Вымышленный номер"),
-                                color = white.copy(alpha = .85f), style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                }
-                Spacer(Modifier.height(24.dp))
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (result == null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Button(onClick = { result = "declined" }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)
-                            .testTag("video-preview-decline"),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFAC2932), contentColor = Color.White)) {
-                            Text(videoText(russian, "Decline", "Отклонить"), textAlign = TextAlign.Center)
-                        }
-                        Button(onClick = { result = "answered" }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)
-                            .testTag("video-preview-answer"),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF197748), contentColor = Color.White)) {
-                            Text(videoText(russian, "Answer", "Ответить"), textAlign = TextAlign.Center)
-                        }
-                    } else {
-                        Text(if (result == "answered") videoText(russian, "Simulated answer. No call was made.",
-                            "Имитация ответа. Звонок не совершён.") else videoText(russian,
-                            "Simulated rejection. No call was made.", "Имитация отклонения. Звонок не совершён."),
-                            Modifier.testTag("video-preview-result"), color = white, textAlign = TextAlign.Center)
-                        Button(onClick = { result = null; attempt++ }, modifier = Modifier.fillMaxWidth()) {
-                            Text(videoText(russian, "Replay preview", "Повторить предпросмотр"))
-                        }
-                    }
-                    Text(videoText(russian, "Only a visual preview", "Только визуальный предпросмотр"),
-                        color = white.copy(alpha = .8f), style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = onClose, modifier = Modifier.testTag("video-preview-close")) {
+                    Text(videoText(russian, "Close", "Закрыть"))
                 }
             }
         }

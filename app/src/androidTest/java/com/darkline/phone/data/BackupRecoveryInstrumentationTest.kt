@@ -9,6 +9,7 @@ import android.os.Build
 import androidx.core.content.FileProvider
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.darkline.phone.ui.SpeedDialStore
 import com.darkline.phone.media.MediaPreferences
 import com.darkline.phone.media.RecordingArchive
 import com.darkline.phone.screening.ScreeningAction
@@ -53,6 +54,7 @@ class BackupRecoveryInstrumentationTest {
                 old.retentionDays = 3; old.archiveLock = true
                 assertTrue(old.prefs.edit().putString("fixture-secret", SECRET).commit())
                 assertTrue(ScreeningStore.addRule(source.context, rule("shared", SOURCE, ScreeningAction.REJECT)))
+                assertTrue(ScreeningStore.addRule(source.context, rule("incoming-only", AUDIT, ScreeningAction.REJECT)))
                 assertTrue(ScreeningStore.setLabel(source.context, SOURCE, "Fixture imported label"))
                 ScreeningStore.append(source.context, event(AUDIT, "SOURCE_AUDIT_CANARY"))
 
@@ -90,7 +92,7 @@ class BackupRecoveryInstrumentationTest {
                     assertTrue(staged.file.isFile)
                     assertEquals("light", current.themeMode)
                     assertEquals(ScreeningAction.ALLOW, ScreeningStore.snapshot(destination.context).rules.first { r -> r.id == "shared" }.action)
-                    assertEquals(1, it.ruleCount); assertEquals(1, it.labelCount)
+                    assertEquals(2, it.ruleCount); assertEquals(1, it.labelCount)
                     assertEquals(0, it.recordingCount)
                     assertEquals(PhoneBackup.RestoreResult(0, 0), PhoneBackup.restore(destination.context, it))
                 }
@@ -103,13 +105,42 @@ class BackupRecoveryInstrumentationTest {
                 assertEquals(10, current.retentionDays); assertFalse(current.archiveLock)
                 assertEquals("DEST_KEEP_CANARY", current.prefs.getString("fixture-secret", null))
                 val recovered = ScreeningStore.snapshot(destination.context)
-                assertEquals(setOf("shared", "dest-only"), recovered.rules.map { it.id }.toSet())
-                assertEquals(ScreeningAction.REJECT, recovered.rules.first { it.id == "shared" }.action)
-                assertEquals("Fixture imported label", recovered.labels[SOURCE])
+                assertEquals(setOf("shared", "dest-only", "incoming-only"), recovered.rules.map { it.id }.toSet())
+                assertFalse(recovered.rules.first { it.id == "incoming-only" }.enabled)
+                assertTrue(recovered.rules.first { it.id == "dest-only" }.enabled)
+                assertEquals(ScreeningAction.ALLOW, recovered.rules.first { it.id == "shared" }.action)
+                assertEquals("Fixture old label", recovered.labels[SOURCE])
                 assertEquals("Fixture destination label", recovered.labels[DEST])
                 assertEquals(priorAudit, recovered.events)
                 assertFalse(PortableBackupRecovery.hasPending(destination.context))
                 assertEquals(0L, PortableBackupRecovery.epoch() % 2L)
+            }
+        }
+    }
+
+    @Test fun v3ShortcutsOptInAndRestoreKeepsOccupiedSlots() = synchronized(PhoneBackup) {
+        Fixture(target).use { source ->
+            Fixture(target).use { destination ->
+                val sourceSpeed = SpeedDialStore(source.context)
+                val destSpeed = SpeedDialStore(destination.context)
+                assertTrue(sourceSpeed.put("2", SOURCE))
+                assertTrue(sourceSpeed.put("3", AUDIT))
+                assertTrue(destSpeed.put("2", DEST))
+                val file = source.sharedFile("speed.dlpb")
+                val uri = source.uri(file)
+                withSecret { PhoneBackup.exportWithOptions(source.context, uri, it, includeShortcuts = true) }
+                assertEquals(3, withSecret { readV2Manifest(file, it) }.getInt("schema"))
+                assertFalse(file.readBytes().toString(Charsets.UTF_8).contains(SOURCE))
+                withSecret { PhoneBackup.preview(destination.context, uri, it) }.use {
+                    assertEquals(2, it.shortcutCount)
+                    PhoneBackup.restore(destination.context, it)
+                }
+                assertEquals(mapOf("2" to DEST), destSpeed.exportPortable())
+                withSecret { PhoneBackup.preview(destination.context, uri, it) }.use {
+                    PhoneBackup.restoreWithOptions(destination.context, it,
+                        options = PhoneBackup.RestoreOptions(importShortcuts = true))
+                }
+                assertEquals(mapOf("2" to DEST, "3" to AUDIT), destSpeed.exportPortable())
             }
         }
     }
@@ -282,6 +313,9 @@ class BackupRecoveryInstrumentationTest {
             ScreeningStore.append(ctx, event(DEST, "AUDIT_BEFORE"))
             val originalRules = ScreeningStore.exportRules(ctx)
             val originalNumbers = prefs.exportPortableNumberSets()
+            val speed = SpeedDialStore(ctx)
+            assertTrue(speed.put("2", DEST))
+            val originalShortcuts = speed.exportPortable()
 
             val audio = RecordingArchive(ctx)
             val wav = syntheticWav()
@@ -297,10 +331,11 @@ class BackupRecoveryInstrumentationTest {
                 journal.beforePublish(newRecording)
                 val keys = setOf("theme_mode", "answering_delay_s", "sip_auto_record", "answering_enabled")
                 val old = prefs.prefs.all.filterKeys { it in keys }.filterValues { it != null }.mapValues { it.value!! }
-                journal.beforeConfig(PortableBackupRecovery.Configuration(keys, old, originalNumbers, originalRules))
+                journal.beforeConfig(PortableBackupRecovery.Configuration(keys, old, originalNumbers, originalRules, originalShortcuts))
                 assertTrue(prefs.prefs.edit().putString("theme_mode", "light").putInt("answering_delay_s", 55)
                     .putBoolean("sip_auto_record", false).putBoolean("answering_enabled", false).commit())
                 prefs.restorePortableNumberSets(originalNumbers.mapValues { setOf(SOURCE) })
+                assertTrue(speed.restorePortableSnapshot(mapOf("2" to SOURCE, "3" to AUDIT)))
                 val incomingRules = JSONObject().put("version", 1).put("rules",
                     JSONArray().put(JSONObject().put("id", "new-rule").put("label", "New fixture rule")
                         .put("action", "REJECT").put("target", "EXACT").put("pattern", SOURCE).put("enabled", true)))
@@ -319,6 +354,7 @@ class BackupRecoveryInstrumentationTest {
                 assertEquals("amoled", prefs.themeMode); assertFalse(prefs.prefs.contains("answering_delay_s"))
                 assertTrue(prefs.autoRecordSip); assertTrue(prefs.answeringEnabled)
                 assertEquals(originalNumbers, prefs.exportPortableNumberSets())
+                assertEquals(originalShortcuts, speed.exportPortable())
                 assertEquals(originalRules, ScreeningStore.exportRules(ctx))
                 assertEquals(audit, ScreeningStore.snapshot(ctx).events)
                 assertEquals(listOf(originalRecording), audio.listEntries().map { it.id })

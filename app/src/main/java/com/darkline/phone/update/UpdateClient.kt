@@ -31,7 +31,7 @@ internal object UpdateClient {
         val tag: String, val notes: String, val apk: Asset?, val checksumAsset: Asset?,
     )
     data class VerifiedApk(val file: File, val sha256: String, val tag: String)
-    enum class FailureKind { NETWORK, NOT_READY, NO_CHECKSUM, HASH, PACKAGE, VERSION, SIGNER, ABI }
+    enum class FailureKind { NETWORK, RATE_LIMIT, STORAGE, NOT_READY, NO_CHECKSUM, HASH, PACKAGE, VERSION, SIGNER, ABI }
     class Failure(val kind: FailureKind) : IOException(kind.name)
 
     fun installedVersion(context: Context): ReleaseVersion? =
@@ -72,7 +72,9 @@ internal object UpdateClient {
 
     fun downloadAndVerify(
         context: Context, release: Release, progress: (Int) -> Unit, checkActive: () -> Unit = {},
+        onVerifying: () -> Unit = {},
     ): VerifiedApk {
+        checkActive()
         val asset = release.apk ?: throw Failure(FailureKind.NOT_READY)
         if (asset.name != UpdatePolicy.publicApkName || asset.size !in 1L..maxApkBytes ||
             !UpdatePolicy.isReleaseAsset(asset.url, release.tag, asset.name))
@@ -80,15 +82,19 @@ internal object UpdateClient {
         val checksum = asset.digest ?: release.checksumAsset?.let {
             UpdatePolicy.parseChecksum(getText(it.url, allowedDownloadHosts, 65536).orEmpty(), asset.name, it.name)
         } ?: throw Failure(FailureKind.NO_CHECKSUM)
+        checkActive()
         val folder = File(context.cacheDir, "darkline-updates")
-        if (!folder.exists() && !folder.mkdirs()) throw IOException("Cannot create update cache")
+        if (!folder.exists() && !folder.mkdirs()) throw Failure(FailureKind.STORAGE)
+        // Do not begin a large download when the device reports insufficient space.
+        val usable = folder.usableSpace
+        if (usable > 0L && usable < asset.size + 1024L * 1024L) throw Failure(FailureKind.STORAGE)
         folder.listFiles()?.filter { it.isFile && it.name.startsWith("stage-") &&
             System.currentTimeMillis() - it.lastModified() > 3 * 24 * 60 * 60 * 1000L }?.forEach(File::delete)
         val stage = File.createTempFile("stage-", ".apk", folder)
         try {
             val hash = MessageDigest.getInstance("SHA-256")
             open(asset.url, allowedDownloadHosts, userAgent = "DarkLinePhone").use { response ->
-                if (response.connection.responseCode != 200) throw Failure(FailureKind.NETWORK)
+                if (response.connection.responseCode != 200) throw httpFailure(response.connection)
                 val declared = response.connection.contentLengthLong
                 if (declared > maxApkBytes || (declared >= 0 && declared != asset.size))
                     throw Failure(FailureKind.HASH)
@@ -112,10 +118,13 @@ internal object UpdateClient {
                     }
                 }
             }
+            checkActive()
+            onVerifying()
             val actual = hex(hash.digest())
             if (!MessageDigest.isEqual(actual.toByteArray(Charsets.US_ASCII), checksum.toByteArray(Charsets.US_ASCII)))
                 throw Failure(FailureKind.HASH)
             validateApk(context, stage, release.tag)
+            checkActive()
             return VerifiedApk(stage, actual, release.tag)
         } catch (failure: Exception) {
             stage.delete()
@@ -123,14 +132,33 @@ internal object UpdateClient {
         }
     }
 
+    // A saved cache descriptor is only a locator. It never establishes verification.
+    // Every restored APK and installer handoff rechecks the complete bytes, package,
+    // version, ABI and the signing certificate of the installed app.
+    fun restoreVerified(context: Context, fileName: String, sha256: String, tag: String): VerifiedApk {
+        if (!UpdateCachePolicy.validDescriptor(fileName, sha256, tag)) throw Failure(FailureKind.PACKAGE)
+        val verified = VerifiedApk(File(File(context.cacheDir, "darkline-updates"), fileName), sha256.lowercase(), tag)
+        validateVerified(context, verified)
+        return verified
+    }
+
     fun installerIntent(context: Context, verified: VerifiedApk): Intent {
+        validateVerified(context, verified)
+        return Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(FileProvider.getUriForFile(context, "${context.packageName}.updates", verified.file), apkMime)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+
+    private fun validateVerified(context: Context, verified: VerifiedApk) {
         val parent = File(context.cacheDir, "darkline-updates").canonicalFile
-        if (verified.file.canonicalFile.parentFile != parent || !verified.file.isFile)
-            throw Failure(FailureKind.PACKAGE)
+        val file = verified.file.canonicalFile
+        if (!UpdateCachePolicy.validDescriptor(verified.file.name, verified.sha256, verified.tag) ||
+            file.parentFile != parent || file.name != verified.file.name || !file.isFile) throw Failure(FailureKind.PACKAGE)
         try {
-            if (verified.file.length() !in 1L..maxApkBytes) throw Failure(FailureKind.HASH)
+            if (file.length() !in 1L..maxApkBytes) throw Failure(FailureKind.HASH)
             val digest = MessageDigest.getInstance("SHA-256")
-            verified.file.inputStream().buffered().use { input ->
+            file.inputStream().buffered().use { input ->
                 val buffer = ByteArray(64 * 1024)
                 var received = 0L
                 while (true) {
@@ -142,15 +170,29 @@ internal object UpdateClient {
                 }
             }
             if (!MessageDigest.isEqual(hex(digest.digest()).toByteArray(Charsets.US_ASCII),
-                    verified.sha256.toByteArray(Charsets.US_ASCII))) throw Failure(FailureKind.HASH)
-            validateApk(context, verified.file, verified.tag)
+                    verified.sha256.lowercase().toByteArray(Charsets.US_ASCII))) throw Failure(FailureKind.HASH)
+            validateApk(context, file, verified.tag)
         } catch (failure: Exception) {
-            verified.file.delete()
+            file.delete()
             throw failure
         }
-        return Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(FileProvider.getUriForFile(context, "${context.packageName}.updates", verified.file), apkMime)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    /** Private stage cleanup; never touch arbitrary names, paths or external storage. */
+    fun removeCached(context: Context, verified: VerifiedApk): Boolean {
+        val parent = File(context.cacheDir, "darkline-updates").canonicalFile
+        val file = verified.file.canonicalFile
+        if (!UpdateCachePolicy.validName(verified.file.name) || file.parentFile != parent ||
+            file.name != verified.file.name) return false
+        return !file.exists() || file.delete()
+    }
+
+    /** Called only when the updater owns no active download. */
+    fun removeOrphanedStages(context: Context, keepName: String?) {
+        val folder = File(context.cacheDir, "darkline-updates").canonicalFile
+        folder.listFiles()?.forEach { f ->
+            if (f.name != keepName && UpdateCachePolicy.validName(f.name) &&
+                f.canonicalFile == f.absoluteFile && f.canonicalFile.parentFile == folder && f.isFile) f.delete()
         }
     }
 
@@ -196,8 +238,14 @@ internal object UpdateClient {
         when (connection.responseCode) {
             200 -> connection.inputStream.use { readTextBounded(it, limit) }
             404 -> if (allowNotFound) null else throw Failure(FailureKind.NETWORK)
-            else -> throw Failure(FailureKind.NETWORK)
+            else -> throw httpFailure(connection)
         }
+    }
+
+    private fun httpFailure(connection: HttpsURLConnection): Failure {
+        val status = connection.responseCode
+        return Failure(if (status == 429 || (status == 403 &&
+            connection.getHeaderField("X-RateLimit-Remaining") == "0")) FailureKind.RATE_LIMIT else FailureKind.NETWORK)
     }
 
     private class Response(val connection: HttpsURLConnection) : AutoCloseable {

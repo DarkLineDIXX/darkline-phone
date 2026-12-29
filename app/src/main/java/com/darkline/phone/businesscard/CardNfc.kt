@@ -2,6 +2,11 @@
 package com.darkline.phone.businesscard
 
 import android.app.Activity
+import android.content.Context
+import android.media.AudioManager
+import android.Manifest
+import android.annotation.SuppressLint
+import android.telecom.TelecomManager
 import android.app.KeyguardManager
 import android.content.ComponentName
 import android.content.pm.PackageManager
@@ -17,6 +22,21 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.os.SystemClock
 import java.util.concurrent.atomic.AtomicLong
+import com.darkline.phone.telecom.Session
+
+/** Refuse transfers while locked, not interactive, or a known call/communication is active.
+ * No permission is requested here. If phone-state access was granted, also confirm Telecom idle. */
+@SuppressLint("MissingPermission")
+private fun safeCardExchange(context: Context): Boolean = runCatching {
+    if (Session.stream.value.calls.isNotEmpty()) return@runCatching false
+    val keyguard = context.getSystemService(KeyguardManager::class.java) ?: return@runCatching false
+    if (keyguard.isDeviceLocked || keyguard.isKeyguardLocked ||
+        context.getSystemService(PowerManager::class.java)?.isInteractive != true) return@runCatching false
+    if (context.getSystemService(AudioManager::class.java)?.mode != AudioManager.MODE_NORMAL) return@runCatching false
+    if (context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED &&
+        context.getSystemService(TelecomManager::class.java)?.isInCall != false) return@runCatching false
+    true
+}.getOrDefault(false)
 
 internal object CardNfcSession {
     data class Session(val id: Long, val expires: Long, val bytes: ByteArray)
@@ -24,11 +44,18 @@ internal object CardNfcSession {
     @Volatile private var session: Session? = null
     @Synchronized fun start(vcard: String) {
         val ndef = NdefMessage(NdefRecord.createMime("text/x-vcard", vcard.toByteArray(Charsets.UTF_8))).toByteArray()
-        require(ndef.size <= NdefTagProtocol.MAX_NDEF_BYTES)
+        if (ndef.size > NdefTagProtocol.MAX_NDEF_BYTES) { ndef.fill(0); error("Oversized NFC card") }
+        stop()
         session = Session(next.incrementAndGet(), SystemClock.elapsedRealtime() + 60_000, ndef)
     }
-    @Synchronized fun stop() { session = null }
-    fun active(): Session? = session?.takeIf { SystemClock.elapsedRealtime() < it.expires }
+    @Synchronized fun stop() { session?.bytes?.fill(0); session = null }
+    @Synchronized fun active(): Session? {
+        val current = session ?: return null
+        if (SystemClock.elapsedRealtime() >= current.expires || com.darkline.phone.telecom.Session.stream.value.calls.isNotEmpty()) {
+            stop(); return null
+        }
+        return current
+    }
 }
 
 /** No card data is stored in a service, and there is no active session after process death. */
@@ -38,23 +65,29 @@ class BusinessCardNfcService : HostApduService() {
 
     override fun processCommandApdu(commandApdu: ByteArray?, extras: Bundle?): ByteArray {
         val session = CardNfcSession.active()
-        val keyguard = getSystemService(KeyguardManager::class.java)
-        val power = getSystemService(PowerManager::class.java)
-        if (session == null || keyguard == null || keyguard.isDeviceLocked || power?.isInteractive != true) {
+        if (session == null || !safeCardExchange(this)) {
+            CardNfcSession.stop()
             onDeactivated(0)
             return NdefTagProtocol.DENIED
         }
         if (generation != session.id) {
+            tag?.clear()
             generation = session.id
             tag = NdefTagProtocol(session.bytes)
         }
-        return commandApdu?.let { tag?.response(it) } ?: NdefTagProtocol.DENIED
+        val response = commandApdu?.let { tag?.response(it) } ?: NdefTagProtocol.DENIED
+        if (CardNfcSession.active()?.id != session.id || !safeCardExchange(this)) {
+            response.fill(0); CardNfcSession.stop(); onDeactivated(0); return NdefTagProtocol.DENIED
+        }
+        return response
     }
 
     override fun onDeactivated(reason: Int) {
         generation = -1
+        tag?.clear()
         tag = null
     }
+    override fun onDestroy() { onDeactivated(0); CardNfcSession.stop(); super.onDestroy() }
 }
 
 internal class CardNfc(private val activity: Activity) {
@@ -62,6 +95,7 @@ internal class CardNfc(private val activity: Activity) {
     private var preferred = false
     private var reading = false
     @Volatile private var readToken = 0L
+    @Volatile private var readDeadline = 0L
     val available get() = adapter?.isEnabled == true
     val canSend get() = available &&
         activity.packageManager.hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION)
@@ -69,7 +103,7 @@ internal class CardNfc(private val activity: Activity) {
     fun startSend(vcard: String): Boolean {
         stop()
         val nfc = adapter ?: return false
-        if (!canSend) return false
+        if (!canSend || !safeCardExchange(activity)) return false
         return try {
             preferred = CardEmulation.getInstance(nfc).setPreferredService(
                 activity, ComponentName(activity, BusinessCardNfcService::class.java)
@@ -85,13 +119,14 @@ internal class CardNfc(private val activity: Activity) {
     fun startRead(result: (String?) -> Unit): Boolean {
         stop()
         val nfc = adapter ?: return false
-        if (!available) return false
+        if (!available || !safeCardExchange(activity)) return false
         val token = ++readToken
+        readDeadline = SystemClock.elapsedRealtime() + 60_000L
         return try {
             nfc.enableReaderMode(activity, { tag ->
-                val card = runCatching { read(tag) }.getOrNull()
+                val card = runCatching { read(tag, token) }.getOrNull()
                 activity.runOnUiThread {
-                    if (reading && token == readToken) {
+                    if (reading && token == readToken && SystemClock.elapsedRealtime() < readDeadline && safeCardExchange(activity)) {
                         stop()
                         result(card)
                     }
@@ -108,19 +143,24 @@ internal class CardNfc(private val activity: Activity) {
     fun stop() {
         CardNfcSession.stop()
         readToken++
+        readDeadline = 0L
         if (reading) runCatching { adapter?.disableReaderMode(activity) }
         if (preferred) runCatching { adapter?.let { CardEmulation.getInstance(it).unsetPreferredService(activity) } }
         reading = false
         preferred = false
     }
 
-    private fun read(tag: Tag): String {
+    private fun read(tag: Tag, token: Long): String {
+        fun checkActive() = check(token == readToken && SystemClock.elapsedRealtime() < readDeadline && safeCardExchange(activity))
+        checkActive()
         val dep = IsoDep.get(tag) ?: error("Unsupported NFC tag")
         dep.use {
             dep.connect()
             dep.timeout = 2000
             fun exchange(command: ByteArray): ByteArray {
+                checkActive()
                 val response = dep.transceive(command)
+                checkActive()
                 require(response.size >= 2 &&
                     response.copyOfRange(response.size - 2, response.size).contentEquals(NdefTagProtocol.OK))
                 return response.copyOf(response.size - 2)
@@ -144,6 +184,7 @@ internal class CardNfc(private val activity: Activity) {
             require(record.tnf == NdefRecord.TNF_MIME_MEDIA &&
                 record.type.toString(Charsets.US_ASCII).lowercase(java.util.Locale.ROOT) in setOf("text/x-vcard", "text/vcard"))
             val value = Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(record.payload)).toString()
+            checkActive()
             require(BusinessCard.validReceived(value))
             return value
         }

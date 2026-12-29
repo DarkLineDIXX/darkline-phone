@@ -11,6 +11,7 @@ import com.darkline.phone.media.RecordingEntry
 import com.darkline.phone.media.isPortableRecording
 import com.darkline.phone.media.normalizeMediaMatch
 import com.darkline.phone.screening.ScreeningStore
+import com.darkline.phone.ui.SpeedDialStore
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -25,7 +26,8 @@ import org.json.JSONObject
 
 internal object PhoneBackup {
     private const val mediaPrefs = "darkline_media"
-    private const val currentSchema = 2
+    private const val currentSchema = 2 // authenticated stream format/header, also legacy v2 manifest
+    private const val shortcutsManifestSchema = 3 // same stream cipher, explicit additional data category
     private const val legacySchema = 1
     private const val maxRecordings = 512
     private const val maxAudioBytes = 512L * 1024 * 1024
@@ -44,6 +46,8 @@ internal object PhoneBackup {
     private val mediaEnums = mapOf(
         "announce_mode" to setOf("off", "headset", "always"),
         "theme_mode" to setOf("system", "light", "dark", "amoled"),
+        "palette_mode" to setOf("system", "prism"),
+        "glass_mode" to setOf("auto", "reduced", "off"),
     )
 
     internal class EncryptedStage(
@@ -62,25 +66,39 @@ internal object PhoneBackup {
         val labelCount: Int,
         val recordings: List<RecordingEntry>,
         internal val stage: EncryptedStage?,
+        val shortcuts: Map<String, String>? = null,
+        val screeningDiff: ScreeningStore.RestoreDiff? = null,
     ) : AutoCloseable {
         val settingsCount: Int get() = media.size + (numberSets?.size ?: 0)
         val recordingCount: Int get() = recordings.size
+        val shortcutCount: Int get() = shortcuts?.size ?: 0
         val recordingBytes: Long get() = recordings.sumOf { it.sizeBytes }
         override fun close() { stage?.close() }
     }
 
     data class RestoreResult(val imported: Int, val duplicates: Int)
 
-    @Synchronized
+    data class RestoreOptions(
+        val ruleMode: ScreeningStore.RestoreMode = ScreeningStore.RestoreMode.MERGE_DORMANT,
+        val importShortcuts: Boolean = false,
+    )
+
     fun export(
         context: Context, uri: Uri, password: CharArray, archive: PortableArchiveSession? = null,
         checkActive: () -> Unit = {},
+    ) = exportWithOptions(context, uri, password, archive, includeShortcuts = false, checkActive = checkActive)
+
+    @Synchronized
+    fun exportWithOptions(
+        context: Context, uri: Uri, password: CharArray, archive: PortableArchiveSession? = null,
+        includeShortcuts: Boolean = false, checkActive: () -> Unit = {},
     ) {
         if (PortableBackupRecovery.hasPending(context)) throw IOException("Restore recovery pending")
         val prefs = context.getSharedPreferences(mediaPrefs, Context.MODE_PRIVATE)
         checkActive()
         val media = validSettings(prefs.all.filterValues { it != null }.mapValues { it.value!! })
         val numbers = MediaPreferences(context).exportPortableNumberSets()
+        val shortcuts = if (includeShortcuts) SpeedDialStore(context).exportPortable() else null
         val recordings = archive?.listEntries().orEmpty()
         require(recordings.size <= maxRecordings && recordings.sumOf { it.sizeBytes } <= maxAudioBytes)
         require(recordings.all(::isPortableRecording) && recordings.map { it.id }.distinct().size == recordings.size)
@@ -88,10 +106,11 @@ internal object PhoneBackup {
             media.forEach { (key, value) -> put(key, if (value is Set<*>) JSONArray(value.toList()) else value) }
         }
         val numberObject = JSONObject().apply { numbers.forEach { (key, values) -> put(key, JSONArray(values.sorted())) } }
-        val data = JSONObject().put("schema", currentSchema)
+        val data = JSONObject().put("schema", if (shortcuts != null) shortcutsManifestSchema else currentSchema)
             .put("media", configObject).put("numberSets", numberObject)
             .put("rules", ScreeningStore.exportRules(context))
             .put("recordings", JSONArray(recordings.map(::entryJson)))
+        shortcuts?.let { data.put("shortcuts", JSONObject(it)) }
         val manifest = data.toString().toByteArray(Charsets.UTF_8)
         try {
             require(manifest.size in 1..BackupCipher.maxPayload)
@@ -131,7 +150,11 @@ internal object PhoneBackup {
             if (version == legacySchema) {
                 val container = staged.inputStream().use { readBounded(it, BackupCipher.maxContainer) }
                 val plaintext = BackupCipher.decrypt(container, password)
-                return try { parseManifest(plaintext, legacySchema) } finally { plaintext.fill(0) }
+                return try {
+                    parseManifest(plaintext, legacySchema).let {
+                        it.copy(screeningDiff = ScreeningStore.previewRestore(context, it.rules))
+                    }
+                } finally { plaintext.fill(0) }
             }
             if (version != currentSchema) throw BackupCipher.InvalidBackup(BackupCipher.InvalidBackup.Kind.VERSION)
             val opened = staged.inputStream().buffered().use { BackupStreamCipher.open(it, password) }
@@ -144,7 +167,8 @@ internal object PhoneBackup {
                         val config = parseManifest(manifest, currentSchema)
                         for (recording in config.recordings) skipExactly(input, recording.sizeBytes, checkActive)
                         if (input.read() != -1) throw BackupCipher.InvalidBackup(BackupCipher.InvalidBackup.Kind.FORMAT)
-                        config.copy(stage = EncryptedStage(staged, opened, digest(manifest)))
+                        config.copy(stage = EncryptedStage(staged, opened, digest(manifest)),
+                            screeningDiff = ScreeningStore.previewRestore(context, config.rules))
                     } finally { manifest.fill(0) }
                 }
             }
@@ -160,11 +184,17 @@ internal object PhoneBackup {
      * Complete restore reopens the same immutable private encrypted staging copy. Only newly
      * imported recordings can be rolled back; existing audio and call logs are never changed.
      */
-    @Synchronized
     fun restore(
         context: Context, preview: Preview, archive: PortableArchiveSession? = null,
         checkActive: () -> Unit = {},
+    ): RestoreResult = restoreWithOptions(context, preview, archive, RestoreOptions(), checkActive)
+
+    @Synchronized
+    fun restoreWithOptions(
+        context: Context, preview: Preview, archive: PortableArchiveSession? = null,
+        options: RestoreOptions = RestoreOptions(), checkActive: () -> Unit = {},
     ): RestoreResult {
+        require(!options.importShortcuts || preview.shortcuts != null)
         if (!reconcileInterruptedRestore(context)) throw IOException("Restore recovery pending")
         val journal = PortableBackupRecovery.begin(context)
         val created = mutableListOf<String>()
@@ -194,7 +224,7 @@ internal object PhoneBackup {
                 }
             }
             checkActive()
-            restoreConfiguration(context, preview, journal)
+            restoreConfiguration(context, preview, journal, options)
             checkActive()
             journal.commit()
             return RestoreResult(created.size, duplicates)
@@ -217,7 +247,7 @@ internal object PhoneBackup {
     }
 
     private fun restoreConfiguration(
-        context: Context, preview: Preview, journal: PortableBackupRecovery.Journal,
+        context: Context, preview: Preview, journal: PortableBackupRecovery.Journal, options: RestoreOptions,
     ) {
         val prefs = context.getSharedPreferences(mediaPrefs, Context.MODE_PRIVATE)
         val keys = preview.media.keys + pausedKeys
@@ -227,8 +257,12 @@ internal object PhoneBackup {
         val mergedSets = oldSets?.mapValues { (key, values) ->
             (values + preview.numberSets.orEmpty()[key].orEmpty()).also { require(it.size <= 500) }
         }
+        // Shortcut rollback is recorded before any write. On merge, occupied slots
+        // keep the current destination; a restored slot never initiates a call.
+        val oldShortcuts = if (options.importShortcuts) SpeedDialStore(context).exportPortable() else null
+        val mergedShortcuts = oldShortcuts?.let { requireNotNull(preview.shortcuts) + it }
         journal.beforeConfig(PortableBackupRecovery.Configuration(
-            keys, old, oldSets, ScreeningStore.exportRules(context),
+            keys, old, oldSets, ScreeningStore.exportRules(context), oldShortcuts,
         ))
         val changes = prefs.edit()
         preview.media.forEach { (key, value) -> changes.write(key, value) }
@@ -244,7 +278,10 @@ internal object PhoneBackup {
                 numbersAttempted = true
                 numberPrefs.restorePortableNumberSets(mergedSets)
             }
-            if (!ScreeningStore.restoreRules(context, preview.rules)) throw IOException("Cannot merge rules")
+            if (!ScreeningStore.restoreRulesSafely(context, preview.rules, options.ruleMode))
+                throw IOException("Cannot apply selected rule restore policy")
+            if (mergedShortcuts != null && !SpeedDialStore(context).restorePortableSnapshot(mergedShortcuts))
+                throw IOException("Cannot merge shortcuts")
         } catch (failure: Exception) {
             if (numbersAttempted && oldSets != null) runCatching { numberPrefs.restorePortableNumberSets(oldSets) }
                 .exceptionOrNull()?.let(failure::addSuppressed)
@@ -256,8 +293,13 @@ internal object PhoneBackup {
 
     private fun parseManifest(plaintext: ByteArray, expectedSchema: Int): Preview {
         val root = JSONObject(plaintext.toString(Charsets.UTF_8))
-        if (root.getInt("schema") != expectedSchema)
+        val actualSchema = root.getInt("schema")
+        if (actualSchema != expectedSchema && !(expectedSchema == currentSchema && actualSchema == shortcutsManifestSchema))
             throw BackupCipher.InvalidBackup(BackupCipher.InvalidBackup.Kind.VERSION)
+        if (actualSchema == shortcutsManifestSchema) {
+            require(root.keys().asSequence().toSet() ==
+                setOf("schema", "media", "numberSets", "rules", "recordings", "shortcuts"))
+        } else require(!root.has("shortcuts"))
         val media = root.getJSONObject("media")
         val rules = root.getString("rules")
         if (!ScreeningStore.validateRules(rules))
@@ -278,7 +320,14 @@ internal object PhoneBackup {
             }
         }
         val entries = root.optJSONArray("recordings")
-        require(expectedSchema != legacySchema || (entries == null && numbers == null))
+        require(actualSchema != legacySchema || (entries == null && numbers == null))
+        val shortcuts = if (actualSchema == shortcutsManifestSchema) {
+            val json = root.getJSONObject("shortcuts")
+            require(json.length() <= 8)
+            json.keys().asSequence().associateWith { key ->
+                json.get(key) as? String ?: error("Invalid shortcut")
+            }.also { require(SpeedDialStore.validPortable(it)) }
+        } else null
         val recordings = entries?.let { array ->
             require(array.length() <= maxRecordings)
             (0 until array.length()).map { parseEntry(array.getJSONObject(it)) }
@@ -288,7 +337,7 @@ internal object PhoneBackup {
         val contents = if (rules.trimStart().startsWith("[")) null else JSONObject(rules)
         val rulesCount = contents?.getJSONArray("rules")?.length() ?: JSONArray(rules).length()
         return Preview(validSettings(settings), numbers, rules, rulesCount,
-            contents?.optJSONObject("labels")?.length() ?: 0, recordings, null)
+            contents?.optJSONObject("labels")?.length() ?: 0, recordings, null, shortcuts)
     }
 
     private fun entryJson(entry: RecordingEntry) = JSONObject().put("id", entry.id)

@@ -1,6 +1,7 @@
 package com.darkline.phone.screening
 
 import android.Manifest
+import android.app.role.RoleManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -20,6 +21,7 @@ import com.darkline.phone.data.PortableBackupRecovery
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadFactory
@@ -39,7 +41,11 @@ class DarkLineScreeningService : CallScreeningService() {
         val receivedAt = Instant.now()
         val startedMs = SystemClock.elapsedRealtime()
         val hidden = callDetails.handlePresentation == TelecomManager.PRESENTATION_RESTRICTED
-        val rawNumber = callDetails.handle?.takeIf { !hidden && it.scheme == PhoneAccount.SCHEME_TEL }?.schemeSpecificPart
+        // Unknown/non-allowed presentation is not evidence that the number may be examined.
+        // Only explicit RESTRICTED is eligible for a user-authored hidden-number rule.
+        val rawNumber = callDetails.handle?.takeIf {
+            callDetails.handlePresentation == TelecomManager.PRESENTATION_ALLOWED && it.scheme == PhoneAccount.SCHEME_TEL
+        }?.schemeSpecificPart
         val finished = AtomicBoolean(false)
         val cancellation = CancellationSignal()
         val recovery = ScreeningRecoveryGuard(
@@ -47,20 +53,35 @@ class DarkLineScreeningService : CallScreeningService() {
             { PortableBackupRecovery.hasPending(applicationContext) },
         )
 
-        fun finish(proposed: ScreeningEvent, snapshotEpoch: Long? = null) {
+        fun finish(proposed: ScreeningEvent, snapshotEpoch: Long? = null, policyEpoch: Long? = null) {
             if (!finished.compareAndSet(false, true)) return
-            val event = if (SystemClock.elapsedRealtime() - startedMs >= RESPONSE_BUDGET_MS) {
-                ScreeningEvent(receivedAt, null, ScreeningDecision(reason = ScreeningReason.TIMEOUT))
-            } else recovery.finalEvent(proposed, snapshotEpoch)
-            try {
+            val elapsed = SystemClock.elapsedRealtime() - startedMs
+            val event = when {
+                elapsed >= RESPONSE_BUDGET_MS -> ScreeningEvent(receivedAt, null, ScreeningDecision(reason = ScreeningReason.TIMEOUT))
+                policyEpoch != null && !ScreeningStore.isPolicyCurrent(policyEpoch) ->
+                    ScreeningEvent(receivedAt, null, ScreeningDecision(reason = ScreeningReason.ERROR))
+                else -> recovery.finalEvent(proposed, snapshotEpoch)
+            }
+            val submitted = try {
                 respondToCall(callDetails, event.decision.toPlatformResponse())
+                ScreeningResponse.SUBMITTED
             } catch (_: RuntimeException) {
-                // Telecom may have disconnected/unbound. Do not report our response as applied.
-                return
+                // A proposed action was NOT submitted. Never claim an operator applied it.
+                ScreeningResponse.FAILED
+            }
+            val latency = when {
+                elapsed >= RESPONSE_BUDGET_MS -> ScreeningLatency.TIMEOUT
+                elapsed >= 1000 -> ScreeningLatency.NEAR_BUDGET
+                elapsed >= 500 -> ScreeningLatency.NORMAL
+                else -> ScreeningLatency.FAST
             }
             try {
                 auditExecutor.execute {
-                    runCatching { ScreeningStore.append(applicationContext, event) }
+                    runCatching {
+                        ScreeningStore.append(applicationContext, event.copy(
+                            decisionId = UUID.randomUUID().toString(), response = submitted, latency = latency,
+                        ))
+                    }
                 }
             } catch (_: RejectedExecutionException) {
                 // Losing an audit entry is safer than delaying an incoming phone call.
@@ -82,7 +103,13 @@ class DarkLineScreeningService : CallScreeningService() {
             screeningExecutor.execute {
                 if (finished.get()) return@execute
                 var snapshotEpoch: Long? = null
+                var policyEpoch: Long? = null
                 val event = runCatching {
+                    // A stale service binding after losing its role must not reject a call.
+                    if (applicationContext.getSystemService(RoleManager::class.java)
+                            ?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) != true) {
+                        return@runCatching ScreeningEvent(receivedAt, null, ScreeningDecision(reason = ScreeningReason.PLATFORM))
+                    }
                     val normalized = ScreeningPlatform.normalize(applicationContext, rawNumber)
                     val compact = rawNumber?.let(RuleEngine::compactNumber)
                     val emergency = callDetails.hasProperty(Call.Details.PROPERTY_EMERGENCY_CALLBACK_MODE) ||
@@ -97,6 +124,14 @@ class DarkLineScreeningService : CallScreeningService() {
                         snapshotEpoch = capturedEpoch
                         val database = readScreeningSnapshot(applicationContext, recovery, capturedEpoch)
                             ?: return@runCatching ScreeningEvent(receivedAt, null, ScreeningDecision(reason = ScreeningReason.ERROR))
+                        policyEpoch = database.policyEpoch
+                        val actualAccount = callDetails.accountHandle?.let(ScreeningPlatform::accountKey)
+                        if (ScreeningStore.isPaused(applicationContext, database.pause)) {
+                            return@runCatching ScreeningEvent(receivedAt, normalized,
+                                ScreeningDecision(reason = ScreeningReason.PAUSED),
+                                policyRevision = database.policyRevision,
+                                accountKnown = actualAccount != null)
+                        }
                         val useContacts = database.rules.any { it.enabled && it.target in CONTACT_TARGETS }
                         val contact = if (useContacts && rawNumber != null && normalized != null) {
                             ScreeningPlatform.contactStatus(applicationContext, rawNumber, cancellation)
@@ -106,17 +141,22 @@ class DarkLineScreeningService : CallScreeningService() {
                             hidden = hidden,
                             contact = contact,
                             // Normally not provided by screening; do not infer SIM from a caller number.
-                            accountKey = callDetails.accountHandle?.let(ScreeningPlatform::accountKey),
+                            accountKey = actualAccount,
                             receivedAt = receivedAt,
                         )
+                        val observed = normalized?.let { number ->
+                            database.events.count { it.number == number && it.at <= receivedAt }
+                        }
                         ScreeningEvent(receivedAt, normalized, RuleEngine.evaluate(
                             facts, database.rules, database.events, ZoneId.systemDefault(),
-                        ))
+                        ), policyRevision = database.policyRevision,
+                            contactStatus = contact, accountKnown = actualAccount != null,
+                            priorObserved = observed)
                     }
                 }.getOrElse { ScreeningEvent(receivedAt, null, ScreeningDecision(reason = ScreeningReason.ERROR)) }
                 main.post {
                     main.removeCallbacks(fallback)
-                    finish(event, snapshotEpoch)
+                    finish(event, snapshotEpoch, policyEpoch)
                 }
             }
         } catch (_: RejectedExecutionException) {

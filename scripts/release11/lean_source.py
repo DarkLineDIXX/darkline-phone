@@ -198,7 +198,7 @@ def build(archive,inventory,apk,checkout,commit,out,diagnostic=None):
     rows,old,hlock,index,original=read_history(archive)
     raw=history.strict_json(inventory.read_bytes())
     extra={};extra_blocks={}
-    if VERSION=="1.1.2":
+    if VERSION in ("1.1.2","1.2.0"):
         from zxing112_source import extend
         extra,extra_blocks=extend(raw,old,hlock,index,rows)
     coverage=coverage_precheck(raw,old,commit)

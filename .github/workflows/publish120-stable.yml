@@ -1,0 +1,34 @@
+# Separate from signed verification and owner-only candidate draft.
+name: Owner physical acceptance and exact stable 1.2.0 publication
+on:
+  push:
+    branches: ['release120-publication/**']
+    paths: [docs/POST-PHYSICAL-PUBLICATION-1.2.0-AUTHORIZATION.json]
+env:
+  DARKLINE_RELEASE_PROFILE: '1.2.0'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: darkline-stable-release
+  cancel-in-progress: false
+jobs:
+  publish-stable:
+    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.event.sender.id == 204783000 && github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # No secrets or signing. Only exact still-private draft after historical
+    # verification and separate explicit physical owner approval.
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Validate actual reference device approval and promote exact verified draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/release11/promote120_stable.py
