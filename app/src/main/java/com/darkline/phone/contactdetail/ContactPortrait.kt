@@ -236,34 +236,40 @@ internal fun ContactPortraitImage(name:String,bitmap:Bitmap?,modifier:Modifier=M
         is com.darkline.phone.ui.SimRouting.Specific->lineNames[r.handle]
         null->null
     }
+    val heroButton=if(bitmap!=null)Color(0xD5222934) else cs.surfaceContainerHighest
+    val heroIcon=if(bitmap!=null)Color.White else cs.onSurface
+    val heroText=if(bitmap!=null)Color.White else cs.onSurface
     LazyColumn(Modifier.fillMaxSize().testTag("contact_portrait"),contentPadding=PaddingValues(bottom=18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
         item{
-            Box(Modifier.fillMaxWidth().heightIn(min=264.dp)){
-                Box(Modifier.matchParentSize().background(Brush.linearGradient(listOf(cs.primaryContainer,cs.surfaceContainerHigh)))){
-                    if(bitmap!=null)Image(bitmap.asImageBitmap(),null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+            Box(Modifier.fillMaxWidth()){
+                Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(cs.surfaceContainerHigh,cs.surface)))){
+                    if(bitmap!=null)Image(bitmap.asImageBitmap(),null,Modifier.fillMaxSize().testTag("portrait_contact_photo"),contentScale=ContentScale.Crop)
                 }
-                Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha=.2f),Color.Transparent,Color.Black.copy(alpha=.83f)))))
-                Column(Modifier.fillMaxWidth().heightIn(min=264.dp)){
+                if(bitmap!=null)Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha=.30f),Color.Transparent,Color.Black.copy(alpha=.83f)))))
+                Column(Modifier.fillMaxWidth()){
                 Row(Modifier.fillMaxWidth().padding(16.dp),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
-                    if(onBack!=null)Surface(onClick=onBack,enabled=!busy,shape=CircleShape,color=Color(0xB5222934),contentColor=Color.White){
-                        Box(Modifier.size(48.dp).semantics{contentDescription=c.tr("Back","Назад")},contentAlignment=Alignment.Center){Glyph(PhoneGlyph.Back)}
+                    if(onBack!=null)Surface(onClick=onBack,enabled=!busy,shape=CircleShape,color=heroButton,contentColor=heroIcon,
+                        modifier=Modifier.size(48.dp).semantics{contentDescription=c.tr("Back","Назад")}){
+                        Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Glyph(PhoneGlyph.Back)}
                     }
                     Spacer(Modifier.weight(1f))
-                    Surface(onClick={confirmStar=!snapshot.starred},enabled=!busy,shape=CircleShape,color=Color(0xB5222934),contentColor=if(snapshot.starred)Color(0xFFFFD88B)else Color.White){
-                        Box(Modifier.size(48.dp).testTag("contact_system_star").semantics{contentDescription=c.tr("Android favorite","Системное избранное")},contentAlignment=Alignment.Center){
+                    Surface(onClick={confirmStar=!snapshot.starred},enabled=!busy,shape=CircleShape,color=heroButton,contentColor=if(snapshot.starred && bitmap!=null)Color(0xFFFFD88B)else if(snapshot.starred)cs.primary else heroIcon,
+                        modifier=Modifier.size(48.dp).testTag("contact_system_star").semantics{contentDescription=c.tr("Android favorite","Системное избранное")}){
+                        Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){
                             Text(if(snapshot.starred)"★" else "☆",style=MaterialTheme.typography.headlineSmall)}
                     }
-                    if(snapshot.editableRaws().isNotEmpty())Surface(onClick={if(primary!=null && onEditContact!=null)onEditContact(callNumber(primary))else onEdit()},enabled=!busy,shape=CircleShape,color=Color(0xB5222934),contentColor=Color.White){
-                        Box(Modifier.size(48.dp).testTag("contact_edit").semantics{contentDescription=c.tr("Edit contact","Изменить контакт")},contentAlignment=Alignment.Center){Text("✎",style=MaterialTheme.typography.headlineSmall)}
+                    if(snapshot.editableRaws().isNotEmpty())Surface(onClick={if(primary!=null && onEditContact!=null)onEditContact(callNumber(primary))else onEdit()},enabled=!busy,shape=CircleShape,color=heroButton,contentColor=heroIcon,
+                        modifier=Modifier.size(48.dp).testTag("contact_edit").semantics{contentDescription=c.tr("Edit contact","Изменить контакт")}){
+                        Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text("✎",style=MaterialTheme.typography.headlineSmall)}
                     }
                 }
                 if(bitmap==null)Box(Modifier.align(Alignment.CenterHorizontally)){ContactPortraitImage(snapshot.name,null,Modifier.size(72.dp))}
-                else Spacer(Modifier.height(72.dp))
+                else Spacer(Modifier.height(108.dp))
                 Column(Modifier.fillMaxWidth().padding(horizontal=22.dp,vertical=18.dp)){
-                    Text(snapshot.name,style=MaterialTheme.typography.displaySmall,fontWeight=FontWeight.Bold,color=Color.White,
+                    Text(snapshot.name,style=MaterialTheme.typography.displaySmall,fontWeight=FontWeight.Bold,color=heroText,
                         maxLines=2,overflow=TextOverflow.Ellipsis)
                     Text(if(snapshot.starred)c.tr("Android favorite","Системное избранное") else c.tr("Contact","Контакт"),
-                        style=MaterialTheme.typography.bodyMedium,color=Color.White)
+                        style=MaterialTheme.typography.bodyMedium,color=heroText)
                 }
                 }
             }
@@ -275,7 +281,7 @@ internal fun ContactPortraitImage(name:String,bitmap:Bitmap?,modifier:Modifier=M
                 ContactAction(c.tr("Video","Видео"),PhoneGlyph.Video,false,!busy,{onProvider(CallProvider.Meet,safe)},Modifier.weight(1f))
             }
         }
-        if(phones.isNotEmpty())item{
+        item{
             Box(Modifier.padding(horizontal=16.dp)){ContactGlass(c.tr("PHONE NUMBERS","ТЕЛЕФОНЫ")){
                 for((index,row) in phones.withIndex()){
                     val raw=row.value()
@@ -302,11 +308,9 @@ internal fun ContactPortraitImage(name:String,bitmap:Bitmap?,modifier:Modifier=M
                         };Glyph(PhoneGlyph.Chevron,Modifier.size(18.dp))
                     }
                 }
-            }}
-        }
-        val extras=snapshot.rows.filter{it.kind !in setOf(ContactFieldKind.NAME,ContactFieldKind.PHONE,ContactFieldKind.PHOTO)}
-        if(extras.isNotEmpty())item{
-            Box(Modifier.padding(horizontal=16.dp)){ContactGlass(c.tr("CONTACT DETAILS","ДАННЫЕ КОНТАКТА")){
+                val extras=snapshot.rows.filter{it.kind !in setOf(ContactFieldKind.NAME,ContactFieldKind.PHONE,ContactFieldKind.PHOTO)}
+                if(extras.isNotEmpty()){
+                HorizontalDivider(color=cs.outlineVariant)
                 for(row in extras){
                     val value=when(row.kind){
                         ContactFieldKind.ORGANIZATION->listOf(row.value(),row.value(Data.DATA4),row.value(Data.DATA5)).filter{it.isNotBlank()}.joinToString(" · ")
@@ -329,13 +333,10 @@ internal fun ContactPortraitImage(name:String,bitmap:Bitmap?,modifier:Modifier=M
                     }
                     ContactInfoRow(label,value,if(row.kind==ContactFieldKind.WEBSITE)PhoneGlyph.Link else PhoneGlyph.Person,click)
                     HorizontalDivider(color=cs.outlineVariant)
-                }
-            }}
-        }
-        item{
-            Box(Modifier.padding(horizontal=16.dp)){ContactGlass(c.tr("CONTACT STORAGE","ХРАНЕНИЕ КОНТАКТА")){
+                }}
+                if(extras.isEmpty()&&phones.isNotEmpty())HorizontalDivider(color=cs.outlineVariant)
                 for(raw in snapshot.raws){
-                    ContactInfoRow(if(raw.readOnly)c.tr("Read-only source","Только чтение")else c.tr("Source","Источник"),
+                    ContactInfoRow(if(raw.readOnly)c.tr("Read-only source","Только чтение")else c.tr("Contact storage","Хранение контакта"),
                         c.contactSourceLabel(raw.source),PhoneGlyph.Person)
                     if(raw.source.type=="com.google")Text(c.tr("Android controls synchronization; cloud receipt isn't verified here.",
                         "Синхронизацией управляет Android; получение в облаке здесь не подтверждается."),style=MaterialTheme.typography.bodySmall,color=cs.onSurfaceVariant)

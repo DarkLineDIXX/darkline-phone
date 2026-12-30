@@ -19,4 +19,13 @@
     <string name="sc_prism_sim_unconfirmed">Сохранённая линия сейчас не подтверждена</string>
     <string name="sc_prism_sim_loading">Проверяем локальный выбор…</string>
     <string name="sc_prism_contact_priority">Сохранённая линия контакта имеет приоритет над общей для этого контакта. Экстренные вызовы маршрутизирует Android.</string>
+    <string name="sc_prism_sim_priority_title">Приоритет SIM контакта</string>
+    <string name="sc_prism_speed_brief">Удерживайте 2–9 для подстановки</string>
+    <string name="sc_prism_phone_role_brief">Роль телефона</string>
+    <string name="sc_prism_fullscreen_brief">Полноэкранный вызов</string>
+    <string name="sc_prism_dnd_all">Разрешены все прерывания</string>
+    <string name="sc_prism_dnd_priority">Только приоритетные</string>
+    <string name="sc_prism_dnd_alarms">Только будильники</string>
+    <string name="sc_prism_dnd_none">Оповещения отключены</string>
+    <string name="sc_prism_dnd_unknown">Не подтверждено</string>
 </resources>

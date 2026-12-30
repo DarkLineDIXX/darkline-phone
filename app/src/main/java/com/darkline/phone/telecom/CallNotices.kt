@@ -202,13 +202,24 @@ internal class CallNotices(
         val open = openPending(call, fullscreen = false)
         val state = callState(c, call.state)
         val status = if (count > 1) "$state · ${c.tr("Calls", "Вызовов")}: $count" else state
-        val publicVersion = Notification.Builder(c, channel)
+        val useFullScreen = ringing && !passive && channel == CallAlertCapabilities.INCOMING_CHANNEL && fullScreenAllowed
+        val allowEnd = CallRuntimePolicy.permitted(CallCommand.End, call.state)
+        val end = if (ringing || allowEnd) action(call.id, if (ringing) "reject" else "end") else null
+        val answer = if (ringing) action(call.id, "answer") else null
+        // A public variant contains only generic labels and the same call-scoped actions.
+        // System visibility preferences still decide whether any lock-screen notification is shown.
+        val publicBuilder = Notification.Builder(c, channel)
             .setSmallIcon(android.R.drawable.sym_action_call)
             .setContentTitle(genericIdentity)
             .setContentText(status)
+            .setCategory(Notification.CATEGORY_CALL)
+            .setContentIntent(open)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setLocalOnly(true)
-            .build()
+        if (answer != null) publicBuilder.addAction(Notification.Action.Builder(null, c.tr("Answer","Ответить"), answer).build())
+        if (end != null) publicBuilder.addAction(Notification.Action.Builder(null,
+            if (ringing) c.tr("Decline","Отклонить") else c.tr("End","Завершить"), end).build())
+        val publicVersion = publicBuilder.build()
         val builder = Notification.Builder(c, channel)
             .setSmallIcon(android.R.drawable.sym_action_call)
             .setContentTitle(genericIdentity).setContentText(status)
@@ -225,22 +236,21 @@ internal class CallNotices(
             // user-customized channel. The passive CallStyle remains actionable in shade.
             builder.setGroup("darkline-passive-call").setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
         }
-        val allowEnd = CallRuntimePolicy.permitted(CallCommand.End, call.state)
-        if (ringing || allowEnd) {
-            val end = action(call.id, if (ringing) "reject" else "end")
-            val answer = action(call.id, "answer")
-            if (Build.VERSION.SDK_INT >= 31) {
+        if (end != null) {
+            // Android rejects CallStyle outside an authorized FSI or a real foreground-service/
+            // user-initiated-job notification. InCallService is bound, not a foreground service.
+            // Never attach an FSI merely to qualify for CallStyle when the user denied access:
+            // use a normal, private CATEGORY_CALL notification with explicit scoped actions.
+            if (Build.VERSION.SDK_INT >= 31 && useFullScreen && answer != null) {
                 val who = Person.Builder().setName(genericIdentity).build()
-                builder.setStyle(if (ringing) Notification.CallStyle.forIncomingCall(who, end, answer)
-                    else Notification.CallStyle.forOngoingCall(who, end))
+                builder.setStyle(Notification.CallStyle.forIncomingCall(who, end, answer))
             } else {
-                if (ringing) builder.addAction(Notification.Action.Builder(null, c.tr("Answer","Ответить"), answer).build())
+                if (answer != null) builder.addAction(Notification.Action.Builder(null, c.tr("Answer","Ответить"), answer).build())
                 builder.addAction(Notification.Action.Builder(null,
                     if (ringing) c.tr("Decline","Отклонить") else c.tr("End","Завершить"), end).build())
             }
         }
-        if (ringing && !passive && channel == CallAlertCapabilities.INCOMING_CHANNEL && fullScreenAllowed)
-            builder.setFullScreenIntent(openPending(call, fullscreen = true), true)
+        if (useFullScreen) builder.setFullScreenIntent(openPending(call, fullscreen = true), true)
         // The elapsed time is derived once by the live runtime. NotificationManager maintains
         // chronometer display from its reference time; never use caller address/name for metadata.
         if (call.state == Call.STATE_ACTIVE) {

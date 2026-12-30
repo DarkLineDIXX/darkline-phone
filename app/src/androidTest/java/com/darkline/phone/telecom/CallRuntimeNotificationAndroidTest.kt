@@ -84,6 +84,17 @@ class CallRuntimeNotificationAndroidTest {
         assertNull(first.fullScreenIntent)
         assertNull(second.fullScreenIntent)
         assertNull(denied.fullScreenIntent)
+        // A bound dialer service has no FGS/UIJ eligibility: native CallStyle without FSI
+        // is rejected by Android. Both ordinary fallback actions must remain usable.
+        assertEquals(Notification.CATEGORY_CALL, denied.category)
+        assertEquals(Notification.VISIBILITY_PRIVATE, denied.visibility)
+        assertTrue(denied.actions.orEmpty().size >= 2)
+        assertTrue(denied.publicVersion.actions.orEmpty().size >= 2)
+        if (Build.VERSION.SDK_INT >= 31) {
+            assertNull(denied.extras.getParcelable<Person>(Notification.EXTRA_CALL_PERSON))
+            assertNull(first.extras.getParcelable<Person>(Notification.EXTRA_CALL_PERSON))
+        }
+        assertTrue(denied.actions.orEmpty().all { it.actionIntent.creatorPackage == context.packageName })
         assertNoFixtureIdentity(first); assertNoFixtureIdentity(second); assertNoFixtureIdentity(denied)
         val a = first.actions.orEmpty().map { it.actionIntent }
         val b = second.actions.orEmpty().map { it.actionIntent }

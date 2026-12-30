@@ -433,7 +433,9 @@ internal fun SettingsCenter(
                 R.string.sc_ring_volume, R.string.sc_media_volume -> R.string.sc_volume_unknown
                 else -> it.detail
             }))
-    }
+    }.map { row -> row to stringResource(row.title).equals(query.trim(), ignoreCase = true) }
+        .sortedByDescending { it.second }.map { it.first }
+    val specificCapabilitySearch = query.isNotBlank() && matchingCaps.isNotEmpty()
     val showCapCard = selectedCategory == null && (query.isBlank() || policy.matches(query, capSearch) || matchingCaps.isNotEmpty())
     val lockText = stringResource(R.string.sc_lock_name) + " " + stringResource(R.string.sc_lock_name_detail) + " " + stringResource(R.string.sc_calls_key)
     val showLock = policy.matches(query, lockText)
@@ -511,7 +513,7 @@ internal fun SettingsCenter(
                 Modifier.padding(14.dp), color = colors.error)
             else -> selectedRows.forEachIndexed { index, cap ->
                 if (index > 0) SettingsCenterRule()
-                CapabilityRowContent(cap, ::open)
+                CapabilityRowContent(cap, ::open, compact = true)
             }
         }
     }
@@ -546,8 +548,8 @@ internal fun SettingsCenter(
                 Text(stringResource(R.string.sc_action_failed), color = colors.error, style = MaterialTheme.typography.bodyMedium)
             }
             if (showCapCard) item("capabilities") {
-                val expanded = openCaps || query.isNotBlank()
-                SettingsCenterCard {
+                val expanded = !specificCapabilitySearch && (openCaps || query.isNotBlank())
+                SettingsCenterCard(highlighted = true) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically) {
@@ -565,6 +567,12 @@ internal fun SettingsCenter(
                             Text(stringResource(if (expanded) R.string.sc_prism_hide else R.string.sc_prism_check))
                         }
                     }
+                    // A specific search shows the actual matching results immediately.
+                    // The complete checklist and last observation remain available by clearing
+                    // the query and expanding readiness, or searching for general readiness.
+                    if (specificCapabilitySearch) Text(stringResource(R.string.sc_checked_local),
+                        Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+                        color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     if (expanded) {
                         SettingsCenterRule()
                         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
@@ -648,8 +656,22 @@ internal fun SettingsCenter(
                         SettingsSection(stringResource(R.string.sc_prism_sim_group)) {
                             RenderLink(link.copy(title = R.string.sc_prism_sim_default, detail = simModeLabel))
                             SettingsCenterRule()
-                            Text(stringResource(R.string.sc_prism_contact_priority),
-                                Modifier.padding(12.dp), style = settingsHelpText(), color = colors.onSurfaceVariant)
+                            var simHelp by rememberSaveable { mutableStateOf(false) }
+                            val simHelpState = stringResource(if (simHelp) R.string.sc_prism_hide_details else R.string.sc_prism_show_details)
+                            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { simHelp = !simHelp }
+                                .semantics { stateDescription = simHelpState }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(stringResource(R.string.sc_prism_sim_priority_title), style = settingsRowText())
+                                    Text(stringResource(if (simHelp) R.string.sc_prism_hide_details else R.string.sc_prism_show_details),
+                                        style = settingsHelpText(), color = colors.onSurfaceVariant)
+                                }
+                                Glyph(PhoneGlyph.Chevron, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+                            }
+                            if (simHelp) Text(stringResource(R.string.sc_prism_contact_priority),
+                                Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+                                style = settingsHelpText(), color = colors.onSurfaceVariant)
                         }
                     }
                 }
@@ -667,7 +689,7 @@ internal fun SettingsCenter(
                     }
                 }
                 links.firstOrNull { it.destination == SettingsDestination.SPEED }?.let { link ->
-                    item("calls-speed") { SettingsCenterCard { RenderLink(link) } }
+                    item("calls-speed") { SettingsCenterCard { RenderLink(link.copy(detail = R.string.sc_prism_speed_brief)) } }
                 }
                 links.firstOrNull { it.destination == SettingsDestination.LAB }?.let { link ->
                     item("calls-lab") {
@@ -705,7 +727,7 @@ internal fun SettingsCenter(
                             if (category.title == R.string.sc121_privacy) RenderPrivacySwitches()
                         }
                         if (selectedCategory == null) SettingsSection(stringResource(category.title), group)
-                        else SettingsCenterCard(group)
+                        else SettingsCenterCard(content = group)
                     }
                 }
             }
@@ -778,10 +800,10 @@ private fun settingsCategoryKey(title: Int): String = when (title) {
 }
 
 @Composable
-private fun settingsRowText() = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 22.sp)
+private fun settingsRowText() = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 20.sp)
 
 @Composable
-private fun settingsHelpText() = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp)
+private fun settingsHelpText() = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 17.sp)
 
 @Composable
 private fun SettingsCenterGlyph(glyph: PhoneGlyph) {
@@ -805,18 +827,18 @@ private fun SettingsSection(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(title, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
-        SettingsCenterCard(content)
+        SettingsCenterCard(content = content)
     }
 }
 
 @Composable
-private fun SettingsCenterCard(content: @Composable () -> Unit) {
+private fun SettingsCenterCard(highlighted: Boolean = false, content: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
         color = colors.surfaceContainer, contentColor = colors.onSurface,
         border = BorderStroke(1.dp, colors.outlineVariant)) {
         Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(
-            colors.surfaceVariant.copy(alpha = .30f), colors.surfaceContainer.copy(alpha = 0f)
+            colors.onSurface.copy(alpha = if (highlighted) .12f else .025f), colors.surfaceContainer.copy(alpha = 0f)
         )))) { content() }
     }
 }
@@ -866,7 +888,7 @@ private fun SettingsCenterToggle(title: String, checked: Boolean, detail: String
 /** Compact device facts; the action remains visible and the longer explanation
  * is available on its own target, regardless of the action's current availability. */
 @Composable
-private fun CapabilityRowContent(cap: CapabilityRow, onAction: (CapabilityAction) -> Unit) {
+private fun CapabilityRowContent(cap: CapabilityRow, onAction: (CapabilityAction) -> Unit, compact: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     val stateTitle = stringResource(when (cap.state) {
         CapabilityState.READY -> R.string.sc_ready
@@ -883,6 +905,23 @@ private fun CapabilityRowContent(cap: CapabilityRow, onAction: (CapabilityAction
         cap.limit != null -> stringResource(cap.detail, cap.amount, cap.limit)
         else -> stringResource(cap.detail, cap.amount)
     }
+    val compactTitle = if (compact) when (cap.title) {
+        R.string.sc_role_phone -> R.string.sc_prism_phone_role_brief
+        R.string.sc_fullscreen -> R.string.sc_prism_fullscreen_brief
+        else -> cap.title
+    } else cap.title
+    val displayDetail = if (compact && cap.title == R.string.sc_dnd) stringResource(when (cap.detail) {
+        R.string.sc_dnd_all -> R.string.sc_prism_dnd_all
+        R.string.sc_dnd_priority -> R.string.sc_prism_dnd_priority
+        R.string.sc_dnd_alarms -> R.string.sc_prism_dnd_alarms
+        R.string.sc_dnd_none -> R.string.sc_prism_dnd_none
+        else -> R.string.sc_prism_dnd_unknown
+    }) else detail
+    val glyph = when (cap.action) {
+        CapabilityAction.PHONE_ROLE -> PhoneGlyph.Call
+        CapabilityAction.FULL_SCREEN, CapabilityAction.DND, CapabilityAction.SOUND -> PhoneGlyph.Tune
+        else -> PhoneGlyph.Shield
+    }
     val action = cap.action
     val mayOpen = action != null && cap.state != CapabilityState.READY && cap.state != CapabilityState.UNSUPPORTED
     val c = when (cap.state) {
@@ -892,15 +931,15 @@ private fun CapabilityRowContent(cap: CapabilityRow, onAction: (CapabilityAction
     }
     @Composable
     fun MainRow(modifier: Modifier = Modifier) {
-        Row(modifier.heightIn(min = 48.dp).then(
+        Row(modifier.testTag("settings_cap_result_" + cap.title).heightIn(min = 48.dp).then(
             if (hasExplanation) Modifier.clickable { expanded = !expanded }.semantics { stateDescription = expandedLabel }
             else Modifier
         ).padding(vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SettingsCenterGlyph(PhoneGlyph.Shield)
+            SettingsCenterGlyph(glyph)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(stringResource(cap.title), style = settingsRowText(), fontWeight = FontWeight.Medium)
-                Text(if (cap.state == CapabilityState.INFO) detail else stateTitle, style = settingsHelpText(), color = c)
+                Text(stringResource(compactTitle), style = settingsRowText(), fontWeight = FontWeight.Medium)
+                Text(if (cap.state == CapabilityState.INFO) displayDetail else stateTitle, style = settingsHelpText(), color = c)
             }
             if (hasExplanation) Glyph(PhoneGlyph.Chevron, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
         }
@@ -928,7 +967,7 @@ private fun CapabilityRowContent(cap: CapabilityRow, onAction: (CapabilityAction
             }
         }
         if (expanded && hasExplanation) {
-            if (cap.state != CapabilityState.INFO) Text(detail, style = settingsHelpText(), color = colors.onSurfaceVariant)
+            if (cap.state != CapabilityState.INFO || displayDetail != detail) Text(detail, style = settingsHelpText(), color = colors.onSurfaceVariant)
             cap.extra?.let { Text(stringResource(it), style = settingsHelpText(), color = colors.onSurfaceVariant) }
         }
     }

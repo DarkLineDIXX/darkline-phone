@@ -263,7 +263,7 @@ internal fun ContactsPane(
 
 @Composable
 private fun ContactIndexRail(targets: List<Pair<String, Int>>, onJump: (Int) -> Unit) {
-    BoxWithConstraints(Modifier.width(48.dp).fillMaxHeight().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(Modifier.width(48.dp).fillMaxHeight().padding(vertical = 8.dp), contentAlignment = Alignment.TopCenter) {
         val available = maxHeight
         val colors = MaterialTheme.colorScheme
         if (available >= (targets.size * 48).dp && targets.size <= 8) {

@@ -53,9 +53,10 @@ class SettingsCenterAndroidTest {
                 compose.waitUntil(10_000L) {
                     compose.onAllNodes(hasText(context.getString(R.string.sc_checked_local))).fetchSemanticsNodes().isNotEmpty()
                 }
-                // The production LazyColumn can place status rows below the full explanation.
-                compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(incoming))
-                compose.onNodeWithText(incoming).assertIsDisplayed()
+                // Match the genuine capability row, not its identical editable search text.
+                // A specific result should be directly visible without scrolling through a checklist.
+                val result = hasTestTag("settings_cap_result_" + R.string.sc_incoming_channel) and hasText(incoming)
+                compose.onNode(result).assertIsDisplayed()
                 compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(context.getString(R.string.sc_search)))
                 compose.onNode(hasSetTextAction()).performTextReplacement(context.getString(R.string.sc_updates_title))
                 // Editable search text and destination title are intentionally the same.
@@ -168,6 +169,10 @@ class SettingsCenterAndroidTest {
         val folder = File(context.cacheDir, "prism-u06-evidence").apply { if (!exists()) assertTrue(mkdir()) }
         fun capture(name: String) {
             compose.waitForIdle()
+            // Compose semantics may be present before emulator SurfaceFlinger has actually
+            // presented the new frame. Capture the displayed UI, not the previous panel.
+            instrumentation.waitForIdleSync()
+            Thread.sleep(350L)
             val bitmap = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
             try {
                 File(folder, "$name.png").outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
@@ -182,6 +187,12 @@ class SettingsCenterAndroidTest {
                 capture("settings_calls")
                 val lab = hasTestTag("settings_destination_lab")
                 compose.onNode(hasScrollToIndexAction()).performScrollToNode(lab)
+                // New layout has a real lab switch; original layout has only the lab link.
+                val labCode = hasTestTag("settings_lab_code")
+                if (compose.onAllNodes(labCode).fetchSemanticsNodes().isNotEmpty()) {
+                    compose.onNode(hasScrollToIndexAction()).performScrollToNode(labCode)
+                    compose.onNode(labCode).assertIsDisplayed()
+                }
                 capture("settings_calls_lab")
                 scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
                 compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(context.getString(R.string.sc_search)))

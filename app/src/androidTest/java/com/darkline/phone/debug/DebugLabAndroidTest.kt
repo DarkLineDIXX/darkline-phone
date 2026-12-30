@@ -4,7 +4,11 @@ package com.darkline.phone.debug
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -170,5 +174,72 @@ class DebugLabAndroidTest {
             assertEquals(before, Session.stream.value.calls)
         }
         assertEquals(before, Session.stream.value.calls)
+    }
+
+    @Test fun compactConfigurationKeepsStartReachable() {
+        disposableOnly()
+        val before = Session.stream.value.calls
+        assertTrue(before.isEmpty())
+        ActivityScenario.launch<MainActivity>(dialIntent("1")).use {
+            compose.waitUntil(10_000L) { compose.onAllNodesWithTag("dialpad_digit_2").fetchSemanticsNodes().isNotEmpty() }
+            for (digit in '2'..'9') compose.onNodeWithTag("dialpad_digit_$digit").performClick()
+            compose.onNodeWithTag("debug_lab_config_toolbar").assertIsDisplayed()
+            val bounds = compose.onNodeWithTag("debug_lab_config_toolbar").getUnclippedBoundsInRoot()
+            assertTrue("Toolbar must remain compact: ${bounds.height}", bounds.height <= 128.dp)
+            val close = compose.onNodeWithTag("debug_lab_close").assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertTrue(close.width >= 48.dp && close.height >= 48.dp)
+            compose.onNodeWithTag("debug_lab_config_title").assertIsDisplayed()
+            compose.onNodeWithTag("debug_lab_start").performScrollTo().assertIsDisplayed().assertIsEnabled()
+            compose.onNodeWithText(context.getString(R.string.lab_seconds_short, 30)).performScrollTo().performClick()
+            compose.onNodeWithTag("debug_lab_start").performScrollTo().performClick()
+            compose.onNodeWithTag("debug_lab_close").assertIsDisplayed().performClick()
+            compose.onNodeWithTag("debug_lab_start").performScrollTo().assertIsDisplayed().assertIsEnabled()
+            assertEquals(before, Session.stream.value.calls)
+        }
+    }
+
+    @Test fun secondAnswerForegroundSwitchAndEndTargetAreAuthoritative() {
+        disposableOnly()
+        val before = Session.stream.value.calls
+        assertTrue(before.isEmpty())
+        ActivityScenario.launch<MainActivity>(dialIntent("1")).use {
+            compose.waitUntil(10_000L) { compose.onAllNodesWithTag("dialpad_digit_2").fetchSemanticsNodes().isNotEmpty() }
+            for (digit in '2'..'9') compose.onNodeWithTag("dialpad_digit_$digit").performClick()
+            compose.onNodeWithTag("debug_lab_sound").performScrollTo().performClick()
+            compose.onNodeWithTag("debug_lab_vibration").performScrollTo().performClick()
+            compose.onNodeWithText(context.getString(R.string.lab_seconds_short, 0)).performScrollTo().performClick()
+            compose.onNodeWithTag("debug_lab_start").performScrollTo().performClick()
+            compose.onNodeWithTag("call_answer").performClick()
+            val first = text(R.string.lab_default_name)
+            val second = text(R.string.lab_default_secondary)
+            compose.onNodeWithTag("prism_name").assertTextEquals(first)
+            Thread.sleep(2_200L)
+            compose.waitForIdle()
+            compose.onNodeWithTag("debug_lab_commands").performClick()
+            compose.onNodeWithTag("debug_lab_second").performScrollTo().performClick()
+            compose.onNodeWithTag("call_answer").performClick()
+            compose.onNodeWithTag("prism_name").assertTextEquals(second)
+            compose.onNodeWithTag("call_secondary_0_name").assertTextEquals(first)
+            compose.onNodeWithTag("call_secondary_0_sim").assertTextEquals("SIM 1")
+            val heldState = compose.onNodeWithTag("call_secondary_0_state").fetchSemanticsNode().config[SemanticsProperties.Text].single().text
+            assertTrue("Expected a localized hold state, got $heldState", heldState.contains("удерж", ignoreCase = true) || heldState.contains("hold", ignoreCase = true) || heldState.contains("held", ignoreCase = true))
+            fun timer(tag: String): Long {
+                val str = compose.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.Text].single().text
+                return str.split(":").fold(0L) { a, b -> a * 60 + b.toLong() }
+            }
+            assertTrue(timer("call_secondary_0_timer") > timer("call_timer"))
+            val firstElapsed = timer("call_secondary_0_timer")
+            compose.onNodeWithTag("call_secondary_0_switch").assertIsEnabled().performClick()
+            compose.onNodeWithTag("prism_name").assertTextEquals(first)
+            compose.onNodeWithTag("call_secondary_0_name").assertTextEquals(second)
+            compose.onNodeWithTag("call_secondary_0_sim").assertTextEquals("SIM 2")
+            assertTrue(timer("call_timer") >= firstElapsed)
+            compose.onNodeWithTag("call_end").performClick()
+            compose.onNodeWithTag("prism_name").assertTextEquals(second)
+            compose.onNodeWithTag("debug_lab_outcome").assertDoesNotExist()
+            compose.onNodeWithTag("call_end").performClick()
+            compose.onNodeWithTag("debug_lab_outcome").assertIsDisplayed()
+            assertEquals(before, Session.stream.value.calls)
+        }
     }
 }

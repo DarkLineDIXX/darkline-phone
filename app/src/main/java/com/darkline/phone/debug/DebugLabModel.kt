@@ -6,6 +6,7 @@ import android.telecom.Call
 import android.telecom.VideoProfile
 import com.darkline.phone.telecom.AudioPort
 import com.darkline.phone.telecom.CallerPresentation
+import com.darkline.phone.telecom.ConferenceParticipant
 import com.darkline.phone.telecom.LiveCall
 import com.darkline.phone.telecom.LiveSnapshot
 
@@ -111,7 +112,7 @@ internal object DebugLabEngine {
             DebugScenario.HELD -> state(base, main.copy(state = Call.STATE_HOLDING, since = now, connectedElapsed = elapsedNow))
             DebugScenario.CALL_WAITING -> DebugLabState(base.copy(calls = listOf(main.copy(state = Call.STATE_ACTIVE, since = now, connectedElapsed = elapsedNow), secondary.copy(state = Call.STATE_RINGING, since = 0L, connectedElapsed = null)), canAdd = false))
             DebugScenario.TWO_CALLS -> DebugLabState(base.copy(calls = listOf(main.copy(state = Call.STATE_ACTIVE, since = now, connectedElapsed = elapsedNow, swap = true, merge = true), secondary.copy(swap = true, merge = true)), canAdd = false))
-            DebugScenario.CONFERENCE -> state(base, conference(fixtureId(CONFERENCE, generation, 0), now, elapsedNow))
+            DebugScenario.CONFERENCE -> state(base, conference(fixtureId(CONFERENCE, generation, 0), now, elapsedNow, listOf(main, secondary)))
             DebugScenario.DTMF_WAIT -> state(base, main.copy(state = Call.STATE_ACTIVE, since = now, connectedElapsed = elapsedNow, postDialWait = true))
             DebugScenario.ROUTE_ERROR -> DebugLabState(base.copy(calls = listOf(main.copy(state = Call.STATE_ACTIVE, since = now, connectedElapsed = elapsedNow)), routeError = true))
             DebugScenario.MISSED -> DebugLabState(base.copy(calls = emptyList()), events = listOf(DebugEvent.MISSED))
@@ -154,10 +155,13 @@ internal object DebugLabEngine {
         canRespondViaText = (if (secondary) contact.secondaryNumber else contact.number).isNotBlank(),
     )
 
-    private fun conference(id: String, now: Long, elapsedNow: Long?) = LiveCall(
+    private fun conference(id: String, now: Long, elapsedNow: Long?, members: List<LiveCall>) = LiveCall(
         id = id, state = Call.STATE_ACTIVE, number = null, name = null, account = null,
         hold = true, merge = false, swap = false, mute = true, conference = true, since = now,
         postDialWait = false, videoState = VideoProfile.STATE_AUDIO_ONLY, videoSession = false, connectedElapsed = elapsedNow,
+        participants = members.map { member -> ConferenceParticipant(
+            if (member.presentation == CallerPresentation.Allowed) member.knownContactName ?: member.name else null,
+            Call.STATE_ACTIVE) },
     )
 
     private fun capabilities(calls: List<LiveCall>, mergeAllowed: Boolean): List<LiveCall> {
@@ -208,7 +212,7 @@ internal object DebugLabEngine {
             if (!call.merge || !matches || snap.calls.size != 2 ||
                 call.state !in setOf(Call.STATE_ACTIVE, Call.STATE_HOLDING)) return current
             return current.event(DebugEvent.MERGED, snap.copy(calls = listOf(
-                conference(fixtureId(CONFERENCE, current.generation, current.nextOrdinal), now, elapsedNow)),
+                conference(fixtureId(CONFERENCE, current.generation, current.nextOrdinal), now, elapsedNow, snap.calls)),
                 canAdd = current.addAllowed)).copy(nextOrdinal = current.nextOrdinal + 1)
         }
         return when (action) {
@@ -243,10 +247,10 @@ internal object DebugLabEngine {
             "mute" -> if (call.mute && call.state in setOf(Call.STATE_ACTIVE, Call.STATE_HOLDING,
                 Call.STATE_DIALING, Call.STATE_CONNECTING)) current.event(if (snap.muted) DebugEvent.UNMUTED else DebugEvent.MUTED, snap.copy(muted = !snap.muted)) else current
             "hold" -> if (call.hold && call.state == Call.STATE_ACTIVE)
-                replace(call.copy(state = Call.STATE_HOLDING), DebugEvent.HELD) else current
+                replace(call.copy(state = Call.STATE_HOLDING, participants = call.participants.map { it.copy(state = Call.STATE_HOLDING) }), DebugEvent.HELD) else current
             "resume" -> if (call.hold && call.state == Call.STATE_HOLDING)
                 replace(call.copy(state = Call.STATE_ACTIVE, since = call.since.takeIf { it > 0L } ?: now,
-                    connectedElapsed = call.connectedElapsed ?: elapsedNow), DebugEvent.RESUMED, true) else current
+                    connectedElapsed = call.connectedElapsed ?: elapsedNow, participants = call.participants.map { it.copy(state = Call.STATE_ACTIVE) }), DebugEvent.RESUMED, true) else current
             "swap" -> if (call.swap && snap.calls.size == 2) {
                 current.event(DebugEvent.SWAPPED, snap.copy(calls = capabilities(snap.calls.map {
                     when (it.state) {

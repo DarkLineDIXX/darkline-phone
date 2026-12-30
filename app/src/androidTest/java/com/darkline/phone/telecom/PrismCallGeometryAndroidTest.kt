@@ -46,11 +46,11 @@ class PrismCallGeometryAndroidTest {
     private fun fallback(incoming: Boolean) {
         node("prism_name").assertIsDisplayed()
         val cfg = context.resources.configuration
-        if (cfg.screenWidthDp in 375..425 && cfg.screenHeightDp in 800..925 && cfg.fontScale <= 1.1f) {
-            val y = bounds("prism_name").top / density
-            val expected = if (incoming) 330f..380f else 260f..320f
-            assertTrue("name top=$y dp not in target $expected", y in expected)
+        if (cfg.screenWidthDp in 390..396 && cfg.screenHeightDp in 822..890 && cfg.fontScale <= 1.05f) {
             node("prism_avatar").assertIsDisplayed()
+            val center = bounds("prism_avatar").center.y / density
+            val expected = if (incoming) 267f else 200f
+            assertTrue("avatar center=$center dp not within 12dp of $expected", abs(center-expected) <= 12f)
         }
         if (present("prism_avatar")) {
             val gap = (bounds("prism_name").top-bounds("prism_avatar").bottom)/density

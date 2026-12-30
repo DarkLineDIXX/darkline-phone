@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -35,6 +36,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import com.darkline.phone.ui.Glyph
+import com.darkline.phone.ui.PhoneGlyph
 import com.darkline.phone.R
 import com.darkline.phone.telecom.AudioPort
 import com.darkline.phone.telecom.CallAvailability
@@ -325,28 +328,29 @@ internal fun DebugLabScreen(
     Surface(Modifier.fillMaxSize().testTag("debug_lab_root"), color = MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onBackground) {
     Column(Modifier.fillMaxSize().then(if (running == null) Modifier.safeDrawingPadding() else Modifier)) {
-        if (running == null) Surface(color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        if (running == null) Surface(color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth().testTag("debug_lab_config_toolbar")) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = {
+                val closeLabel = stringResource(if (counting || backgroundPending) R.string.lab_back_to_config else R.string.lab_close)
+                IconButton(onClick = {
                     when {
                         backgroundPending -> DebugLabBackground.cancel()
                         counting -> { resetRun(); if (initialFixture != null) onBack() }
                         else -> onBack()
                     }
-                }) {
-                    Text(stringResource(if (counting || running != null || backgroundPending) R.string.lab_back_to_config else R.string.lab_close))
+                }, modifier = Modifier.size(48.dp).testTag("debug_lab_close").semantics { contentDescription = closeLabel }) {
+                    Glyph(PhoneGlyph.Close, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onTertiaryContainer)
                 }
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.lab_title), style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer)
+                Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                    Text(stringResource(R.string.lab_title), Modifier.testTag("debug_lab_config_title"), style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(stringResource(R.string.lab_simulation_badge), style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer)
+                        color = MaterialTheme.colorScheme.onTertiaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
         when {
-            backgroundPending -> Column(Modifier.weight(1f).fillMaxWidth().padding(24.dp),
+            backgroundPending -> Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
                 verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(R.string.lab_background_title), style = MaterialTheme.typography.titleLarge)
                 if (backgroundStatus is BackgroundLabStatus.Counting) {
