@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: Prism premium optical depth, accepted geometry and typography
+on:
+  push:
+    branches: ['verify/prism-premium-depth-5d0bd-20261230']
+env:
+  PRISM_SOURCE_SHA: '5d0bd200d13d544156d4c0a8540c21be92291ced'
+permissions:
+  contents: read
+jobs:
+  p0:
+    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.ref == 'refs/heads/verify/prism-premium-depth-5d0bd-20261230' && github.event.sender.id == 204783000 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/wrapper-validation@v4
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install reviewed SDK and prepare disposable AVD
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          git merge-base --is-ancestor "$PRISM_SOURCE_SHA" HEAD
+          test -n "${ANDROID_HOME:-}"
+          mkdir -p "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          if [ ! -f "$ANDROID_HOME/platforms/android-37.2/android.jar" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/platform-37.2_r02.zip -o "$RUNNER_TEMP/platform37.zip"
+            echo "d52b3062af96f7c4dfdca5a479cd1db33ae83762  $RUNNER_TEMP/platform37.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/platform37.zip" -d "$ANDROID_HOME/platforms"
+          fi
+          if [ ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/build-tools_r36_linux.zip -o "$RUNNER_TEMP/buildtools36.zip"
+            echo "b0b6376977657e8ad9b969bacf4093601da2c6fb  $RUNNER_TEMP/buildtools36.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/buildtools36.zip" -d "$ANDROID_HOME/build-tools"
+            mv "$ANDROID_HOME/build-tools/android-16" "$ANDROID_HOME/build-tools/36.0.0"
+          fi
+          test -s "$ANDROID_HOME/platforms/android-37.2/android.jar"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Compile exact premium optical source and scoped tests
+        id: compile
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ -z "$(git diff --name-only "$PRISM_SOURCE_SHA" HEAD -- app/src/main app/build.gradle.kts)" ]]
+          [[ "$(git rev-parse HEAD:app/src/main/java/com/darkline/phone/telecom/PrismCallScreen.kt)" == "e2dccf3209182814fbe4c1eaadd581f669531947" ]]
+          [[ "$(git rev-parse HEAD:app/src/main/java/com/darkline/phone/telecom/PrismCallGlass.kt)" == "208afe7e3fa18c88f7d0454080bf59570582ba36" ]]
+          [[ "$(git rev-parse HEAD:app/src/main/java/com/darkline/phone/ui/PrismMaterial.kt)" == "6fa30c4b5bc57cbb68699d051fc9bebfee56e16d" ]]
+          [[ "$(git rev-parse HEAD:app/src/androidTest/java/com/darkline/phone/telecom/PrismOpticalMediaAndroidTest.kt)" == "90fd9bd44ecff1478164b5e05d5fcd5e6aaf3f95" ]]
+          [[ "$(git rev-parse HEAD:app/src/androidTest/java/com/darkline/phone/telecom/PrismCallTypographyAndroidTest.kt)" == "c5949422a4aa0324bbe67c9abee07fdec6c6d01c" ]]
+          [[ "$(git rev-parse HEAD:app/src/androidTest/java/com/darkline/phone/debug/PrismPostGeometryAndroidTest.kt)" == "45de75c71c943b963df09c6bf6504f79cf4a53a1" ]]
+          [[ "$(git rev-parse HEAD:app/src/androidTest/java/com/darkline/phone/ui/PrismP1FixtureSetupAndroidTest.kt)" == "8b3fe48da8a5874361c1194941f067d0437db00a" ]]
+          test ! -e .github/workflows/android.yml
+          python3 -B -c 'import ast,pathlib; ast.parse(pathlib.Path("scripts/release11/prism_premium_depth.py").read_text())'
+          ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: API37.2 premium depth, actual source/geometry/contrast matrix
+        id: api37
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: '37.2'
+          system-image-api-level: '37.2'
+          arch: x86_64
+          target: google_apis
+          avd-name: darkline-prism-post-api37
+          force-avd-creation: true
+          disable-animations: false
+          emulator-boot-timeout: 900
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: python3 -B scripts/release11/prism_premium_depth.py --api 37.2 --mode final-changed
+      - name: API29 compatible accepted geometry
+        id: api29
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: '37.2'
+          system-image-api-level: '29'
+          arch: x86_64
+          target: google_apis
+          avd-name: darkline-prism-post-api29
+          force-avd-creation: true
+          disable-animations: false
+          emulator-boot-timeout: 900
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: python3 -B scripts/release11/prism_premium_depth.py --api 29 --mode final-changed
+      - name: Bind actual P0 acceptance without hiding failures
+        if: always() && steps.compile.outcome == 'success'
+        shell: bash
+        env:
+          API37: ${{ steps.api37.outcome }}
+          API29: ${{ steps.api29.outcome }}
+        run: |
+          set -euo pipefail
+          [[ "$API37" == success && "$API29" == success ]]
+      - name: Retain only synthetic images frames video coordinates and proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prism-premium-depth-evidence
+          path: prism-post/
+          if-no-files-found: warn
+          retention-days: 7
