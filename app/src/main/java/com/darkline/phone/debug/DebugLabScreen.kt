@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.darkline.phone.ui.Glyph
 import com.darkline.phone.ui.PhoneGlyph
 import com.darkline.phone.R
@@ -644,8 +645,8 @@ private fun DebugCallerCard(call: LiveCall, contact: DebugContact) {
     if (call.id.startsWith("debug-secondary") || call.id.startsWith("debug-conference") || call.name.isNullOrBlank()) return
     // Renderer owns identity, initials, number and SIM. This slot is a single optional detail.
     val detail = listOf(contact.company, contact.label, contact.country).filter(String::isNotBlank).joinToString(" · ")
-    if (detail.isNotBlank()) Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        style = MaterialTheme.typography.bodySmall)
+    if (detail.isNotBlank()) Text(detail, Modifier.testTag("prism_caller_detail"), maxLines = 1, overflow = TextOverflow.Ellipsis,
+        style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp))
 }
 
 private fun DebugScenario.label(): Int = when (this) {

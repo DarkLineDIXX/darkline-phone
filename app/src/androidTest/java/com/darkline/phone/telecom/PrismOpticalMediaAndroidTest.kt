@@ -3,6 +3,7 @@ package com.darkline.phone.telecom
 
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color as AColor
 import android.graphics.LinearGradient
@@ -22,13 +23,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
 import androidx.core.content.FileProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -42,13 +46,17 @@ import com.darkline.phone.media.inspectVideoDocument
 import com.darkline.phone.ui.MainActivity
 import com.darkline.phone.ui.rememberPrismBlurEnabled
 import org.json.JSONObject
+import org.json.JSONArray
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
+import kotlin.math.pow
 
 /**
  * Synthetic local assets only: generated illustrated portrait PNG and procedural
@@ -69,7 +77,7 @@ class PrismOpticalMediaAndroidTest {
         videoState=VideoProfile.STATE_AUDIO_ONLY,videoSession=false,presentation=CallerPresentation.Allowed,
         knownContactName="Майя Орлова")
 
-    private fun photo(file: File) {
+    private fun photo(file: File, exposure: String = "contrast") {
         val bm = Bitmap.createBitmap(480,800,Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bm)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -100,16 +108,74 @@ class PrismOpticalMediaAndroidTest {
         // Stripes and controlled small highlights on the lower plane test blur visually.
         p.color=AColor.argb(120,218,158,196)
         for (i in 0..16) canvas.drawRect(64f+i*22,650f,68f+i*22,790f,p)
+        // Three original local synthetic scenes; preserve edges while genuinely
+        // changing background luminance. The same decoded URI is used for on/off.
+        p.shader=null
+        when (exposure) {
+            "bright" -> { p.color=AColor.argb(145,255,248,235);canvas.drawRect(0f,0f,480f,800f,p) }
+            "dark" -> { p.color=AColor.argb(150,5,8,17);canvas.drawRect(0f,0f,480f,800f,p) }
+        }
         file.outputStream().use { assertTrue(bm.compress(Bitmap.CompressFormat.PNG,100,it)) }
         bm.recycle()
     }
 
-    private fun capture(dir:File,name:String):Bitmap {
-        // Real compositor screenshot for synthetic test only; no production use.
-        val image = requireNotNull(inst.uiAutomation.takeScreenshot())
-        File(dir,name).outputStream().use { assertTrue(image.compress(Bitmap.CompressFormat.PNG,100,it)) }
-        return image
+    /** Compose semantics READY means decode completed, not that SurfaceFlinger
+     * has presented that frame. Request and await a real committed window frame
+     * before reading the synthetic scene. Never substitute a fabricated bitmap. */
+    private fun committedFrame(scenario: ActivityScenario<MainActivity>): Bitmap {
+        val committed = CountDownLatch(1)
+        scenario.onActivity { activity ->
+            val root = activity.window.decorView
+            if (Build.VERSION.SDK_INT >= 29 && root.isHardwareAccelerated) {
+                root.viewTreeObserver.registerFrameCommitCallback { committed.countDown() }
+                root.invalidate()
+            } else root.postOnAnimation { root.postOnAnimation { committed.countDown() } }
+        }
+        assertTrue("No compositor frame committed", committed.await(7, TimeUnit.SECONDS))
+        SystemClock.sleep(200) // allow the submitted buffer to be latched for screen capture
+        return requireNotNull(inst.uiAutomation.takeScreenshot())
     }
+    private fun save(dir: File,name: String,image: Bitmap) {
+        File(dir,name).outputStream().use { assertTrue(image.compress(Bitmap.CompressFormat.PNG,100,it)) }
+    }
+    private fun capture(scenario: ActivityScenario<MainActivity>, dir: File,name: String): Bitmap =
+        committedFrame(scenario).also { save(dir,name,it) }
+
+    private fun loadedPlain(scenario: ActivityScenario<MainActivity>, dir: File, proof: JSONObject):Bitmap {
+        var previous: Bitmap? = null
+        var last: Bitmap? = null
+        try {
+            repeat(8) { attempt ->
+                val current = committedFrame(scenario)
+                last?.recycle()
+                last = current
+                val detail = energy(current,.12f,.58f,.25f,.82f)
+                val stripe = energy(current,.12f,.82f,.25f,.90f)
+                val outside = energy(current,.12f,.12f,.25f,.30f)
+                // The baseline is only valid when the actual decoded, patterned
+                // photo has reached the compositor in two consecutive frames.
+                if (detail > .8 && stripe > .8 && outside > .8) {
+                    val prior = previous
+                    if (prior != null && delta(prior,current,.12f,.12f,.25f,.30f)<2.0 &&
+                        delta(prior,current,.12f,.58f,.25f,.90f)<2.0) {
+                        save(dir,"01-edge-plain.png",current)
+                        proof.put("plain_committed_attempts",attempt+1).put("plain_source_stable",true)
+                        last = null
+                        return current
+                    }
+                    previous?.recycle()
+                    previous=current.copy(Bitmap.Config.ARGB_8888,false)
+                }
+            }
+            last?.let { save(dir,"01-edge-plain.png",it) }
+            proof.put("plain_source_stable",false)
+            throw AssertionError("Decoded reference photo did not reach a stable plain compositor frame")
+        } finally {
+            previous?.recycle()
+            last?.recycle()
+        }
+    }
+
     private fun luma(pixel:Int):Float = .2126f*AColor.red(pixel)+.7152f*AColor.green(pixel)+.0722f*AColor.blue(pixel)
     private fun energy(image:Bitmap,x1:Float,y1:Float,x2:Float,y2:Float):Double {
         var sum=0.0;var count=0
@@ -201,21 +267,27 @@ class PrismOpticalMediaAndroidTest {
                 } }
                 waitTag("prism_fixture_ready")
                 waitTag("prism_call_plain_backdrop")
-                val plain=capture(output,"01-edge-plain.png")
+                val plain=loadedPlain(scenario,output,proof)
                 compose.runOnIdle { directOptical=true }
                 val policyInitial = policy
                 proof.put("policy_eligible", policyInitial)
                 if(policyInitial) {
                     waitTag("prism_call_optical_backdrop")
-                    SystemClock.sleep(350)
-                    val optic=capture(output,"02-edge-optical.png")
+                    // First commit the new optical layer, then capture a further committed frame.
+                    committedFrame(scenario).recycle()
+                    val optic=capture(scenario,output,"02-edge-optical.png")
                     val plainInside=energy(plain,.12f,.58f,.25f,.82f)
                     val opticInside=energy(optic,.12f,.58f,.25f,.82f)
+                    val beforeStripe=energy(plain,.12f,.82f,.25f,.90f)
+                    val afterStripe=energy(optic,.12f,.82f,.25f,.90f)
                     val outsideDelta=delta(plain,optic,.12f,.12f,.25f,.30f)
                     proof.put("local_edge_energy_before",plainInside).put("local_edge_energy_after",opticInside)
+                        .put("stripe_energy_before",beforeStripe).put("stripe_energy_after",afterStripe)
                         .put("outside_pixel_delta",outsideDelta)
                     assertTrue("Reference source has no detail",plainInside>.8)
                     assertTrue("No measured attenuation inside actual optical panel",opticInside<plainInside*.85)
+                    assertTrue("Patterned stripe source has no detail",beforeStripe>.8)
+                    assertTrue("No measured attenuation of actual stripes",afterStripe<beforeStripe*.85)
                     assertTrue("Optical effect escaped panel",outsideDelta<4.0)
                     optic.recycle()
                 } else {
@@ -228,10 +300,10 @@ class PrismOpticalMediaAndroidTest {
                 if(policyInitial) waitTag("prism_call_optical_backdrop")
                 else waitTag("prism_call_plain_backdrop")
                 proof.put("photo_decoded",true)
-                capture(output,"03-photo-auto.png").recycle()
+                capture(scenario,output,"03-photo-auto.png").recycle()
                 compose.runOnIdle { prefs.glassMode="off" }
                 waitTag("prism_call_plain_backdrop")
-                capture(output,"04-photo-off.png").recycle()
+                capture(scenario,output,"04-photo-off.png").recycle()
                 compose.runOnIdle { prefs.glassMode="auto";mediaVideo=true }
                 waitTag("prism_fixture_ready",25_000)
                 compose.waitUntil(10_000) { present("call_answer") && !present("prism_avatar") }
@@ -239,19 +311,229 @@ class PrismOpticalMediaAndroidTest {
                 tag("call_answer").assertIsDisplayed();tag("call_decline").assertIsDisplayed()
                 proof.put("video_decoded_first_frame",true)
                 File(output,"video.ready").writeText("ready\n")
-                capture(output,"05-video-auto.png").recycle()
+                capture(scenario,output,"05-video-auto.png").recycle()
                 SystemClock.sleep(4500)
-                capture(output,"05b-video-auto.png").recycle()
+                capture(scenario,output,"05b-video-auto.png").recycle()
                 File(output,"video.finished").writeText("finished\n")
                 compose.runOnIdle { prefs.glassMode="off" }
                 waitTag("prism_call_plain_backdrop")
-                capture(output,"06-video-off.png").recycle()
+                capture(scenario,output,"06-video-off.png").recycle()
             }
             proof.put("complete",true)
         } finally {
             prefs.glassMode=previous
             prefs.themeMode=previousTheme
             png.delete();mp4.delete()
+            File(output,"proof.json").writeText(proof.toString(2))
+        }
+    }
+
+    private fun renderedLabelContrast(id:String):JSONObject {
+        val bitmap=requireNotNull(tag(id).assertIsDisplayed().captureToImage().asAndroidBitmap()
+            .copy(Bitmap.Config.ARGB_8888,false))
+        try {
+            fun ch(v:Int):Double{val n=v/255.0;return if(n<=.04045)n/12.92 else ((n+.055)/1.055).pow(2.4)}
+            fun lum(v:Int)=.2126*ch(AColor.red(v))+.7152*ch(AColor.green(v))+.0722*ch(AColor.blue(v))
+            val pixels=IntArray(bitmap.width*bitmap.height)
+            bitmap.getPixels(pixels,0,bitmap.width,0,0,bitmap.width,bitmap.height)
+            val bg=pixels.asSequence().groupingBy{it}.eachCount().maxBy{it.value}.key
+            val base=lum(bg)
+            val ratios=pixels.asSequence().distinct().associateWith{
+                val c=lum(it);(maxOf(c,base)+.05)/(minOf(c,base)+.05)
+            }
+            val ink=pixels.count{(ratios[it]?:1.0)>=4.5}
+            val minInk=maxOf(8,minOf(64,pixels.size/500))
+            return JSONObject().put("label",id).put("max_contrast",ratios.values.maxOrNull()?:1.0)
+                .put("qualifying_ink",ink).put("passes",ink>=minInk)
+        }finally{bitmap.recycle()}
+    }
+
+    private fun meanSource(file:File):Double {
+        val bmp=requireNotNull(BitmapFactory.decodeFile(file.path))
+        try {
+            var sum=0.0;var count=0
+            for(y in 0 until bmp.height step 8)for(x in 0 until bmp.width step 8){sum+=luma(bmp.getPixel(x,y));count++}
+            return sum/count
+        } finally {bmp.recycle()}
+    }
+
+    /** User audit: compare exactly the same local synthetic source in each on/off
+     * pair. Video phase-matching uses the unchanged region above the lens, not
+     * fabricated stills or a restarted decoder. Press captures come from actual
+     * renderer interaction; all bindings remain synthetic. */
+    @Test fun threePhotoMaterialsAndVideoInteraction() {
+        assumeTrue(Build.HARDWARE in setOf("ranchu","goldfish"))
+        val assets=File(context.cacheDir,"darkline-updates").apply{mkdirs()}
+        val output=File(context.cacheDir,"prism-media-extended").apply{mkdirs()}
+        val modes=listOf("contrast","bright","dark")
+        val photos=modes.associateWith{File(assets,"prism-audit-"+it+".png")}
+        val mp4=File(assets,"prism-audit-moving.mp4")
+        val prefs=MediaPreferences(context)
+        val oldGlass=prefs.glassMode;val oldTheme=prefs.themeMode
+        val theme=InstrumentationRegistry.getArguments().getString("prism_media_theme")
+            ?.takeIf{it in setOf("light","dark","amoled")}
+        if(theme!=null)prefs.themeMode=theme
+        listOf("video.ready","video.finished","interaction.ready","interaction.finished").forEach{
+            File(output,it).delete()
+        }
+        val proof=JSONObject().put("theme",theme?:oldTheme).put("same_source_pairs",true)
+            .put("synthetic_only",true).put("audio_tracks",0)
+        val rows=JSONArray();proof.put("photos",rows)
+        fun signature(frame:Bitmap):FloatArray = FloatArray(32*16){i->
+            val x=(frame.width*(.18f+(i%32)/31f*.64f)).toInt().coerceIn(0,frame.width-1)
+            val y=(frame.height*(.22f+(i/32)/15f*.23f)).toInt().coerceIn(0,frame.height-1)
+            luma(frame.getPixel(x,y))
+        }
+        fun signatureDelta(a:FloatArray,b:FloatArray):Double = a.indices.sumOf{abs(a[it]-b[it]).toDouble()}/a.size
+        try {
+            photos.forEach{(name,file)->photo(file,name)}
+            val means=photos.mapValues{meanSource(it.value)}
+            proof.put("source_luminance",JSONObject(means))
+            assertTrue("Bright fixture is not bright",means.getValue("bright")>means.getValue("contrast")+40)
+            assertTrue("Dark fixture is not dark",means.getValue("dark")<means.getValue("contrast")-25)
+            mp4.writeBytes(Base64.decode(VIDEO,Base64.NO_WRAP))
+            val info=requireNotNull(inspectVideoDocument(context,uri(mp4)))
+            assertTrue((info.durationMs?:0L)>0L)
+            val sources=photos.mapValues{uri(it.value)}
+            val moving=uri(mp4)
+            val decoded=mutableMapOf<String,Int>()
+            var media by mutableStateOf("contrast")
+            var active by mutableStateOf(false)
+            var muted by mutableStateOf(false)
+            var anchor by mutableLongStateOf(0L)
+            var policy by mutableStateOf(false)
+            var keypad by mutableStateOf(false)
+            prefs.glassMode="auto"
+            val entry=Intent(context,MainActivity::class.java).setAction(Intent.ACTION_DIAL)
+                .setData(Uri.fromParts("tel","1",null))
+            ActivityScenario.launch<MainActivity>(entry).use{scenario->
+                scenario.onActivity{activity->activity.setContent{
+                    DarkLinePhoneTheme {
+                        val eligible=rememberPrismBlurEnabled()
+                        SideEffect {policy=eligible}
+                        key(media) {
+                            var loaded by remember{mutableStateOf(false)}
+                            val current=fixture().copy(state=if(active)Call.STATE_ACTIVE else Call.STATE_RINGING,
+                                connectedElapsed=anchor.takeIf{active&&it>0})
+                            fun readiness(state:VideoPreviewState) {
+                                if(state==VideoPreviewState.READY&&!loaded)
+                                    decoded[media]=(decoded[media]?:0)+1
+                                loaded=state==VideoPreviewState.READY
+                            }
+                            val bindings=CallScreenBindings(action={_,action->
+                                if(action=="mute")muted=!muted
+                            },digit={_,_->},route={},addCall={},carrierVideo={},chooseLine={},simulated=true,
+                                callerCard={},portrait={
+                                    if(media!="video")PhotoDocumentImage(sources.getValue(media),true,Modifier.fillMaxSize(),::readiness)
+                                },incomingBackdrop={
+                                    if(media=="video")SilentVideo(moving,true,Modifier.fillMaxSize(),::readiness)
+                                },mediaPresent={loaded})
+                            Box(Modifier.fillMaxSize().testTag(if(loaded)"prism_fixture_ready" else "prism_fixture_loading")){
+                                CallScreen(LiveSnapshot(calls=listOf(current),muted=muted,
+                                    ports=listOf(AudioPort("speaker","Speaker"),AudioPort("phone","Phone")),
+                                    selectedPort="speaker",canAdd=true),keypad,false,{keypad=it},bindings)
+                            }
+                        }
+                    }
+                }}
+                waitTag("prism_fixture_ready")
+                val expectedOptics=policy
+                proof.put("policy_eligible",expectedOptics)
+                if(InstrumentationRegistry.getArguments().getString("prism_require_optics")=="true")
+                    assertTrue("Requested optics unavailable under actual device/effect policy",expectedOptics)
+
+                fun ready() {
+                    waitTag("prism_fixture_ready",25_000)
+                    compose.waitUntil(10_000L){!present("prism_avatar")&&present("prism_name")}
+                    committedFrame(scenario).recycle()
+                }
+                val textLabels=listOf("prism_status_label","prism_sim_label","prism_name","prism_number",
+                    "call_answer_label","call_decline_label")
+                for(name in modes){
+                    compose.runOnIdle{media=name;active=false;prefs.glassMode="off"}
+                    ready();waitTag("prism_call_plain_backdrop")
+                    val off=capture(scenario,output,"photo-$name-off.png")
+                    val offContrast=textLabels.map(::renderedLabelContrast)
+                    val decodeBefore=compose.runOnIdle{decoded[name]?:0}
+                    compose.runOnIdle{prefs.glassMode="auto"}
+                    if(expectedOptics)waitTag("prism_call_optical_backdrop")else waitTag("prism_call_plain_backdrop")
+                    committedFrame(scenario).recycle()
+                    val on=capture(scenario,output,"photo-$name-auto.png")
+                    val unchanged=delta(off,on,.12f,.18f,.25f,.34f)
+                    val faceDifference=delta(off,on,.15f,.75f,.85f,.86f)
+                    off.recycle();on.recycle()
+                    val onContrast=textLabels.map(::renderedLabelContrast)
+                    val decodeAfter=compose.runOnIdle{decoded[name]?:0}
+                    rows.put(JSONObject().put("source",name).put("outside_delta",unchanged)
+                        .put("panel_delta",faceDifference).put("decoded_ready_before",decodeBefore)
+                        .put("decoded_ready_after",decodeAfter).put("off_text_contrast",JSONArray(offContrast))
+                        .put("on_text_contrast",JSONArray(onContrast)))
+                    assertEquals("Toggle must not decode a different photo",decodeBefore,decodeAfter)
+                    assertTrue("Rendered text contrast below 4.5:1 over $name",
+                        (offContrast+onContrast).all{it.getBoolean("passes")})
+                    assertTrue("Photo outside panel changed between same-source pair",unchanged<4.0)
+                    if(expectedOptics)assertTrue("No measurable material change for $name",faceDifference>1.0)
+                    tag("call_answer").assertIsDisplayed();tag("call_decline").assertIsDisplayed()
+                }
+
+                compose.runOnIdle{media="video";prefs.glassMode="auto"}
+                ready();if(expectedOptics)waitTag("prism_call_optical_backdrop")
+                File(output,"video.ready").writeText("ready\n")
+                val autoFrames=(0..7).map{
+                    capture(scenario,output,"video-auto-$it.png").let{bitmap->
+                        try{signature(bitmap)}finally{bitmap.recycle()}
+                    }
+                }
+                compose.runOnIdle{prefs.glassMode="off"};waitTag("prism_call_plain_backdrop")
+                val offFrames=(0..7).map{
+                    capture(scenario,output,"video-off-$it.png").let{bitmap->
+                        try{signature(bitmap)}finally{bitmap.recycle()}
+                    }
+                }
+                File(output,"video.finished").writeText("finished\n")
+                var best=Double.MAX_VALUE;var ai=-1;var oi=-1
+                for(a in autoFrames.indices)for(o in offFrames.indices){
+                    val d=signatureDelta(autoFrames[a],offFrames[o])
+                    if(d<best){best=d;ai=a;oi=o}
+                }
+                proof.put("video_match",JSONObject().put("auto_frame",ai).put("off_frame",oi)
+                    .put("unchanged_region_delta",best).put("policy_eligible",expectedOptics))
+                assertTrue("No comparable moving-video phase captured",best<5.0&&ai>=0&&oi>=0)
+                File(output,"video-auto-$ai.png").copyTo(File(output,"video-matched-auto.png"),overwrite=true)
+                File(output,"video-off-$oi.png").copyTo(File(output,"video-matched-off.png"),overwrite=true)
+
+                compose.runOnIdle{media="contrast";prefs.glassMode="auto";active=true;anchor=SystemClock.elapsedRealtime()}
+                ready();waitTag("call_mute")
+                val control=tag("call_mute");val beforeBounds=control.fetchSemanticsNode().boundsInRoot
+                val endBefore=tag("call_end").fetchSemanticsNode().boundsInRoot.center
+                File(output,"interaction.ready").writeText("ready\n")
+                SystemClock.sleep(900)
+                val before=capture(scenario,output,"interaction-before.png")
+                // Partial gesture state is retained across Compose touch injection calls.
+                control.performTouchInput{down(center)}
+                val pressed=capture(scenario,output,"interaction-pressed.png")
+                SystemClock.sleep(250)
+                control.performTouchInput{up()}
+                compose.waitUntil(5_000L){muted}
+                capture(scenario,output,"interaction-after.png").recycle()
+                File(output,"interaction.finished").writeText("finished\n")
+                val bounds=control.fetchSemanticsNode().boundsInRoot
+                val endAfter=tag("call_end").fetchSemanticsNode().boundsInRoot.center
+                val density=context.resources.displayMetrics.density
+                assertTrue("Control shifted on interaction",abs(bounds.center.x-beforeBounds.center.x)<=density&&
+                    abs(bounds.center.y-beforeBounds.center.y)<=density)
+                assertTrue("Hangup shifted on interaction",abs(endAfter.x-endBefore.x)<=density&&abs(endAfter.y-endBefore.y)<=density)
+                val pressChange=delta(before,pressed,(beforeBounds.left/before.width).coerceIn(.0f,.99f),
+                    (beforeBounds.top/before.height).coerceIn(.0f,.99f),(beforeBounds.right/before.width).coerceIn(.01f,1f),
+                    (beforeBounds.bottom/before.height).coerceIn(.01f,1f))
+                before.recycle();pressed.recycle()
+                proof.put("interaction",JSONObject().put("press_pixel_delta",pressChange).put("synthetic_mute_applied",muted))
+                if(expectedOptics)assertTrue("No measurable pressed material response",pressChange>.15)
+            }
+            proof.put("complete",true)
+        } finally {
+            prefs.glassMode=oldGlass;prefs.themeMode=oldTheme
+            photos.values.forEach{it.delete()};mp4.delete()
             File(output,"proof.json").writeText(proof.toString(2))
         }
     }

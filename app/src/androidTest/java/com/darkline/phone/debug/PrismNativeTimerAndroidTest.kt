@@ -87,7 +87,7 @@ class PrismNativeTimerAndroidTest {
         val expected = normalized(label)
         return labels(node).any { raw ->
             val actual = normalized(raw)
-            actual == expected || actual.startsWith(expected + ",") || actual.startsWith(expected + " ·") ||
+            actual == expected || actual.startsWith(expected + ":") || actual.startsWith(expected + ",") || actual.startsWith(expected + " ·") ||
                 actual.startsWith(expected + " ") || actual.endsWith(", " + expected)
         }
     }
@@ -246,7 +246,7 @@ class PrismNativeTimerAndroidTest {
                     val ringDeadline = now() + 12_000L
                     while (now() < ringDeadline && visible { matches(it, tr("Answer", "Ответить")) } == null)
                         SystemClock.sleep(100L)
-                    assertNotNull("Synthetic incoming call is visible", visible { tr("Answer", "Ответить") in labels(it) })
+                    assertNotNull("Synthetic incoming call is visible", visible { matches(it, tr("Answer", "Ответить")) })
                     File(folder, "video.ready").writeText("synthetic native lab only")
                     ready = true
                     SystemClock.sleep(1_800L)
@@ -276,7 +276,7 @@ class PrismNativeTimerAndroidTest {
                     val deadline = now() + 6_000L
                     while (now() < deadline && visible { matches(it, endReasonLabel) } == null)
                         SystemClock.sleep(100L)
-                    assertNotNull("Explicit simulated result reason", visible { endReasonLabel in labels(it) })
+                    assertNotNull("Explicit simulated result reason", visible { matches(it, endReasonLabel) })
                     val result = timerWithin()
                     val expectedMin = ((endLower - connectedUpper).coerceAtLeast(0L) / 1_000L - 1L).coerceAtLeast(0L)
                     val expectedMax = (result.first - connectedLower).coerceAtLeast(0L) / 1_000L + 1L
@@ -300,6 +300,252 @@ class PrismNativeTimerAndroidTest {
                 .put("samples", samples).put("passed", failure == null)
             failure?.let { report.put("failure_type", it.javaClass.simpleName) }
             File(folder, "timer.json").writeText(report.toString(2))
+        }
+    }
+
+    private data class Anchor(val lower: Long, val upper: Long)
+    private fun allTimerValues(): List<Long> {
+        // Read the real accessibility text. The emulator status bar is outside this
+        // app package. Merged content may separate text using comma/space.
+        val pattern = Regex("(?<![0-9:])[0-9]+:[0-9]{2}(?::[0-9]{2})?(?![0-9:])")
+        return nodes().filter { it.isVisibleToUser }.flatMap(::labels)
+            .flatMap { label -> pattern.findAll(label).map { it.value }.toList() }
+            .mapNotNull { text ->
+                val parts = text.split(':').mapNotNull(String::toLongOrNull)
+                if (parts.size in 2..3) parts.fold(0L) { total, part -> total*60+part } else null
+            }.distinct().sortedDescending()
+    }
+    private fun valueRange(anchor: Anchor, at: Long): LongRange =
+        ((at-anchor.upper).coerceAtLeast(0L)/1_000L-1L).coerceAtLeast(0L)..
+            ((at-anchor.lower).coerceAtLeast(0L)/1_000L+1L)
+
+    private fun safeSyntheticFailureScreenshot(title: String, badge: String): Boolean {
+        // Never record a different app or the ordinary dialer/contact UI. Confirmation
+        // of a synthetic-only lab screen is required before capturing its app bounds.
+        val root = automation.rootInActiveWindow ?: return false
+        if (root.packageName?.toString() != context.packageName || Session.stream.value.calls.isNotEmpty()) return false
+        if (listOf(title,badge).filter(String::isNotBlank).none { label -> visible { matches(it,label) } != null })
+            return false
+        val screenshot = automation.takeScreenshot() ?: return false
+        return try {
+            val area = bounds(root)
+            if (!area.intersect(0,0,screenshot.width,screenshot.height) || area.isEmpty) return false
+            val cropped = android.graphics.Bitmap.createBitmap(screenshot,area.left,area.top,area.width(),area.height())
+            try {
+                File(folder,"synthetic-failure.png").outputStream().use {
+                    cropped.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)
+                }
+            } finally { if (cropped !== screenshot) cropped.recycle() }
+        } finally { screenshot.recycle() }
+    }
+
+    private fun awaitLabel(label: String, timeout: Long = 8_000L): AccessibilityNodeInfo {
+        val deadline = now() + timeout
+        while (now() < deadline) {
+            visible { matches(it, label) }?.let { return it }
+            SystemClock.sleep(90L)
+        }
+        error("Expected native lab label absent: " + label.take(40))
+    }
+    private fun awaitTimers(count: Int): Pair<Long,List<Long>> {
+        val deadline = now() + 4_000L
+        while (now() < deadline) {
+            val values = allTimerValues()
+            if (values.size == count) return now() to values
+            SystemClock.sleep(80L)
+        }
+        error("Native lab timer count mismatch, expected=$count observed=" + allTimerValues().size)
+    }
+    private fun observeLines(stage: String, anchors: List<Anchor>, count: Int, marker: Long): List<Long> {
+        val start = now()
+        var previous: List<Long>? = null
+        var first: List<Long>? = null
+        repeat(count) { index ->
+            sleepUntil(start + index * 1_050L)
+            val (at, values) = awaitTimers(anchors.size)
+            // Older and newer are necessarily distinct in this sequence; anchors
+            // provided in oldest-to-newest order, which maps to descending durations.
+            val row = JSONArray()
+            values.forEachIndexed { line, value ->
+                val expected = valueRange(anchors[line], at)
+                assertTrue("$stage line ${line+1} differs from independent monotonic anchor: $value not in $expected", value in expected)
+                previous?.let { assertTrue("$stage line ${line+1} regressed", value >= it[line]) }
+                row.put(JSONObject().put("line",line+1).put("seconds",value)
+                    .put("min_seconds",expected.first).put("max_seconds",expected.last))
+            }
+            samples.put(JSONObject().put("stage",stage).put("elapsed_realtime_ms",at)
+                .put("elapsed_from_ready_ms",at-marker).put("lines",row))
+            if (first == null) first = values
+            previous = values
+        }
+        val prior = first ?: error("No native timer samples")
+        val after = previous ?: error("No native timer samples")
+        for (i in anchors.indices)
+            assertTrue("$stage line ${i+1} stagnated", after[i]-prior[i] >= (count-2).coerceAtLeast(1))
+        return after
+    }
+
+    @Test fun sixtySecondNativeCallLifecycleWithTwoIndependentClocks() {
+        assertTrue("Disposable emulator only", Build.HARDWARE in setOf("ranchu", "goldfish"))
+        assertTrue("No real call before test", Session.stream.value.calls.isEmpty())
+        val events = JSONArray()
+        val report = JSONObject().put("schema","darkline-prism-native-timer-extended-v2")
+            .put("synthetic_only",true).put("virtual_compose_clock",false).put("api",Build.VERSION.SDK_INT)
+        var failure: Throwable? = null
+        var marker = 0L
+        var startLabelLocal = ""
+        var title = ""
+        var testBadge = ""
+        var closeDialog = ""
+        var firstName = ""
+        var secondName = ""
+        var secondIncoming = ""
+        var speaker = ""
+        var dtmfEvent = ""
+        var resultReason = ""
+        fun mark(event: String) {
+            events.put(JSONObject().put("event",event).put("elapsed_realtime_ms",now())
+                .put("elapsed_from_ready_ms",if (marker > 0L) now()-marker else JSONObject.NULL))
+        }
+        try {
+            ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java)
+                .setAction(Intent.ACTION_DIAL).setData(Uri.fromParts("tel","1",null))).use { frame ->
+                frame.onActivity { a ->
+                    russian = a.resources.configuration.locales[0].language == "ru"
+                    title = a.getString(R.string.lab_title)
+                    startLabelLocal = a.getString(R.string.lab_start)
+                    testBadge = a.getString(R.string.lab_test_badge)
+                    closeDialog = a.getString(R.string.lab_close)
+                    firstName = a.getString(R.string.lab_default_name)
+                    secondName = a.getString(R.string.lab_default_secondary)
+                    secondIncoming = a.getString(R.string.lab_second_incoming)
+                    speaker = a.getString(R.string.lab_port_speaker)
+                    dtmfEvent = a.getString(R.string.lab_event_dtmf)
+                    resultReason = a.getString(R.string.lab_event_ended)
+                }
+                try {
+                    for (n in '2'..'9') clickDigit(n)
+                    awaitLabel(title)
+                    mark("native_lab_title_verified")
+                    click(startLabelLocal,mayScroll=true)
+                    mark("native_start_clicked")
+                    awaitLabel(tr("Answer","Ответить"),12_000L)
+                    mark("native_answer_control_visible")
+                    awaitLabel(firstName)
+                    mark("native_first_fixture_visible")
+                    marker = now()
+                    File(folder,"video.ready").writeText(JSONObject().put("synthetic_only",true)
+                        .put("elapsed_realtime_ms",marker).toString())
+                    ready = true
+                    mark("first_ringing")
+                    SystemClock.sleep(2_400L) // wait for external recorder, no virtual clock
+                    val aLower = now()
+                    click(tr("Answer","Ответить"))
+                    val a = Anchor(aLower,awaitTimers(1).first)
+                    mark("first_answer")
+                    observeLines("first_connected",listOf(a),12,marker)
+                    click(tr("Audio","Звук"))
+                    mark("audio_menu_open")
+                    observeLines("audio_menu",listOf(a),6,marker)
+                    click(speaker,mayScroll=true)
+                    awaitLabel(speaker)
+                    mark("synthetic_speaker_route_confirmed")
+                    observeLines("speaker_selected",listOf(a),8,marker)
+                    click(tr("Keypad","Клавиши"))
+                    mark("dtmf_open")
+                    click("2"); click("5"); click("#")
+                    mark("synthetic_dtmf_digits_accepted")
+                    observeLines("dtmf_keypad",listOf(a),7,marker)
+                    click(tr("Close","Закрыть"))
+                    // The simulation's own event list, not a microphone/call route or logcat.
+                    click(testBadge)
+                    val expected = normalized(dtmfEvent)
+                    val dl = now()+5_000L
+                    while (now()<dl && visible { node -> labels(node).any { normalized(it).contains(expected) } }==null)
+                        SystemClock.sleep(90L)
+                    assertNotNull("DTMF fixture confirmed",visible { node -> labels(node).any { normalized(it).contains(expected) } })
+                    mark("synthetic_dtmf_event_confirmed")
+                    click(closeDialog)
+                    click(tr("Hold","Удержать"))
+                    awaitLabel(tr("On hold","На удержании"))
+                    mark("first_held")
+                    observeLines("first_held",listOf(a),8,marker)
+                    click(tr("Resume","Возобновить"))
+                    awaitLabel(tr("Connected","Разговор"))
+                    mark("first_resumed")
+                    observeLines("first_resumed",listOf(a),8,marker)
+                    click(testBadge)
+                    click(secondIncoming,mayScroll=true)
+                    awaitLabel(secondName)
+                    awaitLabel(tr("Answer","Ответить"))
+                    mark("second_ringing")
+                    observeLines("first_during_second_ring",listOf(a),4,marker)
+                    val bLower = now()
+                    click(tr("Answer","Ответить"))
+                    val b = Anchor(bLower,awaitTimers(2).first)
+                    mark("second_answer_first_held")
+                    awaitLabel(tr("On hold","На удержании"))
+                    awaitLabel("SIM 1")
+                    awaitLabel("SIM 2")
+                    observeLines("two_independent_lines",listOf(a,b),10,marker)
+                    // At this point ≥60s of continuous native observation is expected.
+                    // Guard actual duration, not number of test commands.
+                    if (now()-marker < 64_000L) observeLines("two_independent_lines_tail",listOf(a,b),
+                        (((64_000L-(now()-marker))/1_050L)+2L).toInt().coerceAtLeast(3),marker)
+                    assertTrue("Native continuous trace at least 64 seconds", now()-marker>=64_000L)
+                    click(tr("End active call","Завершить активный"))
+                    awaitLabel(firstName)
+                    mark("second_ended_first_remains")
+                    val last = observeLines("first_remaining",listOf(a),4,marker).single()
+                    val eLower = now()
+                    click(tr("End call","Завершить"))
+                    awaitLabel(resultReason)
+                    val ended = awaitTimers(1)
+                    val expected = valueRange(a,ended.first)
+                    assertTrue("Result must belong to first line",ended.second.single() >= last &&
+                        ended.second.single() in expected &&
+                        ended.second.single() >= ((eLower-a.upper).coerceAtLeast(0L)/1_000L-1).coerceAtLeast(0L))
+                    report.put("ended_seconds",ended.second.single()).put("ended_expected_min",expected.first)
+                        .put("ended_expected_max",expected.last)
+                    mark("first_ended_confirmed")
+                    assertTrue("No real call created",Session.stream.value.calls.isEmpty())
+                    assertTrue("Two independent connection anchors", b.lower > a.upper)
+                    report.put("first_anchor_lower_elapsed_ms",a.lower).put("first_anchor_upper_elapsed_ms",a.upper)
+                        .put("second_anchor_lower_elapsed_ms",b.lower).put("second_anchor_upper_elapsed_ms",b.upper)
+                    SystemClock.sleep(2_000L)
+                } catch (problem: Throwable) {
+                    // Allowlisted selector statistics distinguish merged semantics,
+                    // disabled start, and missing call. No arbitrary UI dump.
+                    val allowed = listOf("lab_title" to title,"lab_start" to startLabelLocal,
+                        "test_badge" to testBadge,"incoming_answer" to tr("Answer","Ответить"),
+                        "first_fixture" to firstName,"second_fixture" to secondName)
+                    val counts = JSONObject()
+                    for ((key,label) in allowed) if (label.isNotBlank()) {
+                        val matching = nodes().filter { matches(it,label) }
+                        counts.put(key,JSONObject().put("visible",matching.count { it.isVisibleToUser })
+                            .put("enabled_clickable",matching.count { it.isVisibleToUser && clickable(it)!=null }))
+                    }
+                    report.put("failure_selector_counts",counts)
+                    report.put("synthetic_failure_screenshot",runCatching { safeSyntheticFailureScreenshot(title,testBadge) }.getOrDefault(false))
+                    mark("native_failure")
+                    throw problem
+                } finally {
+                    if (ready) {
+                        val end = now()
+                        report.put("continuous_marker_interval_ms",end-marker)
+                        File(folder,"video.finished").writeText(JSONObject().put("elapsed_realtime_ms",end)
+                            .put("synthetic_only",true).toString())
+                        SystemClock.sleep(1_300L)
+                    }
+                }
+            }
+        } catch(ex: Throwable) {
+            failure=ex
+            throw ex
+        } finally {
+            report.put("samples",samples).put("events",events).put("passed",failure==null)
+            failure?.let { report.put("failure_type",it.javaClass.simpleName) }
+            File(folder,"timer.json").writeText(report.toString(2))
         }
     }
 }

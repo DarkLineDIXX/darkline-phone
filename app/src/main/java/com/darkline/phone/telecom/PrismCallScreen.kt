@@ -12,6 +12,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -31,6 +32,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -61,6 +63,7 @@ import com.darkline.phone.ui.durationLabel
 import com.darkline.phone.ui.rememberPrismBlurEnabled
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
@@ -215,6 +218,7 @@ internal fun CallScreen(snapshot: LiveSnapshot, keypad: Boolean, locked: Boolean
 
     val glassEnabled = rememberPrismBlurEnabled()
     var glassPanelBounds by remember { mutableStateOf<Rect?>(null) }
+    var glassEffectReady by remember { mutableStateOf(false) }
     val hero: @Composable (Modifier) -> Unit = { modifier ->
         PrismHero(modifier, title, subtitle, account, if (call.conference) c.tr("Conference", "Конференция") else callState(c, call.state),
             call = call, incoming = incoming, privateIdentity = privateIdentity, banner = banner,
@@ -397,10 +401,11 @@ internal fun CallScreen(snapshot: LiveSnapshot, keypad: Boolean, locked: Boolean
             })
     }
 
-    CompositionLocalProvider(LocalCallGlass provides glassEnabled) {
+    CompositionLocalProvider(LocalCallGlass provides glassEnabled, LocalCallOpticsReady provides glassEffectReady) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().testTag("prism_safe_area")) {
-            PrismCallBackdrop(Modifier.matchParentSize(), glassPanelBounds, call, incoming, privateIdentity, bindings)
+            PrismCallBackdrop(Modifier.matchParentSize(), glassPanelBounds, call, incoming, privateIdentity, bindings,
+                onEffectReady = { glassEffectReady = it })
             val viewportHeight = maxHeight
             val landscape = maxWidth >= 840.dp || (maxWidth > viewportHeight && maxWidth >= 480.dp)
             // Reserve the secondary console from actual localized label metrics and
@@ -543,13 +548,13 @@ private fun PrismHero(modifier: Modifier, title: String, subtitle: String?, acco
             Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(Modifier.size(7.dp).background(Color(0xFFB7EACF), CircleShape))
-                Text(status, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
+                Text(status, Modifier.testTag("prism_status_label"), style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp), fontWeight = FontWeight.SemiBold,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
         if (banner != null) CompositionLocalProvider(LocalContentColor provides white) { banner() }
-        if (account != null) Text(account, Modifier.widthIn(max = 92.dp), color = soft,
-            style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (account != null) Text(account, Modifier.widthIn(max = 92.dp).testTag("prism_sim_label"), color = white,
+            style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp), fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -570,15 +575,17 @@ private fun PrismHero(modifier: Modifier, title: String, subtitle: String?, acco
                                      dock: @Composable () -> Unit) {
     val c = LocalContext.current
     val colors = MaterialTheme.colorScheme
-    val optical = LocalCallGlass.current
+    val optical = LocalCallGlass.current && LocalCallOpticsReady.current
     val bright = colors.surface.luminance() > .5f
+    val materialReveal by animateFloatAsState(if(optical)1f else 0f,
+        animationSpec = if(optical)tween(180) else snap(), label = "Prism glass reveal")
     val shape = RoundedCornerShape(32.dp)
     Surface(modifier.height(maxHeight.coerceAtLeast(0.dp)).testTag("prism_console")
         .onGloballyPositioned { onBounds(it.boundsInRoot()) }, shape = shape,
         color = Color.Transparent, contentColor = colors.onSurface,
         border = if (optical) null else BorderStroke(1.dp, colors.outlineVariant)) {
         Column(Modifier.fillMaxSize().clip(shape)
-            .prismCallMaterial(colors.surfaceContainerHigh, colors.primary, optical, bright = bright),
+            .prismCallMaterial(colors.surfaceContainerHigh, colors.primary, optical, bright = bright, reveal = materialReveal),
             horizontalAlignment = Alignment.CenterHorizontally) {
             // The command region has fixed external geometry. Only its contents scroll;
             // header/close, and all primary phone commands have independently measured bounds.
@@ -602,8 +609,8 @@ private fun PrismHero(modifier: Modifier, title: String, subtitle: String?, acco
                         color = colors.surfaceContainerHighest.copy(alpha = if (optical) .65f else 1f),
                         border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .65f))) {
                         Text(elapsed, Modifier.padding(horizontal = 10.dp, vertical = 7.dp).testTag("call_timer"),
-                            color = colors.onSurface, style = MaterialTheme.typography.labelLarge,
-                            fontFamily = FontFamily.Monospace, maxLines = 1)
+                            color = colors.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontSize = 16.sp),
+                            fontWeight = FontWeight.Medium, fontFamily = FontFamily.Monospace, maxLines = 1)
                     }
                     if (showClose) TextButton(close, modifier = Modifier.heightIn(min = 48.dp).testTag("call_sheet_close")) {
                         Text(c.tr("Close", "Закрыть"), maxLines = 2)
@@ -629,7 +636,7 @@ private data class PrismTile(val icon: PhoneGlyph, val title: String, val on: Bo
     if (cells.isEmpty()) return
     val colors = MaterialTheme.colorScheme
     val c = LocalContext.current
-    val optical = LocalCallGlass.current
+    val optical = LocalCallGlass.current && LocalCallOpticsReady.current
     val bright = colors.surface.luminance() > .5f
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val density = LocalDensity.current
@@ -648,6 +655,20 @@ private data class PrismTile(val icon: PhoneGlyph, val title: String, val on: Bo
                             // slot bounds, or dispatch timing. A disabled action cannot fire.
                             val interaction = remember { MutableInteractionSource() }
                             val pressed by interaction.collectIsPressedAsState()
+                            var tileWidth by remember { mutableIntStateOf(1) }
+                            var pressX by remember { mutableFloatStateOf(.20f) }
+                            LaunchedEffect(interaction) {
+                                interaction.interactions.collect { event ->
+                                    if (event is PressInteraction.Press) {
+                                        val x = event.pressPosition.x
+                                        pressX = if (x.isFinite()) (x / tileWidth).coerceIn(.05f,.95f) else .20f
+                                    }
+                                }
+                            }
+                            val pressLight by animateFloatAsState(if (pressed && tile.enabled && optical) 1f else 0f,
+                                animationSpec = if (optical) tween(125) else snap(), label = "Prism reflected light")
+                            val lightX by animateFloatAsState(if (pressed && optical) pressX else .20f,
+                                animationSpec = if (optical) tween(160) else snap(), label = "Prism light position")
                             val pressScale by animateFloatAsState(if (pressed && tile.enabled && optical) .93f else 1f,
                                 animationSpec = if (optical) tween(115) else snap(), label = "Prism tile press")
                             val faceColor by animateColorAsState(
@@ -660,7 +681,7 @@ private data class PrismTile(val icon: PhoneGlyph, val title: String, val on: Bo
                                 if (tile.on) colors.primary.copy(alpha = .90f) else colors.outlineVariant,
                                 animationSpec = if (optical) tween(170) else snap(), label = "Prism tile rim")
                             Surface(onClick = tile.action, modifier = Modifier.weight(1f).height(cellHeight)
-                                .testTag(tile.tag).semantics {
+                                .onSizeChanged { tileWidth = it.width.coerceAtLeast(1) }.testTag(tile.tag).semantics {
                                     if (tile.on) stateDescription = c.tr("Enabled", "Включено")
                                     if (!tile.enabled && tile.subtitle != null) stateDescription = tile.subtitle
                                 }, enabled = tile.enabled, color = Color.Transparent, contentColor = colors.onSurface,
@@ -673,17 +694,18 @@ private data class PrismTile(val icon: PhoneGlyph, val title: String, val on: Bo
                                         shape = shape, color = Color.Transparent, contentColor = iconColor,
                                         border = BorderStroke(if (tile.on) 1.5.dp else 1.dp, outlineColor)) {
                                         Box(Modifier.fillMaxSize().clip(shape).prismCallMaterial(faceColor,
-                                            colors.primary, optical && !tile.on, 17f, bright),
+                                            colors.primary, optical, 17f, bright, interaction = pressLight,
+                                            lightX = lightX, selected = tile.on),
                                             contentAlignment = Alignment.Center) {
                                             Glyph(tile.icon, Modifier.size(26.dp))
                                         }
                                     }
-                                    Text(tile.title, style = MaterialTheme.typography.labelMedium,
+                                    Text(tile.title, Modifier.testTag(tile.tag + "_label"), style = MaterialTheme.typography.labelMedium.copy(fontSize = 14.sp),
                                         fontWeight = if (tile.on) FontWeight.SemiBold else FontWeight.Medium,
                                         textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
                                         color = if (tile.enabled) colors.onSurface else colors.onSurfaceVariant)
-                                    if (!tile.subtitle.isNullOrBlank()) Text(tile.subtitle, color = colors.onSurfaceVariant,
-                                        style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center,
+                                    if (!tile.subtitle.isNullOrBlank()) Text(tile.subtitle, Modifier.testTag(tile.tag + "_subtitle"), color = colors.onSurface,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 13.sp), textAlign = TextAlign.Center,
                                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
@@ -715,7 +737,7 @@ private data class PrismTile(val icon: PhoneGlyph, val title: String, val on: Bo
 @Composable private fun PrismOption(title: String, selected: Boolean = false, enabled: Boolean,
                                     modifier: Modifier = Modifier, action: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val optical = LocalCallGlass.current
+    val optical = LocalCallGlass.current && LocalCallOpticsReady.current
     val optionColor by animateColorAsState(if (selected) lerp(colors.surfaceContainerHighest, colors.primaryContainer, .36f)
         else colors.surfaceContainerHighest.copy(alpha = if (optical) .78f else 1f),
         animationSpec = if (optical) tween(160) else snap(), label = "Prism route selection")
@@ -725,7 +747,7 @@ private data class PrismTile(val icon: PhoneGlyph, val title: String, val on: Bo
         contentColor = colors.onSurface,
         border = if (selected) BorderStroke(1.dp, colors.outline) else null) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Text(title, Modifier.weight(1f).testTag("prism_option_label"), style = MaterialTheme.typography.bodyMedium)
             if (selected) Text("✓", style = MaterialTheme.typography.titleMedium)
             else Glyph(PhoneGlyph.Chevron, Modifier.size(18.dp))
         }
@@ -790,22 +812,26 @@ private data class PrismTile(val icon: PhoneGlyph, val title: String, val on: Bo
                                      modifier: Modifier, action: () -> Unit) {
     val face = if (positive) Color(0xFFB7EACF) else Color(0xFF713C4A)
     val foreground = if (positive) Color(0xFF194C36) else Color(0xFFFFD2D9)
-    val optical = LocalCallGlass.current
+    val optical = LocalCallGlass.current && LocalCallOpticsReady.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed && enabled && optical) .94f else 1f,
         animationSpec = if (optical) tween(110) else snap(), label = "Prism answer press")
+    val pressLight by animateFloatAsState(if (pressed && enabled && optical) 1f else 0f,
+        animationSpec = if (optical) tween(125) else snap(), label = "Prism decision reflection")
     Surface(onClick = action, enabled = enabled, modifier = modifier.heightIn(min = 87.dp),
         interactionSource = interaction, shape = RoundedCornerShape(24.dp), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
         Column(Modifier.padding(horizontal = 4.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Surface(Modifier.size(64.dp).graphicsLayer { scaleX=scale; scaleY=scale }, color = if (enabled) face else MaterialTheme.colorScheme.surfaceContainerHighest,
                 contentColor = if (enabled) foreground else MaterialTheme.colorScheme.onSurfaceVariant, shape = CircleShape) {
-                Box(contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize().then(if(optical)Modifier.prismActionSheen(pressLight) else Modifier),
+                    contentAlignment = Alignment.Center) {
                     Glyph(PhoneGlyph.Call, Modifier.size(30.dp).rotate(if (positive) 0f else 135f))
                 }
             }
-            Text(label, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge,
+            Text(label, Modifier.testTag(if(positive)"call_answer_label" else "call_decline_label"),
+                textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -813,7 +839,7 @@ private data class PrismTile(val icon: PhoneGlyph, val title: String, val on: Bo
 
 @Composable private fun PrismEndButton(label: String, enabled: Boolean, targetHint: String? = null,
                                       action: () -> Unit) {
-    val optical = LocalCallGlass.current
+    val optical = LocalCallGlass.current && LocalCallOpticsReady.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val pressScale by animateFloatAsState(if (pressed && enabled && optical) .94f else 1f,
