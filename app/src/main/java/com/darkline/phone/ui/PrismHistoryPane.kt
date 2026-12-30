@@ -82,10 +82,11 @@ internal fun HistoryPane(
     onToggleBlockedNumber: ((String)->Unit)? = null,
     onRemoveBlocked: ((HistoryEvent)->Unit)? = null,
     filterInHeader:Boolean=false,
+    listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
 ) {
     val c=LocalContext.current
     val tight=LocalConfiguration.current.screenWidthDp<360 || LocalDensity.current.fontScale>=1.3f
-    val state=rememberLazyListState()
+    val state=listState
     val localLabelIndex = remember(localLabels) { CallerLabelIndex(localLabels) }
     LazyColumn(
         modifier = modifier.testTag("prism_history_list"), state=state,

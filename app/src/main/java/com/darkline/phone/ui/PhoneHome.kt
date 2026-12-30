@@ -41,6 +41,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -113,6 +115,15 @@ import kotlinx.coroutines.withContext
 // Keep old serialized enum values only so Android can restore an activity after an upgrade.
 // No visible route launches an old SIP/answer configuration screen.
 private enum class Panel { Recent, Contacts, ContactSettings, ArchivedMessages, Keypad, Settings, PhoneSettings, Screening, Speed, Sip, AutoAnswer, Legal, DebugLab, BusinessCard, About, Noise }
+
+/** Memory-only snapshot of the already visible browse position before covering
+ * it with the keypad. Identity is an immutable in-process list snapshot, never
+ * logged, serialized, or exported. */
+private data class BrowsePadAnchor(
+    val panel:Panel,val index:Int,val offset:Int,val totalItems:Int,
+    val viewportHeight:Int,val identity:List<Any?>
+)
+
 private val recoveryGatedPanels = setOf(Panel.PhoneSettings, Panel.Screening, Panel.ArchivedMessages)
 /** Provider snapshots are immutable. Keep composition identity O(1), not List.hashCode over thousands of rows on every key press. */
 private class SnapshotIdentity(private val source:Any?) {
@@ -151,6 +162,12 @@ internal fun PhoneHome(activity: MainActivity) {
     // The keypad is a sheet over Recents, never a separate content destination.
     var dialpadVisible by rememberSaveable { mutableStateOf(false) }
     val phoneStateHolder = rememberSaveableStateHolder()
+    // These two actual native LazyList states live at the home route so the
+    // keypad action can capture their index/offset before any layout changes.
+    val contactsBrowseState=rememberLazyListState()
+    val journalBrowseState=rememberLazyListState()
+    var coveredBrowseAnchor by remember { mutableStateOf<BrowsePadAnchor?>(null) }
+    var restoreBrowseAnchor by remember { mutableStateOf<BrowsePadAnchor?>(null) }
     var phoneSettingsPage by rememberSaveable { mutableStateOf("main") }
     var labParent by rememberSaveable { mutableStateOf(Panel.Keypad) }
     var dialpadParent by rememberSaveable {mutableStateOf(Panel.Recent)}
@@ -413,12 +430,75 @@ internal fun PhoneHome(activity: MainActivity) {
         }
     }
 
+    fun browseState(which:Panel):LazyListState?=when(which){
+        Panel.Contacts->contactsBrowseState
+        Panel.Recent->journalBrowseState
+        else->null
+    }
+    fun browseIdentity(which:Panel):List<Any?>?{
+        // Structural equality of the immutable in-process snapshots also
+        // handles a harmless provider refresh with identical data. Never
+        // restore a stale numeric index into a different filtered account,
+        // duplicate set, contact ordering, period, or journal selection.
+        if(searchOpen || openContact!=null || openHistory!=null)return null
+        return when(which){
+            Panel.Contacts->if(!canReadContacts || contactSnapshot==null || contactSnapshot?.contactsError==true || visibleContactsResult==null)null
+                else listOf(visibleContactsResult,contactRows,pinnedRows,accountFilter,hideContactDuplicates,
+                    contactFavoritesOnly,ascendingContacts,region,search)
+            Panel.Recent->if(!canReadHistory || historySnapshot==null || historySnapshot?.historyError==true || groupedResult==null)null
+                else listOf(groupedResult,contactMap,filter,period,lineFilter,includeBlocked,hiddenBlocked,removedBlocked,
+                    historicalLineNames,localLabels,search)
+            else->null
+        }
+    }
+    val currentBrowseIdentity by rememberUpdatedState(browseIdentity(panel))
+    fun takeBrowsePadAnchor():BrowsePadAnchor? {
+        val list=browseState(panel)?:return null
+        val identity=browseIdentity(panel)?:return null
+        val info=list.layoutInfo
+        if(info.totalItemsCount<=0 || info.viewportSize.height<=0)return null
+        return BrowsePadAnchor(panel,list.firstVisibleItemIndex,list.firstVisibleItemScrollOffset,
+            info.totalItemsCount,info.viewportSize.height,identity)
+    }
+    fun unchanged(anchor:BrowsePadAnchor,list:LazyListState,identity:List<Any?>?):Boolean =
+        identity==anchor.identity && list.layoutInfo.totalItemsCount==anchor.totalItems
+
+    // One non-animated verification after the closing layout. The synchronous
+    // request at close normally applies on that layout; only correct a residual
+    // LazyColumn clamp if the same list and viewport return and the user is not scrolling.
+    LaunchedEffect(restoreBrowseAnchor,dialpadVisible,panel,currentBrowseIdentity){
+        val anchor=restoreBrowseAnchor?:return@LaunchedEffect
+        if(dialpadVisible || panel!=anchor.panel)return@LaunchedEffect
+        val identity=currentBrowseIdentity
+        // A provider refresh can briefly present its loading row. Do not let
+        // that clamp the saved position; resume only when a matching complete
+        // snapshot returns. Navigation, a new pad opening, denied permission
+        // or a failed source abandons the pending restoration.
+        if(identity==null){
+            if((panel==Panel.Contacts && (!canReadContacts || contactSnapshot?.contactsError==true)) ||
+                (panel==Panel.Recent && (!canReadHistory || historySnapshot?.historyError==true)))
+                restoreBrowseAnchor=null
+            return@LaunchedEffect
+        }
+        if(identity!=anchor.identity){restoreBrowseAnchor=null;return@LaunchedEffect}
+        repeat(2){withFrameNanos { }}
+        val list=browseState(anchor.panel)
+        if(list!=null && unchanged(anchor,list,currentBrowseIdentity) &&
+            list.layoutInfo.viewportSize.height==anchor.viewportHeight && !list.isScrollInProgress &&
+            (list.firstVisibleItemIndex!=anchor.index || list.firstVisibleItemScrollOffset!=anchor.offset)){
+            list.scrollToItem(anchor.index,anchor.offset)
+        }
+        if(restoreBrowseAnchor===anchor)restoreBrowseAnchor=null
+    }
+
     fun navigate(next: Panel) {
         // The keypad is an overlay, not a new Recents navigation. Keep the
         // mounted tab (or its SaveableStateProvider state for a full screen sheet).
         val allowed = activity.settingsRecoveryGate() == SettingsRecoveryGate.Open
         if (next == Panel.Keypad) {
             if (!dialpadVisible) {
+                restoreBrowseAnchor=null
+                coveredBrowseAnchor=takeBrowsePadAnchor()
                 if (panel in homeTabs) dialpadParent = panel
                 else if (panel != Panel.DebugLab || dialpadParent !in homeTabs) dialpadParent = Panel.Recent
                 if (dialpadParent == Panel.ArchivedMessages && !allowed) dialpadParent = Panel.Recent
@@ -430,6 +510,7 @@ internal fun PhoneHome(activity: MainActivity) {
             }
             return
         }
+        coveredBrowseAnchor=null;restoreBrowseAnchor=null
         if (next == Panel.Settings && panel in homeTabs) settingsParent = panel
         if (next == Panel.DebugLab) labParent = if (panel == Panel.Settings) Panel.Settings else Panel.Keypad
         if (next == Panel.ContactSettings) contactSettingsParent = if(panel == Panel.Settings) Panel.Settings else Panel.Contacts
@@ -451,6 +532,18 @@ internal fun PhoneHome(activity: MainActivity) {
         clearSearch()
     }
     fun closeDialpad() {
+        val anchor=coveredBrowseAnchor
+        coveredBrowseAnchor=null
+        val list=anchor?.let{browseState(it.panel)}
+        val identity=browseIdentity(panel)
+        if(anchor!=null && list!=null && panel==anchor.panel && (identity==null || identity==anchor.identity)){
+            if(unchanged(anchor,list,identity)){
+                // Both values are captured before showing the keypad. Request
+                // on the next remeasure, not against transient full-sheet geometry.
+                list.requestScrollToItem(anchor.index,anchor.offset)
+            }
+            restoreBrowseAnchor=anchor
+        } else restoreBrowseAnchor=null
         dialRequest++; dialing=false; pendingCall=null; simEditor=false; simContact=null
         providerRequest++; providerBusy=false; providerPlan=null; speedSlot=null
         dialpadVisible=false; padExpanded=false; localDialEdit=false
@@ -998,13 +1091,13 @@ internal fun PhoneHome(activity: MainActivity) {
                     onPermission = activity::requestContacts,
                     onAppSettings = { activity.appSettings() },
                     onRetry = { loadRetry++ },
-                    coveredByDialpad=dialpadVisible,
+                    coveredByDialpad=dialpadVisible,listState=contactsBrowseState,
                 ) }
                 else -> phoneStateHolder.SaveableStateProvider("home-history") {
                     HistoryPane(
                     modifier = Modifier.fillMaxSize(),
                     compactOverlay = dialpadVisible,
-                    filterInHeader=historyFilterInline,
+                    filterInHeader=historyFilterInline,listState=journalBrowseState,
                     bottomInset=dockInset,
                     blockedCount=if(canReadHistory && historySnapshot!=null && historySnapshot?.historyError!=true && groupedResult!=null) remember(SnapshotIdentity(shownEventRows)){shownEventRows.count{it.kind==CallKind.Blocked}} else null,
                     missedCount=if(canReadHistory && historySnapshot!=null && historySnapshot?.historyError!=true && groupedResult!=null) remember(SnapshotIdentity(shownEventRows)){shownEventRows.count{it.kind==CallKind.Missed}} else null,hiddenBlocked=hiddenBlocked,

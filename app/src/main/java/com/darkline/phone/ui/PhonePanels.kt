@@ -105,6 +105,7 @@ internal fun ContactsPane(
     nfcReady: Boolean = false,
     coveredByDialpad: Boolean = false,
     onDialContact: ((ContactNumber) -> Unit)? = null,
+    listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
 ) {
     val c = LocalContext.current
     val cs = MaterialTheme.colorScheme
@@ -132,7 +133,7 @@ internal fun ContactsPane(
     val choices = remember(allRows) { allRows.filterNot{matches(it,LOCAL_DIRECTORY_ACCOUNT)}.mapNotNull { it.accountName }.distinct().sorted() }
     val hasLocal = remember(allRows) { allRows.any { matches(it,LOCAL_DIRECTORY_ACCOUNT) } }
     val scope = rememberCoroutineScope()
-    val state = rememberLazyListState()
+    val state = listState
     var jumpJob by remember { mutableStateOf<Job?>(null) }
     var menu by remember { mutableStateOf(false) }
     var duplicates by rememberSaveable { mutableStateOf(false) }
