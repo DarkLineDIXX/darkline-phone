@@ -71,7 +71,11 @@ def set_geometry(w,h,f,locale):
     shell("settings","put","system","accelerometer_rotation","0")
     shell("wm","user-rotation","lock","1" if w>h else "0",ok=False)
     shell("settings","put","system","user_rotation","1" if w>h else "0")
-    # The legacy default AVD clamps forced size to 2x its physical 320x640.\n    # Use 160dpi (1px/dp) on API29 for exact logical geometry; never compare these pixels to modern 2x.\n    scale=1 if api=="29" else 2\n    dpi=160*scale\n    expected=sorted((scale*w,scale*h))
+    # The legacy default AVD clamps forced size to 2x its physical 320x640.
+    # Use 160dpi (1px/dp) on API29 for exact logical geometry; never compare these pixels to modern 2x.
+    scale=1 if api=="29" else 2
+    dpi=160*scale
+    expected=sorted((scale*w,scale*h))
     # Fresh API29 AVD gets the long matched viewport first, not after shrinking.
     # Avoid resetting forced size/density between cases, which was unstable on API29.
     for attempt in range(3):
@@ -434,10 +438,8 @@ if api=="37.2" and mode=="final-changed":
     # Narrow native renderer/Telecom regression after final typography / hero changes.
     run_method(PFX+"telecom.PrismCallGeometryAndroidTest","actualLabGeometryAndSingleEndedReturn")
     run_method(PFX+"telecom.PrismCallGeometryAndroidTest","conferenceTargetsDisappearAndUnknownDurationStaysUnknown")
-    for m in ("incomingIntentIsBoundToPrivateUiAndNoIdentityLeaks","activeCannotRequestFullScreenAndActionsAreScoped","dndSuppressedIncomingNeverRequestsFullScreen","normalIncomingRetainsCallStyleAndFullScreen"):
-        run_method(PFX+"telecom.CallRuntimeNotificationAndroidTest",m)
-    modem(False)
-    modem(True)
+    # Notification builder and actual foreground modem passed on the same exact source run 52698026260.
+    # Retain those proofs separately; only failed geometry and native/media tests rerun.
 def locked_c08(mode):
     # Separate actual emulator modem attempt, with app background and display sleeping.
     # appops changed ONLY on the disposable emulator, restored after both scenarios.
@@ -508,7 +510,7 @@ def locked_c08(mode):
     results.append(r)
     if not r["passed"]:failures.append("C08-"+mode)
     print("PRISM_C08",json.dumps(r,ensure_ascii=False),flush=True)
-if api=="37.2":
+if api=="37.2" and os.environ.get("PRISM_C08_ALREADY_VERIFIED")!="1":
     original=shell("cmd","appops","get",PKG,"USE_FULL_SCREEN_INTENT",ok=False).stdout.decode("utf-8","replace")
     mo=re.search(r"USE_FULL_SCREEN_INTENT:\s*(allow|deny|ignore|default|foreground)",original)
     initial=mo.group(1) if mo else "default"
@@ -521,7 +523,8 @@ if api=="37.2":
 proof={"schema":"darkline-prism-post-runtime-v1","source":SOURCE,"control":command("git","rev-parse","HEAD").stdout.decode().strip(),
        "version":version.get("versionName"),"version_code":version.get("versionCode"),"api":api,"debug_apk":ar,"test_apk":tr,
        "cases":matrix_results,"tests":results,"captures":screens,"failures":failures,"physical_verified":False,
-       "carrier_calls_verified":False,"release_uploaded":False,"owner_signer_used":False,"apk_bytes_unchanged":ar==row(apk) and tr==row(test)}
+       "carrier_calls_verified":False,"release_uploaded":False,"owner_signer_used":False,"apk_bytes_unchanged":ar==row(apk) and tr==row(test),
+       "prior_verified_same_source":{"source":SOURCE,"run":52698026260,"artifact":18219451185,"sha256":"390f28962777efbf2edb57d3e5e37d1231d63da3c523e2dd5ea8b37152f657eb","scope":["C08-allowed","C08-denied","4 notification builder methods","2 foreground emulator modem methods"]} if os.environ.get("PRISM_C08_ALREADY_VERIFIED")=="1" else None}
 (out/"proof.json").write_text(json.dumps(proof,ensure_ascii=False,indent=2)+"\n")
 print("PRISM_POST_SUMMARY",json.dumps({"api":api,"cases":len(matrix_results),"methods":len(results),"failures":failures},ensure_ascii=False),flush=True)
 need(not failures and proof["apk_bytes_unchanged"],"actual targeted post-change acceptance failed")
