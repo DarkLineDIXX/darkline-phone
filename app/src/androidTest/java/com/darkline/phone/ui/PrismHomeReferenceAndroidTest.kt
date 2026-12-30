@@ -137,7 +137,10 @@ class PrismHomeReferenceAndroidTest {
         val prefs=c.getSharedPreferences(LegalAcknowledgement.PREFS,Context.MODE_PRIVATE)
         val had=prefs.contains(LegalAcknowledgement.KEY);val previous=LegalAcknowledgement.currentRevision(c)
         val media=MediaPreferences(c);val oldTheme=media.themeMode;val oldPalette=media.paletteMode;val oldGlass=media.glassMode
-        val theme=InstrumentationRegistry.getArguments().getString("prism_reference_theme")?.takeIf{it in setOf("light","dark","amoled")} ?: "dark"
+        val args=InstrumentationRegistry.getArguments()
+        val theme=args.getString("prism_reference_theme")?.takeIf{it in setOf("light","dark","amoled")} ?: "dark"
+        val palette=args.getString("prism_reference_palette")?.takeIf{it in setOf("system","prism")} ?: "prism"
+        val glass=args.getString("prism_reference_glass")?.takeIf{it in setOf("auto","reduced","off")} ?: "auto"
         val raws=mutableListOf<Uri>();val calls=mutableListOf<Uri>()
         val notes=mutableListOf<String>();val last="Prism Fixture 24";val first="Prism Fixture 01"
         fun observe(label:String,fn:()->Unit):Boolean{
@@ -152,7 +155,8 @@ class PrismHomeReferenceAndroidTest {
         }
         try{
             assertTrue(LegalAcknowledgement.acknowledge(c))
-            media.themeMode=theme;media.paletteMode="prism";media.glassMode="auto"
+            media.themeMode=theme;media.paletteMode=palette;media.glassMode=glass
+            assertEquals(theme,media.themeMode);assertEquals(palette,media.paletteMode);assertEquals(glass,media.glassMode)
             writeFixtures{
                 val fixedTime=1798549200000L
                 for(i in 1..24){
@@ -168,7 +172,7 @@ class PrismHomeReferenceAndroidTest {
             ui.waitUntil(10_000L){count(ContactsContract.Contacts.CONTENT_URI,ContactsContract.Contacts._ID)==24}
             assertEquals(27,count(CallLog.Calls.CONTENT_URI,CallLog.Calls._ID))
             ActivityScenario.launch(MainActivity::class.java).use{scenario->
-                scenario.onActivity{val cfg=it.resources.configuration;notes+="version=${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE});viewport_dp=${cfg.screenWidthDp}x${cfg.screenHeightDp};fontScale=${cfg.fontScale};locale=${cfg.locales[0]};theme=$theme;palette=prism;glass=auto"}
+                scenario.onActivity{val cfg=it.resources.configuration;notes+="version=${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE});viewport_dp=${cfg.screenWidthDp}x${cfg.screenHeightDp};fontScale=${cfg.fontScale};locale=${cfg.locales[0]};theme=${media.themeMode};palette=${media.paletteMode};glass=${media.glassMode}"}
                 waitTab(R.string.ui_recent)
                 observe("journal_loaded"){ui.waitUntil(10_000L){textNode(last)!=null}}
                 capture(scenario,"reference-U01-history.png")

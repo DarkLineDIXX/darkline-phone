@@ -5,6 +5,10 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
+import android.view.PixelCopy
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
@@ -40,6 +44,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** Actual emulator audio pipeline, not audible-speaker certification. No microphone,
  * external provider, real call or user recordings are accessed by these tests. */
@@ -86,6 +93,19 @@ class LocalAudioPlaybackAndroidTest {
         } finally { player.release(); input.fill(0) }
     }
 
+    private fun captureUnlockedNoise(scenario:ActivityScenario<MainActivity>,name:String){
+        ui.waitForIdle()
+        val done=CountDownLatch(1);var result=PixelCopy.ERROR_UNKNOWN;lateinit var bitmap:Bitmap
+        scenario.onActivity{a->
+            assertEquals("Never capture a protected surface",0,a.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE)
+            val view=a.window.decorView
+            bitmap=Bitmap.createBitmap(view.width,view.height,Bitmap.Config.ARGB_8888)
+            PixelCopy.request(a.window,bitmap,{result=it;done.countDown()},Handler(Looper.getMainLooper()))
+        }
+        assertTrue(done.await(10,TimeUnit.SECONDS));assertEquals(PixelCopy.SUCCESS,result)
+        val dir=File(context.cacheDir,"prism-ux-evidence").apply{mkdirs()}
+        try{File(dir,name).outputStream().use{assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))}}finally{bitmap.recycle()}
+    }
     @Test fun noiseReferenceThroughActualLabReachesOutputHead() {
         requireIdleEmulator()
         val previous = DebugLabCode.enabled(context)
@@ -101,6 +121,7 @@ class LocalAudioPlaybackAndroidTest {
                     assertEquals("Ordinary noise screen should permit screenshots while unlocked",
                         0, it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE)
                 }
+                captureUnlockedNoise(scenario,"U07-noise-initial.png")
                 for (tag in listOf("noise_play_reference", "noise_play_filtered")) {
                     val before = afterSequence()
                     ui.onNodeWithTag(tag).performScrollTo().assertIsEnabled().performClick()
@@ -115,6 +136,7 @@ class LocalAudioPlaybackAndroidTest {
                     ui.onNodeWithTag("noise_reference_status").performScrollTo().assertIsDisplayed()
                     assertTrue(Session.stream.value.calls.isEmpty())
                 }
+                captureUnlockedNoise(scenario,"U07-noise-reference.png")
             }
         } finally { DebugLabCode.setEnabled(context, previous) }
     }
