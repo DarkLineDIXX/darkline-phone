@@ -220,6 +220,7 @@ internal class CallScreenBindings(
     val canActNow: (String) -> Boolean = { true },
     val unlockedNow: () -> Boolean = { true },
     val simulated: Boolean = false,
+    val mediaPresent: (LiveCall) -> Boolean = { false },
 )
 
 @Composable
@@ -227,6 +228,9 @@ private fun LiveCallScreen(snapshot: LiveSnapshot, keypad: Boolean, locked: Bool
                            showKeypad: (Boolean) -> Unit, validTarget: (String) -> Boolean,
                            unlockedNow: () -> Boolean, minimize: () -> Unit) {
     val c = LocalContext.current
+    var portraitReady by remember { mutableStateOf<String?>(null) }
+    var backdropReady by remember { mutableStateOf<String?>(null) }
+    var videoReady by remember { mutableStateOf<String?>(null) }
     val bindings = CallScreenBindings(
         action = { id, action -> if (validTarget(id)) Session.service?.apply(id, action) },
         digit = { id, digit -> if (validTarget(id) && unlockedNow()) Session.service?.digit(id, digit) },
@@ -236,15 +240,22 @@ private fun LiveCallScreen(snapshot: LiveSnapshot, keypad: Boolean, locked: Bool
                 c.startActivity(Intent(c, MainActivity::class.java).setAction(Intent.ACTION_DIAL))
         },
         callerCard = { call -> CallerCard(call.number, call.knownContactName ?: call.name, color = androidx.compose.ui.graphics.Color(0xFFD6DAE7)) },
-        portrait = { call -> CallPortrait(call.number, Modifier.fillMaxSize()) },
+        portrait = { call -> CallPortrait(call.number, Modifier.fillMaxSize()) { ready ->
+            portraitReady = call.id.takeIf { ready }
+        } },
+        mediaPresent = { call -> portraitReady == call.id || (call.state == Call.STATE_RINGING && (backdropReady == call.id || videoReady == call.id)) },
         endTone = { id -> Session.service?.endToneFor(id) },
         lockedName = { call -> call.knownContactName?.takeIf {
             call.presentation == CallerPresentation.Allowed && CallPrivacy.showKnownContactOnLock(c)
         } },
         carrierVideo = { call -> if (!protected && !locked) CarrierVideo(call) },
         incomingBackdrop = { call -> Box(Modifier.fillMaxSize()) {
-            IncomingPhotoBackdrop(call.number, Modifier.fillMaxSize())
-            IncomingVideoBackdrop(call.number, Modifier.fillMaxSize())
+            IncomingPhotoBackdrop(call.number, Modifier.fillMaxSize()) { state ->
+                backdropReady = call.id.takeIf { state == com.darkline.phone.media.VideoPreviewState.READY }
+            }
+            IncomingVideoBackdrop(call.number, Modifier.fillMaxSize()) { state ->
+                videoReady = call.id.takeIf { state == com.darkline.phone.media.VideoPreviewState.READY }
+            }
         } },
         chooseLine = { call ->
             DialerTelecom.accounts(c).forEach { a ->
