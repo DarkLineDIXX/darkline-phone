@@ -202,4 +202,50 @@ class SettingsCenterAndroidTest {
             assertTrue(restore.commit())
         }
     }
+    @Test fun captureVerifiedCatalogOnly() {
+        assumeTrue("Disposable emulator only",Build.HARDWARE in setOf("ranchu","goldfish"))
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val folder=File(context.cacheDir,"prism-u06-evidence").apply{if(!exists())assertTrue(mkdir())}
+        val search=context.getString(R.string.sc_search)
+        val overview=context.getString(R.string.sc_capabilities)
+        assertTrue(LegalAcknowledgement.acknowledge(context))
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            openCatalog()
+            compose.onNodeWithText(search).assertIsDisplayed()
+            compose.onNodeWithText(overview).assertIsDisplayed()
+            compose.waitForIdle()
+            android.os.SystemClock.sleep(700L)
+            instrumentation.waitForIdleSync()
+            // Verify actual native accessibility window is the app and catalog, not the old journal.
+            fun nativeCatalog():Boolean {
+                val root=instrumentation.uiAutomation.rootInActiveWindow?:return false
+                if(root.packageName?.toString()!=context.packageName)return false
+                val nodes=java.util.ArrayDeque<android.view.accessibility.AccessibilityNodeInfo>();nodes.add(root)
+                var searchSeen=false;var overviewSeen=false
+                while(nodes.isNotEmpty()){
+                    val n=nodes.removeFirst()
+                    if(n.isVisibleToUser){
+                        val labels=listOf(n.text?.toString().orEmpty(),n.contentDescription?.toString().orEmpty(),n.hintText?.toString().orEmpty())
+                        searchSeen=searchSeen||labels.any{it.contains(search)}
+                        overviewSeen=overviewSeen||labels.any{it.contains(overview)}
+                    }
+                    for(i in 0 until n.childCount)n.getChild(i)?.let(nodes::add)
+                }
+                return searchSeen&&overviewSeen
+            }
+            compose.waitUntil(10_000L){nativeCatalog()}
+            // Same full-window native capture convention as updated candidate.
+            compose.waitForIdle()
+            instrumentation.waitForIdleSync()
+            Thread.sleep(350L)
+            val bitmap=requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+            assertTrue(nativeCatalog())
+            File(folder,"settings_catalog.png").outputStream().use{assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))}
+            File(folder,"settings_catalog_verified.json").writeText(org.json.JSONObject()
+                .put("synthetic_only",true).put("actual_native_catalog_search_and_overview",true)
+                .put("capture","UiAutomation_full_window_after_native_catalog_confirmed").put("width_px",bitmap.width).put("height_px",bitmap.height).toString(2))
+            bitmap.recycle()
+        }
+    }
+
 }

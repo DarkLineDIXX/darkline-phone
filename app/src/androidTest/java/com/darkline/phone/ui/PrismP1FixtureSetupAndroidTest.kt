@@ -25,6 +25,8 @@ class PrismP1FixtureSetupAndroidTest {
         assertEquals("No remaining call fixture",0,calls)
         assertTrue(LegalAcknowledgement.acknowledge(c))
         val media=MediaPreferences(c)
-        media.themeMode="dark";media.paletteMode="prism";media.glassMode="auto"
+        assertTrue(c.getSharedPreferences("darkline_media",android.content.Context.MODE_PRIVATE).edit()
+            .putString("theme_mode","dark").putString("palette_mode","prism").putString("glass_mode","auto").commit())
+        assertEquals("dark",media.themeMode);assertEquals("prism",media.paletteMode);assertEquals("auto",media.glassMode)
     }
 }
