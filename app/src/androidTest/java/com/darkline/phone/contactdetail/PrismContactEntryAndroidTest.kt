@@ -95,6 +95,15 @@ class PrismContactEntryAndroidTest {
                     instr.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
                 }
                 ui.onNodeWithTag("contact_portrait").performScrollToIndex(0)
+                if (baseline) {
+                    // Original edit affordance is nested in a clickable Surface. Use the actual
+                    // visible button coordinate from the unmerged semantics tree, not a candidate route.
+                    ui.waitUntil(10000){ui.onAllNodesWithTag("contact_edit",useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
+                    ui.onNodeWithTag("contact_edit",useUnmergedTree=true).assertIsDisplayed().performTouchInput { click() }
+                    ui.waitUntil(10000){ui.onAllNodesWithTag("internal_contact_editor",useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
+                    ui.waitUntil(10000){ui.onAllNodesWithTag("contact_phone_field",useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
+                    picture("03-editor")
+                } else {
                 ui.onNodeWithTag("contact_edit").performScrollTo().performClick()
                 ui.waitUntil(10000){ui.onAllNodesWithTag("contact_phone_field").fetchSemanticsNodes().isNotEmpty()}
                 picture("03-editor")
@@ -106,6 +115,7 @@ class PrismContactEntryAndroidTest {
                 if(ui.onAllNodesWithText(discard).fetchSemanticsNodes().isEmpty())ui.onNodeWithText(cancel).performClick()
                 ui.onNodeWithText(discard).performClick()
                 ui.waitUntil(10_000){ui.onAllNodesWithTag("contact_portrait").fetchSemanticsNodes().isNotEmpty()}
+                }
                 val numbers=r.query(Phone.CONTENT_URI,arrayOf(Phone.NUMBER),Phone.RAW_CONTACT_ID+"=?",arrayOf(raw.toString()),null)!!.use{cur->
                     buildSet{while(cur.moveToNext())add(cur.getString(0))}
                 }

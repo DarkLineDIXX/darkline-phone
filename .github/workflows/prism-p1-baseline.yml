@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-only
-name: Prism P1 original synthetic reference capture
+name: Prism P1 original missing-only reference capture
 on:
   push:
-    branches: ['verify/prism-p1-baseline-20261230']
+    branches: ['verify/prism-p1-baseline-20261230-r2']
 env:
   PRISM_SOURCE_SHA: 'a6f02e409c5cd229323b537fe8dc75105496a39e'
 permissions:
   contents: read
 jobs:
   p1baseline:
-    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.ref == 'refs/heads/verify/prism-p1-baseline-20261230' && github.event.sender.id == 204783000 }}
+    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.ref == 'refs/heads/verify/prism-p1-baseline-20261230-r2' && github.event.sender.id == 204783000 }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -71,7 +71,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: prism-p1-original-reference
-          path: prism-p1-baseline/
+          name: prism-p1-original-missing-reference
+          path: prism-p1-baseline-r2/
           if-no-files-found: warn
           retention-days: 7

@@ -10,7 +10,7 @@ api="37.2"
 need(os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("GITHUB_REPOSITORY")=="DarkLineDIXX/darkline-phone","CI only")
 command("git","merge-base","--is-ancestor",SOURCE,"HEAD")
 need(not command("git","diff","--name-only",SOURCE,"HEAD","--","app/src/main","app/build.gradle.kts").stdout.strip(),"exact integrated production source")
-out=P.Path("prism-p1-baseline")/api
+out=P.Path("prism-p1-baseline-r2")/api
 out.mkdir(parents=True,exist_ok=False)
 devs=[x.split()[0] for x in command("adb","devices").stdout.decode().splitlines() if len(x.split())==2 and x.split()[1]=="device"]
 need(len(devs)==1 and re.fullmatch(r"emulator-\d+",devs[0]),"one disposable AVD")
@@ -155,14 +155,12 @@ def run_fixture(label,cls,method,extras,files):
     print("P1_BASELINE_FIXTURE",json.dumps({"fixture":label,"test_completed":r.get("passed"),"captured":found,"missing":missing,"failure":r.get("failure")}),flush=True)
 def members(folder,names):
     return [(folder+"/"+name,name,"png" if name.endswith(".png") else "json" if name.endswith(".json") else "text") for name in names]
-run_fixture("U03",PFX+"contactdetail.PrismContactEntryAndroidTest","directoryPortraitPanelCancelAndExactWorkRoute",["-e","prismBaseline","true"],
-    members("files/prism-u03",("01-directory.png","02-portrait.png","03-editor.png")))
-run_fixture("U01-U02-U04",PFX+"ui.PrismHomeReferenceAndroidTest","captureSameSyntheticHomeStates",["-e","prism_reference_theme","dark"],
-    members("cache/prism-ux-evidence",("reference-U01-history.png","reference-U01-expanded.png","reference-U02-history-last.png","reference-U01-blocked.png","reference-U02-contacts-before-pad.png","reference-U02-contacts-pad.png","reference-U02-contacts-return.png","reference-U04-search.png","reference-U04-calls-facet.png","reference-U01-U02-U04-observations.txt")))
 run_fixture("U05",PFX+"ui.PrismDialpadBaselineCaptureTest","captureComparableSyntheticDialpadBody",[],
     members("cache",("prism-u05-comparable-empty.png","prism-u05-comparable-pending.png","prism-u05-comparable-resolved-ten.png","prism-u05-comparable-unavailable.png","prism-u05-comparable-bounds.json")))
 run_fixture("U06",PFX+"ui.SettingsCenterAndroidTest","captureSharedSettingsStatesBeforeOrAfter",[],
     members("cache/prism-u06-evidence",("settings_catalog.png","settings_calls.png","settings_calls_lab.png","settings_updates_intermediate.png","settings_updates.png")))
+run_fixture("U03",PFX+"contactdetail.PrismContactEntryAndroidTest","directoryPortraitPanelCancelAndExactWorkRoute",["-e","prismBaseline","true"],
+    members("files/prism-u03",("03-editor.png",)))
 run_setup()
 proof={"schema":"darkline-prism-p1-baseline-v1","source":SOURCE,"control":command("git","rev-parse","HEAD").stdout.decode().strip(),"version":version.get("versionName"),
        "version_code":version.get("versionCode"),"api":api,"debug_apk":ar,"test_apk":tr,"results":results,"captures":screens,"failures":failures,
