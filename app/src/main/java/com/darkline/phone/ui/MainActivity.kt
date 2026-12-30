@@ -39,6 +39,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
+    // One activity-local optically eligible draw gate. No pixels or row data.
+    internal var homeOpticalPermit:PrismHomeOpticsPermit?=null
     internal var changes by mutableIntStateOf(0)
         private set
     internal var contactsRevision by mutableIntStateOf(0)

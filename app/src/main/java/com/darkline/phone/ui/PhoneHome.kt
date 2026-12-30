@@ -798,7 +798,8 @@ internal fun PhoneHome(activity: MainActivity) {
     var dockMeasuredPx by remember(screen.screenWidthDp,screen.fontScale){mutableIntStateOf(0)}
     var dockSize by remember(screen.screenWidthDp,screen.fontScale){mutableStateOf(IntSize.Zero)}
     val fullOverlay=dialpadVisible && (viewportDialpadFull || lastBrowseAvailableHeight?.let{it<690.dp}==true)
-    val homeLocalOptics=rememberHomeLocalOpticsAllowed(activity)
+    val homeLocalOpticsPermit=rememberHomeLocalOpticsAllowed(activity)
+    val homeLocalOptics=homeLocalOpticsPermit.canSample()
     LaunchedEffect(dialpadVisible) { if(dialpadVisible) keyboard?.hide() }
     LaunchedEffect(searchOpen, detail, panel, dialpadVisible) {
         if (searchOpen && !dialpadVisible && !detail && panel in homeTabs) {
@@ -1035,7 +1036,9 @@ internal fun PhoneHome(activity: MainActivity) {
             if (!(dialpadVisible && panel==Panel.ArchivedMessages)) Box(Modifier.fillMaxSize()
                 .onGloballyPositioned{sourceOrigin=it.positionInRoot()}
                 .then(if(backdrop!=null)Modifier.drawWithContent{
-                    backdrop.record{this@drawWithContent.drawContent()};drawLayer(backdrop)
+                    if(homeLocalOpticsPermit.record{backdrop.record{this@drawWithContent.drawContent()}}){
+                        if(!homeLocalOpticsPermit.draw{drawLayer(backdrop)})drawContent()
+                    }else drawContent()
                 } else Modifier)
                 .then(if(dialpadVisible) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier)){
             val history = if(canReadHistory) openHistory?.let { chosen ->
@@ -1217,9 +1220,11 @@ internal fun PhoneHome(activity: MainActivity) {
                     .pointerInput(Unit){awaitPointerEventScope{while(true)awaitPointerEvent()}}){
                     if(sheetOptical && backdrop!=null)Canvas(Modifier.matchParentSize().testTag("prism_dialpad_optical_backing")
                         .graphicsLayer{renderEffect=sheetLens}){
-                        drawRect(colors.surface)
-                        val delta=sourceOrigin-sheetOrigin
-                        translate(delta.x,delta.y){drawLayer(backdrop)}
+                        if(!homeLocalOpticsPermit.draw{
+                            drawRect(colors.surface)
+                            val delta=sourceOrigin-sheetOrigin
+                            translate(delta.x,delta.y){drawLayer(backdrop)}
+                        })drawRect(colors.surfaceContainer)
                     }
                     Surface(modifier=Modifier.fillMaxSize().testTag(if(sheetOptical)"prism_dialpad_optical_face" else "prism_dialpad_opaque_face"),
                         shape=sheetShape,color=if(sheetOptical)Color.Transparent else colors.surfaceContainer,contentColor=colors.onSurface,
@@ -1244,9 +1249,11 @@ internal fun PhoneHome(activity: MainActivity) {
                     .graphicsLayer{renderEffect=dockLens}) {
                     // Only our existing local browse layer. The archive never
                     // records into it; no screenshot, wallpaper or other window.
-                    drawRect(colors.surface)
-                    val delta=sourceOrigin-dockOrigin
-                    translate(delta.x,delta.y){drawLayer(backdrop)}
+                    if(!homeLocalOpticsPermit.draw{
+                        drawRect(colors.surface)
+                        val delta=sourceOrigin-dockOrigin
+                        translate(delta.x,delta.y){drawLayer(backdrop)}
+                    })drawRect(colors.surfaceContainerHigh)
                 }
                 Surface(modifier=Modifier.testTag(if(dockOptical)"prism_dock_optical_face" else "prism_dock_opaque_face"),
                     shape=CircleShape,color=if(dockOptical)Color.Transparent else colors.surfaceContainerHigh,border=prismDockRim(dockOptical)) {

@@ -4,7 +4,6 @@ package com.darkline.phone.ui
 import android.animation.ValueAnimator
 import android.app.ActivityManager
 import android.app.KeyguardManager
-import androidx.activity.ComponentActivity
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -25,6 +24,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
+import com.darkline.phone.BuildConfig
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.*
 import androidx.compose.foundation.lazy.LazyListState
@@ -116,38 +116,69 @@ internal fun ProvidePrismRenderPolicy(mode:String,content:@Composable ()->Unit) 
  * interactive window. This is a home-specific gate; the call screen separately
  * handles anonymized lock-screen material and its own media eligibility. */
 @Composable
-internal fun rememberHomeLocalOpticsAllowed(activity:ComponentActivity):Boolean{
+internal fun rememberHomeLocalOpticsAllowed(activity:MainActivity):PrismHomeOpticsPermit{
     val keyguard=remember(activity){activity.getSystemService(KeyguardManager::class.java)}
     val power=remember(activity){activity.getSystemService(PowerManager::class.java)}
     fun unlocked():Boolean=runCatching{
         power?.isInteractive==true && keyguard?.isDeviceLocked==false && keyguard?.isKeyguardLocked==false
     }.getOrDefault(false)
     fun eligible():Boolean=activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)&&unlocked()
-    var allowed by remember(activity){mutableStateOf(eligible())}
+    val permit=remember(activity){PrismHomeOpticsPermit(activity,eligible())}
     DisposableEffect(activity,keyguard,power){
         val observer=LifecycleEventObserver{_,event->
-            allowed=when(event){
+            permit.update(when(event){
                 Lifecycle.Event.ON_RESUME->unlocked()
                 Lifecycle.Event.ON_PAUSE,Lifecycle.Event.ON_STOP,Lifecycle.Event.ON_DESTROY->false
                 else->eligible()
-            }
+            })
         }
         val receiver=object:BroadcastReceiver(){
             override fun onReceive(context:Context?,intent:Intent?){
-                allowed=if(intent?.action==Intent.ACTION_SCREEN_OFF)false else eligible()
+                permit.update(if(intent?.action==Intent.ACTION_SCREEN_OFF)false else eligible())
             }
         }
         val filter=IntentFilter().apply{addAction(Intent.ACTION_SCREEN_OFF);addAction(Intent.ACTION_SCREEN_ON);addAction(Intent.ACTION_USER_PRESENT)}
         val registered=runCatching{
             ContextCompat.registerReceiver(activity,receiver,filter,ContextCompat.RECEIVER_NOT_EXPORTED);true
         }.getOrDefault(false)
-        if(registered){activity.lifecycle.addObserver(observer);allowed=eligible()}else allowed=false
-        onDispose{if(registered){
-            activity.lifecycle.removeObserver(observer)
-            runCatching{activity.unregisterReceiver(receiver)}
-        }}
+        activity.homeOpticalPermit=permit
+        if(registered){activity.lifecycle.addObserver(observer);permit.update(eligible())}else permit.update(false)
+        onDispose{
+            permit.update(false)
+            if(activity.homeOpticalPermit===permit)activity.homeOpticalPermit=null
+            if(registered){
+                activity.lifecycle.removeObserver(observer)
+                runCatching{activity.unregisterReceiver(receiver)}
+            }
+        }
     }
-    return allowed
+    return permit
+}
+
+/** The actual draw-time permission gate, not a saved/user-visible diagnostic.
+ * Lifecycle denial is synchronous even if Compose has not recomposed yet.
+ * Debug-only counters contain no source pixels/text, and are never persisted or
+ * exported: disposable instrumentation verifies that these exact branches do
+ * not execute while paused, screen-off/locked, or on the secure archive. */
+@Stable
+internal class PrismHomeOpticsPermit(private val activity:MainActivity,initial:Boolean){
+    private var allowed by mutableStateOf(initial)
+    var debugRecords:Long=0;private set
+    var debugDraws:Long=0;private set
+    fun update(value:Boolean){allowed=value}
+    fun canSample():Boolean=allowed && activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+    fun record(block:()->Unit):Boolean{
+        if(!canSample())return false
+        block()
+        if(BuildConfig.DEBUG)debugRecords++
+        return true
+    }
+    fun draw(block:()->Unit):Boolean{
+        if(!canSample())return false
+        block()
+        if(BuildConfig.DEBUG)debugDraws++
+        return true
+    }
 }
 
 /** Numeric layout-only introspection used to verify the physical browse viewport
