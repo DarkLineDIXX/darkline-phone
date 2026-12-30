@@ -14,7 +14,6 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.darkline.phone.R
-import com.darkline.phone.debug.DebugLabCode
 import com.darkline.phone.media.MediaPreferences
 import com.darkline.phone.ui.MainActivity
 import org.json.JSONArray
@@ -66,12 +65,11 @@ class PrismCallTypographyAndroidTest {
         // Reference viewport only here; the separate geometry suite covers all sizes/font scales.
         org.junit.Assume.assumeTrue(c.screenWidthDp in 375..425 && c.screenHeightDp>=800 && c.fontScale<=1.1f)
         val prefs=MediaPreferences(context);val previous=prefs.themeMode
-        val oldLab=DebugLabCode.enabled(context)
+
         val dir=File(context.cacheDir,"prism-call-type-proof").apply{mkdirs()}
         val proof=JSONObject().put("emulator_only",true).put("physical_distance_unverified",true)
         val all=JSONArray();val failures=mutableListOf<String>()
         try {
-            DebugLabCode.setEnabled(context,true)
             for(theme in listOf("light","dark","amoled")) {
                 prefs.themeMode=theme
                 val labels=JSONArray();all.put(JSONObject().put("theme",theme).put("labels",labels))
@@ -117,7 +115,7 @@ class PrismCallTypographyAndroidTest {
                 }
             }
         } finally {
-            prefs.themeMode=previous;DebugLabCode.setEnabled(context,oldLab)
+            prefs.themeMode=previous
             proof.put("themes",all).put("failures",JSONArray(failures))
             File(dir,"proof.json").writeText(proof.toString(2))
         }

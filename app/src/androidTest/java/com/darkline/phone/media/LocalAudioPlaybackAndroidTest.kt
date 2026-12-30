@@ -24,7 +24,6 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.darkline.phone.R
-import com.darkline.phone.debug.DebugLabCode
 import com.darkline.phone.diagnostics.Breadcrumb
 import com.darkline.phone.diagnostics.DiagnosticEvent
 import com.darkline.phone.diagnostics.DiagnosticOutcome
@@ -90,7 +89,7 @@ class LocalAudioPlaybackAndroidTest {
 
     @Test fun noiseReferenceThroughActualLabReachesOutputHead() {
         requireIdleEmulator()
-        val previous = DebugLabCode.enabled(context)
+
         val proofDir = File(context.cacheDir, "prism-ux-evidence").apply { mkdirs() }
         val traceProof = JSONObject()
         val traces = JSONArray()
@@ -98,7 +97,7 @@ class LocalAudioPlaybackAndroidTest {
         fun saveTrace() {
             File(proofDir, "U07-noise-trace.json").writeText(traceProof.toString(2))
         }
-        try {
+        run {
             // Never treat a fallback waveform as successful human source validation.
             val sourceProof = JSONObject()
             traceProof.put("humanSourceIntegrity", sourceProof)
@@ -109,7 +108,6 @@ class LocalAudioPlaybackAndroidTest {
                 try { assertNotNull("Bundled human source: $language", voice) }
                 finally { voice?.fill(0) }
             }
-            DebugLabCode.setEnabled(context, true)
             val intent = Intent(context, MainActivity::class.java).setAction(Intent.ACTION_DIAL)
             ActivityScenario.launch<MainActivity>(intent).use { scenario ->
                 ui.waitUntil(10_000L) { ui.onAllNodes(hasTestTag("dialpad_digit_2")).fetchSemanticsNodes().isNotEmpty() }
@@ -160,7 +158,7 @@ class LocalAudioPlaybackAndroidTest {
                     assertTrue(Session.stream.value.calls.isEmpty())
                 }
             }
-        } finally { DebugLabCode.setEnabled(context, previous) }
+        }
     }
 
     private fun createWav(archive: RecordingArchive, name: String): RecordingEntry {

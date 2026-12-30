@@ -14,7 +14,6 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.darkline.phone.R
-import com.darkline.phone.debug.DebugLabCode
 import com.darkline.phone.media.MediaPreferences
 import com.darkline.phone.ui.MainActivity
 import java.io.File
@@ -200,14 +199,13 @@ class PrismNativeCallMotionAndroidTest {
         assertTrue("Disposable emulator",Build.HARDWARE in setOf("ranchu","goldfish"))
         assertTrue(Session.stream.value.calls.isEmpty())
         val prefs=MediaPreferences(context);val oldGlass=prefs.glassMode
-        val oldCode=DebugLabCode.enabled(context)
+
         val transitions=JSONArray()
         val proof=JSONObject().put("virtual_compose_clock",false).put("synthetic_only",true)
             .put("transitions",transitions)
         var started=false
         try{
             prefs.glassMode=InstrumentationRegistry.getArguments().getString("prism_motion_mode")?:"auto"
-            DebugLabCode.setEnabled(context,true)
             ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java)
                 .setAction(Intent.ACTION_DIAL)).use{s->
                 s.onActivity{russian=it.resources.configuration.locales[0].language=="ru"}
@@ -252,7 +250,7 @@ class PrismNativeCallMotionAndroidTest {
             }
         }finally{
             if(started)File(folder,"video.finished").writeText(JSONObject().put("elapsed_realtime_ms",now()).put("synthetic_only",true).toString())
-            prefs.glassMode=oldGlass;DebugLabCode.setEnabled(context,oldCode)
+            prefs.glassMode=oldGlass
             File(folder,"proof.json").writeText(proof.toString(2))
         }
     }

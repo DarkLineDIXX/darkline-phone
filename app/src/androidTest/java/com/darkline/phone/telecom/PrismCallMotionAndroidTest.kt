@@ -15,7 +15,6 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.darkline.phone.debug.DebugLabCode
 import com.darkline.phone.media.MediaPreferences
 import com.darkline.phone.ui.MainActivity
 import com.darkline.phone.R
@@ -76,7 +75,7 @@ class PrismCallMotionAndroidTest {
         assumeTrue(Build.HARDWARE in setOf("ranchu","goldfish"))
         assertTrue(Session.stream.value.calls.isEmpty())
         val prefs=MediaPreferences(context);val oldGlass=prefs.glassMode
-        val oldCode=DebugLabCode.enabled(context)
+
         val mode=InstrumentationRegistry.getArguments().getString("prism_motion_mode")?: "auto"
         val requireMotion=InstrumentationRegistry.getArguments().getString("prism_motion_expect_enabled")?.toBooleanStrictOrNull()?: (mode=="auto")
         val dir=File(context.cacheDir,"prism-scene-motion").apply{mkdirs()}
@@ -84,7 +83,7 @@ class PrismCallMotionAndroidTest {
             .put("controlled_animation_clock",true).put("synthetic_only",true)
         val rows=JSONArray();proof.put("transitions",rows)
         try{
-            prefs.glassMode=mode;DebugLabCode.setEnabled(context,true)
+            prefs.glassMode=mode
             ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java)
                 .setAction(Intent.ACTION_DIAL)).use{s->
                 ready("dialpad_digit_2")
@@ -184,7 +183,7 @@ class PrismCallMotionAndroidTest {
                 SystemClock.sleep(500)
             }
         }finally{
-            prefs.glassMode=oldGlass;DebugLabCode.setEnabled(context,oldCode)
+            prefs.glassMode=oldGlass
             File(dir,"video.finished").writeText("finished\n")
             File(dir,"proof.json").writeText(proof.toString(2))
         }

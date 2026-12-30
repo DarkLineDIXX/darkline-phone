@@ -20,7 +20,6 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.darkline.phone.R
-import com.darkline.phone.debug.DebugLabCode
 import com.darkline.phone.telecom.Session
 import com.darkline.phone.ui.MainActivity
 import org.json.JSONArray
@@ -85,7 +84,7 @@ class NoisePreviewThemeAndroidTest {
         assertTrue(Session.stream.value.calls.isEmpty())
         val prefs=MediaPreferences(ctx)
         val previousTheme=prefs.themeMode
-        val previousLab=DebugLabCode.enabled(ctx)
+
         val output=File(ctx.cacheDir,"prism-noise-theme-proof").apply{mkdirs()}
         val proof=JSONObject().put("sampled_actual_pixels",true).put("minimum_text_contrast",4.5)
         val themeEvidence=JSONArray()
@@ -96,7 +95,6 @@ class NoisePreviewThemeAndroidTest {
             "noise_reference_measurements","noise_measurement_scope","noise_mic_title","noise_mic_help",
             "noise_android_effect_title","noise_android_effect_detail")
         try {
-            DebugLabCode.setEnabled(ctx,true)
             for(theme in listOf("light","dark","amoled")) {
                 prefs.themeMode=theme
                 val intent=Intent(ctx,MainActivity::class.java).setAction(Intent.ACTION_DIAL)
@@ -131,7 +129,6 @@ class NoisePreviewThemeAndroidTest {
             }
         } finally {
             prefs.themeMode=previousTheme
-            DebugLabCode.setEnabled(ctx,previousLab)
             proof.put("themes",themeEvidence).put("failures",JSONArray(failures))
             File(output,"proof.json").writeText(proof.toString(2))
         }
