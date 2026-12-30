@@ -1,0 +1,277 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.darkline.phone.ui
+
+import android.animation.ValueAnimator
+import android.app.ActivityManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.database.ContentObserver
+import android.graphics.BlendMode
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.Canvas
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.RenderEffect as PlatformEffect
+import android.graphics.RuntimeShader
+import android.graphics.Shader
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.provider.Settings
+import android.view.accessibility.AccessibilityManager
+import androidx.annotation.RequiresApi
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import kotlin.math.ceil
+
+/** One observable render policy per themed composition, never per list row.
+ * No wallpaper/other-window pixels, bitmap screenshots or system overlays. */
+@Immutable
+internal data class PrismRenderPolicy(
+    val mode: String = "off",
+    val apiLevel: Int = 29,
+    val powerSave: Boolean = true,
+    val lowRam: Boolean = true,
+    val touchExploration: Boolean = true,
+    val systemAnimators: Boolean = false,
+) {
+    val motionEnabled: Boolean
+        get()=mode=="auto" && !powerSave && !lowRam && !touchExploration && systemAnimators
+    val opticsEnabled: Boolean get()=motionEnabled && apiLevel>=31
+    val sheenEnabled: Boolean get()=opticsEnabled
+}
+
+internal val LocalPrismRenderPolicy = staticCompositionLocalOf { PrismRenderPolicy() }
+
+/** The theme owns the only preferences observer and supplies the validated mode.
+ * Device state is observed once at this root. Unknown services or failed
+ * observer registration choose the same geometry, opaque material, and no motion. */
+@Composable
+internal fun ProvidePrismRenderPolicy(mode:String,content:@Composable ()->Unit) {
+    val c=LocalContext.current.applicationContext
+    val pm=remember(c){c.getSystemService(PowerManager::class.java)}
+    val am=remember(c){c.getSystemService(AccessibilityManager::class.java)}
+    val lowRam=remember(c){c.getSystemService(ActivityManager::class.java)?.isLowRamDevice!=false}
+    var saver by remember(pm){mutableStateOf(pm?.isPowerSaveMode!=false)}
+    var access by remember(am){mutableStateOf(am?.isTouchExplorationEnabled!=false)}
+    var animators by remember{ mutableStateOf(ValueAnimator.areAnimatorsEnabled()) }
+    DisposableEffect(c,pm,am){
+        val receiver=object:BroadcastReceiver(){
+            override fun onReceive(context:Context?,intent:Intent?){saver=pm?.isPowerSaveMode!=false}
+        }
+        val powerRegistered=runCatching{
+            ContextCompat.registerReceiver(c,receiver,IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
+                ContextCompat.RECEIVER_NOT_EXPORTED);true
+        }.getOrDefault(false)
+        if(!powerRegistered)saver=true
+        val listener=AccessibilityManager.TouchExplorationStateChangeListener{access=it}
+        val accessRegistered=runCatching{am?.addTouchExplorationStateChangeListener(listener)==true}.getOrDefault(false)
+        if(!accessRegistered)access=true
+        val observer=object:ContentObserver(Handler(Looper.getMainLooper())){
+            override fun onChange(selfChange:Boolean){animators=ValueAnimator.areAnimatorsEnabled()}
+        }
+        val animatorRegistered=runCatching{
+            c.contentResolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),false,observer);true
+        }.getOrDefault(false)
+        if(!animatorRegistered)animators=false
+        onDispose{
+            if(powerRegistered)runCatching{c.unregisterReceiver(receiver)}
+            if(accessRegistered)runCatching{am?.removeTouchExplorationStateChangeListener(listener)}
+            if(animatorRegistered)runCatching{c.contentResolver.unregisterContentObserver(observer)}
+        }
+    }
+    val policy=PrismRenderPolicy(mode=mode,apiLevel=Build.VERSION.SDK_INT,powerSave=saver,lowRam=lowRam,
+        touchExploration=access,systemAnimators=animators)
+    CompositionLocalProvider(LocalPrismRenderPolicy provides policy,content=content)
+}
+
+/** The input is a caller-owned local RenderNode. No capture, readback, or image
+ * export. This returns null for unsupported/invalid geometry, preserving opaque fallback.
+ * The call-rim default stays the same as the independently verified 32dp lens. */
+internal object PrismLocalLens {
+    @RequiresApi(31)
+    fun create(rect:Rect,density:Float,material:Color,light:Boolean,cornerDp:Float=32f):PlatformEffect? =
+        if(rect.width<=4f || rect.height<=4f || density<=0f || cornerDp<0f) null else runCatching {
+            when {
+                Build.VERSION.SDK_INT>=33 -> PrismLens33.create(rect,density,material,light,cornerDp)
+                Build.VERSION.SDK_INT>=31 -> PrismLens31.create(rect,density,cornerDp)
+                else -> null
+            }
+        }.getOrNull()
+}
+
+@RequiresApi(33)
+private object PrismLens33 {
+    // Distort only the rounded rim. The platform's actual Gaussian kernel then
+    // blurs this once-rendered local scene; no sparse repeated texture taps that
+    // turn regular detail into striped ghost images.
+    private const val REFRACTION = """
+        uniform shader scene;
+        uniform float4 panel;
+        uniform float dp;
+        uniform float cornerDp;
+        half4 main(float2 p) {
+            float2 center=(panel.xy+panel.zw)*0.5;
+            float2 ext=(panel.zw-panel.xy)*0.5;
+            float rad=min(cornerDp*dp,min(ext.x,ext.y));
+            float2 q=abs(p-center)-ext+rad;
+            float sd=length(max(q,float2(0)))+min(max(q.x,q.y),0.0)-rad;
+            if(sd>=0.0)return scene.eval(p);
+            float edgeBand=min(30.0*dp,min(ext.x,ext.y)*0.9);
+            float bend=smoothstep(-edgeBand,-2.0*dp,sd);
+            float2 radial=(p-center)/max(ext,float2(1));
+            float bendDistance=min(13.0*dp,min(ext.x,ext.y)*0.5);
+            return scene.eval(p+radial*bend*bendDistance);
+        }
+    """
+    // Adaptive tint reacts to the blurred LOCAL source: bright backgrounds
+    // are dimmed more under dark glass, dark backgrounds lifted under light glass.
+    private const val ADAPT = """
+        uniform shader scene;
+        uniform float4 tone;
+        uniform float bright;
+        half4 main(float2 p) {
+            half4 c=scene.eval(p);
+            float y=dot(float3(c.rgb),float3(0.2126,0.7152,0.0722));
+            float contrastDemand=mix(smoothstep(0.22,0.92,y),
+                smoothstep(0.12,0.85,1.0-y),bright);
+            float opacity=0.10+0.60*contrastDemand;
+            half3 rgb=half3(mix(float3(c.rgb),tone.rgb,opacity));
+            return half4(rgb,c.a);
+        }
+    """
+    private const val ROUND_MASK = """
+        uniform float4 panel;
+        uniform float dp;
+        uniform float cornerDp;
+        half4 main(float2 p) {
+            float2 center=(panel.xy+panel.zw)*0.5;
+            float2 ext=(panel.zw-panel.xy)*0.5;
+            float rad=min(cornerDp*dp,min(ext.x,ext.y));
+            float2 q=abs(p-center)-ext+rad;
+            float sd=length(max(q,float2(0)))+min(max(q.x,q.y),0.0)-rad;
+            half a=half(1.0-smoothstep(-1.5*dp,0.0,sd));
+            return half4(a,a,a,a);
+        }
+    """
+    private fun roundedShader(source: String, rect: Rect, density: Float, cornerDp: Float): RuntimeShader =
+        RuntimeShader(source).apply {
+            setFloatUniform("panel",rect.left,rect.top,rect.right,rect.bottom)
+            setFloatUniform("dp",density)
+            setFloatUniform("cornerDp",cornerDp)
+        }
+
+    fun create(rect: Rect, density: Float, material: Color, light: Boolean, cornerDp: Float): PlatformEffect {
+        val refracted = PlatformEffect.createRuntimeShaderEffect(roundedShader(REFRACTION,rect,density,cornerDp),"scene")
+        // Android GPU Gaussian blur is separable and optimized. Input is the
+        // local RenderNode itself, with one real photo/video decoder in composition.
+        val blurred = PlatformEffect.createBlurEffect(13f*density,13f*density,refracted,Shader.TileMode.CLAMP)
+        val adaptive = RuntimeShader(ADAPT).apply {
+            setFloatUniform("tone",material.red,material.green,material.blue,1f)
+            setFloatUniform("bright",if(light)1f else 0f)
+        }
+        val adapted = PlatformEffect.createChainEffect(
+            PlatformEffect.createRuntimeShaderEffect(adaptive,"scene"),blurred)
+        val mask = PlatformEffect.createShaderEffect(roundedShader(ROUND_MASK,rect,density,cornerDp))
+        return prismLocalLensBlend(mask,adapted)
+    }
+}
+
+/** Android 12 supports GPU Gaussian blur but not AGSL curvature. Use an alpha-only
+ * geometry mask drawn once per stable panel bounds, never an image/screenshot. */
+@RequiresApi(31)
+private object PrismLens31 {
+    fun create(rect: Rect, density: Float, cornerDp: Float): PlatformEffect {
+        val width=ceil(rect.width).toInt().coerceIn(1,1024)
+        val height=ceil(rect.height).toInt().coerceIn(1,1024)
+        val sx=rect.width/width;val sy=rect.height/height
+        val maskBitmap=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)
+        val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=android.graphics.Color.WHITE}
+        Canvas(maskBitmap).drawRoundRect(0f,0f,width.toFloat(),height.toFloat(),
+            (cornerDp*density/sx).coerceAtMost(width/2f),(cornerDp*density/sy).coerceAtMost(height/2f),paint)
+        val maskShader=BitmapShader(maskBitmap,Shader.TileMode.DECAL,Shader.TileMode.DECAL).apply{
+            setLocalMatrix(Matrix().apply{setScale(sx,sy);postTranslate(rect.left,rect.top)})
+        }
+        val mask=PlatformEffect.createShaderEffect(maskShader)
+        val blur=PlatformEffect.createBlurEffect(13f*density,13f*density,Shader.TileMode.CLAMP)
+        return prismLocalLensBlend(mask,blur)
+    }
+}
+
+@RequiresApi(31)
+private fun prismLocalLensBlend(mask: PlatformEffect, optical: PlatformEffect): PlatformEffect {
+    val inside=PlatformEffect.createBlendModeEffect(mask,optical,BlendMode.SRC_IN)
+    // Same RenderNode input branches; outside retains original pixels exactly.
+    return PlatformEffect.createBlendModeEffect(PlatformEffect.createOffsetEffect(0f,0f),inside,BlendMode.SRC_OVER)
+}
+
+/** Glass face, inside light and specular rim separate from the actual optical
+ * backdrop. Foreground text/controls are never included in this draw layer. */
+internal fun Modifier.prismMaterialFace(base: Color, tint: Color, optical: Boolean,
+    cornerDp: Float = 32f, bright: Boolean, interaction: Float = 0f,
+    lightX: Float = .20f, selected: Boolean = false, reveal: Float = 1f): Modifier = drawWithCache {
+    val radius = cornerDp.dp.toPx().coerceAtMost(minOf(size.width,size.height)*.5f).coerceAtLeast(0f)
+    val tintMix = lerp(base,tint, if (bright) .04f else .11f)
+    val adaptive = optical && Build.VERSION.SDK_INT >= 33
+    // On AGSL devices the actual backdrop already adapts to local luminance.
+    // Expose that optical depth instead of hiding it under opaque plastic.
+    val topOpacity = when { !optical -> 1f; selected -> .90f; adaptive -> .55f; else -> .76f }
+    val middleOpacity = when { !optical -> 1f; selected -> .84f; adaptive -> .47f; else -> .72f }
+    val bottomOpacity = when { !optical -> 1f; selected -> .92f; adaptive -> .68f; else -> .83f }
+    fun opacity(target:Float)=1f+(target-1f)*reveal.coerceIn(0f,1f)
+    val face = Brush.verticalGradient(0f to tintMix.copy(alpha=opacity(topOpacity)),
+        .42f to base.copy(alpha=opacity(middleOpacity)),
+        1f to lerp(base,tint,.05f).copy(alpha=opacity(bottomOpacity)))
+    val topLight = Brush.verticalGradient(
+        0f to Color.White.copy(alpha = (if (bright) .30f else .22f)+.17f*interaction),
+        .13f to tint.copy(alpha = .12f+.10f*interaction), .35f to Color.Transparent, 1f to Color.Transparent)
+    val innerLight = Brush.radialGradient(
+        colors = listOf(Color.White.copy(alpha=(if(bright) .14f else .08f)+.20f*interaction),Color.Transparent),
+        center = Offset(size.width*lightX.coerceIn(.05f,.95f),size.height*.04f), radius = (size.width*.72f).coerceAtLeast(1f))
+    val rim = Brush.verticalGradient(0f to Color.White.copy(alpha=(if(bright) .56f else .48f)+.22f*interaction),
+        .30f to Color.White.copy(alpha=.12f+.16f*interaction),.76f to tint.copy(alpha=.24f),1f to Color.White.copy(alpha=.24f))
+    val edge = 1.dp.toPx()
+    val half = edge*.5f
+    onDrawWithContent {
+        drawRoundRect(face, cornerRadius=CornerRadius(radius))
+        if (optical) {
+            drawRoundRect(topLight, cornerRadius=CornerRadius(radius),alpha=reveal.coerceIn(0f,1f))
+            drawRoundRect(innerLight, cornerRadius=CornerRadius(radius),alpha=reveal.coerceIn(0f,1f))
+            if (size.width>edge && size.height>edge) {
+                drawRoundRect(rim, topLeft=Offset(half,half),size=Size(size.width-edge,size.height-edge),
+                    cornerRadius=CornerRadius((radius-half).coerceAtLeast(0f)),style=Stroke(edge),alpha=reveal.coerceIn(0f,1f))
+            }
+        }
+        drawContent()
+    }
+}
+
+
+/** Opaque cards use the same hue, highlight and local lighting response as the
+ * optical face, at restrained strength. This does NOT claim backdrop refraction.
+ * The containing Surface owns its exact clipping and border geometry. */
+internal fun Modifier.prismMaterialSheen(tint:Color,bright:Boolean,strength:Float=.70f):Modifier=drawWithCache {
+    val k=strength.coerceIn(0f,1f)
+    val top=Brush.verticalGradient(
+        0f to Color.White.copy(alpha=(if(bright).30f else .22f)*k),
+        .13f to tint.copy(alpha=.12f*k),.35f to Color.Transparent,1f to Color.Transparent)
+    val inner=Brush.radialGradient(listOf(Color.White.copy(alpha=(if(bright).14f else .08f)*k),Color.Transparent),
+        center=Offset(size.width*.20f,size.height*.04f),radius=(size.width*.72f).coerceAtLeast(1f))
+    onDrawWithContent{drawRect(top);drawRect(inner);drawContent()}
+}

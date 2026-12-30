@@ -56,11 +56,13 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.geometry.Offset
@@ -828,6 +830,17 @@ internal fun PhoneHome(activity: MainActivity) {
         val dockInset=if(browseHasDock)dockHeight+9.dp+navBottom+12.dp else 12.dp
         val glassEnabled=rememberPrismBlurEnabled() && dockVisible && panel!=Panel.ArchivedMessages
         val backdrop=rememberGraphicsLayer()
+        var dockSize by remember(screen.screenWidthDp,screen.fontScale){mutableStateOf(IntSize.Zero)}
+        // The local dock canvas is already translated over the rendered browse
+        // layer. Apply the same measured rounded lens as the call console to only
+        // that canvas, never to foreground controls or another app/window.
+        val dockLight=colors.surface.luminance()>.5f
+        val dockLens=remember(glassEnabled,dockSize,density.density,colors.surfaceContainerHigh,dockLight){
+            if(!glassEnabled || dockSize.width<=4 || dockSize.height<=4 || android.os.Build.VERSION.SDK_INT<31)null else
+                PrismLocalLens.create(Rect(0f,0f,dockSize.width.toFloat(),dockSize.height.toFloat()),
+                    density.density,colors.surfaceContainerHigh,dockLight,cornerDp=1000f)?.asComposeRenderEffect()
+        }
+        val dockOptical=glassEnabled && dockLens!=null
         var sourceOrigin by remember { mutableStateOf(Offset.Zero) }
         var dockOrigin by remember { mutableStateOf(Offset.Zero) }
         // A full-height keypad changes Scaffold's available content height by
@@ -1084,19 +1097,18 @@ internal fun PhoneHome(activity: MainActivity) {
         } }
         if(dockVisible && footerPanel!=null){
             Box(Modifier.align(Alignment.BottomCenter).padding(start=14.dp,end=14.dp,top=9.dp,bottom=9.dp+navBottom).widthIn(max=520.dp).fillMaxWidth().clip(CircleShape)
-                .onGloballyPositioned{dockOrigin=it.positionInRoot()}.onSizeChanged{dockMeasuredPx=it.height}.testTag("prism_navigation_dock")) {
-                if(glassEnabled) Canvas(Modifier.matchParentSize().blur(9.dp)) {
-                    // The only source is our own already rendered scroll layer.
-                    // Local slight magnification models optical displacement; no
-                    // screenshot, wallpaper, other window, or archive source.
+                .onGloballyPositioned{dockOrigin=it.positionInRoot()}.onSizeChanged{dockMeasuredPx=it.height;dockSize=it}.testTag("prism_navigation_dock")) {
+                if(dockOptical) Canvas(Modifier.matchParentSize().testTag("prism_dock_optical_backing")
+                    .graphicsLayer{renderEffect=dockLens}) {
+                    // Only our existing local browse layer. The archive never
+                    // records into it; no screenshot, wallpaper or other window.
                     drawRect(colors.surface)
                     val delta=sourceOrigin-dockOrigin
-                    scale(scaleX=1.025f,scaleY=1.07f,pivot=center) {
-                        translate(delta.x,delta.y){drawLayer(backdrop)}
-                    }
+                    translate(delta.x,delta.y){drawLayer(backdrop)}
                 }
-                Surface(shape=CircleShape,color=if(glassEnabled)Color.Transparent else colors.surfaceContainerHigh,border=prismDockRim(glassEnabled)) {
-                    Row(Modifier.fillMaxWidth().prismDockFace(glassEnabled).padding(4.dp)) {
+                Surface(modifier=Modifier.testTag(if(dockOptical)"prism_dock_optical_face" else "prism_dock_opaque_face"),
+                    shape=CircleShape,color=if(dockOptical)Color.Transparent else colors.surfaceContainerHigh,border=prismDockRim(dockOptical)) {
+                    Row(Modifier.fillMaxWidth().prismDockFace(dockOptical).padding(4.dp)) {
                         DialerNavTab(PhoneGlyph.History,R.string.ui_recent,footerPanel==Panel.Recent){navigate(Panel.Recent)}
                         DialerNavTab(PhoneGlyph.Person,R.string.ui_contacts,footerPanel==Panel.Contacts){navigate(Panel.Contacts)}
                         DialerNavTab(PhoneGlyph.AnswerMachine,R.string.ui11_answer_tab,footerPanel==Panel.ArchivedMessages,visibleTitle=R.string.ui11_answer_tab_short){navigate(Panel.ArchivedMessages)}

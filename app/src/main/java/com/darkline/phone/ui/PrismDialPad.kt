@@ -27,7 +27,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -58,6 +60,37 @@ import com.darkline.phone.integrations.CallProvider
 import com.darkline.phone.integrations.ProviderCallKind
 import com.darkline.phone.telecom.DialAccount
 import com.darkline.phone.telecom.tr
+
+
+// Dialpad cells sit on the sheet's actual local optical material. They are
+// deliberately opaque (no nested capture, blur, or extra layer animation).
+// Only the shared policy permits a restrained specular sheen.
+private fun Modifier.dialMaterial(base: Color, tint: Color, bright: Boolean,
+                                  cornerDp: Float, sheen: Float, selected: Boolean = false): Modifier =
+    prismMaterialFace(base, tint, optical = false, cornerDp = cornerDp,
+        bright = bright, selected = selected)
+        .then(if (sheen > 0f) Modifier.prismMaterialSheen(tint, bright, strength = sheen) else Modifier)
+
+/** Conservative contrast over both gradient ends and the strongest combined
+ * highlight. Use the theme's preferred text whenever it reaches 4.5:1. */
+internal fun dialMaterialForeground(preferred: Color, base: Color, tint: Color,
+                                    bright: Boolean, sheen: Float): Color {
+    val top = lerp(base, tint, if (bright) .04f else .11f)
+    val end = lerp(base, tint, .05f)
+    val strength = sheen.coerceIn(0f, 1f)
+    val specular = Color.White.copy(alpha = (if (bright) .30f else .22f) * strength)
+    val inner = Color.White.copy(alpha = (if (bright) .14f else .08f) * strength)
+    val samples = listOf(base, top, end,
+        inner.compositeOver(specular.compositeOver(top)),
+        inner.compositeOver(tint.copy(alpha = .12f * strength).compositeOver(top)))
+    fun worst(candidate: Color): Double = samples.minOf { bg ->
+        val a = candidate.compositeOver(bg).luminance().toDouble()
+        val b = bg.luminance().toDouble()
+        (maxOf(a, b) + .05) / (minOf(a, b) + .05)
+    }
+    return if (worst(preferred) >= 4.5) preferred
+        else if (worst(Color.Black) >= worst(Color.White)) Color.Black else Color.White
+}
 
 private val digitOrder = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#")
 private val latin = listOf("", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ")
@@ -242,12 +275,20 @@ internal fun DialPad(
                     dialProviders().forEach { (provider, label) ->
                         val kind = providerKinds[provider]
                         val actionable = valid && kind.isDialAction()
+                        val colors = MaterialTheme.colorScheme
+                        val base = if (actionable) colors.secondaryContainer else colors.surfaceContainerHigh
+                        val tint = if (actionable) colors.primary else colors.primaryContainer
+                        val bright = colors.surface.luminance() > .5f
+                        val sheen = if (LocalPrismRenderPolicy.current.sheenEnabled) (if (actionable) .38f else .20f) else 0f
+                        val foreground = dialMaterialForeground(if (actionable) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                            base, tint, bright, sheen)
                         Surface(onClick = { chooseProvider(provider) }, enabled = actionable,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("dialpad_provider_$provider"),
-                            shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                                Text(label, style = MaterialTheme.typography.titleMedium)
-                                Text(providerStatus(provider, valid, kind), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            shape = RoundedCornerShape(14.dp), color = base) {
+                            Column(Modifier.fillMaxWidth().dialMaterial(base, tint, bright, 14f, sheen, selected = actionable)
+                                .padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                Text(label, style = MaterialTheme.typography.titleMedium, color = foreground)
+                                Text(providerStatus(provider, valid, kind), color = foreground)
                             }
                         }
                     }
@@ -314,20 +355,26 @@ private fun DialPadAuxiliary(count: Int, valid: Boolean, onMatches: () -> Unit, 
     val c = LocalContext.current
     val largeFont = LocalDensity.current.fontScale >= 1.5f
     val compactText = largeFont || shortLabels
+    val colors = MaterialTheme.colorScheme
+    val base = colors.surfaceContainerHigh
+    val tint = colors.primaryContainer
+    val bright = colors.surface.luminance() > .5f
+    val sheen = if (LocalPrismRenderPolicy.current.sheenEnabled) .25f else 0f
     Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (!matchesInline) Surface(onClick = onMatches, modifier = Modifier.weight(1f).fillMaxHeight().testTag("dialpad_matches_action"),
             shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-            Box(contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().dialMaterial(base, tint, bright, 14f, sheen), contentAlignment = Alignment.Center) {
                 Text((if (compactText) c.tr("Contacts", "Контакты") else c.tr("Matches", "Совпадения")) + " · $count", Modifier.padding(horizontal = 4.dp),
-                    style = if (compactText) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 1)
+                    style = if (compactText) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 1,
+                    color = dialMaterialForeground(colors.onSurface, base, tint, bright, sheen))
             }
         }
         Surface(onClick = onProviders, modifier = Modifier.weight(1f).fillMaxHeight().testTag("dialpad_provider_menu"),
             shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-            Box(contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().dialMaterial(base, tint, bright, 14f, sheen), contentAlignment = Alignment.Center) {
                 Text(if (compactText) c.tr("Apps", "Приложения") else c.tr("Through an app", "Через приложение"), Modifier.padding(horizontal = 4.dp),
                     style = if (compactText) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 1,
-                    color = if (valid) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                    color = dialMaterialForeground(if (valid) colors.onSurface else colors.onSurfaceVariant, base, tint, bright, sheen))
             }
         }
     }
@@ -418,6 +465,8 @@ private fun DialPadProviders(valid: Boolean, kinds: Map<CallProvider, ProviderCa
     val c = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val labels = dialProviders()
+    val bright = colors.surface.luminance() > .5f
+    val allowSheen = LocalPrismRenderPolicy.current.sheenEnabled
     val statusVariants = listOf(c.tr("No contact", "Нет контакта"), c.tr("Checking…", "Проверка…"),
         c.tr("Unavailable", "Недоступно"), c.tr("Call", "Вызов"), c.tr("Chat", "Чат"), c.tr("Video", "Видео"))
     val measure = rememberTextMeasurer()
@@ -442,8 +491,10 @@ private fun DialPadProviders(valid: Boolean, kinds: Map<CallProvider, ProviderCa
                     val kind = kinds[provider]
                     val actionable = valid && kind.isDialAction()
                     val background = if (actionable) colors.secondaryContainer else colors.surfaceContainerHigh
-                    val foreground = prismContrast(if (actionable) colors.onSecondaryContainer else colors.onSurfaceVariant,
-                        background, colors.onSurface, 4.5)
+                    val tint = if (actionable) colors.primary else colors.primaryContainer
+                    val sheen = if (allowSheen) (if (actionable) .38f else .20f) else 0f
+                    val foreground = dialMaterialForeground(if (actionable) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                        background, tint, bright, sheen)
                     val icon = when {
                         kind == ProviderCallKind.OpenChat && actionable -> PhoneGlyph.Link
                         provider == CallProvider.Meet -> PhoneGlyph.Video
@@ -454,7 +505,8 @@ private fun DialPadProviders(valid: Boolean, kinds: Map<CallProvider, ProviderCa
                         shape = RoundedCornerShape(14.dp), color = background,
                         border = BorderStroke(1.dp, if (actionable) colors.primary.copy(alpha = .65f)
                             else colors.outlineVariant)) {
-                        Row(Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 4.dp),
+                        Row(Modifier.fillMaxSize().dialMaterial(background, tint, bright, 14f, sheen, selected = actionable)
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center) {
                             if (withIcons) {
@@ -475,7 +527,13 @@ private fun DialPadProviders(valid: Boolean, kinds: Map<CallProvider, ProviderCa
         } else {
             Surface(onClick = onShowMenu, modifier = Modifier.fillMaxSize().testTag("dialpad_provider_menu"),
                 shape = RoundedCornerShape(14.dp), color = colors.surfaceContainerHigh) {
-                Box(contentAlignment = Alignment.Center) { Text(c.tr("Through an app", "Через приложение")) }
+                val base = colors.surfaceContainerHigh
+                val tint = colors.primaryContainer
+                val sheen = if (allowSheen) .25f else 0f
+                Box(Modifier.fillMaxSize().dialMaterial(base, tint, bright, 14f, sheen), contentAlignment = Alignment.Center) {
+                    Text(c.tr("Through an app", "Через приложение"),
+                        color = dialMaterialForeground(colors.onSurface, base, tint, bright, sheen))
+                }
             }
         }
     }
@@ -568,11 +626,12 @@ private fun DialPadGrid(number: String, ru: Boolean, height: Dp, gap: Dp,
     val density = LocalDensity.current
     val measure = rememberTextMeasurer()
     val keyShape = RoundedCornerShape(22.dp)
-    val cellTop = colors.primaryContainer.copy(alpha = .20f).compositeOver(colors.surfaceContainerHighest)
-    val cellBottom = colors.surfaceContainerHigh
-    val digitColor = prismContrast(colors.onSurface, cellTop,
-        prismContrast(colors.onSurface, cellBottom, colors.onSurface, 4.5), 4.5)
-    val lettersColor = prismContrast(colors.onSurfaceVariant, cellTop, digitColor, 4.5)
+    val bright = colors.surface.luminance() > .5f
+    val keyBase = colors.surfaceContainerHigh
+    val keyTint = colors.primaryContainer
+    val keySheen = if (LocalPrismRenderPolicy.current.sheenEnabled) .40f else 0f
+    val digitColor = dialMaterialForeground(colors.onSurface, keyBase, keyTint, bright, keySheen)
+    val lettersColor = dialMaterialForeground(colors.onSurfaceVariant, keyBase, keyTint, bright, keySheen)
     BoxWithConstraints(Modifier.widthIn(max = 420.dp).fillMaxWidth().testTag("dialpad_grid")) {
         val keyWidth = (maxWidth - 12.dp) / 3
         val pixelWidth = with(density) { (keyWidth - 8.dp).roundToPx().coerceAtLeast(1) }
@@ -629,7 +688,7 @@ private fun DialPadGrid(number: String, ru: Boolean, height: Dp, gap: Dp,
                             shape = keyShape, color = colors.surfaceContainerHigh,
                             border = BorderStroke(1.dp, colors.outlineVariant)) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-                                modifier = Modifier.background(Brush.verticalGradient(listOf(cellTop, cellBottom)))) {
+                                modifier = Modifier.dialMaterial(keyBase, keyTint, bright, 22f, keySheen)) {
                                 Text(digit, style = ds, maxLines = 1, color = digitColor)
                                 Text(sub.ifBlank { " " }, style = ls, color = lettersColor, maxLines = 1,
                                     modifier = Modifier.testTag("dialpad_letters_$digit"))
@@ -673,11 +732,13 @@ private fun RowScope.PinnedCallAction(label: String, secondary: String?, accessi
     val largeFont = LocalDensity.current.fontScale >= 1.5f
     val shape = RoundedCornerShape(16.dp)
     val background = if (enabled) colors.primaryContainer else colors.surfaceContainerHigh
-    val bottom = if (enabled) colors.primary.copy(alpha = .10f).compositeOver(background) else background
-    val foreground = prismContrast(if (enabled) colors.onPrimaryContainer else colors.onSurfaceVariant,
-        bottom, colors.onSurface, 4.5)
+    val bright = colors.surface.luminance() > .5f
+    val tint = if (enabled) colors.primary else colors.primaryContainer
+    val sheen = if (LocalPrismRenderPolicy.current.sheenEnabled) (if (enabled) .48f else .22f) else 0f
+    val foreground = dialMaterialForeground(if (enabled) colors.onPrimaryContainer else colors.onSurfaceVariant,
+        background, tint, bright, sheen)
     Box(Modifier.weight(1f).height(height).clip(shape).testTag(tag)
-        .background(Brush.verticalGradient(listOf(background, bottom)))
+        .dialMaterial(background, tint, bright, 16f, sheen, selected = enabled)
         .border(1.dp, if (enabled) colors.primary.copy(alpha = .65f) else colors.outlineVariant, shape),
         contentAlignment = Alignment.Center) {
         Row(Modifier.fillMaxSize().clearAndSetSemantics {}.padding(horizontal = 6.dp),

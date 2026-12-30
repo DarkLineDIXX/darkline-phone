@@ -1,0 +1,168 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.darkline.phone.ui
+
+import android.Manifest
+import android.app.role.RoleManager
+import android.content.ContentProviderOperation
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.provider.ContactsContract
+import android.provider.ContactsContract.RawContacts
+import android.provider.ContactsContract.Data
+import android.provider.ContactsContract.CommonDataKinds.StructuredName
+import android.provider.ContactsContract.CommonDataKinds.Phone
+import android.telecom.TelecomManager
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.darkline.phone.R
+import com.darkline.phone.media.MediaPreferences
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import kotlin.math.abs
+
+/** Actual local dock optical response vs opaque fallback on the native app.
+ * Only isolated emulator synthetic contacts are rendered. Archive is checked
+ * by exact material readiness semantics; it is never captured. */
+@RunWith(AndroidJUnit4::class)
+class PrismDockMaterialAndroidTest {
+    @get:Rule val ui=createEmptyComposeRule()
+    private val instrument get()=InstrumentationRegistry.getInstrumentation()
+    private val c get()=instrument.targetContext
+    private val automation get()=instrument.uiAutomation
+
+    private fun count():Int=c.contentResolver.query(ContactsContract.Contacts.CONTENT_URI,
+        arrayOf(ContactsContract.Contacts._ID),null,null,null)!!.use{it.count}
+    private fun fixture(i:Int):Uri{
+        val name=if(i%2==0)"Prism Local Pattern "+i.toString().padStart(2,'0') else "Prism "+i.toString().padStart(2,'0')
+        val number="+120255501"+i.toString().padStart(2,'0')
+        val ops=arrayListOf(
+            ContentProviderOperation.newInsert(RawContacts.CONTENT_URI)
+                .withValue(RawContacts.ACCOUNT_NAME,null).withValue(RawContacts.ACCOUNT_TYPE,null).build(),
+            ContentProviderOperation.newInsert(Data.CONTENT_URI).withValueBackReference(Data.RAW_CONTACT_ID,0)
+                .withValue(Data.MIMETYPE,StructuredName.CONTENT_ITEM_TYPE).withValue(StructuredName.DISPLAY_NAME,name).build(),
+            ContentProviderOperation.newInsert(Data.CONTENT_URI).withValueBackReference(Data.RAW_CONTACT_ID,0)
+                .withValue(Data.MIMETYPE,Phone.CONTENT_ITEM_TYPE).withValue(Phone.NUMBER,number)
+                .withValue(Phone.TYPE,Phone.TYPE_MOBILE).build())
+        return requireNotNull(c.contentResolver.applyBatch(ContactsContract.AUTHORITY,ops).first().uri)
+    }
+    private fun node(title:Int):AccessibilityNodeInfo?{
+        val root=automation.rootInActiveWindow ?: return null
+        val q=ArrayDeque<AccessibilityNodeInfo>();q.add(root)
+        while(q.isNotEmpty()){
+            val n=q.removeFirst()
+            if(n.isVisibleToUser && n.contentDescription?.toString()==c.getString(title) &&
+                n.className?.toString()=="android.widget.Button")return n
+            for(i in 0 until n.childCount)n.getChild(i)?.let(q::add)
+        }
+        return null
+    }
+    private fun tapTab(title:Int){
+        ui.waitUntil(10_000){node(title)?.isClickable==true}
+        assertTrue(node(title)!!.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        ui.waitUntil(10_000){node(title)?.isSelected==true}
+    }
+    private fun visible(tag:String)=ui.onAllNodes(hasTestTag(tag),useUnmergedTree=true)
+        .fetchSemanticsNodes().isNotEmpty()
+    private fun mode(optical:Boolean){
+        val want=if(optical)"prism_dock_optical_face" else "prism_dock_opaque_face"
+        ui.waitUntil(10_000){visible(want)}
+        assertEquals(optical,visible("prism_dock_optical_backing"))
+    }
+    private fun capture(out:File,tag:String):Bitmap{
+        ui.waitForIdle();instrument.waitForIdleSync();Thread.sleep(180)
+        val dock=ui.onNodeWithTag("prism_navigation_dock").captureToImage().asAndroidBitmap()
+        val main=ui.onRoot().captureToImage().asAndroidBitmap()
+        File(out,"${tag}-dock.png").outputStream().use{assertTrue(dock.compress(Bitmap.CompressFormat.PNG,100,it))}
+        File(out,"${tag}-screen.png").outputStream().use{assertTrue(main.compress(Bitmap.CompressFormat.PNG,100,it))}
+        return dock.copy(Bitmap.Config.ARGB_8888,false)
+    }
+    private fun difference(a:Bitmap,b:Bitmap):Pair<Double,Int>{
+        assertEquals(a.width,b.width);assertEquals(a.height,b.height)
+        var total=0L;var count=0;var changed=0
+        // Exclude the transparent rounded corners and sample the composited
+        // interior. Foreground controls are fixed; any additional difference
+        // comes from the source beneath the optical material.
+        for(y in a.height/10 until a.height*9/10 step 2)
+            for(x in a.width/8 until a.width*7/8 step 2){
+                val p=a.getPixel(x,y);val q=b.getPixel(x,y)
+                val d=abs(Color.red(p)-Color.red(q))+abs(Color.green(p)-Color.green(q))+abs(Color.blue(p)-Color.blue(q))
+                total+=d;count++;if(d>12)changed++
+            }
+        return total.toDouble()/(count.coerceAtLeast(1)*3) to changed
+    }
+
+    @Test fun nativeDockSamplesOnlyLocalBrowseLayerAndOpaqueOffIsStable(){
+        assertTrue("Synthetic-only disposable AVD",Build.HARDWARE in setOf("ranchu","goldfish"))
+        assertTrue("Optical test runs on reviewed modern API",Build.VERSION.SDK_INT>=33)
+        assertEquals(PackageManager.PERMISSION_GRANTED,c.checkSelfPermission(Manifest.permission.READ_CONTACTS))
+        assertEquals(PackageManager.PERMISSION_GRANTED,c.checkSelfPermission(Manifest.permission.WRITE_CONTACTS))
+        assertTrue(c.getSystemService(RoleManager::class.java)!!.isRoleHeld(RoleManager.ROLE_DIALER))
+        assertFalse(c.getSystemService(TelecomManager::class.java)!!.isInCall)
+        assertEquals(0,count())
+        val raws=mutableListOf<Uri>()
+        val prefs=MediaPreferences(c);val oldTheme=prefs.themeMode;val oldPalette=prefs.paletteMode;val oldGlass=prefs.glassMode
+        val legal=c.getSharedPreferences(LegalAcknowledgement.PREFS,0)
+        val oldLegal=LegalAcknowledgement.currentRevision(c);val hadLegal=legal.contains(LegalAcknowledgement.KEY)
+        val proof=JSONObject().put("synthetic_only",true).put("screen_capture_for_test_only",true)
+        val out=File(c.cacheDir,"prism-material-proof").apply{mkdirs()}
+        try{
+            assertTrue(LegalAcknowledgement.acknowledge(c))
+            assertTrue(prefs.prefs.edit().putString("theme_mode","dark").putString("palette_mode","prism").putString("glass_mode","auto").commit())
+            for(i in 1..28)raws+=fixture(i)
+            ui.waitUntil(10_000){count()==28}
+            ActivityScenario.launch(MainActivity::class.java).use{
+                tapTab(R.string.ui_contacts)
+                val list=ui.onNodeWithTag("prism_contacts_list")
+                ui.waitUntil(10_000){
+                    ui.onAllNodes(hasText("Prism 01",substring=true)).fetchSemanticsNodes().isNotEmpty()
+                }
+                mode(true)
+                val dock=ui.onNodeWithTag("prism_navigation_dock")
+                val bounds=dock.getUnclippedBoundsInRoot()
+                list.performScrollToIndex(3)
+                val autoA=capture(out,"auto-a")
+                list.performScrollToIndex(10)
+                val autoB=capture(out,"auto-b")
+                val autoDiff=difference(autoA,autoB)
+                proof.put("auto_difference_mean",autoDiff.first).put("auto_changed_pixels",autoDiff.second)
+                assertTrue(prefs.prefs.edit().putString("glass_mode","off").commit())
+                mode(false)
+                assertEquals("Exact dock geometry when effects disabled",bounds,dock.getUnclippedBoundsInRoot())
+                list.performScrollToIndex(3)
+                val offA=capture(out,"off-a")
+                list.performScrollToIndex(10)
+                val offB=capture(out,"off-b")
+                val offDiff=difference(offA,offB)
+                proof.put("off_difference_mean",offDiff.first).put("off_changed_pixels",offDiff.second)
+                    .put("same_geometry",true)
+                assertTrue("Actual local optic changes with underlying rows; opaque fallback does not",
+                    autoDiff.second>=20 && autoDiff.first>offDiff.first+.12 && offDiff.first<=.20)
+                listOf(autoA,autoB,offA,offB).forEach{it.recycle()}
+                assertTrue(prefs.prefs.edit().putString("glass_mode","auto").commit())
+                mode(true)
+                tapTab(R.string.ui11_answer_tab)
+                mode(false)
+                proof.put("archive_opaque_no_optical_recording",true).put("archive_captured",false)
+            }
+        }finally{
+            File(out,"proof.json").writeText(proof.toString(2))
+            val cleanup=raws.mapNotNull{runCatching{c.contentResolver.delete(it,null,null)}.exceptionOrNull()}
+            assertTrue(prefs.prefs.edit().putString("theme_mode",oldTheme).putString("palette_mode",oldPalette).putString("glass_mode",oldGlass).commit())
+            val edit=legal.edit();if(hadLegal)edit.putInt(LegalAcknowledgement.KEY,oldLegal)else edit.remove(LegalAcknowledgement.KEY)
+            assertTrue(edit.commit())
+            if(cleanup.isNotEmpty())throw AssertionError("Synthetic contact cleanup failed").apply{cleanup.forEach(::addSuppressed)}
+        }
+    }
+}

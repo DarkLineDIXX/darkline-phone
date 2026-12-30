@@ -2,9 +2,6 @@
 package com.darkline.phone.ui
 
 import android.content.Context
-import android.os.PowerManager
-import android.provider.Settings
-import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,12 +18,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -38,71 +32,26 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.darkline.phone.R
-import com.darkline.phone.media.MediaPreferences
 import com.darkline.phone.telecom.tr
 
-/** Edge highlights on clipped surfaces; actual dock backdrop uses a separate local graphics layer. */
+/** Shared highlight-only material for already clipped, opaque cards. It
+ * never records their contents or promises optical refraction. */
 internal fun Modifier.prismShell():Modifier=composed {
-    val c=LocalContext.current
-    val p=remember(c){MediaPreferences(c)}
-    val pm=remember(c){c.getSystemService(PowerManager::class.java)}
-    val am=remember(c){c.getSystemService(AccessibilityManager::class.java)}
-    val minimalDevice = remember(c) { c.getSystemService(android.app.ActivityManager::class.java)?.isLowRamDevice != false }
-    val motionAllowed = android.animation.ValueAnimator.areAnimatorsEnabled()
-    var mode by remember(p){ mutableStateOf(p.glassMode) }
-    var saver by remember(pm){mutableStateOf(pm?.isPowerSaveMode!=false)}
-    var accessible by remember(am){mutableStateOf(am?.isTouchExplorationEnabled==true)}
-    DisposableEffect(p,pm,am) {
-        val listener=android.content.SharedPreferences.OnSharedPreferenceChangeListener{_,k->if(k=="glass_mode" || k==null)mode=p.glassMode}
-        val access=AccessibilityManager.TouchExplorationStateChangeListener { accessible=it }
-        val receiver=object:android.content.BroadcastReceiver(){override fun onReceive(context:Context?,intent:android.content.Intent?){saver=pm?.isPowerSaveMode!=false}}
-        p.prefs.registerOnSharedPreferenceChangeListener(listener)
-        val registered=runCatching{ContextCompat.registerReceiver(c,receiver,android.content.IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),ContextCompat.RECEIVER_NOT_EXPORTED);true}.getOrDefault(false)
-        am?.addTouchExplorationStateChangeListener(access)
-        onDispose {p.prefs.unregisterOnSharedPreferenceChangeListener(listener);if(registered)runCatching{c.unregisterReceiver(receiver)};am?.removeTouchExplorationStateChangeListener(access)}
-    }
-    if(mode!="auto" || saver || accessible || minimalDevice || !motionAllowed) this else {
-        val colors=MaterialTheme.colorScheme
-        val bright=colors.surface.luminance()>.5f
-        val tint=colors.primary
-        drawWithCache {
-            // Tinted material, not a painted horizontal stripe. Top-left
-            // specular rolloff and thin edge highlight echo the call surfaces.
-            val sheen=Brush.verticalGradient(0f to Color.White.copy(alpha=if(bright).34f else .19f),
-                .09f to tint.copy(alpha=if(bright).04f else .11f),.35f to Color.Transparent,
-                .83f to Color.Transparent,1f to Color.White.copy(alpha=if(bright).10f else .045f))
-            val lateral=Brush.radialGradient(listOf(Color.White.copy(alpha=if(bright).13f else .07f),Color.Transparent),
-                center=Offset(size.width*.17f,0f),radius=maxOf(size.width*.4f,size.height*.75f).coerceAtLeast(1f))
-            onDrawWithContent { drawRect(sheen);drawRect(lateral);drawContent() }
-        }
+    if(!LocalPrismRenderPolicy.current.sheenEnabled)this else {
+        val cs=MaterialTheme.colorScheme
+        prismMaterialSheen(cs.primary,cs.surface.luminance()>.5f)
     }
 }
 
-/** Dedicated glass face for the dock's in-process local backdrop. Fallback
- * is opaque and shares the exact same dimensions and accessibility targets. */
-@Composable internal fun prismDockRim(optical:Boolean):BorderStroke {
-    val colors=MaterialTheme.colorScheme
-    if(!optical)return BorderStroke(1.dp,colors.outlineVariant)
-    val bright=colors.surface.luminance()>.5f
-    return BorderStroke(1.dp,Brush.verticalGradient(0f to Color.White.copy(alpha=if(bright).65f else .47f),
-        .25f to colors.primary.copy(alpha=.35f),.62f to colors.outlineVariant.copy(alpha=.8f),
-        1f to colors.primary.copy(alpha=if(bright).4f else .55f)))
-}
+/** The transparent dock face uses the same rim and optical face as the call
+ * console. Opaque fallback owns one plain outline, no doubled rim. */
+@Composable internal fun prismDockRim(optical:Boolean):BorderStroke? =
+    if(optical)null else BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant)
+
 @Composable internal fun Modifier.prismDockFace(optical:Boolean):Modifier {
-    val colors=MaterialTheme.colorScheme
-    if(!optical)return background(colors.surfaceContainerHigh)
-    val bright=colors.surface.luminance()>.5f
-    val base=colors.primary.copy(alpha=if(bright).04f else .11f).compositeOver(colors.surfaceContainerHigh)
-    return drawWithCache {
-        val face=Brush.verticalGradient(0f to base.copy(alpha=.65f),.2f to base.copy(alpha=.54f),
-            .76f to base.copy(alpha=.52f),1f to base.copy(alpha=.72f))
-        val specular=Brush.verticalGradient(0f to Color.White.copy(alpha=if(bright).36f else .21f),
-            .15f to Color.White.copy(alpha=if(bright).09f else .05f),.45f to Color.Transparent,
-            .8f to Color.Transparent,1f to colors.primary.copy(alpha=.08f))
-        val left=Brush.radialGradient(listOf(Color.White.copy(alpha=if(bright).14f else .07f),Color.Transparent),
-            center=Offset(size.width*.17f,0f),radius=maxOf(size.width*.42f,size.height*.8f).coerceAtLeast(1f))
-        onDrawWithContent{drawRect(face);drawRect(specular);drawRect(left);drawContent()}
-    }
+    val cs=MaterialTheme.colorScheme
+    return if(!optical) this else prismMaterialFace(cs.surfaceContainerHigh,cs.primary,true,
+        cornerDp=1000f,bright=cs.surface.luminance()>.5f)
 }
 
 @Composable internal fun PrismRail(active:String,keypad:Boolean,onTab:(Int)->Unit,onPad:()->Unit) {
@@ -377,25 +326,6 @@ internal val LocalCallCalendar=compositionLocalOf {
     return now
 }
 
-/** Local graphics blur is supported by Android 12+. No screen or wallpaper capture.
- * Keep fallback when RAM, power, visual accessibility or user setting requests it. */
-@Composable internal fun rememberPrismBlurEnabled():Boolean {
-    val c=LocalContext.current
-    val p=remember(c){MediaPreferences(c)}
-    val pm=remember(c){c.getSystemService(PowerManager::class.java)}
-    val am=remember(c){c.getSystemService(AccessibilityManager::class.java)}
-    val lowRam=remember(c){c.getSystemService(android.app.ActivityManager::class.java)?.isLowRamDevice!=false}
-    var mode by remember(p){mutableStateOf(p.glassMode)}
-    var saver by remember(pm){mutableStateOf(pm?.isPowerSaveMode!=false)}
-    var accessible by remember(am){mutableStateOf(am?.isTouchExplorationEnabled==true)}
-    DisposableEffect(p,pm,am){
-        val listener=android.content.SharedPreferences.OnSharedPreferenceChangeListener{_,k->if(k=="glass_mode" || k==null)mode=p.glassMode}
-        val access=AccessibilityManager.TouchExplorationStateChangeListener{accessible=it}
-        val receiver=object:android.content.BroadcastReceiver(){override fun onReceive(context:Context?,intent:android.content.Intent?){saver=pm?.isPowerSaveMode!=false}}
-        p.prefs.registerOnSharedPreferenceChangeListener(listener)
-        val registered=runCatching{ContextCompat.registerReceiver(c,receiver,android.content.IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),ContextCompat.RECEIVER_NOT_EXPORTED);true}.getOrDefault(false)
-        am?.addTouchExplorationStateChangeListener(access)
-        onDispose{p.prefs.unregisterOnSharedPreferenceChangeListener(listener);if(registered)runCatching{c.unregisterReceiver(receiver)};am?.removeTouchExplorationStateChangeListener(access)}
-    }
-    return android.os.Build.VERSION.SDK_INT>=31 && mode=="auto" && !saver && !lowRam && !accessible && android.animation.ValueAnimator.areAnimatorsEnabled()
-}
+/** The shared theme policy observes device state once, not on every surface. */
+@Composable internal fun rememberPrismBlurEnabled():Boolean = LocalPrismRenderPolicy.current.opticsEnabled
+

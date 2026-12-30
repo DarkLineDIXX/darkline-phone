@@ -7,7 +7,6 @@ import android.telecom.VideoProfile
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.snap
@@ -60,8 +59,12 @@ import com.darkline.phone.quickreply.ReplyChoice
 import com.darkline.phone.ui.Glyph
 import com.darkline.phone.ui.PhoneGlyph
 import com.darkline.phone.ui.durationLabel
-import com.darkline.phone.ui.rememberPrismBlurEnabled
+import com.darkline.phone.ui.LocalPrismRenderPolicy
+import com.darkline.phone.ui.prismMaterialFace
 import com.darkline.phone.ui.prismPointerVisualFeedback
+import com.darkline.phone.ui.rememberPrismSceneMotion
+import com.darkline.phone.ui.prismSceneLight
+import com.darkline.phone.ui.LocalPrismSceneProgress
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
@@ -217,17 +220,22 @@ internal fun CallScreen(snapshot: LiveSnapshot, keypad: Boolean, locked: Boolean
         }
     )
 
-    val glassEnabled = rememberPrismBlurEnabled()
+    val renderPolicy = LocalPrismRenderPolicy.current
+    val glassEnabled = renderPolicy.opticsEnabled
+    val motionEnabled = renderPolicy.motionEnabled && !locked && !proximityProtected
+    // Current state only: never retain outgoing controls, private caller text or commands.
+    val sceneKey = listOf(call.id, call.state, call.conference, snapshot.calls.size, sheet, keypad)
     var glassPanelBounds by remember { mutableStateOf<Rect?>(null) }
     var glassEffectReady by remember { mutableStateOf(false) }
     val hero: @Composable (Modifier) -> Unit = { modifier ->
         PrismHero(modifier, title, subtitle, account, if (call.conference) c.tr("Conference", "Конференция") else callState(c, call.state),
             call = call, incoming = incoming, privateIdentity = privateIdentity, banner = banner,
             bindings = bindings, lineAction = if (hasOtherLines && !incoming) ({ if (now()) sheet = "more" }) else null,
-            lineEnabled = allowed, secondaryContent = secondaryContent)
+            lineEnabled = allowed, secondaryContent = secondaryContent, motionEnabled = motionEnabled)
     }
     val panel: @Composable (Modifier, Dp) -> Unit = { modifier, maxHeight ->
         PrismConsole(modifier, maxHeight, onBounds = { glassPanelBounds = it },
+            sceneKey = sceneKey, motionEnabled = motionEnabled,
             header = if (incoming) null else when (sheet) {
                 "route" -> c.tr("Audio output", "Выход звука")
                 "more" -> if (call.conference) c.tr("Participants", "Участники") else c.tr("Lines", "Линии")
@@ -453,7 +461,7 @@ private fun PrismHero(modifier: Modifier, title: String, subtitle: String?, acco
                       privateIdentity: Boolean, banner: (@Composable () -> Unit)?,
                       bindings: CallScreenBindings, lineAction: (() -> Unit)?,
                       lineEnabled: Boolean,
-                      secondaryContent: (@Composable () -> Unit)? = null) {
+                      secondaryContent: (@Composable () -> Unit)? = null, motionEnabled: Boolean = false) {
     val c = LocalContext.current
     val palette = MaterialTheme.colorScheme
     val locale = LocalConfiguration.current.locales[0] ?: Locale.ROOT
@@ -462,6 +470,7 @@ private fun PrismHero(modifier: Modifier, title: String, subtitle: String?, acco
     val amoled = palette.surface == Color.Black
     val deep = if (amoled) Color.Black else Color(0xFF151721)
     val mediaPresent = !privateIdentity && bindings.mediaPresent(call)
+    val motion by rememberPrismSceneMotion(listOf(call.id, call.state, call.conference), motionEnabled && !privateIdentity)
     BoxWithConstraints(modifier.clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
         .testTag("prism_hero")) {
         val compact = maxHeight < 290.dp || LocalDensity.current.fontScale >= 1.5f
@@ -485,7 +494,7 @@ private fun PrismHero(modifier: Modifier, title: String, subtitle: String?, acco
         }
         Column(Modifier.fillMaxSize().padding(horizontal = if (compact) 16.dp else 22.dp,
             vertical = if (compact) 6.dp else 12.dp)) {
-            PrismStatus(status, account, white, soft, banner)
+            PrismStatus(status, account, white, soft, banner, motion)
             if (mediaPresent) {
                 Spacer(Modifier.weight(1f))
                 identity()
@@ -508,9 +517,12 @@ private fun PrismHero(modifier: Modifier, title: String, subtitle: String?, acco
                         bounds.maxWidth, (groupAvailable - identityPlaceable.height - gap).coerceAtLeast(0))
                     val avatar = if (availableDiameter >= 48.dp.roundToPx()) subcompose("avatar") {
                         Surface(Modifier.testTag("prism_avatar"), shape = CircleShape,
-                            color = lerp(deep, palette.primary, .38f), contentColor = white,
+                            color = lerp(deep, palette.primary, .38f + .14f*(1f-motion)), contentColor = white,
                             border = BorderStroke(1.dp, white.copy(alpha = .25f))) {
-                            Box(contentAlignment = Alignment.Center) {
+                            Box(Modifier.graphicsLayer {
+                                scaleX = .96f + .04f*motion; scaleY = .96f + .04f*motion
+                                translationY = 2.dp.toPx()*(1f-motion)
+                            }, contentAlignment = Alignment.Center) {
                                 val initials = if (privateIdentity || title.firstOrNull()?.isLetter() != true) ""
                                     else bindings.initialsOverride(call)?.filter(Char::isLetter)?.take(2)?.takeIf { it.isNotBlank() }
                                         ?.uppercase(locale) ?: title.split(' ').filter(String::isNotBlank).take(2)
@@ -540,15 +552,17 @@ private fun PrismHero(modifier: Modifier, title: String, subtitle: String?, acco
 }
 
 @Composable private fun PrismStatus(status: String, account: String?, white: Color, soft: Color,
-                                    banner: (@Composable () -> Unit)?) {
+                                    banner: (@Composable () -> Unit)?, motion: Float = 1f) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Surface(Modifier.weight(1f, fill = false).testTag("call_status"), shape = CircleShape,
-            color = Color(0xF0242A38), border = BorderStroke(1.dp, white.copy(alpha = .18f)),
+            color = lerp(Color(0xF0242A38), Color(0xF044516C), .42f*(1f-motion)), border = BorderStroke(1.dp, white.copy(alpha = .18f + .15f*(1f-motion))),
             contentColor = white) {
             Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.size(7.dp).background(Color(0xFFB7EACF), CircleShape))
+                Box(Modifier.size(7.dp).graphicsLayer {
+                    scaleX = .84f + .16f*motion; scaleY = .84f + .16f*motion
+                }.background(Color(0xFFB7EACF), CircleShape))
                 Text(status, Modifier.testTag("prism_status_label"), style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp), fontWeight = FontWeight.SemiBold,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
@@ -571,6 +585,7 @@ private fun PrismHero(modifier: Modifier, title: String, subtitle: String?, acco
 }
 
 @Composable private fun PrismConsole(modifier: Modifier, maxHeight: Dp, onBounds: (Rect) -> Unit,
+                                     sceneKey: Any, motionEnabled: Boolean,
                                      header: String?, elapsed: String?,
                                      showClose: Boolean, close: () -> Unit, body: @Composable () -> Unit,
                                      dock: @Composable () -> Unit) {
@@ -580,24 +595,20 @@ private fun PrismHero(modifier: Modifier, title: String, subtitle: String?, acco
     val bright = colors.surface.luminance() > .5f
     val materialReveal by animateFloatAsState(if(optical)1f else 0f,
         animationSpec = if(optical)tween(180) else snap(), label = "Prism glass reveal")
+    val transition by rememberPrismSceneMotion(sceneKey, motionEnabled)
     val shape = RoundedCornerShape(32.dp)
     Surface(modifier.height(maxHeight.coerceAtLeast(0.dp)).testTag("prism_console")
         .onGloballyPositioned { onBounds(it.boundsInRoot()) }, shape = shape,
         color = Color.Transparent, contentColor = colors.onSurface,
         border = if (optical) null else BorderStroke(1.dp, colors.outlineVariant)) {
         Column(Modifier.fillMaxSize().clip(shape)
-            .prismCallMaterial(colors.surfaceContainerHigh, colors.primary, optical, bright = bright, reveal = materialReveal),
+            .prismMaterialFace(colors.surfaceContainerHigh, colors.primary, optical, bright = bright, reveal = materialReveal)
+             .prismSceneLight(transition, colors.primary, bright),
             horizontalAlignment = Alignment.CenterHorizontally) {
             // The command region has fixed external geometry. Only its contents scroll;
             // header/close, and all primary phone commands have independently measured bounds.
             val panelScroll = key(header, showClose) { rememberScrollState() }
-            val faceAlpha = remember { Animatable(1f) }
-            LaunchedEffect(header, showClose, optical) {
-                if (optical) {
-                    faceAlpha.snapTo(.88f)
-                    faceAlpha.animateTo(1f, tween(170))
-                } else faceAlpha.snapTo(1f)
-            }
+            // New body is mounted immediately with its actual action callbacks; the material reveals around it.
             Column(Modifier.weight(1f).fillMaxWidth()
                 .padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -619,8 +630,10 @@ private fun PrismHero(modifier: Modifier, title: String, subtitle: String?, acco
                 }
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Column(Modifier.fillMaxWidth().verticalScroll(panelScroll)
-                        .graphicsLayer { alpha = faceAlpha.value },
-                        verticalArrangement = Arrangement.spacedBy(7.dp)) { body() }
+                        .graphicsLayer { alpha = .92f + .08f*transition },
+                        verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        CompositionLocalProvider(LocalPrismSceneProgress provides transition) { body() }
+                    }
                 }
             }
             HorizontalDivider(Modifier.padding(horizontal = 18.dp), color = colors.outlineVariant.copy(alpha = if (optical) .70f else 1f))
@@ -639,6 +652,7 @@ private data class PrismTile(val icon: PhoneGlyph, val title: String, val on: Bo
     val c = LocalContext.current
     val optical = LocalCallGlass.current && LocalCallOpticsReady.current
     val bright = colors.surface.luminance() > .5f
+    val sceneProgress = LocalPrismSceneProgress.current
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val density = LocalDensity.current
         val measure = rememberTextMeasurer()
@@ -702,11 +716,14 @@ private data class PrismTile(val icon: PhoneGlyph, val title: String, val on: Bo
                                         .graphicsLayer { scaleX = pressScale; scaleY = pressScale },
                                         shape = shape, color = Color.Transparent, contentColor = iconColor,
                                         border = BorderStroke(if (tile.on) 1.5.dp else 1.dp, outlineColor)) {
-                                        Box(Modifier.fillMaxSize().clip(shape).prismCallMaterial(faceColor,
+                                        Box(Modifier.fillMaxSize().clip(shape).prismMaterialFace(faceColor,
                                             colors.primary, optical, 17f, bright, interaction = pressLight,
                                             lightX = lightX, selected = tile.on),
                                             contentAlignment = Alignment.Center) {
-                                            Glyph(tile.icon, Modifier.size(26.dp))
+                                            Glyph(tile.icon, Modifier.size(26.dp).graphicsLayer {
+                                                 scaleX = .94f + .06f*sceneProgress; scaleY = .94f + .06f*sceneProgress
+                                                 translationY = 1.5.dp.toPx()*(1f-sceneProgress)
+                                             })
                                         }
                                     }
                                     Text(tile.title, Modifier.testTag(tile.tag + "_label"), style = MaterialTheme.typography.labelMedium.copy(fontSize = 14.sp),
@@ -887,6 +904,7 @@ private data class PrismTile(val icon: PhoneGlyph, val title: String, val on: Bo
             else -> c.tr("Call ended", "Вызов завершён")
         }
     }
+    val resultMotion by rememberPrismSceneMotion(listOf(message, recovering, testResult != null), LocalPrismRenderPolicy.current.motionEnabled && !recovering)
     Surface(Modifier.fillMaxSize(), color = colors.surface, contentColor = colors.onSurface) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(22.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -895,11 +913,14 @@ private data class PrismTile(val icon: PhoneGlyph, val title: String, val on: Bo
                 if (testResult != null) Text(c.tr("TEST", "ТЕСТ"), color = colors.tertiary,
                     style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(12.dp))
-                Surface(Modifier.size(82.dp), color = colors.surfaceContainerHighest,
+                Surface(Modifier.size(82.dp).testTag("prism_ended_icon"),
+                    color = lerp(colors.surfaceContainerHighest, colors.primaryContainer, .24f*(1f-resultMotion)),
                     contentColor = colors.onSurface, shape = CircleShape) {
                     Box(contentAlignment = Alignment.Center) {
                         if (recovering) CircularProgressIndicator(Modifier.size(32.dp))
-                        else Glyph(PhoneGlyph.Call, Modifier.size(34.dp).rotate(135f))
+                        else Glyph(PhoneGlyph.Call, Modifier.size(34.dp).graphicsLayer {
+                            scaleX = .90f + .10f*resultMotion; scaleY = .90f + .10f*resultMotion
+                        }.rotate(135f))
                     }
                 }
                 Spacer(Modifier.height(18.dp))

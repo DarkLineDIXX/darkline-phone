@@ -48,10 +48,12 @@ fun DarkLinePhoneTheme(content: @Composable () -> Unit) {
     val preferences = remember(context) { MediaPreferences(context) }
     var mode by remember(preferences) { mutableStateOf(preferences.themeMode) }
     var palette by remember(preferences) { mutableStateOf(preferences.paletteMode) }
+    var glass by remember(preferences) { mutableStateOf(preferences.glassMode) }
     DisposableEffect(preferences) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, k ->
             if (k == "theme_mode" || k == null) mode = preferences.themeMode
             if (k == "palette_mode" || k == null) palette = preferences.paletteMode
+            if (k == "glass_mode" || k == null) glass = preferences.glassMode
         }
         preferences.prefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { preferences.prefs.unregisterOnSharedPreferenceChangeListener(listener) }
@@ -125,13 +127,15 @@ fun DarkLinePhoneTheme(content: @Composable () -> Unit) {
         (context as? android.app.Activity)?.let { applyPhoneSystemBars(it, colors.surface.toArgb(), !dark) }
         onDispose { }
     }
-    // Unified soft contours for dialogs, menus, cards and controls. No real-time blur:
-    // translucent surfaces and drawn highlights remain cheap across Android 10+.
+    // One shared material policy. Only explicitly eligible local RenderNodes
+    // refract/blur; every other surface remains opaque with the same geometry.
     MaterialTheme(colorScheme = colors, typography = com.darkline.phone.ui.prismTypography(), shapes = Shapes(
         extraSmall = RoundedCornerShape(10.dp), small = RoundedCornerShape(16.dp),
         medium = RoundedCornerShape(20.dp), large = RoundedCornerShape(26.dp),
         extraLarge = RoundedCornerShape(32.dp),
-    ), content = content)
+    )) {
+        com.darkline.phone.ui.ProvidePrismRenderPolicy(glass,content)
+    }
 }
 
 @Suppress("DEPRECATION")
