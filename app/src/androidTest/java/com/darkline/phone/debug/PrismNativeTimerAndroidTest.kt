@@ -876,41 +876,62 @@ class PrismNativeTimerAndroidTest {
                         labels(node).any { normalized(it)==normalized(resumeLabel) }
                     fun enabledClick(node: AccessibilityNodeInfo) =
                         node.isVisibleToUser && node.isEnabled && !node.isEditable &&
-                            node.actionList.any { action -> action.id==AccessibilityNodeInfo.ACTION_CLICK }
-                    fun labelOnlyResumeAncestor(node: AccessibilityNodeInfo): Boolean {
-                        if(!enabledClick(node)) return false
-                        val queue=ArrayDeque<AccessibilityNodeInfo>()
-                        queue.add(node)
-                        var found=false
-                        var count=0
-                        while(queue.isNotEmpty() && count<24) {
-                            val child=queue.removeFirst()
-                            count++
-                            if(child.isEditable || child.className.toString().contains("EditText",ignoreCase=true)) return false
-                            if(labels(child).any { normalized(it)!=normalized(resumeLabel) }) return false
-                            if(exactResume(child)) found=true
-                            for(n in 0 until child.childCount) child.getChild(n)?.let(queue::addLast)
-                        }
-                        return queue.isEmpty() && found
+                            node.packageName?.toString()==context.packageName &&
+                            (node.isClickable || node.actionList.any { action -> action.id==AccessibilityNodeInfo.ACTION_CLICK })
+                    data class ResumeTarget(val action: AccessibilityNodeInfo,val label: AccessibilityNodeInfo,val path:String,val depth:Int)
+                    fun validOwnerForLeaf(owner: AccessibilityNodeInfo,leaf:AccessibilityNodeInfo):Boolean {
+                        if(!enabledClick(owner))return false
+                        val appRoot=automation.rootInActiveWindow ?: return false
+                        if(appRoot.packageName?.toString()!=context.packageName)return false
+                        val ownerBox=bounds(owner);val leafBox=bounds(leaf);val appBox=bounds(appRoot)
+                        if(ownerBox.isEmpty||leafBox.isEmpty||appBox.isEmpty)return false
+                        val ownerArea=ownerBox.width().toLong()*ownerBox.height().toLong()
+                        val appArea=appBox.width().toLong()*appBox.height().toLong()
+                        // Nearest actual Android clickable owner of the unique exact
+                        // label; reject oversized ancestor/container and clipped/other target.
+                        return ownerBox.contains(leafBox.centerX(),leafBox.centerY()) &&
+                            appBox.contains(ownerBox.centerX(),ownerBox.centerY()) &&
+                            ownerArea>0L && ownerArea*3L<appArea
                     }
-                    data class ResumeTarget(val action: AccessibilityNodeInfo,val label: AccessibilityNodeInfo,val path:String)
                     fun resumeTargets(): List<ResumeTarget> {
                         val matches=nodes().filter { it.isVisibleToUser && exactResume(it) }
                         return matches.mapNotNull { leaf ->
-                            if(enabledClick(leaf)) ResumeTarget(leaf,leaf,"exact_direct_action")
-                            else {
-                                var parent=leaf.parent
-                                repeat(5) {
-                                    val candidate=parent
-                                    if(candidate!=null && labelOnlyResumeAncestor(candidate))
-                                        return@mapNotNull ResumeTarget(candidate,leaf,"exact_label_only_ancestor")
-                                    parent=candidate?.parent
+                            var current:AccessibilityNodeInfo?=leaf
+                            for(depth in 0..7){
+                                val candidate=current ?: break
+                                if(enabledClick(candidate)){
+                                    // The same first actionable ancestor as the proven
+                                    // native helper. Do not walk past a rejected owner.
+                                    return@mapNotNull if(validOwnerForLeaf(candidate,leaf))
+                                        ResumeTarget(candidate,leaf,if(depth==0)"exact_direct_action" else "exact_nearest_click_ancestor",depth)
+                                    else null
                                 }
-                                null
+                                current=candidate.parent
                             }
+                            null
                         }.distinctBy { target -> bounds(target.action).flattenToString()+":"+
                             target.action.className.toString() }
                     }
+                    // Bounded diagnostic: only the unique exact localized label and its
+                    // own ancestor chain; no arbitrary accessibility tree or foreign text.
+                    val resumeChain=JSONArray()
+                    for(leaf in nodes().filter{it.isVisibleToUser && exactResume(it)}.take(2)){
+                        var current:AccessibilityNodeInfo?=leaf
+                        for(depth in 0..7){
+                            val candidate=current?:break
+                            val box=bounds(candidate)
+                            resumeChain.put(JSONObject().put("depth",depth).put("class",candidate.className?.toString())
+                                .put("own_package",candidate.packageName?.toString()==context.packageName)
+                                .put("visible",candidate.isVisibleToUser).put("enabled",candidate.isEnabled)
+                                .put("clickable",candidate.isClickable)
+                                .put("action_click_listed",candidate.actionList.any{it.id==AccessibilityNodeInfo.ACTION_CLICK})
+                                .put("exact_title",exactResume(candidate)).put("editable",candidate.isEditable)
+                                .put("bounds",JSONArray(listOf(box.left,box.top,box.right,box.bottom))))
+                            if(enabledClick(candidate))break
+                            current=candidate.parent
+                        }
+                    }
+                    report.put("resume_exact_owner_chain",resumeChain)
                     val selectedResume=resumeTargets()
                     val visibleTitleNodes=nodes().count { node -> node.isVisibleToUser && exactResume(node) }
                     report.put("resume_actionable_nodes",selectedResume.size)
@@ -925,7 +946,10 @@ class PrismNativeTimerAndroidTest {
                     val actualDescription=leaf.contentDescription?.toString()?.takeIf { normalized(it)==normalized(resumeLabel) }
                     report.put("resume_exact_label_text",actualText?:JSONObject.NULL)
                         .put("resume_exact_label_content_description",actualDescription?:JSONObject.NULL)
-                        .put("resume_action_path",resume.path).put("resume_label_class",leaf.className?.toString())
+                        .put("resume_action_path",resume.path).put("resume_owner_depth",resume.depth).put("resume_label_class",leaf.className?.toString())
+                        .put("resume_owner_enabled",resumeNode.isEnabled).put("resume_owner_clickable",resumeNode.isClickable)
+                        .put("resume_action_click_listed",resumeNode.actionList.any{it.id==AccessibilityNodeInfo.ACTION_CLICK})
+                        .put("resume_owner_contains_exact_label",validOwnerForLeaf(resumeNode,leaf))
                         .put("resume_class",resumeNode.className?.toString())
                         .put("resume_state_description",if(Build.VERSION.SDK_INT>=30) resumeNode.stateDescription?.toString() else JSONObject.NULL)
                         .put("resume_bounds",JSONObject().put("left",resumeBounds.left).put("top",resumeBounds.top)
