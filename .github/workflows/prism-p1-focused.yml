@@ -1,0 +1,142 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: Prism P1 focused correction verification
+on:
+  push:
+    branches: ['verify/prism-p1-materials-20261230']
+env:
+  PRISM_SOURCE_SHA: '23b293531b266861cf8f8e0d1db07125820a10b7'
+permissions:
+  contents: read
+jobs:
+  p1after:
+    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.ref == 'refs/heads/verify/prism-p1-materials-20261230' && github.event.sender.id == 204783000 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/wrapper-validation@v4
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install reviewed SDK and prepare disposable AVD
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          git merge-base --is-ancestor "$PRISM_SOURCE_SHA" HEAD
+          test -n "${ANDROID_HOME:-}"
+          mkdir -p "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          if [ ! -f "$ANDROID_HOME/platforms/android-37.2/android.jar" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/platform-37.2_r02.zip -o "$RUNNER_TEMP/platform37.zip"
+            echo "d52b3062af96f7c4dfdca5a479cd1db33ae83762  $RUNNER_TEMP/platform37.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/platform37.zip" -d "$ANDROID_HOME/platforms"
+          fi
+          if [ ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/build-tools_r36_linux.zip -o "$RUNNER_TEMP/buildtools36.zip"
+            echo "b0b6376977657e8ad9b969bacf4093601da2c6fb  $RUNNER_TEMP/buildtools36.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/buildtools36.zip" -d "$ANDROID_HOME/build-tools"
+            mv "$ANDROID_HOME/build-tools/android-16" "$ANDROID_HOME/build-tools/36.0.0"
+          fi
+          test -s "$ANDROID_HOME/platforms/android-37.2/android.jar"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Compile exact integrated runtime and instrumentation
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ -z "$(git diff --name-only "$PRISM_SOURCE_SHA" HEAD -- app/src/main app/build.gradle.kts)" ]]
+          [[ "$(git rev-parse HEAD:app/src/androidTest/java/com/darkline/phone/ui/PrismDockMaterialAndroidTest.kt)" == "6d5ad7873113527630fa3f61b48316d635c8104e" ]]
+          [[ "$(git rev-parse HEAD:app/src/androidTest/java/com/darkline/phone/ui/PrismDialpadNativeMatchTest.kt)" == "e6844cefd166cd91c2d2c769b887a95408da08ed" ]]
+          [[ "$(git rev-parse HEAD:app/src/androidTest/java/com/darkline/phone/ui/PrismDialpadGeometryTest.kt)" == "e4e059d61fd4f0acea849396c4bd2a161d1083d0" ]]
+          [[ "$(git rev-parse HEAD:app/src/androidTest/java/com/darkline/phone/ui/PrismDialpadBaselineCaptureTest.kt)" == "5be8a98ddeb390074742c9a718a2b3c5025f75ed" ]]
+          [[ "$(git rev-parse HEAD:app/src/androidTest/java/com/darkline/phone/ui/PrismAdaptiveViewportAndroidTest.kt)" == "aae9ddab7476d387feb59aef721af18d8dc862b9" ]]
+          [[ "$(git rev-parse HEAD:app/src/androidTest/java/com/darkline/phone/contactdetail/PrismContactEntryAndroidTest.kt)" == "32200d7cd6b9a04e59a89107e83c1dac9ae68e8f" ]]
+          [[ "$(git rev-parse HEAD:app/src/androidTest/java/com/darkline/phone/ui/SettingsCenterAndroidTest.kt)" == "d8c142b64f2c1340dd2aff44f0b97d72e10a690a" ]]
+          [[ "$(git rev-parse HEAD:app/src/androidTest/java/com/darkline/phone/ui/PrismP1FixtureSetupAndroidTest.kt)" == "3714183ed6675a868e0158a067fc17b5bea93743" ]]
+          [[ "$(git rev-parse HEAD:app/src/test/java/com/darkline/phone/ui/PrismRenderPolicyTest.kt)" == "32329a897904f98745b5bb86cf42768477caf3b7" ]]
+          [[ "$(git rev-parse HEAD:app/src/test/java/com/darkline/phone/ui/PrismDialMaterialContrastTest.kt)" == "653c90e1664b07e7abe8a595ccbad4786d4cf224" ]]
+          ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Scoped JVM and lint gates
+        id: static
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p prism-p1-focused
+          set +e
+          ./gradlew --no-daemon --continue :app:testDebugUnitTest \
+            --tests 'com.darkline.phone.ui.PrismRenderPolicyTest' \
+            --tests 'com.darkline.phone.ui.PrismDialMaterialContrastTest' \
+            :app:lintDebug
+          static_result=$?
+          set -e
+          python3 - <<'PY'
+          import json,pathlib,xml.etree.ElementTree as ET
+          wanted=set("PrismRenderPolicyTest PrismDialMaterialContrastTest".split())
+          rows=[]
+          for p in pathlib.Path("app/build/test-results/testDebugUnitTest").glob("TEST-*.xml"):
+              x=ET.parse(p).getroot()
+              n=x.attrib["name"].split(".")[-1]
+              if n in wanted:rows.append({"class":n,**{k:int(x.attrib.get(k,0)) for k in ("tests","failures","errors","skipped")}})
+          assert {r["class"] for r in rows}==wanted and all(r["tests"]>0 and not(r["failures"] or r["errors"] or r["skipped"]) for r in rows)
+          pathlib.Path("prism-p1-focused/unit-proof.json").write_text(json.dumps({"source":"23b293531b266861cf8f8e0d1db07125820a10b7","classes":rows},indent=2)+"\n")
+          PY
+          exit "$static_result"
+      - name: Modern API37.2 comparable captures and strict tests
+        id: modern
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: '37.2'
+          system-image-api-level: '37.2'
+          arch: x86_64
+          target: google_apis
+          avd-name: darkline-prism-p1-focused-modern
+          force-avd-creation: true
+          disable-animations: false
+          emulator-boot-timeout: 900
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: env PRISM_P1_API=37.2 python3 -B scripts/release11/prism_p1_focused.py
+      - name: API29 narrow light and scoped compatibility smoke
+        id: minapi
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: '29'
+          arch: x86_64
+          target: google_apis
+          avd-name: darkline-prism-p1-focused-api29
+          force-avd-creation: true
+          disable-animations: false
+          emulator-boot-timeout: 900
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: env PRISM_P1_API=29 python3 -B scripts/release11/prism_p1_focused.py
+      - name: Retain only synthetic after evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prism-p1-focused-synthetic
+          path: prism-p1-focused/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Fail closed on any compile, JVM, lint, native test or evidence failure
+        if: always()
+        shell: bash
+        run: |
+          test "${{ steps.build.outcome }}" = success
+          test "${{ steps.static.outcome }}" = success
+          test "${{ steps.modern.outcome }}" = success
+          test "${{ steps.minapi.outcome }}" = success
+          test -s prism-p1-focused/unit-proof.json
+          test -s prism-p1-focused/37.2/proof.json
+          test -s prism-p1-focused/29/proof.json

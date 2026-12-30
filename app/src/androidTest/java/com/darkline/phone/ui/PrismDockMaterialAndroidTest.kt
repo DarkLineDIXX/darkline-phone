@@ -165,4 +165,30 @@ class PrismDockMaterialAndroidTest {
             if(cleanup.isNotEmpty())throw AssertionError("Synthetic contact cleanup failed").apply{cleanup.forEach(::addSuppressed)}
         }
     }
+    @Test fun nativeApi29MaterialIsOpaqueWithoutAnyLocalLens(){
+        assertTrue(Build.HARDWARE in setOf("ranchu","goldfish"))
+        assertEquals(29,Build.VERSION.SDK_INT)
+        assertEquals(0,count())
+        val prefs=MediaPreferences(c);val oldTheme=prefs.themeMode;val oldPalette=prefs.paletteMode;val oldGlass=prefs.glassMode
+        val out=File(c.cacheDir,"prism-material-proof").apply{mkdirs()}
+        try{
+            assertTrue(prefs.prefs.edit().putString("theme_mode","light").putString("palette_mode","prism").putString("glass_mode","auto").commit())
+            ActivityScenario.launch(MainActivity::class.java).use{
+                tapTab(R.string.ui_contacts)
+                mode(false)
+                val dock=ui.onNodeWithTag("prism_navigation_dock")
+                val before=dock.getUnclippedBoundsInRoot()
+                capture(out,"api29-fallback").recycle()
+                assertTrue(prefs.prefs.edit().putString("glass_mode","off").commit())
+                mode(false)
+                assertEquals(before,dock.getUnclippedBoundsInRoot())
+                File(out,"api29-proof.json").writeText(JSONObject().put("platform_api",29)
+                    .put("opaque_auto",true).put("opaque_off",true).put("same_geometry",true)
+                    .put("local_optical_backing",false).toString(2))
+            }
+        }finally{
+            assertTrue(prefs.prefs.edit().putString("theme_mode",oldTheme).putString("palette_mode",oldPalette).putString("glass_mode",oldGlass).commit())
+        }
+    }
+
 }
