@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Focused illustrated contact portrait quality verification on one disposable Android emulator."""
+
+import json, os, pathlib as P, re, subprocess, time
+from patch112_targeted import PKG,RUNNER,command,need,parse_one,row,png_dimensions
+from patch120_targeted import candidate_failure_summary
+
+SOURCE=os.environ["PRISM_SOURCE_SHA"]
+api=os.environ.get("PRISM_P1_API","37.2")
+need(api=="37.2","reviewed modern focused API only")
+need(os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("GITHUB_REPOSITORY")=="DarkLineDIXX/darkline-phone","CI only")
+command("git","merge-base","--is-ancestor",SOURCE,"HEAD")
+need(not command("git","diff","--name-only",SOURCE,"HEAD","--","app/src/main","app/build.gradle.kts").stdout.strip(),"exact integrated production source")
+out=P.Path("prism-quality-portrait")/api
+out.mkdir(parents=True,exist_ok=False)
+devs=[x.split()[0] for x in command("adb","devices").stdout.decode().splitlines() if len(x.split())==2 and x.split()[1]=="device"]
+need(len(devs)==1 and re.fullmatch(r"emulator-\d+",devs[0]),"one disposable AVD")
+serial=devs[0]
+def adb(*a,timeout=180,ok=True):return command("adb","-s",serial,*a,timeout=timeout,ok=ok)
+def shell(*a,timeout=180,ok=True):return adb("shell",*a,timeout=timeout,ok=ok)
+def prop(n):return shell("getprop",n).stdout.decode().strip()
+need((prop("ro.kernel.qemu")=="1" or prop("ro.boot.qemu")=="1") and prop("ro.hardware") in ("ranchu","goldfish") and prop("ro.product.cpu.abi")=="x86_64","disposable x86_64 only")
+need((api=="29" and prop("ro.build.version.sdk")=="29") or (api=="37.2" and prop("ro.build.version.sdk")=="37" and (prop("ro.build.version.sdk_full")=="37.2" or prop("ro.build.version.sdk_minor")=="2")),"exact requested API")
+apk=P.Path("app/build/outputs/apk/debug/app-debug.apk");test=P.Path("app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk")
+ar,tr=row(apk),row(test)
+need(not shell("pm","path",PKG,ok=False).stdout.strip(),"fresh AVD")
+for x in ((str(apk),),("-t",str(test))):need(b"Success" in adb("install",*x,timeout=240).stdout.splitlines(),"installed fixture")
+tool=P.Path(os.environ["ANDROID_HOME"])/"build-tools/36.0.0/aapt2"
+badging=command(str(tool),"dump","badging",str(apk)).stdout.decode()
+version=dict(re.findall(r"([A-Za-z][A-Za-z0-9]*)='([^']*)'",next(x for x in badging.splitlines() if x.startswith("package:"))))
+need(version.get("name")==PKG and version.get("versionName")=="1.2.1" and version.get("versionCode")=="6","actual version 1.2.1 code6")
+role_help=shell("cmd","role","help",ok=False).stdout.decode()
+def held(role):
+    if "get-role-holders" in role_help:
+        r=shell("cmd","role","get-role-holders","--user","0",role,ok=False)
+        return r.returncode==0 and PKG in {v.strip() for v in re.split(r"[;\r\n]",r.stdout.decode("utf-8","replace"))}
+    r=shell("dumpsys","role",ok=False)
+    if r.returncode!=0:return False
+    user=right=found=own=False
+    for line in r.stdout.decode("utf-8","replace").splitlines():
+        line=line.strip()
+        if re.match(r"^user_id\s*[:=]",line):
+            user=re.sub(r"^user_id\s*[:=]\s*","",line)=="0";right=False
+        elif re.match(r"^name\s*[:=]",line):
+            right=user and re.sub(r"^name\s*[:=]\s*","",line)==role;found|=right
+        elif re.match(r"^holders\s*[:=]",line) and right:own|=re.sub(r"^holders\s*[:=]\s*","",line)==PKG
+    return found and own
+for role in ("android.app.role.DIALER","android.app.role.CALL_SCREENING"):
+    for _ in range(3):
+        if held(role):break
+        try:shell("cmd","role","add-role-holder","--user","0",role,PKG,timeout=20,ok=False)
+        except subprocess.TimeoutExpired:pass
+        for _ in range(8):
+            if held(role):break
+            time.sleep(1)
+    need(held(role),"assigned role")
+for p in ("READ_CONTACTS","WRITE_CONTACTS","READ_CALL_LOG","WRITE_CALL_LOG","READ_PHONE_STATE"):
+    shell("pm","grant",PKG,"android.permission."+p)
+if api!="29":shell("pm","grant",PKG,"android.permission.POST_NOTIFICATIONS")
+results=[]
+matrix_results=[]
+screens={}
+failures=[]
+def force_stop():shell("am","force-stop",PKG)
+def set_geometry(w,h,f,locale):
+    force_stop()
+    rotation="1" if w>h else "0"
+    shell("wm","user-rotation","free",ok=False)
+    shell("settings","put","system","accelerometer_rotation","0")
+    shell("settings","put","system","user_rotation",rotation)
+    shell("wm","user-rotation","lock",rotation,ok=False)
+    # API29's 320x640 physical display clamps oversized requests. Use
+    # 1x / 160dpi there, and preserve actual verified dp/px instead of
+    # assuming a modern 2x override succeeded.
+    dpi=160 if api=="29" else 320
+    px=dpi//160
+    expected=sorted((px*w,px*h))
+    sizes=[];density_ok=False
+    for _ in range(4):
+        shell("wm","density",str(dpi))
+        shell("wm","size",f"{px*min(w,h)}x{px*max(w,h)}")
+        time.sleep(2)
+        size=shell("wm","size").stdout.decode()
+        density=shell("wm","density").stdout.decode()
+        sizes=re.findall(r"Override size:\s*(\d+)x(\d+)",size)
+        if not sizes:sizes=re.findall(r"Physical size:\s*(\d+)x(\d+)",size)
+        density_ok=(f"Override density: {dpi}" in density or ("Override density:" not in density and f"Physical density: {dpi}" in density))
+        if sizes and sorted(map(int,sizes[-1]))==expected and density_ok:break
+    need(bool(sizes) and sorted(map(int,sizes[-1]))==expected and density_ok,"wm requested override not confirmed")
+    # Resolution changes can override or preserve the old orientation on large
+    # devices. Reapply the actual intended orientation after the size update.
+    shell("settings","put","system","user_rotation",rotation)
+    shell("wm","user-rotation","lock",rotation,ok=False)
+    shell("settings","put","system","font_scale",str(f))
+    if api!="29":
+        shell("cmd","locale","set-app-locales",PKG,"--user","0","--locales",locale)
+    time.sleep(4)
+    force_stop()
+    time.sleep(1)
+    matrix_results.append({"requested_dp":[w,h],"actual_px":list(map(int,sizes[-1])),"density":dpi,"font_scale":f,"locale":locale})
+
+def geometry(label,w,h,f,locale):
+    try:
+        set_geometry(w,h,f,locale)
+        return True
+    except (ValueError,subprocess.TimeoutExpired):
+        failures.append(label+":wm_geometry_unconfirmed")
+        print("P1_AUDIT_GEOMETRY_FAILED",label,flush=True)
+        return False
+def read_remote(file,limit=200_000,png=False):
+    # run-as cat on some AVDs emits an error string with exit 0. Require
+    # exact independently observed byte length and PNG signature/end before retaining.
+    for attempt in range(3 if png else 1):
+        st=adb("shell","run-as",PKG,"stat","-c","%s",file,ok=False,timeout=10)
+        size_text=st.stdout.decode("utf-8","replace").strip()
+        if st.returncode or not re.fullmatch(r"\d{1,9}",size_text):return None
+        size=int(size_text)
+        if not 0<size<=limit:return None
+        r=adb("exec-out","run-as",PKG,"cat",file,ok=False,timeout=10)
+        if r.returncode==0 and len(r.stdout)==size:
+            if not png or (size>24 and r.stdout[:8]==b"\x89PNG\r\n\x1a\n" and r.stdout[-8:-4]==b"IEND"):
+                return r.stdout
+        if png:time.sleep(.4)
+    return None
+def status(raw,rc,cls,m):
+    try:
+        need(rc==0,"instrumentation command")
+        return {"passed":True,**parse_one(raw,cls,m)}
+    except ValueError:
+        return {"passed":False,"class":cls,"method":m,"failure":candidate_failure_summary(raw)}
+def instrument(cls,m,extra=(),timeout=120):
+    force_stop()
+    try:
+        r=shell("am","instrument","-w","-r","-e","class",cls+"#"+m,*extra,RUNNER,timeout=timeout,ok=False)
+        return status(r.stdout,r.returncode,cls,m)
+    except subprocess.TimeoutExpired:
+        force_stop()
+        return {"passed":False,"class":cls,"method":m,"failure":"timeout"}
+def save_png(name,payload,target):
+    need(24<len(payload)<=10_000_000,"bounded actual PNG")
+    w,h=png_dimensions(payload);p=target/name;p.write_bytes(payload)
+    screens[str(p.relative_to(out))]={**row(p),"width":w,"height":h}
+
+PFX="com.darkline.phone."
+def run_setup(theme="dark",palette="prism",glass="auto"):
+    r=instrument(PFX+"ui.PrismP1FixtureSetupAndroidTest","freshVisualFixture",
+        ("-e","prism_fixture_theme",theme,"-e","prism_fixture_palette",palette,"-e","prism_fixture_glass",glass))
+    results.append(r)
+    if not r["passed"]:failures.append("clean_fixture_setup")
+    return r["passed"]
+
+def run_fixture(label,cls,method,extra=(),files=(),optional=(),timeout=150,theme="dark",palette="prism",glass="auto",expected=None):
+    if not run_setup(theme,palette,glass):
+        failures.append(label+":fixture_not_clean")
+        print("P1_AFTER_FIXTURE_BLOCKED",label,flush=True);return
+    target=out/label;target.mkdir()
+    for remote,name,kind in files:
+        shell("run-as",PKG,"rm","-f",remote,ok=False)
+    r=instrument(PFX+cls,method,extra,timeout=timeout)
+    found=[];missing=[]
+    for remote,name,kind in files:
+        data=read_remote(remote,10_000_000 if kind=="png" else 200_000,png=kind=="png")
+        if data:
+            if kind=="png":
+                try:save_png(name,data,target);found.append(name)
+                except ValueError:missing.append(name)
+            else:
+                try:
+                    if kind=="json":json.loads(data)
+                    (target/name).write_bytes(data);found.append(name)
+                except (ValueError,UnicodeError):missing.append(name)
+        else:missing.append(name)
+    required_missing=[n for n in missing if n not in optional]
+    state_errors=[]
+    if cls=="contactdetail.ContactPortraitThemeAndroidTest":
+        try:
+            p=json.loads((target/"proof.json").read_text())
+            cases=p["cases"]
+            if (p.get("sampled_actual_pixels") is not True or p.get("minimum_text_contrast")!=4.5 or p.get("failures")
+                or len(cases)!=6 or {(c["fixture"],c["theme"]) for c in cases}!={(x,y) for x in ("bright","dark") for y in ("light","dark","amoled")}
+                or any(not c.get("identity_pass") or len(c["elements"])!=2 or any(not e.get("passes") or e["max_contrast"]<4.5 for e in c["elements"]) for c in cases)):
+                state_errors.append("actual_illustrated_identity_proof_invalid")
+            for c in cases:
+                face=c["face_and_center"]
+                if (not face["passes"] or face["stable_center_samples"]<40 or face["stable_face_samples"]<4
+                    or face["matched_center_samples"]<.95*face["stable_center_samples"]
+                    or face["matched_face_samples"]!=face["stable_face_samples"]):
+                    state_errors.append("actual_illustrated_face_or_center_proof_invalid")
+        except (ValueError,KeyError,TypeError,FileNotFoundError):state_errors.append("invalid_illustrated_photo_proof")
+    r.update({"fixture":label,"captured":found,"missing_or_not_reached":missing,"required_missing":required_missing,"state_errors":state_errors})
+    results.append(r)
+    if not r["passed"] or required_missing or state_errors:failures.append(label)
+    print("P1_AFTER_FIXTURE",json.dumps({"fixture":label,"test_completed":r["passed"],"captured":found,"missing":missing,"required_missing":required_missing,"state_errors":state_errors,"failure":r.get("failure")}),flush=True)
+
+def members(folder,names):
+    return [(folder+"/"+name,name,"png" if name.endswith(".png") else "json" if name.endswith(".json") else "text") for name in names]
+
+photos=members("cache/prism-contact-photo-proof-illustrated",tuple(
+    f"{tone}-{theme}-portrait.png" for tone in ("bright","dark") for theme in ("light","dark","amoled"))+("proof.json",))
+original=members("files/prism-u03",("04-synthetic-photo.png",))
+if geometry("modern393",393,886,1.0,"ru-RU"):
+    run_fixture("U03-illustrated-photo-three-themes","contactdetail.ContactPortraitThemeAndroidTest",
+        "illustratedPhotoRetainsFaceAndReadableIdentityInThreeThemes",files=photos,timeout=300)
+    run_fixture("U03-original-synthetic-photo","contactdetail.PrismSecondNumberAndroidTest",
+        "portraitLoadsSyntheticPhotoAndKeepsEditAccessible",files=original,timeout=150)
+run_setup()
+proof={"schema":"darkline-prism-quality-portrait-v1","source":SOURCE,"control":command("git","rev-parse","HEAD").stdout.decode().strip(),
+       "version":version.get("versionName"),"version_code":version.get("versionCode"),"api":api,
+       "debug_apk":ar,"test_apk":tr,"results":results,"geometry":matrix_results,"captures":screens,"failures":failures,
+       "visual_match_requires_inspection":True,"physical_verified":False,"synthetic_data_only":True,"release_uploaded":False}
+(out/"proof.json").write_text(json.dumps(proof,ensure_ascii=False,indent=2)+"\n")
+print("PRISM_PORTRAIT_SUMMARY",json.dumps({"passed":not failures,"failures":failures,"actual_captures":len(screens)}),flush=True)
+need(not failures and len(screens)==7,"focused native test or required capture failed; inspect actual partial evidence")
