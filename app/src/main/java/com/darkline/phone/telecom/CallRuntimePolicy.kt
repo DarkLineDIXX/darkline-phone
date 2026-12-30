@@ -10,7 +10,7 @@ import android.telecom.TelecomManager
 internal enum class CallAvailability { Unknown, Recovering, Ready }
 internal enum class CallerPresentation { Allowed, Restricted, Unknown }
 internal enum class EndReason { Ended, Busy, Missed, Rejected, Canceled, Error, Restricted, Unknown }
-internal data class EndedCall(val reason: EndReason, val atElapsed: Long)
+internal data class EndedCall(val reason: EndReason, val atElapsed: Long, val durationSeconds: Long? = null)
 internal enum class CallOperationError { Unavailable, Rejected, Timeout }
 internal enum class IncomingNoticeStatus { NotAttempted, Submitted, Blocked, Failed }
 internal data class IncomingObservation(

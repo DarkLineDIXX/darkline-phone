@@ -48,9 +48,14 @@ import kotlinx.coroutines.withContext
 }
 
 /** Contact-provider-only photo, bounded decoding; it never paints above the console. */
-@Composable internal fun CallPortrait(number:String?, modifier: Modifier = Modifier.size(76.dp).clip(CircleShape)) {
+@Composable internal fun CallPortrait(number:String?, modifier: Modifier = Modifier.size(76.dp).clip(CircleShape),
+    onReady: (Boolean) -> Unit = {}) {
     val c=LocalContext.current
-    if(number.isNullOrBlank() || c.checkSelfPermission(Manifest.permission.READ_CONTACTS)!=PackageManager.PERMISSION_GRANTED) return
+    val report by rememberUpdatedState(onReady)
+    if(number.isNullOrBlank() || c.checkSelfPermission(Manifest.permission.READ_CONTACTS)!=PackageManager.PERMISSION_GRANTED) {
+        LaunchedEffect(number) { report(false) }
+        return
+    }
     val photo by key(number) { produceState<ImageBitmap?>(null, number) {
         value=withContext(Dispatchers.IO) { runCatching {
             val lookup=Uri.withAppendedPath(PhoneLookup.CONTENT_FILTER_URI,Uri.encode(number))
@@ -60,5 +65,6 @@ import kotlinx.coroutines.withContext
             uris.firstNotNullOfOrNull { uri -> runCatching { c.contentResolver.loadThumbnail(uri,Size(720,900),null).asImageBitmap() }.getOrNull() }
         }.getOrNull() }
     } }
+    LaunchedEffect(number, photo) { report(photo != null) }
     photo?.let { Image(it,null,modifier,contentScale=ContentScale.Crop) }
 }

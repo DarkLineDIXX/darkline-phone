@@ -41,6 +41,8 @@ internal data class BackgroundLabFixture(
     val scenario: DebugScenario,
     val contact: DebugContact,
     val useVideo: Boolean,
+    val soundEnabled: Boolean = true,
+    val vibrationEnabled: Boolean = true,
 )
 
 internal data class BackgroundLabWindow(val due: Long, val expires: Long) {

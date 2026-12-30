@@ -46,6 +46,11 @@ fun IncomingVideoBackdrop(number: String?, modifier: Modifier = Modifier) {
     StoredVideoBackdrop(number, globalOnly = false, skipInPowerSaver = true, modifier = modifier)
 }
 
+@Composable
+internal fun IncomingVideoBackdrop(number: String?, modifier: Modifier, onState: (VideoPreviewState) -> Unit) {
+    StoredVideoBackdrop(number, globalOnly = false, skipInPowerSaver = true, modifier = modifier, onState = onState)
+}
+
 /** Explicit diagnostic preview only: never uses a caller number, contacts or Telecom. */
 @Composable
 fun IncomingVideoPreviewBackdrop(modifier: Modifier = Modifier) {
@@ -57,7 +62,7 @@ fun IncomingVideoPreviewBackdrop(modifier: Modifier = Modifier) {
 
 @Composable
 private fun StoredVideoBackdrop(number: String?, globalOnly: Boolean, skipInPowerSaver: Boolean,
-                                modifier: Modifier) {
+                                modifier: Modifier, onState: (VideoPreviewState) -> Unit = {}) {
     val context = LocalContext.current
     val prefs = remember(context) { MediaPreferences(context) }
     fun selected() = if (globalOnly) prefs.globalVideoUri else prefs.videoUriFor(number)
@@ -94,8 +99,12 @@ private fun StoredVideoBackdrop(number: String?, globalOnly: Boolean, skipInPowe
     LaunchedEffect(number, globalOnly, revision) { uri = withContext(Dispatchers.IO) { selected() } }
     val chosen = uri
     val motionAllowed = !skipInPowerSaver || ValueAnimator.areAnimatorsEnabled()
-    if (chosen != null && (!skipInPowerSaver || !saving) && motionAllowed) {
+    val report by rememberUpdatedState(onState)
+    val show = chosen != null && (!skipInPowerSaver || !saving) && motionAllowed
+    LaunchedEffect(show, chosen) { if (!show) report(VideoPreviewState.FAILED) }
+    if (show && chosen != null) {
         SilentVideo(chosen, crop, modifier) { state ->
+            report(state)
             if (state == VideoPreviewState.FAILED && uri == chosen) {
                 // A broken number override must never keep the call waiting or obscure its
                 // controls. Try the distinct global URI once, then the ordinary backdrop.

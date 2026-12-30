@@ -345,9 +345,12 @@ class DarkLineInCallService : InCallService() {
         val entry = entries[call] ?: return
         if (!entry.disconnectRecorded && entry.wasVisible &&
             entries.keys.none { it !== call && !terminal(it) && it.parent?.let { p -> p in entries } != true }) {
+            val end = SystemClock.elapsedRealtime()
+            val terminalState = terminal(call)
             lastEnded = EndedCall(
-                if (terminal(call)) CallRuntimePolicy.endReason(call.details.disconnectCause?.code ?: DisconnectCause.UNKNOWN) else EndReason.Unknown,
-                SystemClock.elapsedRealtime(),
+                if (terminalState) CallRuntimePolicy.endReason(call.details.disconnectCause?.code ?: DisconnectCause.UNKNOWN) else EndReason.Unknown,
+                end,
+                entry.connectedElapsed?.takeIf { terminalState && it <= end }?.let { (end - it) / 1_000L },
             )
             if (entry.previous == Call.STATE_ACTIVE || entry.previous == Call.STATE_HOLDING) vibrate(false)
         }
@@ -425,7 +428,8 @@ class DarkLineInCallService : InCallService() {
                 if (s == Call.STATE_DISCONNECTED && !entry.disconnectRecorded) {
                     entry.disconnectRecorded = true
                     if (entry.wasVisible && visible.isEmpty())
-                        lastEnded = EndedCall(CallRuntimePolicy.endReason(details?.disconnectCause?.code ?: DisconnectCause.UNKNOWN), nowElapsed)
+                        lastEnded = EndedCall(CallRuntimePolicy.endReason(details?.disconnectCause?.code ?: DisconnectCause.UNKNOWN), nowElapsed,
+                            entry.connectedElapsed?.takeIf { it <= nowElapsed }?.let { (nowElapsed - it) / 1_000L })
                 }
                 if (s == Call.STATE_DISCONNECTED || (old == Call.STATE_ACTIVE && s != Call.STATE_ACTIVE)) entry.postDialWait = false
                 if (call !in visible) return@mapNotNull null

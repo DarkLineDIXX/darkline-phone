@@ -56,7 +56,7 @@ internal enum class DebugScenario {
 
 internal enum class DebugEvent {
     STARTED, CONNECTED, REJECTED, ENDED, SILENCED, MUTED, UNMUTED, HELD, RESUMED,
-    MERGED, SWAPPED, DTMF, DTMF_CONTINUED, DTMF_CANCELLED, ROUTE, ROUTE_ERROR,
+    MERGED, SWAPPED, DTMF, DTMF_CONTINUED, DTMF_CANCELLED, ROUTE, ROUTE_ERROR, REMOTE_ENDED,
     LINE_SELECTED, ADDED_CALL, WAITING, MISSED, BUSY, NO_SIM, NO_ROLE, BLOCKED, SMS_REPLY_TESTED, PROXIMITY_NEAR, PROXIMITY_FAR
 }
 
@@ -66,10 +66,19 @@ internal data class DebugLabState(
     val events: List<DebugEvent> = listOf(DebugEvent.STARTED),
     val mergeAllowed: Boolean = true,
     val addAllowed: Boolean = true,
+    val generation: Int = 0,
+    val nextOrdinal: Int = 2,
+    val quietRingingIds: Set<String> = emptySet(),
+    val ringingDeadlines: Map<String, Long> = emptyMap(),
+    val endedDurationSeconds: Long? = null,
 ) {
     val latest: DebugEvent get() = events.last()
-    fun event(value: DebugEvent, snapshot: LiveSnapshot = this.snapshot, locked: Boolean = this.locked) =
-        copy(snapshot = snapshot, locked = locked, events = (events + value).takeLast(16))
+    fun event(value: DebugEvent, snapshot: LiveSnapshot = this.snapshot, locked: Boolean = this.locked): DebugLabState {
+        val ringing = snapshot.calls.filter { it.state == Call.STATE_RINGING }.mapTo(mutableSetOf()) { it.id }
+        return copy(snapshot = snapshot, locked = locked, events = (events + value).takeLast(16),
+            quietRingingIds = quietRingingIds.intersect(ringing),
+            ringingDeadlines = ringingDeadlines.filterKeys { it in ringing })
+    }
 }
 
 /** Pure simulated transitions. This class never reads or mutates the live Session. */
@@ -77,14 +86,19 @@ internal object DebugLabEngine {
     private const val MAIN = "debug-primary"
     private const val SECOND = "debug-secondary"
     private const val CONFERENCE = "debug-conference"
+    const val RING_LIMIT_MS = 30_000L
+    private fun fixtureId(prefix: String, generation: Int, ordinal: Int) = "$prefix-$generation-$ordinal"
+    private fun deadline(elapsedNow: Long?): Long? =
+        elapsedNow?.takeIf { it in 0L..(Long.MAX_VALUE - RING_LIMIT_MS) }?.plus(RING_LIMIT_MS)
 
     fun start(scenario: DebugScenario, input: DebugContact, now: Long,
-              ports: List<AudioPort>, elapsedNow: Long? = null): DebugLabState {
+              ports: List<AudioPort>, elapsedNow: Long? = null, generation: Int = 0): DebugLabState {
         val contact = input.bounded()
-        val main = person(contact, MAIN, Call.STATE_RINGING, now)
-        val secondary = person(contact, SECOND, Call.STATE_HOLDING, now, secondary = true)
+        val main = person(contact, fixtureId(MAIN, generation, 0), Call.STATE_RINGING, now)
+        val secondary = person(contact, fixtureId(SECOND, generation, 1), Call.STATE_HOLDING, now, secondary = true)
+            .copy(since = now, connectedElapsed = elapsedNow)
         val base = LiveSnapshot(listOf(main), ports = ports, selectedPort = ports.firstOrNull()?.key, canAdd = true)
-        return when (scenario) {
+        val created = when (scenario) {
             DebugScenario.INCOMING -> DebugLabState(base)
             DebugScenario.UNKNOWN -> DebugLabState(base.copy(calls = listOf(main.copy(name = null, knownContactName = null))))
             DebugScenario.HIDDEN -> DebugLabState(base.copy(calls = listOf(main.copy(number = null, name = null, presentation = CallerPresentation.Restricted, knownContactName = null, canRespondViaText = false))))
@@ -94,10 +108,10 @@ internal object DebugLabEngine {
             DebugScenario.CONNECTING -> state(base, main.copy(state = Call.STATE_CONNECTING))
             DebugScenario.CHOOSE_SIM -> state(base, main.copy(state = Call.STATE_SELECT_PHONE_ACCOUNT, account = null))
             DebugScenario.ACTIVE -> state(base, main.copy(state = Call.STATE_ACTIVE, since = now, connectedElapsed = elapsedNow))
-            DebugScenario.HELD -> state(base, main.copy(state = Call.STATE_HOLDING))
-            DebugScenario.CALL_WAITING -> DebugLabState(base.copy(calls = listOf(main.copy(state = Call.STATE_ACTIVE, since = now, connectedElapsed = elapsedNow), secondary.copy(state = Call.STATE_RINGING)), canAdd = false))
+            DebugScenario.HELD -> state(base, main.copy(state = Call.STATE_HOLDING, since = now, connectedElapsed = elapsedNow))
+            DebugScenario.CALL_WAITING -> DebugLabState(base.copy(calls = listOf(main.copy(state = Call.STATE_ACTIVE, since = now, connectedElapsed = elapsedNow), secondary.copy(state = Call.STATE_RINGING, since = 0L, connectedElapsed = null)), canAdd = false))
             DebugScenario.TWO_CALLS -> DebugLabState(base.copy(calls = listOf(main.copy(state = Call.STATE_ACTIVE, since = now, connectedElapsed = elapsedNow, swap = true, merge = true), secondary.copy(swap = true, merge = true)), canAdd = false))
-            DebugScenario.CONFERENCE -> state(base, conference(now, elapsedNow))
+            DebugScenario.CONFERENCE -> state(base, conference(fixtureId(CONFERENCE, generation, 0), now, elapsedNow))
             DebugScenario.DTMF_WAIT -> state(base, main.copy(state = Call.STATE_ACTIVE, since = now, connectedElapsed = elapsedNow, postDialWait = true))
             DebugScenario.ROUTE_ERROR -> DebugLabState(base.copy(calls = listOf(main.copy(state = Call.STATE_ACTIVE, since = now, connectedElapsed = elapsedNow)), routeError = true))
             DebugScenario.MISSED -> DebugLabState(base.copy(calls = emptyList()), events = listOf(DebugEvent.MISSED))
@@ -119,8 +133,12 @@ internal object DebugLabEngine {
             DebugScenario.ACTIVE_UNKNOWN_LINE -> state(base, main.copy(state = Call.STATE_ACTIVE, since = now,
                 connectedElapsed = elapsedNow, account = null))
             DebugScenario.WAITING_LOCKED -> DebugLabState(base.copy(calls = listOf(main.copy(state = Call.STATE_ACTIVE,
-                since = now, connectedElapsed = elapsedNow), secondary.copy(state = Call.STATE_RINGING)), canAdd = false), locked = true)
+                since = now, connectedElapsed = elapsedNow), secondary.copy(state = Call.STATE_RINGING, since = 0L, connectedElapsed = null)), canAdd = false), locked = true)
         }
+        val starts = created.snapshot.calls.filter { it.state == Call.STATE_RINGING }
+        return created.copy(generation = generation,
+            snapshot = created.snapshot.copy(calls = capabilities(created.snapshot.calls, created.mergeAllowed)),
+            ringingDeadlines = deadline(elapsedNow)?.let { due -> starts.associate { it.id to due } }.orEmpty())
     }
 
     private fun state(base: LiveSnapshot, call: LiveCall) = DebugLabState(base.copy(calls = listOf(call)))
@@ -136,16 +154,41 @@ internal object DebugLabEngine {
         canRespondViaText = (if (secondary) contact.secondaryNumber else contact.number).isNotBlank(),
     )
 
-    private fun conference(now: Long, elapsedNow: Long?) = LiveCall(
-        id = CONFERENCE, state = Call.STATE_ACTIVE, number = null, name = null, account = null,
+    private fun conference(id: String, now: Long, elapsedNow: Long?) = LiveCall(
+        id = id, state = Call.STATE_ACTIVE, number = null, name = null, account = null,
         hold = true, merge = false, swap = false, mute = true, conference = true, since = now,
         postDialWait = false, videoState = VideoProfile.STATE_AUDIO_ONLY, videoSession = false, connectedElapsed = elapsedNow,
     )
 
     private fun capabilities(calls: List<LiveCall>, mergeAllowed: Boolean): List<LiveCall> {
         val pair = calls.size == 2 && calls.any { it.state == Call.STATE_ACTIVE } && calls.any { it.state == Call.STATE_HOLDING }
-        return calls.map { it.copy(merge = pair && mergeAllowed, swap = pair) }
+        return calls.map { call ->
+            call.copy(merge = pair && mergeAllowed, swap = pair,
+                mergeTargets = if (pair && mergeAllowed) calls.filter { it.id != call.id }.map { it.id } else emptyList())
+        }
     }
+
+    private fun terminate(current: DebugLabState, call: LiveCall, result: DebugEvent, elapsedNow: Long?): DebugLabState {
+        val remaining = current.snapshot.calls.filterNot { it.id == call.id }
+        val duration = if (remaining.isEmpty()) call.connectedElapsed?.let { start ->
+            elapsedNow?.takeIf { start >= 0L && it >= start }?.let { (it - start) / 1_000L }
+        } else null
+        return current.event(result, current.snapshot.copy(
+            calls = capabilities(remaining, current.mergeAllowed), canAdd = current.addAllowed && remaining.size == 1))
+            .copy(endedDurationSeconds = duration)
+    }
+
+    /** Distinct ringing calls have fixed elapsed-time deadlines; quieting never extends a deadline. */
+    fun expireRinging(current: DebugLabState, elapsedNow: Long): DebugLabState {
+        val due = current.snapshot.calls.firstOrNull {
+            it.state == Call.STATE_RINGING && current.ringingDeadlines[it.id]?.let { deadline -> elapsedNow >= deadline } == true
+        } ?: return current
+        return terminate(current, due, DebugEvent.MISSED, elapsedNow)
+    }
+
+    /** Synthetic signal eligibility; no live audio route, contact, or carrier capability access. */
+    fun signalRingingId(current: DebugLabState): String? =
+        current.snapshot.calls.firstOrNull { it.state == Call.STATE_RINGING && it.id !in current.quietRingingIds }?.id
 
     fun action(current: DebugLabState, id: String, action: String, now: Long, elapsedNow: Long? = null): DebugLabState {
         val snap = current.snapshot
@@ -158,37 +201,52 @@ internal object DebugLabEngine {
             }
             return current.event(event, snap.copy(calls = capabilities(changed, current.mergeAllowed), canAdd = current.addAllowed && changed.size == 1))
         }
+        if (action == "merge" || action.startsWith("merge:")) {
+            val target = action.substringAfter(':', "")
+            val eligible = call.mergeTargets
+            val matches = if (action == "merge") eligible.size == 1 else target in eligible
+            if (!call.merge || !matches || snap.calls.size != 2 ||
+                call.state !in setOf(Call.STATE_ACTIVE, Call.STATE_HOLDING)) return current
+            return current.event(DebugEvent.MERGED, snap.copy(calls = listOf(
+                conference(fixtureId(CONFERENCE, current.generation, current.nextOrdinal), now, elapsedNow)),
+                canAdd = current.addAllowed)).copy(nextOrdinal = current.nextOrdinal + 1)
+        }
         return when (action) {
-            "answer", "answer-video" -> if (call.state == Call.STATE_RINGING) {
+            "answer", "answer-video" -> if (call.state == Call.STATE_RINGING && (action != "answer-video" || call.videoSession)) {
                 val video = action == "answer-video" && call.videoSession
                 replace(call.copy(state = Call.STATE_ACTIVE, since = now, connectedElapsed = elapsedNow, videoSession = video,
                     videoState = if (video) VideoProfile.STATE_BIDIRECTIONAL else VideoProfile.STATE_AUDIO_ONLY), DebugEvent.CONNECTED, true)
             } else current
-            "quiet" -> if (call.state == Call.STATE_RINGING) current.event(DebugEvent.SILENCED) else current
+            "quiet" -> if (call.state == Call.STATE_RINGING && id !in current.quietRingingIds)
+                current.event(DebugEvent.SILENCED).copy(quietRingingIds = current.quietRingingIds + id) else current
             "block-fixture", "miss-fixture", "reply-fixture" -> {
                 if (call.state != Call.STATE_RINGING || (action == "reply-fixture" && !call.canRespondViaText)) return current
-                val remaining = snap.calls.filterNot { it.id == id }
                 val event = when(action) {
                     "block-fixture" -> DebugEvent.BLOCKED
                     "miss-fixture" -> DebugEvent.MISSED
                     else -> DebugEvent.SMS_REPLY_TESTED
                 }
-                current.event(event, snap.copy(calls = capabilities(remaining, current.mergeAllowed), canAdd = current.addAllowed && remaining.size == 1))
+                terminate(current, call, event, elapsedNow)
             }
-            "reject", "end" -> {
+            "reject", "end", "remote-end" -> {
                 if (action == "reject" && call.state != Call.STATE_RINGING) return current
-                val remaining = snap.calls.filterNot { it.id == id }
-                current.event(if (action == "reject") DebugEvent.REJECTED else DebugEvent.ENDED,
-                    snap.copy(calls = capabilities(remaining, current.mergeAllowed), canAdd = current.addAllowed && remaining.size == 1))
+                if (action == "end" && call.state !in setOf(Call.STATE_SELECT_PHONE_ACCOUNT, Call.STATE_DIALING,
+                        Call.STATE_CONNECTING, Call.STATE_ACTIVE, Call.STATE_HOLDING)) return current
+                val result = when {
+                    action == "reject" -> DebugEvent.REJECTED
+                    action == "remote-end" && call.state == Call.STATE_RINGING -> DebugEvent.MISSED
+                    action == "remote-end" -> DebugEvent.REMOTE_ENDED
+                    else -> DebugEvent.ENDED
+                }
+                terminate(current, call, result, elapsedNow)
             }
-            "mute" -> if (call.mute) current.event(if (snap.muted) DebugEvent.UNMUTED else DebugEvent.MUTED, snap.copy(muted = !snap.muted)) else current
+            "mute" -> if (call.mute && call.state in setOf(Call.STATE_ACTIVE, Call.STATE_HOLDING,
+                Call.STATE_DIALING, Call.STATE_CONNECTING)) current.event(if (snap.muted) DebugEvent.UNMUTED else DebugEvent.MUTED, snap.copy(muted = !snap.muted)) else current
             "hold" -> if (call.hold && call.state == Call.STATE_ACTIVE)
                 replace(call.copy(state = Call.STATE_HOLDING), DebugEvent.HELD) else current
             "resume" -> if (call.hold && call.state == Call.STATE_HOLDING)
                 replace(call.copy(state = Call.STATE_ACTIVE, since = call.since.takeIf { it > 0L } ?: now,
                     connectedElapsed = call.connectedElapsed ?: elapsedNow), DebugEvent.RESUMED, true) else current
-            "merge" -> if (call.merge && snap.calls.size == 2)
-                current.event(DebugEvent.MERGED, snap.copy(calls = listOf(conference(now, elapsedNow)), canAdd = current.addAllowed)) else current
             "swap" -> if (call.swap && snap.calls.size == 2) {
                 current.event(DebugEvent.SWAPPED, snap.copy(calls = capabilities(snap.calls.map {
                     when (it.state) {
@@ -238,14 +296,19 @@ internal object DebugLabEngine {
         }, current.mergeAllowed)))
     }
 
-    fun add(current: DebugLabState, contact: DebugContact, incoming: Boolean, now: Long): DebugLabState {
+    fun add(current: DebugLabState, contact: DebugContact, incoming: Boolean, now: Long,
+            elapsedNow: Long? = null): DebugLabState {
         val snapshot = current.snapshot
         if ((!incoming && !snapshot.canAdd) || snapshot.calls.size != 1 || snapshot.calls.single().state !in setOf(Call.STATE_ACTIVE, Call.STATE_HOLDING)) return current
         val first = snapshot.calls.single()
-        val id = if (first.id == SECOND) MAIN else SECOND
-        val add = person(contact.bounded(), id, if (incoming) Call.STATE_RINGING else Call.STATE_DIALING, now, secondary = id == SECOND)
+        val secondary = !first.id.startsWith(SECOND)
+        val id = fixtureId(if (secondary) SECOND else MAIN, current.generation, current.nextOrdinal)
+        val add = person(contact.bounded(), id, if (incoming) Call.STATE_RINGING else Call.STATE_DIALING, now, secondary = secondary)
         val held = if (incoming) first else first.copy(state = Call.STATE_HOLDING)
-        return current.event(if (incoming) DebugEvent.WAITING else DebugEvent.ADDED_CALL,
+        val result = current.event(if (incoming) DebugEvent.WAITING else DebugEvent.ADDED_CALL,
             snapshot.copy(calls = listOf(held, add), canAdd = false))
+        val due = if (incoming) deadline(elapsedNow) else null
+        return result.copy(nextOrdinal = current.nextOrdinal + 1,
+            ringingDeadlines = if (due != null) result.ringingDeadlines + (id to due) else result.ringingDeadlines)
     }
 }
