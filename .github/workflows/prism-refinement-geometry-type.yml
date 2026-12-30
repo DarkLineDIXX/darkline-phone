@@ -1,0 +1,96 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: Prism refined geometry and typography only
+on:
+  push:
+    branches: ['verify/prism-refinement-geometry-type-81d2-20261230']
+env:
+  PRISM_SOURCE_SHA: '81d2eef6ced706845879d1caf5be2565f86c51fd'
+permissions:
+  contents: read
+jobs:
+  p0:
+    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.ref == 'refs/heads/verify/prism-refinement-geometry-type-81d2-20261230' && github.event.sender.id == 204783000 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/wrapper-validation@v4
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install reviewed SDK and prepare disposable AVD
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          git merge-base --is-ancestor "$PRISM_SOURCE_SHA" HEAD
+          test -n "${ANDROID_HOME:-}"
+          mkdir -p "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          if [ ! -f "$ANDROID_HOME/platforms/android-37.2/android.jar" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/platform-37.2_r02.zip -o "$RUNNER_TEMP/platform37.zip"
+            echo "d52b3062af96f7c4dfdca5a479cd1db33ae83762  $RUNNER_TEMP/platform37.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/platform37.zip" -d "$ANDROID_HOME/platforms"
+          fi
+          if [ ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/build-tools_r36_linux.zip -o "$RUNNER_TEMP/buildtools36.zip"
+            echo "b0b6376977657e8ad9b969bacf4093601da2c6fb  $RUNNER_TEMP/buildtools36.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/buildtools36.zip" -d "$ANDROID_HOME/build-tools"
+            mv "$ANDROID_HOME/build-tools/android-16" "$ANDROID_HOME/build-tools/36.0.0"
+          fi
+          test -s "$ANDROID_HOME/platforms/android-37.2/android.jar"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Compile exact premium optical source and scoped tests
+        id: compile
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ -z "$(git diff --name-only "$PRISM_SOURCE_SHA" HEAD -- app/src/main app/build.gradle.kts)" ]]
+          [[ "$(git rev-parse HEAD:app/src/main/java/com/darkline/phone/telecom/PrismCallScreen.kt)" == "4741f09ca03b14318c40e1bc8b984c8f8ab17772" ]]
+          [[ "$(git rev-parse HEAD:app/src/main/java/com/darkline/phone/telecom/PrismCallGlass.kt)" == "208afe7e3fa18c88f7d0454080bf59570582ba36" ]]
+          [[ "$(git rev-parse HEAD:app/src/main/java/com/darkline/phone/ui/PrismMaterial.kt)" == "c0de5e90a38a980112c861deca58c531a02a6c11" ]]
+          [[ "$(git rev-parse HEAD:app/src/androidTest/java/com/darkline/phone/telecom/PrismOpticalMediaAndroidTest.kt)" == "68b9c37be87263ad8c0a1e33d4f706435304e759" ]]
+          [[ "$(git rev-parse HEAD:app/src/androidTest/java/com/darkline/phone/telecom/PrismCallTypographyAndroidTest.kt)" == "82a8197b2aef4427996b61d4946815b2dbd34368" ]]
+          [[ "$(git rev-parse HEAD:app/src/androidTest/java/com/darkline/phone/debug/PrismPostGeometryAndroidTest.kt)" == "024bdc0ef82fbf9941f903346cb09ca9057f0c06" ]]
+          test ! -e .github/workflows/android.yml
+          python3 -B -c 'import ast,pathlib; ast.parse(pathlib.Path("scripts/release11/prism_refinement_geometry_type.py").read_text())'
+          ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: API37.2 geometry and typography only
+        id: api37
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: '37.2'
+          system-image-api-level: '37.2'
+          arch: x86_64
+          target: google_apis
+          avd-name: darkline-prism-post-api37
+          force-avd-creation: true
+          disable-animations: false
+          emulator-boot-timeout: 900
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: python3 -B scripts/release11/prism_refinement_geometry_type.py --api 37.2 --mode final-changed
+      - name: Bind actual P0 acceptance without hiding failures
+        if: always() && steps.compile.outcome == 'success'
+        shell: bash
+        env:
+          API37: ${{ steps.api37.outcome }}
+        run: |
+          set -euo pipefail
+          [[ "$API37" == success ]]
+      - name: Retain only synthetic images frames video coordinates and proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prism-refinement-geometry-type-evidence
+          path: prism-post/
+          if-no-files-found: warn
+          retention-days: 7
