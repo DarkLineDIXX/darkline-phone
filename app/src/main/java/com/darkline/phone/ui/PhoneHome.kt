@@ -166,6 +166,7 @@ internal fun PhoneHome(activity: MainActivity) {
     // keypad action can capture their index/offset before any layout changes.
     val contactsBrowseState=rememberLazyListState()
     val journalBrowseState=rememberLazyListState()
+    var contactsPaneReady by remember { mutableStateOf(false) }
     var coveredBrowseAnchor by remember { mutableStateOf<BrowsePadAnchor?>(null) }
     var restoreBrowseAnchor by remember { mutableStateOf<BrowsePadAnchor?>(null) }
     var phoneSettingsPage by rememberSaveable { mutableStateOf("main") }
@@ -338,12 +339,19 @@ internal fun PhoneHome(activity: MainActivity) {
     val keypadSuggestions by key(SnapshotIdentity(currentIndex), number,dialpadVisible){ produceState<List<ContactNumber>>(emptyList()) {
         if(dialpadVisible && currentIndex!=null && number.isNotBlank()) value=withContext(Dispatchers.Default){ currentIndex.search(number,limit=20,suggestionsOnly=true) }
     } }
-    val visibleContactsResult by key(SnapshotIdentity(contactRows),SnapshotIdentity(currentIndex),search,panel,searchOpen){ produceState<List<ContactNumber>?>(null) {
-        if(panel==Panel.Contacts || searchOpen) {
-            if(search.isBlank()) value=contactRows
-            else if(currentIndex!=null) value=withContext(Dispatchers.Default){currentIndex?.search(search).orEmpty()}
+    // Blank directory browsing does not depend on the asynchronous T9/search
+    // index. Rebuilding that index must never temporarily replace a complete
+    // directory with an empty list or clamp its native LazyList scroll anchor.
+    val visibleContactsResult:List<ContactNumber>? = when {
+        panel!=Panel.Contacts && !searchOpen -> null
+        search.isBlank() -> contactSnapshot?.let{contactRows}
+        else -> key(SnapshotIdentity(currentIndex),search,panel,searchOpen,canReadContacts) {
+            val result by produceState<List<ContactNumber>?>(null) {
+                if(currentIndex!=null && canReadContacts)value=withContext(Dispatchers.Default){currentIndex?.search(search).orEmpty()}
+            }
+            result
         }
-    } }
+    }
     val visibleContacts=visibleContactsResult.orEmpty()
     val loadedLabels by produceState<Map<String, String>>(emptyMap(), changes, panel, canEditProtected,labelRevision) {
         if (!canEditProtected) value = emptyMap()
@@ -435,6 +443,13 @@ internal fun PhoneHome(activity: MainActivity) {
         Panel.Recent->journalBrowseState
         else->null
     }
+    fun browseListReady(which:Panel):Boolean=when(which){
+        Panel.Contacts->contactsPaneReady && canReadContacts && contactSnapshot!=null &&
+            contactSnapshot?.contactsError!=true && visibleContactsResult!=null
+        Panel.Recent->canReadHistory && historySnapshot!=null && historySnapshot?.historyError!=true &&
+            historySelection!=null && groupedResult!=null
+        else->false
+    }
     fun browseIdentity(which:Panel):List<Any?>?{
         // Structural equality of the immutable in-process snapshots also
         // handles a harmless provider refresh with identical data. Never
@@ -453,6 +468,7 @@ internal fun PhoneHome(activity: MainActivity) {
     }
     val currentBrowseIdentity by rememberUpdatedState(browseIdentity(panel))
     fun takeBrowsePadAnchor():BrowsePadAnchor? {
+        if(!browseListReady(panel))return null
         val list=browseState(panel)?:return null
         val identity=browseIdentity(panel)?:return null
         val info=list.layoutInfo
@@ -466,7 +482,7 @@ internal fun PhoneHome(activity: MainActivity) {
     // One non-animated verification after the closing layout. The synchronous
     // request at close normally applies on that layout; only correct a residual
     // LazyColumn clamp if the same list and viewport return and the user is not scrolling.
-    LaunchedEffect(restoreBrowseAnchor,dialpadVisible,panel,currentBrowseIdentity){
+    LaunchedEffect(restoreBrowseAnchor,dialpadVisible,panel,currentBrowseIdentity,browseListReady(panel)){
         val anchor=restoreBrowseAnchor?:return@LaunchedEffect
         if(dialpadVisible || panel!=anchor.panel)return@LaunchedEffect
         val identity=currentBrowseIdentity
@@ -481,6 +497,7 @@ internal fun PhoneHome(activity: MainActivity) {
             return@LaunchedEffect
         }
         if(identity!=anchor.identity){restoreBrowseAnchor=null;return@LaunchedEffect}
+        if(!browseListReady(anchor.panel))return@LaunchedEffect
         repeat(2){withFrameNanos { }}
         val list=browseState(anchor.panel)
         if(list!=null && unchanged(anchor,list,currentBrowseIdentity) &&
@@ -537,7 +554,7 @@ internal fun PhoneHome(activity: MainActivity) {
         val list=anchor?.let{browseState(it.panel)}
         val identity=browseIdentity(panel)
         if(anchor!=null && list!=null && panel==anchor.panel && (identity==null || identity==anchor.identity)){
-            if(unchanged(anchor,list,identity) && (list.firstVisibleItemIndex!=anchor.index ||
+            if(browseListReady(anchor.panel) && unchanged(anchor,list,identity) && (list.firstVisibleItemIndex!=anchor.index ||
                 list.firstVisibleItemScrollOffset!=anchor.offset)){
                 // Both values are captured before showing the keypad. Request
                 // on the next remeasure, not against transient full-sheet geometry.
@@ -963,7 +980,9 @@ internal fun PhoneHome(activity: MainActivity) {
         val opticalEligible=rememberPrismBlurEnabled() && homeLocalOptics &&
             panel in listOf(Panel.Recent,Panel.Contacts) && !detail && !searchOpen
         val dockRequested=opticalEligible && dockVisible
-        val sheetRequested=opticalEligible && dialpadVisible && !fullOverlay
+        // A refreshed, unavailable browse source must not be represented as a
+        // ready optical backing or report stale saved LazyList metrics.
+        val sheetRequested=opticalEligible && dialpadVisible && !fullOverlay && browseListReady(panel)
         // Allocate/retain a local layer only for an eligible visible optical
         // surface. Off, lock, background, archive, and full overlay dispose it.
         val backdrop=if(dockRequested || sheetRequested)rememberGraphicsLayer() else null
@@ -1131,6 +1150,7 @@ internal fun PhoneHome(activity: MainActivity) {
                     onAppSettings = { activity.appSettings() },
                     onRetry = { loadRetry++ },
                     coveredByDialpad=dialpadVisible,listState=contactsBrowseState,
+                    onBrowseReady={contactsPaneReady=it},
                 ) }
                 else -> phoneStateHolder.SaveableStateProvider("home-history") {
                     HistoryPane(
@@ -1185,7 +1205,7 @@ internal fun PhoneHome(activity: MainActivity) {
                 val sheetShape=RoundedCornerShape(28.dp)
                 Box(Modifier.align(Alignment.BottomCenter).padding(bottom=sheetNavPadding).height(sheetHeight).fillMaxWidth()
                     .clip(sheetShape).onGloballyPositioned{sheetOrigin=it.positionInRoot()}.onSizeChanged{sheetSize=it}
-                    .testTag("prism_dialpad_sheet").prismBrowseMetrics(browseState(panel))
+                    .testTag("prism_dialpad_sheet").prismBrowseMetrics(browseState(panel)?.takeIf{browseListReady(panel)})
                     .pointerInput(Unit){awaitPointerEventScope{while(true)awaitPointerEvent()}}){
                     if(sheetOptical && backdrop!=null)Canvas(Modifier.matchParentSize().testTag("prism_dialpad_optical_backing")
                         .graphicsLayer{renderEffect=sheetLens}){
@@ -1249,7 +1269,7 @@ internal fun PhoneHome(activity: MainActivity) {
                        navigate(listOf(Panel.Recent,Panel.Contacts,Panel.ArchivedMessages)[index])
                    },::closeDialpad)
                    Surface(modifier=Modifier.weight(1f).fillMaxHeight().testTag("prism_dialpad_sheet")
-                       .prismBrowseMetrics(browseState(panel)),
+                       .prismBrowseMetrics(browseState(panel)?.takeIf{browseListReady(panel)}),
                        shape=RoundedCornerShape(0.dp),color=colors.surfaceContainer,contentColor=colors.onSurface){
                        Column(Modifier.fillMaxSize().testTag("prism_dialpad_opaque_face").prismShell(),content=keypadContent)
                    }

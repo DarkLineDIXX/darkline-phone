@@ -471,11 +471,18 @@ private fun PrismHero(modifier: Modifier, title: String, subtitle: String?, acco
     // same full-bleed source under both. No layout or hit-target change.
     BoxWithConstraints(modifier.testTag("prism_hero")) {
         val compact = maxHeight < 290.dp || LocalDensity.current.fontScale >= 1.5f
+        // Release the fixed caption scrim only inside its existing bottom
+        // padding. The portrait/number contrast above stays intact; the last
+        // edge fades to the *same* local source rather than cutting abruptly
+        // across the screen at the top of the glass console.
+        val fadeWidth = if (compact) 6.dp else 16.dp
+        val fadeStart = (1f - (fadeWidth / maxHeight.coerceAtLeast(1.dp)).coerceIn(.015f,.08f))
+        val captionPeak = (fadeStart-.032f).coerceAtLeast(.84f)
         val captionScrim = if (mediaPresent) Brush.verticalGradient(
             0f to deep.copy(alpha = .68f), .20f to deep.copy(alpha = .15f),
             .47f to deep.copy(alpha = .025f), .65f to deep.copy(alpha = .29f),
-            .81f to deep.copy(alpha = .78f), .94f to deep.copy(alpha = .86f),
-            1f to deep.copy(alpha = .74f))
+            .81f to deep.copy(alpha = .78f), captionPeak to deep.copy(alpha = .86f),
+            fadeStart to deep.copy(alpha = .76f), 1f to Color.Transparent)
         else Brush.verticalGradient(
             0f to deep.copy(alpha = .76f), .22f to deep.copy(alpha = .18f),
             .48f to deep.copy(alpha = .04f), .74f to deep.copy(alpha = .90f), 1f to deep)

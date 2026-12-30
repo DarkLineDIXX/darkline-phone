@@ -87,9 +87,14 @@ internal fun HistoryPane(
     val c=LocalContext.current
     val tight=LocalConfiguration.current.screenWidthDp<360 || LocalDensity.current.fontScale>=1.3f
     val state=listState
+    val ready=canRead && !loading && !failed
+    val unavailableState=rememberLazyListState()
+    val displayedState=if(ready)state else unavailableState
     val localLabelIndex = remember(localLabels) { CallerLabelIndex(localLabels) }
-    LazyColumn(
-        modifier = modifier.testTag("prism_history_list").prismBrowseMetrics(state), state=state,
+    // Never measure a transient loading/error/permission list against the
+    // retained real Journal anchor. The unavailable state has no personal rows.
+    key(ready){LazyColumn(
+        modifier = modifier.testTag("prism_history_list").prismBrowseMetrics(state.takeIf{ready}), state=displayedState,
         contentPadding = PaddingValues(start = PrismTokens.space16,end=PrismTokens.space16,top=PrismTokens.space8,bottom=bottomInset),
         verticalArrangement = Arrangement.spacedBy(PrismTokens.space4),
     ) {
@@ -320,7 +325,7 @@ internal fun HistoryPane(
                     modifier=Modifier.padding(horizontal=12.dp,vertical=10.dp))
             }
         }
-    }
+    }}
 }
 
 /** The same filter menu can live beside the title on phones, or remain in the

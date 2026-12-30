@@ -423,6 +423,28 @@ class PrismOpticalMediaAndroidTest {
         }finally{bitmap.recycle()}
     }
 
+    /** Measure the caption-to-console boundary in the real source margins,
+     * outside the lens. Synthetic vertical detail is unchanged across rows:
+     * any large sudden luma step is a scrim cutoff, not glass refraction. */
+    private fun captionBoundaryJump(scenario:ActivityScenario<MainActivity>,bitmap:Bitmap):Double{
+        val hero=tag("prism_hero").fetchSemanticsNode().boundsInWindow
+        val origin=IntArray(2)
+        scenario.onActivity{it.window.decorView.getLocationOnScreen(origin)}
+        val density=context.resources.displayMetrics.density
+        val y=(hero.bottom+origin[1]).toInt()
+        val step=(density*1.5f).toInt().coerceAtLeast(1)
+        val margin=(density*9f).toInt().coerceAtLeast(3)
+        assertTrue(y-step>=0&&y+step<bitmap.height&&margin<bitmap.width/2)
+        var sum=0.0;var count=0
+        for(x in 2 until margin){
+            for(px in listOf(x,bitmap.width-1-x)){
+                sum+=abs(luma(bitmap.getPixel(px,y-step))-luma(bitmap.getPixel(px,y+step)))
+                count++
+            }
+        }
+        return sum/count.coerceAtLeast(1)
+    }
+
     private fun sampleMaterialPatch(bitmap:Bitmap):JSONObject {
         // Actual blank incoming face area, away from quiet/answer labels and rim.
         // Same normalized ROI used on the prior 5d15 evidence for all exposures.
@@ -563,6 +585,7 @@ class PrismOpticalMediaAndroidTest {
                     val off=capture(scenario,output,"photo-$name-off.png")
                     val offContrast=textLabels.map{renderedLabelContrast(it)}
                     val offPatch=sampleMaterialPatch(off)
+                    val offBoundary=captionBoundaryJump(scenario,off)
                     val decodeBefore=compose.runOnIdle{decoded[name]?:0}
                     compose.runOnIdle{prefs.glassMode="auto"}
                     if(expectedOptics)waitTag("prism_call_optical_backdrop")else waitTag("prism_call_plain_backdrop")
@@ -571,6 +594,7 @@ class PrismOpticalMediaAndroidTest {
                     val unchanged=delta(off,on,.12f,.18f,.25f,.34f)
                     val faceDifference=delta(off,on,.15f,.75f,.85f,.86f)
                     val onPatch=sampleMaterialPatch(on);incomingSamples[name]=onPatch
+                    val onBoundary=captionBoundaryJump(scenario,on)
                     off.recycle();on.recycle()
                     val onContrast=textLabels.map{renderedLabelContrast(it)}
                     val decodeAfter=compose.runOnIdle{decoded[name]?:0}
@@ -579,6 +603,7 @@ class PrismOpticalMediaAndroidTest {
                         .put("decoded_ready_after",decodeAfter).put("off_text_contrast",JSONArray(offContrast))
                         .put("on_text_contrast",JSONArray(onContrast))
                         .put("incoming_face_off",offPatch).put("incoming_face_auto",onPatch)
+                        .put("incoming_caption_boundary_off",offBoundary).put("incoming_caption_boundary_auto",onBoundary)
                     rows.put(row)
                     assertEquals("Toggle must not decode a different photo",decodeBefore,decodeAfter)
                     assertTrue("Rendered text contrast below 4.5:1 over $name",
@@ -593,6 +618,7 @@ class PrismOpticalMediaAndroidTest {
                     compose.runOnIdle{active=true;anchor=SystemClock.elapsedRealtime();prefs.glassMode="off"}
                     ready();waitTag("call_end");waitTag("prism_call_plain_backdrop")
                     val activeOff=capture(scenario,output,"photo-$name-active-off.png")
+                    val activeOffBoundary=captionBoundaryJump(scenario,activeOff)
                     val activeOffText=activeLabels.map{renderedLabelContrast(it)}+routeProof(name,"off")
                     compose.runOnIdle{prefs.glassMode="auto"}
                     if(expectedOptics)waitTag("prism_call_optical_backdrop")else waitTag("prism_call_plain_backdrop")
@@ -600,24 +626,43 @@ class PrismOpticalMediaAndroidTest {
                     val activeOn=capture(scenario,output,"photo-$name-active-auto.png")
                     val activeOutside=delta(activeOff,activeOn,.12f,.18f,.25f,.34f)
                     val activePanel=delta(activeOff,activeOn,.13f,.62f,.32f,.70f)
+                    val activeOnBoundary=captionBoundaryJump(scenario,activeOn)
                     activeOff.recycle();activeOn.recycle()
                     val activeOnText=activeLabels.map{renderedLabelContrast(it)}+routeProof(name,"auto")
                     row.put("active_outside_delta",activeOutside).put("active_panel_delta",activePanel)
                         .put("active_off_text_contrast",JSONArray(activeOffText))
                         .put("active_on_text_contrast",JSONArray(activeOnText))
+                        .put("active_caption_boundary_off",activeOffBoundary).put("active_caption_boundary_auto",activeOnBoundary)
                     assertTrue("Active/route text contrast below 4.5:1 over $name",
                         (activeOffText+activeOnText).all{it.getBoolean("passes")})
                     assertTrue("Active photo effect changed outside region",activeOutside<.05)
                     assertEquals("Active scene must keep same decoded source",decodeBefore,compose.runOnIdle{decoded[name]?:0})
                     if(expectedOptics)assertTrue("Active console has no actual material difference",activePanel>1.0)
+                    // Prior actual bright edge jumped 108–126 luma units across
+                    // only 6px. A proper fade removes that discontinuity while
+                    // all caller labels still pass their actual 4.5:1 samples.
+                    val boundaryLimit=when(name){"bright"->25.0;"contrast"->15.0;else->8.0}
+                    assertTrue("Caption scrim still cuts across the local source: $name",
+                        listOf(offBoundary,onBoundary,activeOffBoundary,activeOnBoundary).all{it<boundaryLimit})
                 }
                 val spread=incomingSamples.getValue("bright").getDouble("luma")-incomingSamples.getValue("dark").getDouble("luma")
                 proof.put("incoming_face_bright_dark_response_luma",spread)
+                val color=incomingSamples.getValue("contrast").getDouble("chroma")
+                val colorResponse=color-incomingSamples.getValue("bright").getDouble("chroma")
+                proof.put("incoming_face_contrast_chroma",color)
+                    .put("incoming_face_contrast_bright_chroma_response",colorResponse)
                 if(expectedOptics&&Build.VERSION.SDK_INT>=33){
                     // Prior verified material varied only 4.57 in LIGHT and
                     // 30.5 in DARK. Light must transmit substantially more real
                     // exposure difference, not a uniform matte light-grey fill.
                     assertTrue("Glass face lost real exposure variation",spread >= (if(lightPalette)10.0 else 25.0))
+                    // Same actual source and blank optical patch: prior premium
+                    // material had chroma 7.09 light/6.45 dark, response 3.26/3.39.
+                    // Require meaningful recovery of source color, not merely
+                    // higher brightness or a uniform colored overlay.
+                    assertTrue("Glass still washes source chroma into neutral plastic",
+                        color>(if(lightPalette)7.09 else 6.45)*1.20 &&
+                        colorResponse>(if(lightPalette)3.26 else 3.39)*1.12)
                 }
 
                 compose.runOnIdle{media="video";active=false;prefs.glassMode="auto"}

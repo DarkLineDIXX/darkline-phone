@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -107,6 +108,7 @@ internal fun ContactsPane(
     coveredByDialpad: Boolean = false,
     onDialContact: ((ContactNumber) -> Unit)? = null,
     listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
+    onBrowseReady: ((Boolean)->Unit)? = null,
 ) {
     val c = LocalContext.current
     val cs = MaterialTheme.colorScheme
@@ -128,6 +130,7 @@ internal fun ContactsPane(
     }
     val data = directory
     val ready = allowed && !loading && !failed && data != null
+    SideEffect{onBrowseReady?.invoke(ready)}
     val entries = data?.sections.orEmpty()
     val fav = data?.favorites.orEmpty()
     val pinnedHere = if (search.isBlank() && ready) pinned.filter { matches(it, accountFilter) } else emptyList()
@@ -135,6 +138,11 @@ internal fun ContactsPane(
     val hasLocal = remember(allRows) { allRows.any { matches(it,LOCAL_DIRECTORY_ACCOUNT) } }
     val scope = rememberCoroutineScope()
     val state = listState
+    // Loading, revoked permission and errors are separate non-sensitive
+    // list states. Measuring a three-row placeholder against the real hoisted
+    // state clamps its anchor to zero before identical provider data returns.
+    val unavailableState=rememberLazyListState()
+    val displayedState=if(ready)state else unavailableState
     var jumpJob by remember { mutableStateOf<Job?>(null) }
     var menu by remember { mutableStateOf(false) }
     var duplicates by rememberSaveable { mutableStateOf(false) }
@@ -157,7 +165,8 @@ internal fun ContactsPane(
                 else info.visibleItemsInfo.firstOrNull { it.index == beforeLetters }?.let { with(density) { it.offset.coerceAtLeast(0).toDp() } }
             }
         }
-        LazyColumn(state = state, modifier = Modifier.fillMaxSize().testTag("prism_contacts_list").prismBrowseMetrics(state),
+        key(ready){LazyColumn(state = displayedState, modifier = Modifier.fillMaxSize().testTag("prism_contacts_list")
+            .prismBrowseMetrics(state.takeIf{ready}),
             contentPadding = PaddingValues(start=16.dp,end=16.dp,top=4.dp,bottom=bottomInset),
             verticalArrangement = Arrangement.spacedBy(3.dp)) {
             if (search.isBlank()) {
@@ -226,7 +235,7 @@ internal fun ContactsPane(
                     }
                 }
             }
-        }
+        }}
         val top = railTop
         if(showRail && top!=null && maxHeight-top-bottomInset>=48.dp) {
             Box(Modifier.align(Alignment.TopEnd).padding(top=top,end=8.dp,bottom=bottomInset).fillMaxHeight()) {

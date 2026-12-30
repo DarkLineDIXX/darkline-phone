@@ -286,9 +286,9 @@ private object PrismLens33 {
             half4 c=scene.eval(p);
             float3 src=float3(c.rgb);
             float y=dot(src,float3(0.2126,0.7152,0.0722));
-            float target=mix(0.065+0.37*y,0.63+0.30*y,bright);
+            float target=mix(min(0.46,0.10+0.42*y),0.56+0.37*y,bright);
             float3 chroma=src-float3(y);
-            float3 tinted=float3(target)+0.21*chroma;
+            float3 tinted=float3(target)+mix(0.52,0.34,bright)*chroma;
             float3 rgb=mix(tinted,tone.rgb,0.09);
             return half4(half3(clamp(rgb,0.0,1.0)),c.a);
         }
