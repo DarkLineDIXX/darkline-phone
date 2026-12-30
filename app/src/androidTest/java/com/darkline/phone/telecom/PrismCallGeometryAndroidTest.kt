@@ -48,6 +48,9 @@ class PrismCallGeometryAndroidTest {
         if (present("prism_avatar")) {
             val gap = (bounds("prism_name").top-bounds("prism_avatar").bottom)/density
             assertTrue("fallback gap=$gap dp, required 12", gap >= 12f-0.25f)
+            val cfg = context.resources.configuration
+            if (cfg.screenWidthDp >= 375 && cfg.screenHeightDp >= 800 && cfg.fontScale <= 1.3f)
+                assertTrue("fallback detached from identity: $gap dp", gap <= 32f + .25f)
         }
     }
     private fun primary(tag: String) {

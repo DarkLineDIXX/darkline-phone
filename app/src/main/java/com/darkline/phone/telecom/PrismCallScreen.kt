@@ -421,8 +421,8 @@ private fun PrismHero(modifier: Modifier, title: String, subtitle: String?, acco
         Column(Modifier.fillMaxSize().padding(horizontal = if (compact) 16.dp else 22.dp,
             vertical = if (compact) 6.dp else 12.dp)) {
             PrismStatus(status, account, white, soft, banner)
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(bottom = 12.dp),
-                contentAlignment = Alignment.Center) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(bottom = 16.dp),
+                contentAlignment = Alignment.BottomCenter) {
                 val diameter = minOf(if (incoming) 88.dp else 72.dp, maxHeight, maxWidth)
                 if (!mediaPresent && diameter >= 48.dp) {
                     Surface(Modifier.size(diameter).testTag("prism_avatar"), shape = CircleShape,
