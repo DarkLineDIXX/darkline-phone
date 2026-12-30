@@ -26,6 +26,8 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.darkline.phone.R
@@ -64,6 +66,14 @@ class PrismHomeReferenceAndroidTest {
     }
 
     private fun <T> writeFixtures(block:()->T):T {
+        // Android 10 CallLogProvider enforces the caller AppOps/UID.
+        // Adopting shell identity can drop the default-dialer's own granted
+        // WRITE_CALL_LOG app-op. Use the actual assigned dialer identity there.
+        if(Build.VERSION.SDK_INT==29){
+            assertEquals(PackageManager.PERMISSION_GRANTED,c.checkSelfPermission(Manifest.permission.WRITE_CONTACTS))
+            assertEquals(PackageManager.PERMISSION_GRANTED,c.checkSelfPermission(Manifest.permission.WRITE_CALL_LOG))
+            return block()
+        }
         automation.adoptShellPermissionIdentity(Manifest.permission.WRITE_CONTACTS,Manifest.permission.WRITE_CALL_LOG)
         try{return block()}finally{automation.dropShellPermissionIdentity()}
     }
@@ -86,6 +96,8 @@ class PrismHomeReferenceAndroidTest {
 
     private fun capture(scenario:ActivityScenario<MainActivity>,name:String) {
         ui.waitForIdle()
+        instrument.waitForIdleSync()
+        Thread.sleep(150L)
         val done=CountDownLatch(1);var status=PixelCopy.ERROR_UNKNOWN;lateinit var image:Bitmap
         scenario.onActivity{activity->
             val d=activity.window.decorView
@@ -137,7 +149,10 @@ class PrismHomeReferenceAndroidTest {
         val prefs=c.getSharedPreferences(LegalAcknowledgement.PREFS,Context.MODE_PRIVATE)
         val had=prefs.contains(LegalAcknowledgement.KEY);val previous=LegalAcknowledgement.currentRevision(c)
         val media=MediaPreferences(c);val oldTheme=media.themeMode;val oldPalette=media.paletteMode;val oldGlass=media.glassMode
-        val theme=InstrumentationRegistry.getArguments().getString("prism_reference_theme")?.takeIf{it in setOf("light","dark","amoled")} ?: "dark"
+        val args=InstrumentationRegistry.getArguments()
+        val theme=args.getString("prism_reference_theme")?.takeIf{it in setOf("light","dark","amoled")} ?: "dark"
+        val palette=args.getString("prism_reference_palette")?.takeIf{it in setOf("system","prism")} ?: "prism"
+        val glass=args.getString("prism_reference_glass")?.takeIf{it in setOf("auto","reduced","off")} ?: "auto"
         val raws=mutableListOf<Uri>();val calls=mutableListOf<Uri>()
         val notes=mutableListOf<String>();val last="Prism Fixture 24";val first="Prism Fixture 01"
         fun observe(label:String,fn:()->Unit):Boolean{
@@ -152,7 +167,8 @@ class PrismHomeReferenceAndroidTest {
         }
         try{
             assertTrue(LegalAcknowledgement.acknowledge(c))
-            media.themeMode=theme;media.paletteMode="prism";media.glassMode="auto"
+            media.themeMode=theme;media.paletteMode=palette;media.glassMode=glass
+            assertEquals(theme,media.themeMode);assertEquals(palette,media.paletteMode);assertEquals(glass,media.glassMode)
             writeFixtures{
                 val fixedTime=1798549200000L
                 for(i in 1..24){
@@ -168,7 +184,7 @@ class PrismHomeReferenceAndroidTest {
             ui.waitUntil(10_000L){count(ContactsContract.Contacts.CONTENT_URI,ContactsContract.Contacts._ID)==24}
             assertEquals(27,count(CallLog.Calls.CONTENT_URI,CallLog.Calls._ID))
             ActivityScenario.launch(MainActivity::class.java).use{scenario->
-                scenario.onActivity{val cfg=it.resources.configuration;notes+="version=${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE});viewport_dp=${cfg.screenWidthDp}x${cfg.screenHeightDp};fontScale=${cfg.fontScale};locale=${cfg.locales[0]};theme=$theme;palette=prism;glass=auto"}
+                scenario.onActivity{val cfg=it.resources.configuration;notes+="version=${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE});viewport_dp=${cfg.screenWidthDp}x${cfg.screenHeightDp};fontScale=${cfg.fontScale};locale=${cfg.locales[0]};theme=${media.themeMode};palette=${media.paletteMode};glass=${media.glassMode}"}
                 waitTab(R.string.ui_recent)
                 observe("journal_loaded"){ui.waitUntil(10_000L){textNode(last)!=null}}
                 capture(scenario,"reference-U01-history.png")
@@ -177,8 +193,39 @@ class PrismHomeReferenceAndroidTest {
                 observe("history_expand"){ui.onNodeWithContentDescription(expand).performClick()}
                 capture(scenario,"reference-U01-expanded.png")
                 observe("history_collapse"){ui.onNodeWithContentDescription(c.getString(R.string.ui12_history_collapse,2)).performClick()}
-                observe("history_last"){scrollTo(first)}
-                notes+="history_last_bounds_screen="+bounds(textNode(first))
+                observe("history_last"){
+                    // LazyColumn's viewport extends beneath the floating dock.
+                    // performScrollToNode alone can end with the target clipped
+                    // under it. Finish with real list-scroll gestures and
+                    // measure the entire unclipped row against the dock.
+                    scrollTo(first)
+                    val row=hasTestTag("prism_history_group") and
+                        (hasText(first,substring=true) or hasText("0101",substring=true))
+                    val list=ui.onNodeWithTag("prism_history_list")
+                    fun rowProof():Boolean{
+                        val result=runCatching{
+                            val node=ui.onNode(row)
+                            val actual=node.getUnclippedBoundsInRoot()
+                            val clipped=node.fetchSemanticsNode().boundsInRoot
+                            val dock=ui.onNodeWithTag("prism_navigation_dock").getUnclippedBoundsInRoot()
+                            val density=c.resources.displayMetrics.density
+                            val h=(actual.bottom-actual.top).value
+                            val full=h>=47.5f && kotlin.math.abs(clipped.height/density-h)<=1f &&
+                                actual.bottom<=dock.top
+                            notes.removeAll{it.startsWith("history_last_row_bounds_root=")}
+                            notes+="history_last_row_bounds_root=${actual.left.value},${actual.top.value},${actual.right.value},${actual.bottom.value};dock_top=${dock.top.value};fully_above_dock=$full"
+                            full
+                        }.getOrDefault(false)
+                        return result
+                    }
+                    for(attempt in 0..5){
+                        ui.waitForIdle()
+                        if(rowProof())break
+                        list.performTouchInput{swipeUp(startY=center.y,endY=4f,durationMillis=260L)}
+                    }
+                    assertTrue("Complete final journal row above measured floating navigation",rowProof())
+                }
+                notes+="history_last_bounds_screen="+bounds(textNode(first)?:textNode("0101"))
                 capture(scenario,"reference-U02-history-last.png")
                 observe("blocked_list"){
                     scrollTo(c.tr("Blocked","Блокировки"))
@@ -201,7 +248,16 @@ class PrismHomeReferenceAndroidTest {
                 if(nativeTab(R.string.ui_contacts)?.isSelected!=true){tapTab(R.string.ui_contacts);waitTab(R.string.ui_contacts)}
                 observe("search"){
                     ui.onNode(hasText(c.tr("Search contacts","Поиск контактов")) and hasClickAction()).performClick()
-                    ui.onNode(hasSetTextAction()).performTextReplacement(last)
+                    val field=ui.onNode(hasSetTextAction())
+                    field.performTextReplacement(last)
+                    field.performImeAction()
+                    ui.waitUntil(6_000L){
+                        var visible=true
+                        scenario.onActivity{a->visible=ViewCompat.getRootWindowInsets(a.window.decorView)
+                            ?.isVisible(WindowInsetsCompat.Type.ime())!=false}
+                        !visible
+                    }
+                    notes+="search_ime_visible=false"
                     ui.waitUntil(10_000L){ui.onAllNodes(hasText(last,substring=false) and hasClickAction() and !hasSetTextAction()).fetchSemanticsNodes().isNotEmpty()}
                 }
                 capture(scenario,"reference-U04-search.png")
