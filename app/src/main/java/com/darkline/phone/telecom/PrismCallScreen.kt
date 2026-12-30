@@ -61,6 +61,7 @@ import com.darkline.phone.ui.Glyph
 import com.darkline.phone.ui.PhoneGlyph
 import com.darkline.phone.ui.durationLabel
 import com.darkline.phone.ui.rememberPrismBlurEnabled
+import com.darkline.phone.ui.prismPointerVisualFeedback
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
@@ -654,9 +655,15 @@ private data class PrismTile(val icon: PhoneGlyph, val title: String, val on: Bo
                             // Press optics affect only the material, not the click target,
                             // slot bounds, or dispatch timing. A disabled action cannot fire.
                             val interaction = remember { MutableInteractionSource() }
-                            val pressed by interaction.collectIsPressedAsState()
+                            val semanticPress by interaction.collectIsPressedAsState()
+                            var pointerX by remember { mutableStateOf<Float?>(null) }
                             var tileWidth by remember { mutableIntStateOf(1) }
                             var pressX by remember { mutableFloatStateOf(.20f) }
+                            // A passive physical pointer observer gives instant optical
+                            // response even in a scrollable console whose clickable
+                            // intentionally delays PressInteraction. Keyboard and
+                            // accessibility still use the same Material click source.
+                            val pressed = tile.enabled && (pointerX != null || semanticPress)
                             LaunchedEffect(interaction) {
                                 interaction.interactions.collect { event ->
                                     if (event is PressInteraction.Press) {
@@ -666,11 +673,11 @@ private data class PrismTile(val icon: PhoneGlyph, val title: String, val on: Bo
                                 }
                             }
                             val pressLight by animateFloatAsState(if (pressed && tile.enabled && optical) 1f else 0f,
-                                animationSpec = if (optical) tween(125) else snap(), label = "Prism reflected light")
-                            val lightX by animateFloatAsState(if (pressed && optical) pressX else .20f,
-                                animationSpec = if (optical) tween(160) else snap(), label = "Prism light position")
+                                animationSpec = if (optical && tile.enabled) tween(125) else snap(), label = "Prism reflected light")
+                            val lightX by animateFloatAsState(if (pressed && optical) (pointerX ?: pressX) else .20f,
+                                animationSpec = if (optical && tile.enabled) tween(160) else snap(), label = "Prism light position")
                             val pressScale by animateFloatAsState(if (pressed && tile.enabled && optical) .93f else 1f,
-                                animationSpec = if (optical) tween(115) else snap(), label = "Prism tile press")
+                                animationSpec = if (optical && tile.enabled) tween(115) else snap(), label = "Prism tile press")
                             val faceColor by animateColorAsState(
                                 if (tile.on) colors.primaryContainer else colors.surfaceContainerHighest,
                                 animationSpec = if (optical) tween(170) else snap(), label = "Prism tile active")
@@ -681,7 +688,9 @@ private data class PrismTile(val icon: PhoneGlyph, val title: String, val on: Bo
                                 if (tile.on) colors.primary.copy(alpha = .90f) else colors.outlineVariant,
                                 animationSpec = if (optical) tween(170) else snap(), label = "Prism tile rim")
                             Surface(onClick = tile.action, modifier = Modifier.weight(1f).height(cellHeight)
-                                .onSizeChanged { tileWidth = it.width.coerceAtLeast(1) }.testTag(tile.tag).semantics {
+                                .onSizeChanged { tileWidth = it.width.coerceAtLeast(1) }
+                                .prismPointerVisualFeedback(optical && tile.enabled) { pointerX = it }
+                                .testTag(tile.tag).semantics {
                                     if (tile.on) stateDescription = c.tr("Enabled", "Включено")
                                     if (!tile.enabled && tile.subtitle != null) stateDescription = tile.subtitle
                                 }, enabled = tile.enabled, color = Color.Transparent, contentColor = colors.onSurface,

@@ -17,6 +17,8 @@ import android.os.SystemClock
 import android.telecom.Call
 import android.telecom.VideoProfile
 import android.util.Base64
+import android.view.InputDevice
+import android.view.MotionEvent
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,6 +35,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.core.content.FileProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -400,6 +403,7 @@ class PrismOpticalMediaAndroidTest {
             var media by mutableStateOf("contrast")
             var active by mutableStateOf(false)
             var muted by mutableStateOf(false)
+            var muteActions by mutableIntStateOf(0)
             var anchor by mutableLongStateOf(0L)
             var policy by mutableStateOf(false)
             var keypad by mutableStateOf(false)
@@ -421,7 +425,7 @@ class PrismOpticalMediaAndroidTest {
                                 loaded=state==VideoPreviewState.READY
                             }
                             val bindings=CallScreenBindings(action={_,action->
-                                if(action=="mute")muted=!muted
+                                if(action=="mute"){muteActions++;muted=!muted}
                             },digit={_,_->},route={},addCall={},carrierVideo={},chooseLine={},simulated=true,
                                 callerCard={},portrait={
                                     if(media!="video")PhotoDocumentImage(sources.getValue(media),true,Modifier.fillMaxSize(),::readiness)
@@ -504,36 +508,206 @@ class PrismOpticalMediaAndroidTest {
 
                 compose.runOnIdle{media="contrast";prefs.glassMode="auto";active=true;anchor=SystemClock.elapsedRealtime()}
                 ready();waitTag("call_mute")
-                val control=tag("call_mute");val beforeBounds=control.fetchSemanticsNode().boundsInRoot
+                val control=tag("call_mute").performScrollTo().assertIsDisplayed()
+                val beforeBounds=control.fetchSemanticsNode().boundsInRoot
                 val endBefore=tag("call_end").fetchSemanticsNode().boundsInRoot.center
+                val windowBounds=control.fetchSemanticsNode().boundsInWindow
+                val origin=IntArray(2)
+                scenario.onActivity{it.window.decorView.getLocationOnScreen(origin)}
+                val screenBounds=Rect(windowBounds.left+origin[0],windowBounds.top+origin[1],
+                    windowBounds.right+origin[0],windowBounds.bottom+origin[1])
+                val point=screenBounds.center
+                val baselineActions=compose.runOnIdle{muteActions}
+                val interactionProof=JSONObject().put("gesture","native UiAutomation MotionEvent")
+                    .put("capture","actual committed compositor; stepped frames use Compose clock explicitly")
+                proof.put("interaction",interactionProof)
+                val samples=JSONArray();interactionProof.put("frames",samples)
                 File(output,"interaction.ready").writeText("ready\n")
                 SystemClock.sleep(900)
                 val before=capture(scenario,output,"interaction-before.png")
-                // Partial gesture state is retained across Compose touch injection calls.
-                control.performTouchInput{down(center)}
-                val pressed=capture(scenario,output,"interaction-pressed.png")
-                SystemClock.sleep(250)
-                control.performTouchInput{up()}
-                compose.waitUntil(5_000L){muted}
-                capture(scenario,output,"interaction-after.png").recycle()
-                File(output,"interaction.finished").writeText("finished\n")
+                fun roiDelta(a:Bitmap,b:Bitmap)=delta(a,b,(screenBounds.left/a.width).coerceIn(.0f,.99f),
+                    (screenBounds.top/a.height).coerceIn(.0f,.99f),(screenBounds.right/a.width).coerceIn(.01f,1f),
+                    (screenBounds.bottom/a.height).coerceIn(.01f,1f))
+                fun change(bitmap:Bitmap)=roiDelta(before,bitmap)
+                fun frame(name:String,downAt:Long,controlledMs:Long?=null):Double {
+                    val bitmap=capture(scenario,output,name)
+                    return try {
+                        val d=change(bitmap)
+                        samples.put(JSONObject().put("file",name).put("elapsed_monotonic_ms",SystemClock.uptimeMillis()-downAt)
+                            .put("controlled_compose_ms",controlledMs).put("pixel_delta",d))
+                        d
+                    }finally{bitmap.recycle()}
+                }
+                fun inject(at:Long,action:Int) {
+                    val motion=MotionEvent.obtain(at,SystemClock.uptimeMillis(),action,point.x,point.y,0)
+                    try {
+                        motion.source=InputDevice.SOURCE_TOUCHSCREEN
+                        assertTrue("Native gesture event not delivered",inst.uiAutomation.injectInputEvent(motion,true))
+                    }finally{motion.recycle()}
+                }
+                var downAt=0L;var pointerDown=false
+                var pressChange=0.0
+                val stepped=mutableListOf<Double>()
+                try {
+                    // Native touch is delivered to the production pointer dispatcher.
+                    // Independent test clock steps freeze the renderer only for
+                    // intermediate committed frames, not command timing.
+                    compose.mainClock.autoAdvance=false
+                    downAt=SystemClock.uptimeMillis();inject(downAt,MotionEvent.ACTION_DOWN);pointerDown=true
+                    var elapsed=0L
+                    for(step in listOf(32L,48L,64L,64L)) {
+                        compose.mainClock.advanceTimeBy(step);elapsed+=step
+                        stepped+=frame("interaction-step-${elapsed}.png",downAt,elapsed)
+                        assertEquals("Action dispatched before native release",baselineActions,compose.runOnIdle{muteActions})
+                    }
+                    compose.mainClock.autoAdvance=true
+                    compose.waitForIdle()
+                    pressChange=frame("interaction-pressed.png",downAt)
+                    interactionProof.put("press_pixel_delta",pressChange)
+                    interactionProof.put("pre_release_action_count",compose.runOnIdle{muteActions}-baselineActions)
+                    assertEquals("Native press must not dispatch before release",baselineActions,compose.runOnIdle{muteActions})
+                    assertFalse("Mute changed before release",compose.runOnIdle{muted})
+                    inject(downAt,MotionEvent.ACTION_UP);pointerDown=false
+                    compose.waitUntil(5_000L){muted&&muteActions==baselineActions+1}
+                    compose.waitForIdle()
+                    val selected=capture(scenario,output,"interaction-after.png")
+                    try {
+                        interactionProof.put("release_action_count",compose.runOnIdle{muteActions}-baselineActions)
+                        interactionProof.put("synthetic_mute_applied",compose.runOnIdle{muted})
+                        assertEquals("Mute dispatched more than once",baselineActions+1,compose.runOnIdle{muteActions})
+                        // Separate real-time native hold with autoAdvance=true,
+                        // no explicit test-clock steps. Its cancellation must
+                        // return the actual material and never invoke a click.
+                        downAt=SystemClock.uptimeMillis();inject(downAt,MotionEvent.ACTION_DOWN);pointerDown=true
+                        SystemClock.sleep(180);compose.waitForIdle()
+                        val nativeHeld=capture(scenario,output,"interaction-native-held.png")
+                        val nativeDelta=try{roiDelta(selected,nativeHeld)}finally{nativeHeld.recycle()}
+                        interactionProof.put("native_held_pixel_delta",nativeDelta)
+                            .put("native_hold_elapsed_ms",SystemClock.uptimeMillis()-downAt)
+                        assertEquals("Real-time hold invoked action",baselineActions+1,compose.runOnIdle{muteActions})
+                        inject(downAt,MotionEvent.ACTION_CANCEL);pointerDown=false
+                        compose.waitForIdle()
+                        val cancelled=capture(scenario,output,"interaction-cancelled.png")
+                        val cancelDelta=try{roiDelta(selected,cancelled)}finally{cancelled.recycle()}
+                        interactionProof.put("cancel_return_pixel_delta",cancelDelta)
+                        interactionProof.put("cancel_action_count",compose.runOnIdle{muteActions}-baselineActions-1)
+                        assertEquals("Cancelled native touch invoked action",baselineActions+1,compose.runOnIdle{muteActions})
+                        if(expectedOptics){
+                            assertTrue("Real-time native held material did not respond",nativeDelta>.15)
+                            assertTrue("Cancelled visual press did not return",cancelDelta<.15)
+                        }
+                    }finally{selected.recycle()}
+                }finally{
+                    if(pointerDown)runCatching{inject(downAt,MotionEvent.ACTION_CANCEL)}
+                    compose.mainClock.autoAdvance=true
+                    before.recycle()
+                    File(output,"interaction.finished").writeText("finished\n")
+                }
                 val bounds=control.fetchSemanticsNode().boundsInRoot
                 val endAfter=tag("call_end").fetchSemanticsNode().boundsInRoot.center
                 val density=context.resources.displayMetrics.density
                 assertTrue("Control shifted on interaction",abs(bounds.center.x-beforeBounds.center.x)<=density&&
                     abs(bounds.center.y-beforeBounds.center.y)<=density)
                 assertTrue("Hangup shifted on interaction",abs(endAfter.x-endBefore.x)<=density&&abs(endAfter.y-endBefore.y)<=density)
-                val pressChange=delta(before,pressed,(beforeBounds.left/before.width).coerceIn(.0f,.99f),
-                    (beforeBounds.top/before.height).coerceIn(.0f,.99f),(beforeBounds.right/before.width).coerceIn(.01f,1f),
-                    (beforeBounds.bottom/before.height).coerceIn(.01f,1f))
-                before.recycle();pressed.recycle()
-                proof.put("interaction",JSONObject().put("press_pixel_delta",pressChange).put("synthetic_mute_applied",muted))
-                if(expectedOptics)assertTrue("No measurable pressed material response",pressChange>.15)
+                if(expectedOptics) {
+                    assertTrue("No measurable pressed material response",pressChange>.15)
+                    assertTrue("No actual rendered intermediate press state",stepped.any{it>.05&&it<pressChange-.05})
+                }
             }
             proof.put("complete",true)
         } finally {
             prefs.glassMode=oldGlass;prefs.themeMode=oldTheme
             photos.values.forEach{it.delete()};mp4.delete()
+            File(output,"proof.json").writeText(proof.toString(2))
+        }
+    }
+
+    /** Independent compact/large-font native touch gate. No call, SMS, media or
+     * private content. Exercise cancellation and proximity without intercepting
+     * the actual Material action, then prove one valid touch still works. */
+    @Test fun nativeCallControlCancellationAtCurrentFont() {
+        assumeTrue(Build.HARDWARE in setOf("ranchu","goldfish"))
+        val prefs=MediaPreferences(context)
+        val previous=prefs.glassMode
+        val output=File(context.cacheDir,"prism-press-geometry").apply{mkdirs()}
+        val proof=JSONObject().put("font_scale",context.resources.configuration.fontScale)
+            .put("viewport_width_dp",context.resources.configuration.screenWidthDp)
+            .put("viewport_height_dp",context.resources.configuration.screenHeightDp)
+        var count by mutableIntStateOf(0)
+        var muted by mutableStateOf(false)
+        var near by mutableStateOf(false)
+        var keypad by mutableStateOf(false)
+        val current=fixture().copy(state=Call.STATE_ACTIVE,connectedElapsed=SystemClock.elapsedRealtime())
+        try {
+            prefs.glassMode="auto"
+            ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java)).use{scenario->
+                scenario.onActivity{it.setContent{DarkLinePhoneTheme{
+                    CallScreen(LiveSnapshot(calls=listOf(current),muted=muted,
+                        ports=listOf(AudioPort("phone","Phone")),selectedPort="phone",canAdd=true),
+                        keypad,false,{keypad=it},CallScreenBindings(action={_,action->
+                            if(action=="mute"){count++;muted=!muted}
+                        },digit={_,_->},route={},addCall={},carrierVideo={},chooseLine={},simulated=true,
+                            callerCard={},portrait={},incomingBackdrop={},mediaPresent={false}),proximityProtected=near)
+                }}}
+                waitTag("call_end")
+                val end=tag("call_end").fetchSemanticsNode().boundsInRoot.center
+                fun location():androidx.compose.ui.geometry.Offset {
+                    val tile=tag("call_mute").performScrollTo().assertIsDisplayed().fetchSemanticsNode().boundsInWindow
+                    val origin=IntArray(2)
+                    scenario.onActivity{it.window.decorView.getLocationOnScreen(origin)}
+                    return androidx.compose.ui.geometry.Offset(tile.center.x+origin[0],tile.center.y+origin[1])
+                }
+                fun event(at:Long,action:Int,point:androidx.compose.ui.geometry.Offset){
+                    val motion=MotionEvent.obtain(at,SystemClock.uptimeMillis(),action,point.x,point.y,0)
+                    try{motion.source=InputDevice.SOURCE_TOUCHSCREEN
+                        assertTrue(inst.uiAutomation.injectInputEvent(motion,true))
+                    }finally{motion.recycle()}
+                }
+                fun down(point:androidx.compose.ui.geometry.Offset):Long =
+                    SystemClock.uptimeMillis().also{event(it,MotionEvent.ACTION_DOWN,point)}
+                var point=location();var time=down(point)
+                try{
+                    compose.waitForIdle();assertEquals(0,compose.runOnIdle{count})
+                    event(time,MotionEvent.ACTION_CANCEL,point);compose.waitForIdle()
+                    assertEquals("Cancelled touch dispatched command",0,compose.runOnIdle{count})
+                }finally{runCatching{event(time,MotionEvent.ACTION_CANCEL,point)}}
+                // Moving beyond the tile's slop/visible bounds is a scroll or
+                // cancellation, not a tap on a different action.
+                point=location();time=down(point)
+                val density=context.resources.displayMetrics.density
+                val remote=point.copy(y=(point.y-80f*density).coerceAtLeast(1f))
+                try {
+                    event(time,MotionEvent.ACTION_MOVE,remote);compose.waitForIdle()
+                    event(time,MotionEvent.ACTION_UP,remote);compose.waitForIdle()
+                    assertEquals("Moved/scroll touch dispatched command",0,compose.runOnIdle{count})
+                }finally{runCatching{event(time,MotionEvent.ACTION_CANCEL,remote)}}
+                // Enter real production protection while a physical touch is held.
+                point=location();time=down(point)
+                try {
+                    compose.runOnIdle{near=true};compose.waitForIdle()
+                    event(time,MotionEvent.ACTION_UP,point);compose.waitForIdle()
+                    assertEquals("Proximity transition dispatched held touch",0,compose.runOnIdle{count})
+                }finally{
+                    runCatching{event(time,MotionEvent.ACTION_CANCEL,point)}
+                    compose.runOnIdle{near=false}
+                }
+                point=location();time=down(point)
+                try{
+                    SystemClock.sleep(120);compose.waitForIdle()
+                    assertEquals("Valid touch dispatched before release",0,compose.runOnIdle{count})
+                    event(time,MotionEvent.ACTION_UP,point)
+                    compose.waitUntil(5_000L){count==1&&muted}
+                    assertEquals(1,compose.runOnIdle{count})
+                }finally{runCatching{event(time,MotionEvent.ACTION_CANCEL,point)}}
+                val after=tag("call_end").fetchSemanticsNode().boundsInRoot.center
+                assertTrue("Pinned hangup moved",abs(after.x-end.x)<=density&&abs(after.y-end.y)<=density)
+                proof.put("cancelled_dispatches",0).put("valid_dispatches",compose.runOnIdle{count})
+                    .put("end_dx_dp",(after.x-end.x)/density).put("end_dy_dp",(after.y-end.y)/density)
+                    .put("passed",true)
+                capture(scenario,output,"settled.png").recycle()
+            }
+        }finally{
+            prefs.glassMode=previous
             File(output,"proof.json").writeText(proof.toString(2))
         }
     }
