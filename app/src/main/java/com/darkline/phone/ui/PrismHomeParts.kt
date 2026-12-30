@@ -210,7 +210,7 @@ internal fun Modifier.prismShell():Modifier=composed {
                 }
             }
             items(rows,key={"c-"+it.id}){row->
-                Surface(onClick={onContact(row)},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),color=colors.surfaceContainerLow,
+                Surface(onClick={onContact(row)},modifier=Modifier.fillMaxWidth().testTag("prism_search_contact_result"),shape=RoundedCornerShape(18.dp),color=colors.surfaceContainerLow,
                     border=BorderStroke(1.dp,colors.outlineVariant.copy(alpha=.62f))){
                     Column(Modifier.prismShell().padding(horizontal=10.dp,vertical=5.dp)){
                         Row(Modifier.heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){

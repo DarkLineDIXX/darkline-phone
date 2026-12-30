@@ -830,6 +830,13 @@ internal fun PhoneHome(activity: MainActivity) {
         val backdrop=rememberGraphicsLayer()
         var sourceOrigin by remember { mutableStateOf(Offset.Zero) }
         var dockOrigin by remember { mutableStateOf(Offset.Zero) }
+        // A full-height keypad changes Scaffold's available content height by
+        // temporarily covering its header. The hidden, retained LazyColumn
+        // must not remeasure at that larger size: end-clamping would change
+        // its first visible row even though no browse interaction occurred.
+        var retainedBrowseHeight by remember(screen.screenWidthDp,screen.screenHeightDp,screen.fontScale) {
+            mutableStateOf<androidx.compose.ui.unit.Dp?>(null)
+        }
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).background(bodyBrush)) {
         Row(Modifier.fillMaxSize().padding(bottom=if(browseHasDock)0.dp else navBottom).then(if(searchOpen && !dialpadVisible)Modifier.imePadding() else Modifier).onGloballyPositioned{sourceOrigin=it.positionInRoot()}.then(if(glassEnabled) Modifier.drawWithContent { backdrop.record { this@drawWithContent.drawContent() }; drawLayer(backdrop) } else Modifier)) {
         if(rail && rootPanel!=null) PrismRail(rootPanel.name,dialpadVisible,{index->navigate(listOf(Panel.Recent,Panel.Contacts,Panel.ArchivedMessages)[index])},{
@@ -842,6 +849,9 @@ internal fun PhoneHome(activity: MainActivity) {
             }
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+            val measuredBrowseHeight=maxHeight
+            if(!dialpadVisible)SideEffect{retainedBrowseHeight=measuredBrowseHeight}
+            val hiddenBrowseHeight=if(dialpadVisible)retainedBrowseHeight else null
             val sheetNavPadding=if(browseHasDock)navBottom else 0.dp
             val availableHeight=(maxHeight-sheetNavPadding).coerceAtLeast(0.dp)
             val fullSheet=dialpadVisible && (viewportDialpadFull || availableHeight<690.dp || maxWidth>availableHeight)
@@ -850,8 +860,9 @@ internal fun PhoneHome(activity: MainActivity) {
             // landscape screens the existing full-sheet route still wins.
             val sheetHeight=if(fullSheet) availableHeight else (availableHeight*.97f).coerceIn(
                 626.dp.coerceAtMost(availableHeight),760.dp.coerceAtMost(availableHeight))
-            if (!(dialpadVisible && panel==Panel.ArchivedMessages)) Box(Modifier.fillMaxSize().then(
-                if(dialpadVisible) Modifier.clearAndSetSemantics { hideFromAccessibility() }
+            if (!(dialpadVisible && panel==Panel.ArchivedMessages)) Box(Modifier.fillMaxWidth()
+                .then(if(hiddenBrowseHeight!=null)Modifier.height(hiddenBrowseHeight) else Modifier.fillMaxHeight())
+                .then(if(dialpadVisible) Modifier.clearAndSetSemantics { hideFromAccessibility() }
                 else Modifier)) {
             val history = if(canReadHistory) openHistory?.let { chosen ->
                 val ids=remember(chosen) { chosen.entries.mapTo(hashSetOf()){it.id} }

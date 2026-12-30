@@ -76,7 +76,10 @@ private fun normalizeSocialDraft(draft:ContactDraft):ContactDraft?=runCatching{
 
 @Composable private fun ContactEditInput(label:String,value:String,enabled:Boolean,onChange:(String)->Unit,
     modifier:Modifier=Modifier,keyboard:KeyboardType=KeyboardType.Text,multiline:Boolean=false,tag:String?=null){
+    val cs=MaterialTheme.colorScheme
     OutlinedTextField(value=value,onValueChange={if(it.length<=4096)onChange(it)},label={Text(label)},enabled=enabled,
+        colors=OutlinedTextFieldDefaults.colors(focusedTextColor=cs.onSurface,unfocusedTextColor=cs.onSurface,disabledTextColor=cs.onSurfaceVariant,
+            focusedLabelColor=cs.primary,unfocusedLabelColor=cs.onSurfaceVariant,disabledLabelColor=cs.onSurfaceVariant),
         singleLine=!multiline,minLines=if(multiline)2 else 1,maxLines=if(multiline)5 else 1,
         keyboardOptions=KeyboardOptions(keyboardType=keyboard),shape=RoundedCornerShape(19.dp),
         modifier=modifier.then(if(tag!=null)Modifier.testTag(tag)else Modifier))
@@ -150,7 +153,7 @@ private fun android.content.Context.fieldLabel(kind:ContactFieldKind)=when(kind)
                 }
             }
             ContactFieldKind.PHONE,ContactFieldKind.EMAIL,ContactFieldKind.ADDRESS->{
-                Surface(shape=RoundedCornerShape(17.dp),color=MaterialTheme.colorScheme.surface,
+                Surface(shape=RoundedCornerShape(17.dp),color=MaterialTheme.colorScheme.surface,contentColor=MaterialTheme.colorScheme.onSurface,
                     border=BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant),modifier=Modifier.fillMaxWidth()){
                     Column(Modifier.padding(horizontal=8.dp,vertical=0.dp)){
                         Row(verticalAlignment=Alignment.CenterVertically){
@@ -169,7 +172,10 @@ private fun android.content.Context.fieldLabel(kind:ContactFieldKind)=when(kind)
                                 ContactFieldKind.PHONE->KeyboardType.Phone;ContactFieldKind.EMAIL->KeyboardType.Email;else->KeyboardType.Text}),
                             placeholder={Text(caption)},modifier=Modifier.fillMaxWidth().semantics{contentDescription=caption}
                                 .then(if(field.kind==ContactFieldKind.PHONE)Modifier.testTag("contact_phone_field")else Modifier),
-                            colors=TextFieldDefaults.colors(focusedContainerColor=MaterialTheme.colorScheme.surface,
+                            colors=TextFieldDefaults.colors(focusedTextColor=MaterialTheme.colorScheme.onSurface,
+                                unfocusedTextColor=MaterialTheme.colorScheme.onSurface,disabledTextColor=MaterialTheme.colorScheme.onSurfaceVariant,
+                                focusedPlaceholderColor=MaterialTheme.colorScheme.onSurfaceVariant,unfocusedPlaceholderColor=MaterialTheme.colorScheme.onSurfaceVariant,
+                                disabledPlaceholderColor=MaterialTheme.colorScheme.onSurfaceVariant,focusedContainerColor=MaterialTheme.colorScheme.surface,
                                 unfocusedContainerColor=MaterialTheme.colorScheme.surface,disabledContainerColor=MaterialTheme.colorScheme.surface,
                                 focusedIndicatorColor=MaterialTheme.colorScheme.primary,unfocusedIndicatorColor=androidx.compose.ui.graphics.Color.Transparent,
                                 disabledIndicatorColor=androidx.compose.ui.graphics.Color.Transparent))
@@ -330,13 +336,16 @@ private fun android.content.Context.fieldLabel(kind:ContactFieldKind)=when(kind)
         if(missing.isEmpty())submit(final)else{pendingSave=final;permissions.launch(missing.toTypedArray())}
     }
     val enabled=ready&&!busy&&!blocked
+    // This screen is returned before PhoneHome's Scaffold. Own both the actual
+    // background and LocalContentColor, rather than inheriting default black text.
+    Surface(modifier=Modifier.fillMaxSize(),color=cs.surface,contentColor=cs.onSurface){
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding().testTag("internal_contact_editor")){
         Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
-            TextButton(::close,enabled=!busy){Text(c.tr("Cancel","Отмена"))}
+            TextButton(::close,enabled=!busy){Text(c.tr("Cancel","Отмена"),Modifier.testTag("contact_editor_cancel"))}
             Text(if(creating)c.tr("New contact","Новый контакт")else c.tr("Edit","Редактирование"),
-                Modifier.weight(1f),textAlign=androidx.compose.ui.text.style.TextAlign.Center,fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.titleMedium,
+                Modifier.weight(1f).testTag("contact_editor_title"),color=cs.onSurface,textAlign=androidx.compose.ui.text.style.TextAlign.Center,fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.titleMedium,
                 maxLines=2,overflow=TextOverflow.Ellipsis)
-            Button(::save,enabled=enabled,modifier=Modifier.testTag("contact_save")){Text(c.tr("Save","Сохранить"))}
+            Button(::save,enabled=enabled,modifier=Modifier.testTag("contact_save")){Text(c.tr("Save","Сохранить"),Modifier.testTag("contact_editor_save_label"))}
         }
         if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=8.dp),
@@ -345,12 +354,12 @@ private fun android.content.Context.fieldLabel(kind:ContactFieldKind)=when(kind)
             ContactGlass("") {
                 Box(Modifier.fillMaxWidth()){
                     Surface(onClick={if(creating)accountMenu=true else storageDetails=!storageDetails},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),
-                        enabled=!busy&&!blocked&&!googleChoosing,shape=RoundedCornerShape(15.dp),color=cs.surfaceContainer){
+                        enabled=!busy&&!blocked&&!googleChoosing,shape=RoundedCornerShape(15.dp),color=cs.surfaceContainer,contentColor=cs.onSurface){
                         Row(Modifier.padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                             Glyph(PhoneGlyph.Person,Modifier.size(20.dp),cs.primary)
                             Column(Modifier.weight(1f)){
-                                Text(c.tr("Storage account","Аккаунт хранения"),style=MaterialTheme.typography.labelSmall,color=cs.onSurfaceVariant)
-                                Text(source?.let{c.contactSourceLabel(it)}?:if(creating)c.tr("Loading…","Загрузка…")else c.tr("Choose source","Выберите источник"),style=MaterialTheme.typography.titleSmall)
+                                Text(c.tr("Storage account","Аккаунт хранения"),Modifier.testTag("contact_editor_storage_label"),style=MaterialTheme.typography.labelSmall,color=cs.onSurfaceVariant)
+                                Text(source?.let{c.contactSourceLabel(it)}?:if(creating)c.tr("Loading…","Загрузка…")else c.tr("Choose source","Выберите источник"),Modifier.testTag("contact_editor_storage_value"),color=cs.onSurface,style=MaterialTheme.typography.titleSmall)
                                 if(source?.type=="com.google")Text(c.tr("Android manages sync","Синхронизацией управляет Android"),style=MaterialTheme.typography.labelSmall,color=cs.onSurfaceVariant)
                             };Glyph(PhoneGlyph.Chevron,Modifier.size(18.dp))
                         }
@@ -414,7 +423,7 @@ private fun android.content.Context.fieldLabel(kind:ContactFieldKind)=when(kind)
                 draft.fields.filter{it.kind==ContactFieldKind.NAME && it.key!=firstName?.key}.forEach{field->ContactGlass(""){fieldView(field)}}
                 val phones=draft.fields.filter{it.kind==ContactFieldKind.PHONE}
                 Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(7.dp)){
-                    Text(c.tr("PHONES","ТЕЛЕФОНЫ"),style=MaterialTheme.typography.labelLarge,color=cs.onSurfaceVariant)
+                    Text(c.tr("PHONES","ТЕЛЕФОНЫ"),Modifier.testTag("contact_editor_phones_title"),style=MaterialTheme.typography.labelLarge,color=cs.onSurfaceVariant)
                     phones.forEach{field->fieldView(field)}
                     if(draft.fields.size<ContactDraftPolicy.MAX_FIELDS)TextButton({draft=draft.copy(fields=draft.fields+freshPhone());dirty=true},enabled=enabled){
                         Glyph(PhoneGlyph.Add,Modifier.size(20.dp));Spacer(Modifier.width(8.dp));Text(c.tr("Add number","Добавить номер"))
@@ -480,7 +489,7 @@ private fun android.content.Context.fieldLabel(kind:ContactFieldKind)=when(kind)
                 Spacer(Modifier.height(16.dp))
             }
         }
-    }
+    }}
     if(closeConfirm)AlertDialog(onDismissRequest={closeConfirm=false},
         title={Text(c.tr("Discard changes?","Отменить изменения?"))},text={Text(c.tr("Unsaved contact changes will be discarded.","Несохранённые изменения контакта будут отменены."))},
         confirmButton={TextButton({closeConfirm=false;onClose()}){Text(c.tr("Discard","Отменить"))}},
