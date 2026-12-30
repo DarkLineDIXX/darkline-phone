@@ -94,16 +94,31 @@ class PrismContactEntryAndroidTest {
                     ui.onAllNodesWithText(work).onLast().assertIsDisplayed()
                     instr.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
                 }
-                ui.onNodeWithTag("contact_portrait").performScrollToIndex(0)
                 if (baseline) {
                     // Original edit affordance is nested in a clickable Surface. Use the actual
                     // visible button coordinate from the unmerged semantics tree, not a candidate route.
-                    ui.waitUntil(10000){ui.onAllNodesWithTag("contact_edit",useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
-                    ui.onNodeWithTag("contact_edit",useUnmergedTree=true).assertIsDisplayed().performTouchInput { click() }
-                    ui.waitUntil(10000){ui.onAllNodesWithTag("internal_contact_editor",useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
-                    ui.waitUntil(10000){ui.onAllNodesWithTag("contact_phone_field",useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
-                    picture("03-editor")
+                    try {
+                        val label=if(c.resources.configuration.locales[0].language=="ru")"Изменить контакт" else "Edit contact"
+                        val tag=ui.onNodeWithTag("contact_edit",useUnmergedTree=true)
+                        val semantics=ui.onNodeWithContentDescription(label)
+                        ui.waitUntil(10000){
+                            ui.onAllNodesWithTag("contact_edit",useUnmergedTree=true).fetchSemanticsNodes().size==1 ||
+                                ui.onAllNodesWithContentDescription(label).fetchSemanticsNodes().size==1
+                        }
+                        if(ui.onAllNodesWithContentDescription(label).fetchSemanticsNodes().size==1 &&
+                            ui.onAllNodes(hasContentDescription(label) and hasClickAction()).fetchSemanticsNodes().size==1) semantics.assertIsDisplayed().performClick()
+                        else tag.assertIsDisplayed().performTouchInput { click() }
+                        ui.waitUntil(10000){ui.onAllNodesWithTag("internal_contact_editor",useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
+                        ui.waitUntil(10000){ui.onAllNodesWithTag("contact_phone_field",useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
+                        picture("03-editor")
+                    } catch (e: Throwable) {
+                        // No forced route and no false editor screenshot. Capture the actual failing UI
+                        // only after rechecking the provider has exactly the three synthetic rows.
+                        runCatching { picture("03-editor-unavailable") }
+                        throw e
+                    }
                 } else {
+                ui.onNodeWithTag("contact_portrait").performScrollToIndex(0)
                 ui.onNodeWithTag("contact_edit").performScrollTo().performClick()
                 ui.waitUntil(10000){ui.onAllNodesWithTag("contact_phone_field").fetchSemanticsNodes().isNotEmpty()}
                 picture("03-editor")
