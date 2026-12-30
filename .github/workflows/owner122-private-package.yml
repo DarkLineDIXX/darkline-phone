@@ -89,6 +89,15 @@ jobs:
           RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
         run: bash owner-control/scripts/release11/owner122_private_package.sh sign-and-encrypt
+      - name: Retain opaque owner-only encrypted APK and safe pending receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: owner122-private-envelope
+          path: |
+            ${{ runner.temp }}/darkline-owner122-envelope/DarkLine-Phone-1.2.2.cms
+            ${{ runner.temp }}/darkline-owner122-envelope/owner-test-receipt.json
+          if-no-files-found: error
+          retention-days: 1
       - name: Actual signed upgrade on one disposable AVD (no further signing/key access)
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -114,14 +123,11 @@ jobs:
             --checkout "$GITHUB_WORKSPACE" --source-commit 66955fe2023ab80d59015feb57480b2cb45259da
             --tools "$ANDROID_HOME/build-tools/36.0.0"
             --output "$RUNNER_TEMP/darkline-owner122-envelope/signed-upgrade.json"
-      - name: Retain only encrypted owner transfer, digest metadata and safe upgrade proof
+      - name: Retain only successful actual signed upgrade proof
         uses: actions/upload-artifact@v4
         with:
-          name: owner122-private-envelope
-          path: |
-            ${{ runner.temp }}/darkline-owner122-envelope/DarkLine-Phone-1.2.2.cms
-            ${{ runner.temp }}/darkline-owner122-envelope/owner-test-receipt.json
-            ${{ runner.temp }}/darkline-owner122-envelope/signed-upgrade.json
+          name: owner122-signed-upgrade-proof
+          path: ${{ runner.temp }}/darkline-owner122-envelope/signed-upgrade.json
           if-no-files-found: error
           retention-days: 1
       - name: Remove all disposable plaintext and encryption scratch

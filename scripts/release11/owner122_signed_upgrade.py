@@ -439,10 +439,10 @@ class Device:
     def goto(self,key):
         self.launch()
         self.press("settings")
-        # 1.2.1 has direct links; 1.2.2 has measured category navigation.
-        if getattr(self,"candidate_installed",False):
-            category={"sound":"sound_group","screening":"screening_group","speed":"calls_group"}.get(key)
-            if category: self.press(category,True)
+        # Both exact a6f 1.2.1 and frozen 1.2.2 have category catalog
+        # selection before the version-specific exact settings row.
+        category={"sound":"sound_group","screening":"screening_group","speed":"calls_group"}.get(key)
+        if category: self.press(category,True)
         self.press(key,True)
     def vibration(self,change=None):
         self.goto("sound")

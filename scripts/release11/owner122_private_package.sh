@@ -318,7 +318,7 @@ s=row(signed);assert s==json.loads((w/"signed-proof.json").read_bytes())
 enc=out/"DarkLine-Phone-1.2.2.cms";assert enc.stat().st_size>s["size"]
 receipt={"schema":"darkline-private-owner-test-envelope-v1","source_commit":source,"version_name":"1.2.2","version_code":7,"application_id":"com.darkline.phone",
  "engineering_run_id":run,"engineering_artifact_sha256":proof,"reviewed_parent_commit":"393435d9d6af71fba2a05e432e06cd8be35cd573",
- "engineering_scope":"actual middle, pause/lock, superseding wake/archive; full native sequence and physical acceptance OPEN","full_native_sequence_verified":False,"signed_apk":s,"encrypted_cms":row(enc),
+ "engineering_scope":"actual middle, pause/lock, superseding wake/archive; full native sequence and physical acceptance OPEN","full_native_sequence_verified":False,"signed_upgrade_status":"pending","signed_upgrade_verified":False,"signed_apk":s,"encrypted_cms":row(enc),
  "recipient_certificate_sha256":row(w/"recipient.der")["sha256"],"apk_signing_certificate_sha256":cert,
  "signed_payload_unchanged":True,"ordinary_owner_signature_verified":True,"v2_verified":True,"v3_verified":True,"zipalign_16k_verified":True,"public_release_approved":False,
  "physical_device_verified":False,"play_protect_cleared":False,"plaintext_apk_uploaded":False}
