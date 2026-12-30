@@ -122,12 +122,13 @@ class PrismCallGeometryAndroidTest {
         var snap by mutableStateOf(LiveSnapshot(calls=listOf(first,second,third),canAdd=true))
         var ended by mutableStateOf<EndedCall?>(null)
         var showEnded by mutableStateOf(false)
+        var locked by mutableStateOf(false)
         val operations = mutableListOf<Pair<String,String>>()
         ActivityScenario.launch<MainActivity>(dial()).use { scenario ->
             scenario.onActivity { activity -> activity.setContent {
                 DarkLinePhoneTheme {
                     if (showEnded) PrismEndedScreen(ended,false,{})
-                    else CallScreen(snap,false,false,{},CallScreenBindings(
+                    else CallScreen(snap,false,locked,{},CallScreenBindings(
                         action = { id, verb -> operations.add(id to verb) },
                         digit = { _,_ -> }, route = {}, addCall = {}, callerCard = {}, carrierVideo = {},
                         incomingBackdrop = {}, chooseLine = {}, simulated = true,
@@ -150,7 +151,22 @@ class PrismCallGeometryAndroidTest {
             compose.runOnIdle { snap = snap.copy(pendingActions=emptySet(), operationError=CallOperationError.Rejected) }
             compose.onNodeWithTag("call_merge").performScrollTo().performClick()
             compose.runOnIdle { assertEquals("a" to "merge",operations.last()) }
-            compose.runOnIdle { showEnded = true; ended = EndedCall(EndReason.Ended, SystemClock.elapsedRealtime()) }
+            compose.runOnIdle { snap = snap.copy(calls=listOf(first.copy(mergeTargets=emptyList(),merge=false,
+                conference=true, participants=listOf(ConferenceParticipant("Fixture One",Call.STATE_ACTIVE),
+                    ConferenceParticipant("Fixture Two",Call.STATE_HOLDING))))) }
+            compose.onNodeWithTag("call_more").performScrollTo().performClick()
+            compose.onNodeWithTag("call_participant_count").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithTag("call_participant_0").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Fixture Two").performScrollTo().assertIsDisplayed()
+            compose.runOnIdle { snap = snap.copy(calls=listOf(snap.calls.single().copy(
+                participants=listOf(ConferenceParticipant("Fixture One",Call.STATE_ACTIVE))))) }
+            compose.onNodeWithText("Fixture Two").assertDoesNotExist()
+            compose.runOnIdle { locked = true }
+            compose.onNodeWithTag("call_more").performScrollTo().performClick()
+            compose.onNodeWithTag("call_participant_count").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Fixture One").assertDoesNotExist()
+            compose.onNodeWithTag("call_participant_0").assertDoesNotExist()
+            compose.runOnIdle { locked = false; showEnded = true; ended = EndedCall(EndReason.Ended, SystemClock.elapsedRealtime()) }
             compose.onNodeWithTag("prism_ended_duration").assertDoesNotExist()
             compose.runOnIdle { ended = EndedCall(EndReason.Ended,SystemClock.elapsedRealtime(),12) }
             compose.onNodeWithTag("prism_ended_duration").assertIsDisplayed()

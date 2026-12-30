@@ -186,7 +186,7 @@ internal fun CallScreen(snapshot: LiveSnapshot, keypad: Boolean, locked: Boolean
         PrismConsole(modifier, maxHeight,
             header = if (incoming) null else when (sheet) {
                 "route" -> c.tr("Audio output", "Выход звука")
-                "more" -> c.tr("More actions", "Другие действия")
+                "more" -> if (call.conference) c.tr("Participants", "Участники") else c.tr("Lines", "Линии")
                 "merge" -> c.tr("Merge with", "Объединить с")
                 else -> if (keypad && live) c.tr("Touch tones", "Тональный набор")
                     else if (ending) null else c.tr("Call controls", "Управление")
@@ -265,6 +265,21 @@ internal fun CallScreen(snapshot: LiveSnapshot, keypad: Boolean, locked: Boolean
                         }
                     }
                     "more" -> {
+                        if (call.conference) {
+                            val countText = if (call.participants.isEmpty()) c.tr("Participant details unavailable", "Данные участников недоступны")
+                                else c.tr("Participants: ", "Участников: ") + call.participants.size
+                            Text(countText, Modifier.testTag("call_participant_count"),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall)
+                            if (!locked) call.participants.forEachIndexed { index, participant ->
+                                val label = participant.name ?: c.tr("Participant ", "Участник ") + (index + 1)
+                                Column(Modifier.fillMaxWidth().testTag("call_participant_" + index).padding(vertical = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    participant.state?.let { Text(callState(c, it), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.labelMedium) }
+                                }
+                            }
+                        }
                         if (canMerge)
                             PrismOption(c.tr("Merge calls", "Объединить"), enabled = allowed) { openMerge() }
                         else if (snapshot.calls.size > 1 && !call.conference)
