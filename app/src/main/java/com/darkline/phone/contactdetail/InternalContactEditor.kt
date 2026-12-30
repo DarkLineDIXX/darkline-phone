@@ -40,6 +40,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private data class EditorSimChoice(val mode:com.darkline.phone.ui.SimPreferenceMode?,val handle:android.telecom.PhoneAccountHandle?=null)
+
+/** Resolve the aggregate lookup only after provider commit, scoped to the exact saved raw + phone. */
+private fun savedLookup(context:android.content.Context,rawId:Long,number:String):String?=
+    context.contentResolver.query(Phone.CONTENT_URI,arrayOf(Phone.LOOKUP_KEY),
+        Phone.RAW_CONTACT_ID+"=? AND "+Phone.NUMBER+"=?",arrayOf(rawId.toString(),number),null)?.use{cur->
+        val keys=mutableSetOf<String>();while(cur.moveToNext()){cur.getString(0)?.let(keys::add)};keys.singleOrNull()
+    }
+
 private fun freshName()=ContactDraftField.fresh(ContactFieldKind.NAME)
 private fun freshPhone(number:String?=null)=ContactDraftField.fresh(ContactFieldKind.PHONE,
     mapOf(Data.DATA1 to number?.takeIf{dialString(it)!=null},Data.DATA2 to Phone.TYPE_MOBILE.toString()))
@@ -118,8 +127,9 @@ private fun android.content.Context.fieldLabel(kind:ContactFieldKind)=when(kind)
 @Composable private fun EditorField(field:ContactDraftField,enabled:Boolean,onChange:(ContactDraftField)->Unit,onRemove:()->Unit){
     val c=LocalContext.current
     val writable=enabled&&field.row?.readOnly!=true
-    ContactGlass("") {
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+    var identityDetails by remember(field.key){mutableStateOf(field.value(Data.DATA5).isNotBlank())}
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+        if(field.kind!=ContactFieldKind.NAME || identityDetails)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
             Text(c.fieldLabel(field.kind),style=MaterialTheme.typography.labelLarge,modifier=Modifier.weight(1f))
             if(field.row?.readOnly==true)Text(c.tr("Read-only","Только чтение"),style=MaterialTheme.typography.labelSmall)
             else IconButton(onClick=onRemove,enabled=writable,modifier=Modifier.semantics{contentDescription=c.tr("Remove field","Удалить поле")}){Glyph(PhoneGlyph.Delete,Modifier.size(22.dp))}
@@ -134,7 +144,7 @@ private fun android.content.Context.fieldLabel(kind:ContactFieldKind)=when(kind)
                 else {
                     ContactEditInput(c.tr("First name","Имя"),field.value(Data.DATA2),writable,{edit(Data.DATA2,it)},Modifier.fillMaxWidth(),tag="contact_first_name")
                     ContactEditInput(c.tr("Last name","Фамилия"),field.value(Data.DATA3),writable,{edit(Data.DATA3,it)},Modifier.fillMaxWidth(),tag="contact_last_name")
-                    ContactEditInput(c.tr("Middle name","Отчество / второе имя"),field.value(Data.DATA5),writable,{edit(Data.DATA5,it)},Modifier.fillMaxWidth())
+                    if(identityDetails)ContactEditInput(c.tr("Middle name","Отчество / второе имя"),field.value(Data.DATA5),writable,{edit(Data.DATA5,it)},Modifier.fillMaxWidth())
                 }
             }
             ContactFieldKind.PHONE,ContactFieldKind.EMAIL,ContactFieldKind.ADDRESS->{
@@ -177,11 +187,14 @@ private fun android.content.Context.fieldLabel(kind:ContactFieldKind)=when(kind)
                 field.value(),writable,{edit(Data.DATA1,it)},Modifier.fillMaxWidth())
             else->Unit
         }
+        if(field.kind==ContactFieldKind.NAME)TextButton({identityDetails=!identityDetails}){
+            Text(if(identityDetails)c.tr("Less","Свернуть")else c.tr("More name fields","Ещё поля имени"))
+        }
     }
 }
 
 @Composable internal fun InternalContactEditor(activity:MainActivity,contact:ContactNumber?,initialNumber:String?,
-    onClose:()->Unit,onSaved:()->Unit) {
+    onClose:()->Unit,onSaved:()->Unit,lineNames:Map<android.telecom.PhoneAccountHandle,String> = emptyMap(),region:String?=null) {
     val c=LocalContext.current;val cs=MaterialTheme.colorScheme
     val repo=remember(activity){ContactRepository(activity.applicationContext)}
     val scope=rememberCoroutineScope()
@@ -191,6 +204,8 @@ private fun android.content.Context.fieldLabel(kind:ContactFieldKind)=when(kind)
     }
     val snapshot=(existing as? ContactRead.Ready)?.value
     var raw by remember{mutableStateOf<RawIdentity?>(null)}
+    val simStore=remember(activity){com.darkline.phone.ui.SimPreferenceStore(activity.applicationContext)}
+    val simEdits=remember{mutableStateMapOf<String,EditorSimChoice>()}
     var source by remember{mutableStateOf<ContactSource?>(null)}
     var draft by remember{mutableStateOf(if(creating)ContactDraft(listOf(freshName(),freshPhone(initialNumber)))else ContactDraft(emptyList()))}
     var dirty by remember{mutableStateOf(false)};var busy by remember{mutableStateOf(false)}
@@ -198,6 +213,7 @@ private fun android.content.Context.fieldLabel(kind:ContactFieldKind)=when(kind)
     var closeConfirm by remember{mutableStateOf(false)};var switchConfirm by remember{mutableStateOf<RawIdentity?>(null)}
     var pendingSave by remember{mutableStateOf<ContactDraft?>(null)}
     var fieldMenu by remember{mutableStateOf(false)};var accountMenu by remember{mutableStateOf(false)}
+    var savedWithWarning by remember{mutableStateOf(false)}
     var googleChoosing by remember{mutableStateOf(false)}
     LaunchedEffect(creating){if(creating)source=withContext(Dispatchers.IO){runCatching{repo.localSource()}.getOrNull()}}
     LaunchedEffect(snapshot){
@@ -209,19 +225,35 @@ private fun android.content.Context.fieldLabel(kind:ContactFieldKind)=when(kind)
     }
     fun chooseRaw(target:RawIdentity){
         if(snapshot!=null&&!target.readOnly&&target in snapshot.raws){
-            raw=target;source=target.source;draft=draftFor(snapshot,target);dirty=false
+            raw=target;source=target.source;draft=draftFor(snapshot,target);dirty=false;simEdits.clear()
         }
     }
     fun submit(value:ContactDraft){
         if(busy||blocked)return
         val chosenSource=source?:return
         val selectedRaw=raw
+        val staged=value.fields.filter{it.kind==ContactFieldKind.PHONE}.mapNotNull{field->simEdits[field.key]?.let{field.value() to it}}
         if(!creating&&(selectedRaw==null||snapshot==null))return
         busy=true;scope.launch{
             val result=withContext(Dispatchers.IO){if(creating)repo.create(chosenSource,value)else repo.update(requireNotNull(snapshot),requireNotNull(selectedRaw),value)}
+            val persisted=result is ContactSave.Stored || result==ContactSave.Unchanged
+            val committedRaw=(result as? ContactSave.Stored)?.rawId?:selectedRaw?.id
+            val routeOk=if(!persisted || staged.isEmpty())true else withContext(Dispatchers.IO) {
+                committedRaw!=null && staged.all{(number, choice)->
+                    // Match the saved raw and phone, not merely the display name.
+                    val lookup=runCatching{savedLookup(activity,committedRaw,number)}.getOrNull()
+                    lookup!=null && when(choice.mode){
+                        null -> simStore.clearContact(lookup,number,region)
+                        else -> simStore.setContact(lookup,number,region,choice.mode,choice.handle)
+                    }
+                }
+            }
             busy=false
             when(result){
-                is ContactSave.Stored,ContactSave.Unchanged->onSaved()
+                is ContactSave.Stored,ContactSave.Unchanged->if(routeOk)onSaved()else {
+                    savedWithWarning=true;blocked=true;message=c.tr("Contact saved. A line preference could not be applied. Check it from the contact card.",
+                        "Контакт сохранён. Настройку SIM не удалось применить полностью. Проверьте её в карточке.")
+                }
                 else->{message=c.contactSaveText(result);if(result==ContactSave.Conflict||result==ContactSave.Uncertain)blocked=true}
             }
         }
@@ -275,50 +307,55 @@ private fun android.content.Context.fieldLabel(kind:ContactFieldKind)=when(kind)
         if(missing.isEmpty())submit(final)else{pendingSave=final;permissions.launch(missing.toTypedArray())}
     }
     val enabled=ready&&!busy&&!blocked
-    Column(Modifier.fillMaxSize().testTag("internal_contact_editor")){
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding().testTag("internal_contact_editor")){
         Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
             TextButton(::close,enabled=!busy){Text(c.tr("Cancel","Отмена"))}
             Text(if(creating)c.tr("New contact","Новый контакт")else c.tr("Edit","Редактирование"),
-                Modifier.weight(1f),fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.titleMedium,
+                Modifier.weight(1f),textAlign=androidx.compose.ui.text.style.TextAlign.Center,fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.titleMedium,
                 maxLines=2,overflow=TextOverflow.Ellipsis)
             Button(::save,enabled=enabled,modifier=Modifier.testTag("contact_save")){Text(c.tr("Save","Сохранить"))}
         }
         if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=8.dp),
             verticalArrangement=Arrangement.spacedBy(12.dp)){
-            ContactGlass(c.tr("STORAGE ACCOUNT","АККАУНТ ХРАНЕНИЯ")){
-                if(creating){
-                    Text(source?.let{c.contactSourceLabel(it)}?:c.tr("Loading local storage…","Определяем локальное хранилище…"),
-                        style=MaterialTheme.typography.titleMedium)
-                    Text(c.tr("Choose a local contact or a Google account. Android may group matching contacts and controls synchronization; cloud save isn't confirmed here.",
-                        "Выберите локальное хранение или Google-аккаунт. Android может группировать совпадающие контакты и управляет синхронизацией; получение в облаке не подтверждается."),
-                        style=MaterialTheme.typography.bodySmall,color=cs.onSurfaceVariant)
-                    Box{
-                        OutlinedButton({accountMenu=true},enabled=!busy&&!blocked&&!googleChoosing){Text(c.tr("Choose account","Выбрать аккаунт"))}
-                        DropdownMenu(accountMenu,{accountMenu=false}){
-                            DropdownMenuItem(text={Text(c.tr("On this phone","На устройстве"))},onClick={
-                                accountMenu=false;scope.launch{source=withContext(Dispatchers.IO){runCatching{repo.localSource()}.getOrNull()};dirty=true}
-                            })
-                            DropdownMenuItem(text={Text(c.tr("Choose Google account in Android","Выбрать Google-аккаунт в Android"))},onClick={
-                                accountMenu=false;googleChoosing=true
-                                runCatching{chooseGoogle.launch(AccountManager.newChooseAccountIntent(null,null,arrayOf("com.google"),null,null,null,null))}
-                                    .onFailure{googleChoosing=false;message=c.tr("Account chooser unavailable.","Выбор аккаунта недоступен.")}
-                            })
+            var storageDetails by remember {mutableStateOf(false)}
+            ContactGlass("") {
+                Box(Modifier.fillMaxWidth()){
+                    Surface(onClick={if(creating)accountMenu=true else storageDetails=!storageDetails},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),
+                        enabled=!busy&&!blocked&&!googleChoosing,shape=RoundedCornerShape(15.dp),color=cs.surfaceContainer){
+                        Row(Modifier.padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                            Glyph(PhoneGlyph.Person,Modifier.size(20.dp),cs.primary)
+                            Column(Modifier.weight(1f)){
+                                Text(c.tr("Storage account","Аккаунт хранения"),style=MaterialTheme.typography.labelSmall,color=cs.onSurfaceVariant)
+                                Text(source?.let{c.contactSourceLabel(it)}?:if(creating)c.tr("Loading…","Загрузка…")else c.tr("Choose source","Выберите источник"),style=MaterialTheme.typography.titleSmall)
+                                if(source?.type=="com.google")Text(c.tr("Android manages sync","Синхронизацией управляет Android"),style=MaterialTheme.typography.labelSmall,color=cs.onSurfaceVariant)
+                            };Glyph(PhoneGlyph.Chevron,Modifier.size(18.dp))
                         }
                     }
-                }else if(snapshot!=null){
-                    Text(raw?.source?.let{c.contactSourceLabel(it)}?:c.tr("Choose a writable source","Выберите доступный для записи источник"),style=MaterialTheme.typography.titleMedium)
-                    Text(c.tr("Only the selected source is changed. It stays in the same account; other sources remain untouched. Android may group matching contacts.",
-                        "Меняется только выбранный источник. Аккаунт сохраняется; остальные источники не изменяются. Android может группировать совпадающие контакты."),
+                    if(creating)DropdownMenu(accountMenu,{accountMenu=false}){
+                        DropdownMenuItem(text={Text(c.tr("On this phone","На устройстве"))},onClick={
+                            accountMenu=false;scope.launch{source=withContext(Dispatchers.IO){runCatching{repo.localSource()}.getOrNull()};dirty=true}
+                        })
+                        DropdownMenuItem(text={Text(c.tr("Choose Google account in Android","Выбрать Google-аккаунт в Android"))},onClick={
+                            accountMenu=false;googleChoosing=true
+                            runCatching{chooseGoogle.launch(AccountManager.newChooseAccountIntent(null,null,arrayOf("com.google"),null,null,null,null))}
+                                .onFailure{googleChoosing=false;message=c.tr("Account chooser unavailable.","Выбор аккаунта недоступен.")}
+                        })
+                    }
+                }
+                if(!creating && snapshot!=null && (storageDetails || raw==null)){
+                    Text(c.tr("Edits apply to the chosen source only. Other accounts are unchanged.","Меняется только выбранная запись. Остальные аккаунты не затрагиваются."),
                         style=MaterialTheme.typography.bodySmall,color=cs.onSurfaceVariant)
-                    if(snapshot.raws.size>1||raw==null)for(candidate in snapshot.raws){
-                        OutlinedButton(onClick={if(candidate!=raw){if(dirty)switchConfirm=candidate else chooseRaw(candidate)}},
-                            enabled=!candidate.readOnly&&!busy&&!blocked&&candidate!=raw,modifier=Modifier.fillMaxWidth()){
+                    snapshot.raws.forEach { candidate ->
+                        TextButton(onClick={if(candidate!=raw){if(dirty)switchConfirm=candidate else chooseRaw(candidate)}},
+                            enabled=!candidate.readOnly&&!busy&&!blocked&&candidate!=raw){
                             Text(c.contactSourceLabel(candidate.source)+if(candidate.readOnly)c.tr(" · Read-only"," · Только чтение")else "")
                         }
                     }
-                }else if(existing==null)CircularProgressIndicator()
-                else Text(c.tr("Contact cannot be edited. Reopen it from the contact list.","Контакт нельзя редактировать. Откройте его заново из списка."))
+                }else if(!creating && snapshot==null){
+                    if(existing==null)LinearProgressIndicator(Modifier.fillMaxWidth())
+                    else Text(c.tr("Contact cannot be edited. Reopen it from the contact list.","Контакт нельзя редактировать. Откройте его заново из списка."))
+                }
             }
             if(ready){
                 val avatarName=draft.fields.firstOrNull{it.kind==ContactFieldKind.NAME}?.let{f->listOf(f.value(Data.DATA2),f.value(Data.DATA3)).joinToString(" ").trim().ifBlank{f.value()}}
@@ -326,30 +363,45 @@ private fun android.content.Context.fieldLabel(kind:ContactFieldKind)=when(kind)
                 val actualPhoto=rememberContactPhoto(snapshot?.photo)
                 val preview=remember(draft.photo){(draft.photo as? ContactPhotoChange.Replace)?.let{BitmapFactory.decodeByteArray(it.jpeg,0,it.jpeg.size)}}
                 val photoChangeable=raw?.let{snapshot?.rowsFor(it)}?.filter{it.kind==ContactFieldKind.PHOTO}?.let{it.size<=1&&it.none(ContactRow::readOnly)}?:true
-                ContactGlass(""){
-                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                        ContactPortraitImage(avatarName,when(draft.photo){ContactPhotoChange.Remove->null;is ContactPhotoChange.Replace->preview;else->actualPhoto},Modifier.size(92.dp))
-                        Column(Modifier.weight(1f)){
-                            TextButton(onClick={choosePhoto.launch(arrayOf("image/*"))},enabled=enabled&&photoChangeable){Text(c.tr("Choose photo","Изменить фото"))}
+                val firstName = draft.fields.firstOrNull{it.kind==ContactFieldKind.NAME}
+                var photoMenu by remember{mutableStateOf(false)}
+                val photo:@Composable ()->Unit = {
+                    Box{
+                        Surface(onClick={photoMenu=true},enabled=enabled&&photoChangeable,shape=androidx.compose.foundation.shape.CircleShape,
+                            modifier=Modifier.size(68.dp).semantics{contentDescription=c.tr("Contact photo","Фото контакта")}){
+                            ContactPortraitImage(avatarName,when(draft.photo){ContactPhotoChange.Remove->null;is ContactPhotoChange.Replace->preview;else->actualPhoto},Modifier.fillMaxSize())
+                        }
+                        DropdownMenu(photoMenu,{photoMenu=false}){
+                            DropdownMenuItem(text={Text(c.tr("Choose photo","Изменить фото"))},onClick={photoMenu=false;choosePhoto.launch(arrayOf("image/*"))})
                             if(draft.photo is ContactPhotoChange.Replace || raw?.let{r->snapshot?.rowsFor(r)?.any{it.kind==ContactFieldKind.PHOTO}}==true)
-                                TextButton(onClick={draft=draft.copy(photo=ContactPhotoChange.Remove);dirty=true},enabled=enabled&&photoChangeable){Text(c.tr("Remove photo","Удалить фото"))}
-                            Text(c.tr("Photo changes only this source.","Фото меняется только в выбранном источнике."),style=MaterialTheme.typography.bodySmall,color=cs.onSurfaceVariant)
+                                DropdownMenuItem(text={Text(c.tr("Remove photo","Удалить фото"))},onClick={photoMenu=false;draft=draft.copy(photo=ContactPhotoChange.Remove);dirty=true})
                         }
                     }
                 }
-                val ordered=draft.fields.sortedBy{when(it.kind){ContactFieldKind.NAME->0;ContactFieldKind.PHONE->1;else->2}}
-                var section:Int?=null
-                for(field in ordered){
-                    val group=when(field.kind){ContactFieldKind.NAME->0;ContactFieldKind.PHONE->1;else->2}
-                    if(group!=section){
-                        Text(when(group){0->c.tr("NAME","ИМЯ");1->c.tr("PHONES","ТЕЛЕФОНЫ");else->c.tr("CONTACT DETAILS","ДАННЫЕ КОНТАКТА")},
-                            style=MaterialTheme.typography.labelLarge,color=cs.onSurfaceVariant)
-                        section=group
-                    }
-                    key(field.key){EditorField(field,enabled,{draft=draft.replace(it);dirty=true},{draft=draft.remove(field);dirty=true})}
+                val fieldView:@Composable (ContactDraftField)->Unit = {f->
+                    key(f.key){EditorField(f,enabled,{draft=draft.replace(it);dirty=true},{draft=draft.remove(f);dirty=true})}
                 }
-                if(draft.fields.size<ContactDraftPolicy.MAX_FIELDS)TextButton({draft=draft.copy(fields=draft.fields+freshPhone());dirty=true},enabled=enabled){
-                    Glyph(PhoneGlyph.Add,Modifier.size(20.dp));Spacer(Modifier.width(8.dp));Text(c.tr("Add number","Добавить номер"))
+                ContactGlass(""){BoxWithConstraints{
+                    if(maxWidth.value/androidx.compose.ui.platform.LocalDensity.current.fontScale<245f){
+                        Column(verticalArrangement=Arrangement.spacedBy(6.dp)){photo();if(firstName!=null)fieldView(firstName)}
+                    }else Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                        photo();Column(Modifier.weight(1f)){if(firstName!=null)fieldView(firstName)}
+                    }
+                }}
+                draft.fields.filter{it.kind==ContactFieldKind.NAME && it.key!=firstName?.key}.forEach{field->ContactGlass(""){fieldView(field)}}
+                val phones=draft.fields.filter{it.kind==ContactFieldKind.PHONE}
+                ContactGlass(c.tr("PHONES","ТЕЛЕФОНЫ")){
+                    phones.forEachIndexed{index,field->
+                        if(index>0)HorizontalDivider(color=cs.outlineVariant)
+                        fieldView(field)
+                    }
+                    if(draft.fields.size<ContactDraftPolicy.MAX_FIELDS)TextButton({draft=draft.copy(fields=draft.fields+freshPhone());dirty=true},enabled=enabled){
+                        Glyph(PhoneGlyph.Add,Modifier.size(20.dp));Spacer(Modifier.width(8.dp));Text(c.tr("Add number","Добавить номер"))
+                    }
+                }
+                val extras=draft.fields.filter{it.kind!=ContactFieldKind.NAME && it.kind!=ContactFieldKind.PHONE}
+                if(extras.isNotEmpty())ContactGlass(c.tr("CONTACT DETAILS","СВЯЗЬ")){
+                    extras.forEachIndexed{index,f->if(index>0)HorizontalDivider(color=cs.outlineVariant);fieldView(f)}
                 }
                 Box(Modifier.fillMaxWidth()){
                     OutlinedButton({fieldMenu=true},enabled=enabled&&draft.fields.size<ContactDraftPolicy.MAX_FIELDS,
@@ -372,9 +424,38 @@ private fun android.content.Context.fieldLabel(kind:ContactFieldKind)=when(kind)
                         })}
                     }
                 }
-                Text(c.tr("Set a preferred SIM from the contact card after saving. Android carrier/account limitations still apply.",
-                    "Предпочитаемую SIM можно выбрать в карточке после сохранения. Ограничения Android, оператора и аккаунта сохраняются."),
-                    style=MaterialTheme.typography.bodySmall,color=cs.onSurfaceVariant)
+                phones.filter{it.value().isNotBlank()}.forEach { f -> key(f.key){
+                    var simMenu by remember{mutableStateOf(false)}
+                    val number=f.value()
+                    val old by key(snapshot?.lookup,number,region,lineNames){
+                        produceState<com.darkline.phone.ui.SimPreference?>(null){value=withContext(Dispatchers.IO){simStore.contact(snapshot?.lookup,number,region)}}
+                    }
+                    val modes=listOf(EditorSimChoice(null),EditorSimChoice(com.darkline.phone.ui.SimPreferenceMode.ASK),
+                        EditorSimChoice(com.darkline.phone.ui.SimPreferenceMode.SYSTEM))+lineNames.keys.map{EditorSimChoice(com.darkline.phone.ui.SimPreferenceMode.SPECIFIC,it)}
+                    val oldLabel=when(old?.mode){
+                        null->c.tr("Use general setting","Общая настройка")
+                        com.darkline.phone.ui.SimPreferenceMode.ASK->c.tr("Ask before calling","Спрашивать перед звонком")
+                        com.darkline.phone.ui.SimPreferenceMode.SYSTEM->c.tr("System default","Выбор системы")
+                        com.darkline.phone.ui.SimPreferenceMode.SPECIFIC->lineNames.entries.firstOrNull{com.darkline.phone.ui.simAccountFingerprint(it.key)==old?.fingerprint}?.value?:c.tr("Saved SIM unavailable","Сохранённая SIM недоступна")
+                    }
+                    fun choiceLabel(ch:EditorSimChoice)=when(ch.mode){
+                        null->c.tr("Use general setting","Общая настройка")
+                        com.darkline.phone.ui.SimPreferenceMode.ASK->c.tr("Ask before calling","Спрашивать перед звонком")
+                        com.darkline.phone.ui.SimPreferenceMode.SYSTEM->c.tr("System default","Выбор системы")
+                        com.darkline.phone.ui.SimPreferenceMode.SPECIFIC->lineNames[ch.handle]?:c.tr("Unavailable","Недоступно")
+                    }
+                    Box(Modifier.fillMaxWidth()){
+                        OutlinedButton({simMenu=true},enabled=enabled&&com.darkline.phone.ui.strictCanonicalNumber(number,region)!=null,
+                            modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=RoundedCornerShape(17.dp)){
+                            Column(Modifier.weight(1f)){Text(c.tr("Preferred SIM","Предпочитаемая SIM")+(if(phones.size>1)" · "+number else ""),style=MaterialTheme.typography.labelSmall)
+                                Text(simEdits[f.key]?.let(::choiceLabel)?:oldLabel,style=MaterialTheme.typography.bodyMedium)}
+                            Glyph(PhoneGlyph.Chevron,Modifier.size(16.dp))
+                        }
+                        DropdownMenu(simMenu,{simMenu=false}){modes.forEach{choice->DropdownMenuItem(text={Text(choiceLabel(choice))},onClick={
+                            simEdits[f.key]=choice;dirty=true;simMenu=false
+                        })}}
+                    }
+                } }
                 Spacer(Modifier.height(16.dp))
             }
         }
@@ -388,5 +469,5 @@ private fun android.content.Context.fieldLabel(kind:ContactFieldKind)=when(kind)
         confirmButton={TextButton({switchConfirm=null;chooseRaw(target)}){Text(c.tr("Switch","Сменить"))}},
         dismissButton={TextButton({switchConfirm=null}){Text(c.tr("Cancel","Отмена"))}})}
     if(message.isNotBlank())AlertDialog(onDismissRequest={message=""},title={Text(c.tr("Contact","Контакт"))},text={Text(message)},
-        confirmButton={TextButton({message="";if(blocked)onClose()}){Text(c.tr("OK","ОК"))}})
+        confirmButton={TextButton({message="";if(savedWithWarning)onSaved()else if(blocked)onClose()}){Text(c.tr("OK","ОК"))}})
 }

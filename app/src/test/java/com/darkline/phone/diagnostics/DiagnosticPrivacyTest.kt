@@ -52,6 +52,56 @@ class DiagnosticPrivacyTest {
         assertNull(DiagnosticPrivacy.parseCrash("{}"))
     }
 
+    @Test fun structuredBreadcrumbRoundTripAndBoundedReport() {
+        val events = (1..(DiagnosticPrivacy.MAX_EVENTS + 8)).map { i ->
+            Breadcrumb(DiagnosticEvent.NOISE_REFERENCE_PLAYBACK, 1798454557594L,
+                sequence = i, operation = 1, elapsedMs = 599_999L,
+                stage = DiagnosticStage.RESULT, outcome = DiagnosticOutcome.FAILED,
+                reason = DiagnosticReason.AUDIO_FOCUS_DENIED, route = DiagnosticRoute.BLUETOOTH,
+                volume = DiagnosticVolume.NONZERO, source = DiagnosticSource.REFERENCE_RU,
+                count = DiagnosticPrivacy.MAX_EVENT_COUNT, capability = true)
+        }
+        val frames = List(DiagnosticPrivacy.MAX_FRAMES) {
+            SafeFrame("com.darkline.phone.media.NoisePreviewScreen", "onCreate", 100_000)
+        }
+        val failures = List(DiagnosticPrivacy.MAX_FAILURES) { SafeFailure("IllegalStateException", frames) }
+        val crash = CrashRecord(UUID.randomUUID().toString(), 1798454557594L, true, failures, events)
+        val rawCrash = DiagnosticPrivacy.crashJson(crash)
+        val parsed = requireNotNull(DiagnosticPrivacy.parseCrash(rawCrash.toString()))
+        assertEquals(events.takeLast(DiagnosticPrivacy.MAX_CRASH_EVENTS), parsed.events)
+        val formatted = JSONObject().put("schema", "darkline-diagnostics-v1")
+            .put("events", DiagnosticPrivacy.eventArray(events)).put("crash", rawCrash)
+            .put("user_description", "测".repeat(2000))
+            // Allow extra space for device facts, permissions, consent metadata and ids.
+            .put("synthetic_reserved_metadata", "x".repeat(3000)).toString(2)
+        assertTrue(formatted.toByteArray(Charsets.UTF_8).size <= DiagnosticPrivacy.MAX_TEXT_BYTES)
+        DiagnosticZip.write(ByteArrayOutputStream(), formatted, null)
+    }
+
+    @Test fun unknownTraceFieldsAndCoercibleStringsCannotEscapePersistedMarker() {
+        val fixture = JSONObject().put("event", "NOISE_REFERENCE_PLAYBACK")
+            .put("time_unix_ms", 4L).put("sequence", "123").put("operation", -1)
+            .put("elapsed_ms", 9_000_000L).put("stage", "START").put("outcome", "FAILED")
+            .put("reason", "alice@example.test").put("source", "private content")
+            .put("route", "BLUETOOTH").put("volume", "NONZERO").put("count", 9000)
+            .put("capability", "true").put("private_number", "+12025550100")
+        val original = CrashRecord(UUID.randomUUID().toString(), 3L, false,
+            listOf(SafeFailure("IllegalStateException", emptyList())), emptyList())
+        val raw = DiagnosticPrivacy.crashJson(original)
+            .put("events", org.json.JSONArray().put(fixture)).toString()
+        val sanitized = requireNotNull(DiagnosticPrivacy.parseCrash(raw))
+        val event = sanitized.events.single()
+        assertEquals(DiagnosticStage.START, event.stage)
+        assertEquals(DiagnosticOutcome.FAILED, event.outcome)
+        assertEquals(DiagnosticRoute.BLUETOOTH, event.route)
+        assertEquals(DiagnosticVolume.NONZERO, event.volume)
+        assertNull(event.reason); assertNull(event.source); assertNull(event.sequence)
+        assertNull(event.operation); assertNull(event.elapsedMs); assertNull(event.count); assertNull(event.capability)
+        val safe = DiagnosticPrivacy.crashJson(sanitized).toString()
+        assertFalse(safe.contains("alice@example.test")); assertFalse(safe.contains("private content"))
+        assertFalse(safe.contains("12025550100")); assertFalse(safe.contains("private_number"))
+    }
+
     @Test fun masksCommonIdentifiersFromExplicitDescription() {
         val safe = DiagnosticPrivacy.redactDescription("The keypad froze. " +
             "alice@example.test; +998 90 123 45 67; sip:user@example.test; https://example.test/private; " +

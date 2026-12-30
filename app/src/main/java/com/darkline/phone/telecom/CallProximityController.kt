@@ -10,6 +10,12 @@ import android.hardware.SensorManager
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import com.darkline.phone.diagnostics.DiagnosticEvent as DE
+import com.darkline.phone.diagnostics.DiagnosticStage as DS
+import com.darkline.phone.diagnostics.DiagnosticOutcome as DO
+import com.darkline.phone.diagnostics.DiagnosticReason as DR
+import com.darkline.phone.diagnostics.DiagnosticOperation
+import com.darkline.phone.diagnostics.DiagnosticRuntime
 
 internal interface CallProximityHardware {
     fun startSensor(reading: (Float, Float) -> Unit): Boolean
@@ -85,6 +91,7 @@ internal class CallProximityController(
     private var epoch = 0L
     private var touchBlocked = false
     private var farJob: Runnable? = null
+    private var diagnostic: DiagnosticOperation? = null
 
     fun update(shouldProtect: Boolean) {
         if (!shouldProtect) {
@@ -94,14 +101,20 @@ internal class CallProximityController(
         if (enabled) return
         enabled = true
         val generation = ++epoch
-        runCatching {
+        val operation = TelecomDiagnostics.start(DE.CALL_PROXIMITY)
+        diagnostic = operation
+        val sensor = runCatching {
             hardware.startSensor { distance, maximum ->
                 if (enabled && generation == epoch) sample(distance, maximum, generation)
             }
-        }
+        }.getOrDefault(false)
+        operation.mark(DS.SOURCE, if (sensor) DO.OK else DO.BLOCKED, capability = sensor,
+            reason = if (sensor) null else DR.NOT_AVAILABLE)
         // A level-supported native lock is useful even if an OEM sensor listener cannot register.
         // Conversely sensor callbacks still prevent cheek taps if only the wake lock is unavailable.
-        runCatching { hardware.acquireScreenOff() }
+        val screenOff = runCatching { hardware.acquireScreenOff() }.getOrDefault(false)
+        operation.mark(DS.START, if (screenOff) DO.OK else DO.BLOCKED, capability = screenOff,
+            reason = if (screenOff) null else DR.NOT_AVAILABLE)
     }
 
     private fun sample(distance: Float, maximum: Float, generation: Long) {
@@ -123,17 +136,21 @@ internal class CallProximityController(
     private fun setProtected(next: Boolean) {
         if (touchBlocked == next) return
         touchBlocked = next
+        diagnostic?.mark(DS.TRANSITION, DO.OK, capability = next)
         publishProtected(next)
     }
 
     override fun close() {
+        val wasEnabled = enabled
         enabled = false
         epoch++
         farJob?.let { main.removeCallbacks(it) }
         farJob = null
-        runCatching { hardware.stopSensor() }
-        runCatching { hardware.releaseScreenOff() }
+        val stopped = runCatching { hardware.stopSensor() }.isSuccess
+        val released = runCatching { hardware.releaseScreenOff() }.isSuccess
         setProtected(false)
+        if (wasEnabled) diagnostic?.mark(DS.RELEASE, if (stopped && released) DO.UNKNOWN else DO.FAILED)
+        diagnostic = null
     }
 
     private companion object { const val FAR_STABLE_MS = 150L }

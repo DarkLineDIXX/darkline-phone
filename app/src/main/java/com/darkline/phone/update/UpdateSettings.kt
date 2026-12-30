@@ -51,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -207,16 +208,18 @@ private fun UpdateScreen(onBack: () -> Unit, checkImmediately: Boolean) {
     val notes = release?.notes.orEmpty()
     var expandedNotes by rememberSaveable(release?.tag) { mutableStateOf(false) }
     Surface(Modifier.fillMaxSize(), color = colors.surface, contentColor = colors.onSurface) {
-        Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.up_back)) }
-            Text(stringResource(R.string.up_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+        Column(Modifier.fillMaxSize().systemBarsPadding()) {
+            com.darkline.phone.ui.PrismSettingsHeader(stringResource(R.string.up_title), onBack = onBack)
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
             UpdateCard {
                 Text(stringResource(R.string.up_installed), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
                 Text(stringResource(R.string.up_build, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
-                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                    modifier = Modifier.testTag("settings_update_version"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                 val last = state.lastCheck
-                if (last == null) Text(stringResource(R.string.up_no_check), color = colors.onSurfaceVariant)
+                if (last == null) Text(stringResource(R.string.up_no_check),
+                    modifier = Modifier.testTag("settings_update_last_check"), color = colors.onSurfaceVariant)
                 else {
                     val date = Date(last.time)
                     val time = DateFormat.getDateFormat(context).format(date) + " " + DateFormat.getTimeFormat(context).format(date)
@@ -226,9 +229,12 @@ private fun UpdateScreen(onBack: () -> Unit, checkImmediately: Boolean) {
                         CheckOutcome.NO_STABLE -> R.string.up_check_empty
                         CheckOutcome.ERROR -> R.string.up_check_error
                     })
-                    Text(stringResource(R.string.up_last_check, time, result), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    Text(stringResource(R.string.up_last_check, time, result),
+                        modifier = Modifier.testTag("settings_update_last_check"),
+                        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 }
-                Text(stringResource(phaseLabel(state.phase)), color = if (failed) colors.error else colors.primary, style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(phaseLabel(state.phase)), modifier = Modifier.testTag("settings_update_status"),
+                    color = if (failed) colors.error else colors.primary, style = MaterialTheme.typography.titleMedium)
                 if (state.busy) {
                     if (state.phase == UpdatePhase.Downloading && state.progress >= 0) {
                         LinearProgressIndicator(progress = { state.progress.coerceIn(0, 100) / 100f }, modifier = Modifier.fillMaxWidth())
@@ -312,6 +318,7 @@ private fun UpdateScreen(onBack: () -> Unit, checkImmediately: Boolean) {
                 try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UpdateClient.releasesPage))) }
                 catch (_: Exception) { localNotice = R.string.up_no_browser }
             }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.up_release_page)) }
+            }
         }
     }
 }

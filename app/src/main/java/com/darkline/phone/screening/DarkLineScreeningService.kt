@@ -18,6 +18,11 @@ import android.telecom.TelecomManager
 import android.telephony.PhoneNumberUtils
 import android.telephony.TelephonyManager
 import com.darkline.phone.data.PortableBackupRecovery
+import com.darkline.phone.diagnostics.DiagnosticEvent as DE
+import com.darkline.phone.diagnostics.DiagnosticStage as DS
+import com.darkline.phone.diagnostics.DiagnosticOutcome as DO
+import com.darkline.phone.diagnostics.DiagnosticReason as DR
+import com.darkline.phone.diagnostics.DiagnosticRuntime
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
@@ -40,6 +45,7 @@ class DarkLineScreeningService : CallScreeningService() {
         if (callDetails.callDirection != Call.Details.DIRECTION_INCOMING) return
         val receivedAt = Instant.now()
         val startedMs = SystemClock.elapsedRealtime()
+        val diagnostic = DiagnosticRuntime.operation(DE.SCREENING).also { it.mark(DS.REQUEST, DO.BEGIN) }
         val hidden = callDetails.handlePresentation == TelecomManager.PRESENTATION_RESTRICTED
         // Unknown/non-allowed presentation is not evidence that the number may be examined.
         // Only explicit RESTRICTED is eligible for a user-authored hidden-number rule.
@@ -65,6 +71,19 @@ class DarkLineScreeningService : CallScreeningService() {
                     ScreeningEvent(receivedAt, null, ScreeningDecision(reason = ScreeningReason.ERROR))
                 else -> recovery.finalEvent(proposed, snapshotEpoch)
             }
+            // Only the final, policy-revalidated decision category is exposed. No rule, number,
+            // account, contact relationship, mask, or provider payload enters the breadcrumb ring.
+            val reason = when (event.decision.reason) {
+                ScreeningReason.TIMEOUT -> DR.TIMEOUT
+                ScreeningReason.PLATFORM -> DR.NOT_AVAILABLE
+                ScreeningReason.ERROR, ScreeningReason.FACT_UNAVAILABLE -> DR.UNKNOWN
+                else -> null
+            }
+            when (event.decision.action) {
+                ScreeningAction.ALLOW -> diagnostic.mark(DS.EVALUATE, DO.OK, reason = reason)
+                ScreeningAction.REJECT -> diagnostic.mark(DS.EVALUATE, DO.BLOCKED, reason = reason)
+                ScreeningAction.SILENCE -> diagnostic.mark(DS.ALERT, DO.BLOCKED, reason = reason)
+            }
             val submitted = try {
                 respondToCall(callDetails, event.decision.toPlatformResponse())
                 ScreeningResponse.SUBMITTED
@@ -72,6 +91,10 @@ class DarkLineScreeningService : CallScreeningService() {
                 // A proposed action was NOT submitted. Never claim an operator applied it.
                 ScreeningResponse.FAILED
             }
+            diagnostic.mark(DS.DISPATCH, if (submitted == ScreeningResponse.SUBMITTED) DO.OK else DO.FAILED,
+                reason = if (submitted == ScreeningResponse.FAILED) DR.DENIED else null)
+            // respondToCall returns no confirmed network or handset outcome.
+            if (submitted == ScreeningResponse.SUBMITTED) diagnostic.mark(DS.RESULT, DO.UNKNOWN)
             val latency = when {
                 elapsed >= RESPONSE_BUDGET_MS -> ScreeningLatency.TIMEOUT
                 elapsed >= 1000 -> ScreeningLatency.NEAR_BUDGET

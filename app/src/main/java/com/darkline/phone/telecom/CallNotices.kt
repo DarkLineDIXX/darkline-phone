@@ -11,6 +11,11 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.telecom.Call
+import com.darkline.phone.diagnostics.DiagnosticEvent as DE
+import com.darkline.phone.diagnostics.DiagnosticStage as DS
+import com.darkline.phone.diagnostics.DiagnosticOutcome as DO
+import com.darkline.phone.diagnostics.DiagnosticReason as DR
+import com.darkline.phone.diagnostics.DiagnosticRuntime
 
 /** The notification contains no private call information, including the CallStyle person. */
 internal class CallNotices(
@@ -38,14 +43,20 @@ internal class CallNotices(
     @SuppressLint("MissingPermission")
     fun render(call: LiveCall?, count: Int = if (call == null) 0 else 1) {
         if (call == null || call.state == Call.STATE_DISCONNECTED) {
+            val hadNotice = desired != null || submittedCallId != null
             desired = null
             cancelRetry()
-            runCatching { nm?.cancel(NOTIFICATION_ID) }
+            val cleared = nm?.let { manager -> runCatching { manager.cancel(NOTIFICATION_ID) }.isSuccess }
+            if (hadNotice) DiagnosticRuntime.operation(DE.NOTIFICATION_CANCEL).mark(DS.CLEAR,
+                if (cleared == true) DO.OK else if (cleared == false) DO.FAILED else DO.UNKNOWN)
             clearSubmittedIntents()
             tracker.reset(); lastChannel = null
             return
         }
-        val manager = nm ?: run { report(call, IncomingNoticeStatus.Failed); return }
+        val manager = nm ?: run {
+            DiagnosticRuntime.operation(DE.NOTIFICATION_POST).mark(DS.SAFETY, DO.BLOCKED, reason = DR.NOT_AVAILABLE)
+            report(call, IncomingNoticeStatus.Failed); return
+        }
         desired = call to count.coerceAtLeast(1)
         CallAlertCapabilities.ensureChannels(c)
         val gate = CallAlertCapabilities.inspect(c)
@@ -67,6 +78,19 @@ internal class CallNotices(
         }
         if (!tracker.maySubmit()) return
 
+        val diagnostic = TelecomDiagnostics.start(DE.NOTIFICATION_POST)
+        diagnostic.mark(DS.CHECK, if (usable) DO.OK else DO.BLOCKED, count = count.coerceAtLeast(1),
+            capability = usable, reason = if (usable) null else if (!gate.notificationsEnabled) DR.NOTIFICATION_PERMISSION else DR.CHANNEL_DISABLED)
+        if (ringing) DiagnosticRuntime.operation(DE.FULL_SCREEN_REQUEST).mark(DS.CHECK,
+            if (fsi) DO.OK else DO.BLOCKED, capability = fsi,
+            reason = when {
+                passive -> DR.DND
+                !gate.notificationsEnabled -> DR.NOTIFICATION_PERMISSION
+                !gate.fullScreenAllowed -> DR.FSI_DISABLED
+                !gate.incomingCanInterrupt -> DR.CHANNEL_DISABLED
+                else -> null
+            })
+
         if (!usable) {
             // A blocked notification cannot be counted as a successful post. Recheck only on a
             // real call/capability event (or one retry after a transient submit failure), never poll.
@@ -81,16 +105,23 @@ internal class CallNotices(
 
         if (!tracker.begin()) return
         var prepared: Notification? = null
+        var submittedToSystem = false
         val posted = runCatching {
             val notification = buildNotification(call, channel, count, fsi)
             prepared = notification
             manager.notify(NOTIFICATION_ID, notification)
+            submittedToSystem = true
             // Capability may have changed between building and submitting. Do not cache success
             // under a stale gate; a future resume/state change will retry the current gate safely.
             val fresh = CallAlertCapabilities.inspect(c)
             (if (ringing) fresh.incomingUsable && (!passive || fresh.activeUsable) else fresh.activeUsable) &&
                 (!fsi || fresh.incomingFullScreen)
         }.getOrDefault(false)
+        diagnostic.mark(DS.DISPATCH, if (submittedToSystem) DO.OK else DO.FAILED)
+        diagnostic.mark(DS.RESULT, DO.UNKNOWN,
+            reason = if (posted) null else if (submittedToSystem) DR.NOT_AVAILABLE else DR.DENIED)
+        // Neither successful submission nor the attached intent establishes alert delivery or UI display.
+        if (fsi && submittedToSystem) DiagnosticRuntime.operation(DE.FULL_SCREEN_REQUEST).mark(DS.DISPATCH, DO.OK)
         tracker.completed(posted)
         if (posted) {
             val current = prepared?.let(::intentsOf).orEmpty()
@@ -231,7 +262,10 @@ internal class CallNotices(
         private const val NOTIFICATION_ID = 1909
         /** Called from the main-thread Session only after Telecom confirms no call and no bound service. */
         internal fun cancelOrphan(context: Context) {
-            runCatching { context.getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID) }
+            val manager = context.getSystemService(NotificationManager::class.java)
+            val cleared = manager?.let { runCatching { it.cancel(NOTIFICATION_ID) }.isSuccess }
+            DiagnosticRuntime.operation(DE.NOTIFICATION_CANCEL).mark(DS.CLEAR,
+                if (cleared == true) DO.OK else if (cleared == false) DO.FAILED else DO.UNKNOWN)
         }
         private const val CONTENT_REQUEST = 1909
         private const val FULLSCREEN_REQUEST = 1910
@@ -249,6 +283,8 @@ class CallActionReceiver : BroadcastReceiver() {
         val id = path.lastPathSegment ?: return
         // The actual service revalidates the current ephemeral call ID, state and role before
         // dispatch. A cold/old notification cannot create or target a new call.
-        Session.service?.apply(id, verb)
+        val service = Session.service
+        if (service != null) service.apply(id, verb)
+        else DiagnosticRuntime.operation(DE.CALL_COMMAND).mark(DS.SAFETY, DO.BLOCKED, reason = DR.NOT_AVAILABLE)
     }
 }

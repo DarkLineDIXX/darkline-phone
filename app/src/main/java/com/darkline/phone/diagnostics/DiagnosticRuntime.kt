@@ -15,6 +15,9 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.media.AudioManager
+import android.media.audiofx.NoiseSuppressor
+import android.os.PowerManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -32,6 +35,7 @@ import java.io.File
 import java.io.InputStream
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.sqrt
 import kotlin.concurrent.withLock
 
@@ -109,17 +113,47 @@ internal object DiagnosticCrashStore {
     }
 }
 
-/** Memory-only, bounded breadcrumb ring. Events are enum constants, never raw app data. */
+/**
+ * A short process-local operation. It contains no caller/contact/account identifier.
+ * Elapsed time is relative to the operation's monotonic start, never device uptime.
+ */
+internal class DiagnosticOperation internal constructor(
+    private val event: DiagnosticEvent, private val id: Int,
+    private val source: DiagnosticSource?, private val started: Long,
+) {
+    fun mark(stage: DiagnosticStage, outcome: DiagnosticOutcome,
+             reason: DiagnosticReason? = null, route: DiagnosticRoute? = null,
+             volume: DiagnosticVolume? = null, count: Int? = null,
+             capability: Boolean? = null, sourceOverride: DiagnosticSource? = null) {
+        DiagnosticRuntime.record(Breadcrumb(event, System.currentTimeMillis(), operation = id,
+            elapsedMs = (SystemClock.elapsedRealtime() - started)
+                .coerceIn(0L, DiagnosticPrivacy.MAX_OPERATION_MS),
+            stage = stage, outcome = outcome, reason = reason, route = route, volume = volume,
+            source = sourceOverride ?: source, count = count?.takeIf { it in 0..DiagnosticPrivacy.MAX_EVENT_COUNT },
+            capability = capability))
+    }
+}
+
+/** Memory-only, bounded breadcrumb ring. Only typed constants/bounded fields, never raw app data. */
 internal object DiagnosticRuntime {
     private val installed = AtomicBoolean(false)
     private val recordingCrash = AtomicBoolean(false)
     private val recent = ArrayDeque<Breadcrumb>()
     private val eventLock = java.util.concurrent.locks.ReentrantLock()
-    fun event(event: DiagnosticEvent) {
+    private var sequence = 0
+    private val operationCounter = AtomicInteger()
+    fun event(event: DiagnosticEvent) = record(Breadcrumb(event, System.currentTimeMillis()))
+    fun operation(event: DiagnosticEvent, source: DiagnosticSource? = null): DiagnosticOperation =
+        DiagnosticOperation(event, operationCounter.updateAndGet { if (it == Int.MAX_VALUE) 1 else it + 1 },
+            source, SystemClock.elapsedRealtime())
+    internal fun record(event: Breadcrumb) {
+        // No waits on the fatal path or under contention; successively accepted
+        // events have sequence numbers even if the OS wall clock changes.
         if (!eventLock.tryLock()) return
         try {
-            if (recent.size == DiagnosticPrivacy.MAX_EVENTS) recent.removeFirst()
-            recent.addLast(Breadcrumb(event, System.currentTimeMillis()))
+            if (recent.size >= DiagnosticPrivacy.MAX_EVENTS) recent.removeFirst()
+            sequence = if (sequence == Int.MAX_VALUE) 1 else sequence + 1
+            recent.addLast(event.copy(sequence = sequence))
         } finally { eventLock.unlock() }
     }
     fun breadcrumbs(): List<Breadcrumb> {
@@ -276,6 +310,7 @@ internal object DiagnosticsCollector {
         "call_log" to Manifest.permission.READ_CALL_LOG,
         "contacts" to Manifest.permission.READ_CONTACTS,
         "camera" to Manifest.permission.CAMERA,
+        "record_audio" to Manifest.permission.RECORD_AUDIO,
     )
     @SuppressLint("MissingPermission")
     @Suppress("DEPRECATION")
@@ -303,7 +338,8 @@ internal object DiagnosticsCollector {
             .put("sdk_int", Build.VERSION.SDK_INT)
             .put("supported_abis", JSONArray(Build.SUPPORTED_ABIS.filter { it in DiagnosticPrivacy.abis }.distinct()))
             .put("screen_width_dp", configuration.screenWidthDp.coerceIn(0, 12000))
-            .put("screen_height_dp", configuration.screenHeightDp.coerceIn(0, 12000))
+             .put("screen_height_dp", configuration.screenHeightDp.coerceIn(0, 12000))
+            .put("font_scale_percent", (configuration.fontScale * 100).toInt().coerceIn(50, 500))
             .put("accelerometer", hasAccelerometer(context))
         val telephony = JSONObject()
             .put("hardware", context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY))
@@ -322,6 +358,7 @@ internal object DiagnosticsCollector {
                 .put("version_code", BuildConfig.VERSION_CODE))
             .put("device", hardware).put("permissions", permissions).put("telephony", telephony)
             .put("notifications", notifications)
+            .put("capabilities", capabilities(context))
             .put("events", DiagnosticPrivacy.eventArray(DiagnosticRuntime.breadcrumbs()))
             .apply { crash?.let { put("crash", DiagnosticPrivacy.crashJson(it)) } }
     }
@@ -337,6 +374,45 @@ internal object DiagnosticsCollector {
         .put("device", JSONObject().put("sdk_int", Build.VERSION.SDK_INT))
         .put("events", DiagnosticPrivacy.eventArray(DiagnosticRuntime.breadcrumbs()))
         .apply { crash?.let { put("crash", DiagnosticPrivacy.crashJson(it)) } }
+
+    /** Coarse capability and mode snapshot; never device names, addresses, session ids
+     * or media/contacts. Null means the OS couldn't provide a value. */
+    private fun capabilities(context: Context): JSONObject {
+        fun <T> safe(block: () -> T?): Any = runCatching(block).getOrNull() ?: JSONObject.NULL
+        return JSONObject()
+            .put("microphone", context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE))
+            .put("noise_suppressor", safe { NoiseSuppressor.isAvailable() })
+            .put("proximity", safe { context.getSystemService(SensorManager::class.java)
+                ?.getDefaultSensor(Sensor.TYPE_PROXIMITY) != null })
+            .put("screen_interactive", safe { context.getSystemService(PowerManager::class.java)?.isInteractive })
+            .put("device_locked", safe { context.getSystemService(KeyguardManager::class.java)?.isDeviceLocked })
+            .put("media_volume", safe {
+                context.getSystemService(AudioManager::class.java)?.let {
+                    if (it.isStreamMute(AudioManager.STREAM_MUSIC) ||
+                        it.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) "MUTED" else "NONZERO"
+                }
+            })
+            .put("audio_mode", safe {
+                when (context.getSystemService(AudioManager::class.java)?.mode) {
+                    AudioManager.MODE_NORMAL -> "NORMAL"
+                    AudioManager.MODE_RINGTONE -> "RINGING"
+                    AudioManager.MODE_IN_CALL -> "CALL"
+                    AudioManager.MODE_IN_COMMUNICATION -> "COMMUNICATION"
+                    null -> null
+                    else -> "OTHER"
+                }
+            })
+            .put("interruption_filter", safe {
+                when (context.getSystemService(NotificationManager::class.java)?.currentInterruptionFilter) {
+                    NotificationManager.INTERRUPTION_FILTER_ALL -> "ALL"
+                    NotificationManager.INTERRUPTION_FILTER_NONE -> "NONE"
+                    NotificationManager.INTERRUPTION_FILTER_PRIORITY -> "PRIORITY"
+                    NotificationManager.INTERRUPTION_FILTER_ALARMS -> "ALARMS"
+                    null -> null
+                    else -> "UNKNOWN"
+                }
+            })
+    }
 
     fun hasAccelerometer(context: Context) = runCatching {
         context.getSystemService(SensorManager::class.java)?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) != null

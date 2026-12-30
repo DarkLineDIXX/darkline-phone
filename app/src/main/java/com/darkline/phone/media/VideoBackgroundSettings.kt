@@ -38,7 +38,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -212,8 +211,7 @@ internal fun IncomingVideoSettings(onBack: () -> Unit, preferences: MediaPrefere
 
     BackHandler(enabled = !showPreview, onBack = onBack)
     Scaffold(topBar = {
-        TopAppBar(title = { Text(videoText(russian, "Call photo & video", "Фото и видео вызова")) },
-            navigationIcon = { TextButton(onClick = onBack) { Text(videoText(russian, "Back", "Назад")) } })
+        com.darkline.phone.ui.PrismSettingsHeader(videoText(russian, "Call photo & video", "Фото и видео вызова"), onBack)
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {

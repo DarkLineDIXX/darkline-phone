@@ -127,7 +127,7 @@ fun DarkLinePhoneTheme(content: @Composable () -> Unit) {
     }
     // Unified soft contours for dialogs, menus, cards and controls. No real-time blur:
     // translucent surfaces and drawn highlights remain cheap across Android 10+.
-    MaterialTheme(colorScheme = colors, shapes = Shapes(
+    MaterialTheme(colorScheme = colors, typography = com.darkline.phone.ui.prismTypography(), shapes = Shapes(
         extraSmall = RoundedCornerShape(10.dp), small = RoundedCornerShape(16.dp),
         medium = RoundedCornerShape(20.dp), large = RoundedCornerShape(26.dp),
         extraLarge = RoundedCornerShape(32.dp),

@@ -16,6 +16,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -82,6 +89,17 @@ import java.io.IOException
 import java.text.DateFormat
 import java.util.Date
 import kotlin.math.roundToInt
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import com.darkline.phone.diagnostics.DiagnosticEvent
+import com.darkline.phone.diagnostics.DiagnosticOperation
+import com.darkline.phone.diagnostics.DiagnosticOutcome
+import com.darkline.phone.diagnostics.DiagnosticReason
+import com.darkline.phone.diagnostics.DiagnosticRuntime
+import com.darkline.phone.diagnostics.DiagnosticSource
+import com.darkline.phone.diagnostics.DiagnosticStage
+import com.darkline.phone.diagnostics.DiagnosticVolume
+import kotlinx.coroutines.flow.collect
 
 private fun t(ru: Boolean, en: String, russian: String) = if (ru) russian else en
 
@@ -89,13 +107,13 @@ private fun t(ru: Boolean, en: String, russian: String) = if (ru) russian else e
 fun PhoneSettings(initialPage: String = "main", onBack: () -> Unit) {
     val russian = ru()
     val context = LocalContext.current
-    val entry = initialPage.takeIf { it in setOf("main", "recordings", "video", "alerts", "backup", "updates", "legacy") } ?: "main"
+    val entry = initialPage.takeIf { it in setOf("main", "recordings", "video", "alerts", "sound", "appearance", "backup", "updates", "legacy") } ?: "main"
     var page by rememberSaveable(entry) { mutableStateOf(entry) }
     val back = { if (entry == "main") page = "main" else onBack() }
     when (page) {
         "recordings" -> RecordingOptions(back)
         "video" -> IncomingVideoSettings(back)
-        "alerts" -> AlertSettings(back)
+        "alerts", "sound", "appearance" -> AlertSettings(back, page)
         "backup" -> BackupSettings {
             if (com.darkline.phone.data.PortableBackupRecovery.hasPending(context)) onBack() else back()
         }
@@ -229,7 +247,7 @@ private fun RecordingOptions(onBack: () -> Unit) {
 }
 
 @Composable
-private fun AlertSettings(onBack: () -> Unit) {
+private fun AlertSettings(onBack: () -> Unit, section: String = "alerts") {
     val russian = ru()
     val context = LocalContext.current
     val prefs = remember(context) { MediaPreferences(context) }
@@ -248,45 +266,68 @@ private fun AlertSettings(onBack: () -> Unit) {
     var glass by remember { mutableStateOf(prefs.glassMode) }
     var failed by remember { mutableStateOf(false) }
     fun open(action: String) { failed = runCatching { context.startActivity(Intent(action)) }.isFailure }
-    SettingsLayout(t(russian, "Sounds and appearance", "Звуки и внешний вид"), onBack) {
-        ChoiceRows(t(russian, "Theme", "Тема"), listOf(
-            "system" to t(russian, "System", "Системная"), "light" to t(russian, "Light", "Светлая"),
-            "dark" to t(russian, "Dark", "Тёмная"), "amoled" to "AMOLED"), theme) { theme = it; prefs.themeMode = it }
-        ChoiceRows(t(russian, "Color palette", "Цветовая палитра"), listOf(
-            "system" to t(russian, "System colors (Android 12+)", "Цвета системы (Android 12+)"),
-            "prism" to "DarkLine Prism"), palette) { palette = it; prefs.paletteMode = it }
-        ChoiceRows(t(russian, "Glass effects", "Эффекты стекла"), listOf(
-            "auto" to t(russian, "Adaptive", "Адаптивные"), "reduced" to t(russian, "Reduced", "Упрощённые"),
-            "off" to t(russian, "Off", "Выкл.")), glass) { glass = it; prefs.glassMode = it }
-        Info(t(russian, "System colors follow Android’s palette where available. AMOLED keeps a black background. Effects fall back to clear surfaces when needed.",
-            "Цвета следуют системной палитре Android, если она доступна. AMOLED сохраняет чёрный фон. Эффекты отключаются, когда это необходимо для читаемости."))
-        ChoiceRows(t(russian, "Announce incoming callers", "Озвучивание звонящего"), listOf(
-            "off" to t(russian, "Off", "Выкл."), "headset" to t(russian, "Headset only (generic alert)", "Только гарнитура (без имени)"),
-            "always" to t(russian, "Always", "Всегда")), announcement) { announcement = it; prefs.announceMode = it }
-        Info(t(russian, "Private headset mode uses a generic alert only; no name or number is spoken because Android may reroute audio.",
-            "В режиме гарнитуры произносится только общее оповещение: имя и номер не озвучиваются, поскольку Android может изменить аудиомаршрут."))
-        Toggle(t(russian, "Announce when screen is locked", "Озвучивать при заблокированном экране"), locked) {
-            locked = it; prefs.announceOnLock = it
+    val title = when (section) {
+        "sound" -> t(russian, "Sound and vibration", "Звук и вибрация")
+        "appearance" -> t(russian, "Appearance", "Внешний вид")
+        else -> t(russian, "Sounds and appearance", "Звуки и внешний вид")
+    }
+    SettingsLayout(title, onBack) {
+        if (section != "sound") {
+            ChoiceRows(t(russian, "Theme", "Тема"), listOf(
+                "system" to t(russian, "System", "Системная"), "light" to t(russian, "Light", "Светлая"),
+                "dark" to t(russian, "Dark", "Тёмная"), "amoled" to "AMOLED"), theme) {
+                theme = it; prefs.themeMode = it
+            }
+            ChoiceRows(t(russian, "Color palette", "Цветовая палитра"), listOf(
+                "system" to t(russian, "System colors (Android 12+)", "Цвета системы (Android 12+)"),
+                "prism" to "DarkLine Prism"), palette) { palette = it; prefs.paletteMode = it }
+            ChoiceRows(t(russian, "Glass effects", "Эффекты стекла"), listOf(
+                "auto" to t(russian, "Adaptive", "Адаптивные"), "reduced" to t(russian, "Reduced", "Упрощённые"),
+                "off" to t(russian, "Off", "Выкл.")), glass) { glass = it; prefs.glassMode = it }
+            SettingsExplanation(t(russian, "System colors follow Android’s palette where available. AMOLED keeps a black background. Effects fall back to clear surfaces when needed.",
+                "Цвета следуют системной палитре Android, если она доступна. AMOLED сохраняет чёрный фон. Эффекты отключаются, когда это необходимо для читаемости."))
         }
-        Toggle(t(russian, "Vibrate on connection", "Вибрация при соединении"), onConnect) {
-            onConnect = it; prefs.vibrateOnConnect = it
+        if (section != "appearance") {
+            ChoiceRows(t(russian, "Announce incoming callers", "Озвучивание звонящего"), listOf(
+                "off" to t(russian, "Off", "Выкл."), "headset" to t(russian, "Headset only (generic alert)", "Только гарнитура (без имени)"),
+                "always" to t(russian, "Always", "Всегда")), announcement) { announcement = it; prefs.announceMode = it }
+            SettingsExplanation(t(russian, "Private headset mode uses a generic alert only; no name or number is spoken because Android may reroute audio.",
+                "В режиме гарнитуры произносится только общее оповещение: имя и номер не озвучиваются, поскольку Android может изменить аудиомаршрут."))
+            PhoneSettingsGroup {
+                Toggle(t(russian, "Announce when screen is locked", "Озвучивать при заблокированном экране"), locked) {
+                    locked = it; prefs.announceOnLock = it
+                }
+                SettingsRule()
+                Toggle(t(russian, "Vibrate on connection", "Вибрация при соединении"), onConnect) {
+                    onConnect = it; prefs.vibrateOnConnect = it
+                }
+                SettingsRule()
+                Toggle(t(russian, "Vibrate on disconnection", "Вибрация при завершении"), onDisconnect) {
+                    onDisconnect = it; prefs.vibrateOnDisconnect = it
+                }
+                SettingsRule()
+                Toggle(t(russian, "Flip to silence incoming call", "Перевернуть, чтобы заглушить звонок"), flip, enabled = accelerometer) {
+                    flip = it; prefs.flipToSilence = it
+                }
+                SettingsRule()
+                Toggle(t(russian, "Lift to ear to answer", "Поднести к уху для ответа"), raise, enabled = accelerometer && proximity) {
+                    if (!it) { raise = false; prefs.raiseToAnswer = false } else raiseConfirm = true
+                }
+            }
+            if (!accelerometer || !proximity) Info(t(russian, "Some gestures require sensors this device does not expose.",
+                "Для некоторых жестов требуются датчики, которых нет на этом устройстве."))
+            // Keep firmware limitations explicit; unlike explanatory details, this
+            // prevents a misleading hardware claim.
+            Info(t(russian, "SIM noise reduction is managed by the device firmware.", "Шумоподавление SIM управляется прошивкой устройства."))
+            PhoneSettingsGroup {
+                LinkRow(t(russian, "System sound settings", "Системные настройки звука")) { open(Settings.ACTION_SOUND_SETTINGS) }
+                SettingsRule()
+                LinkRow(t(russian, "SIM and network", "SIM и сеть")) { open(Settings.ACTION_WIRELESS_SETTINGS) }
+                SettingsRule()
+                LinkRow(t(russian, "Accessibility", "Специальные возможности")) { open(Settings.ACTION_ACCESSIBILITY_SETTINGS) }
+            }
+            if (failed) Info(t(russian, "Settings screen not available.", "Настройка недоступна на устройстве."))
         }
-        Toggle(t(russian, "Vibrate on disconnection", "Вибрация при завершении"), onDisconnect) {
-            onDisconnect = it; prefs.vibrateOnDisconnect = it
-        }
-        Toggle(t(russian, "Flip to silence incoming call", "Перевернуть, чтобы заглушить звонок"), flip, enabled = accelerometer) {
-            flip = it; prefs.flipToSilence = it
-        }
-        Toggle(t(russian, "Lift to ear to answer", "Поднести к уху для ответа"), raise, enabled = accelerometer && proximity) {
-            if (!it) { raise = false; prefs.raiseToAnswer = false } else raiseConfirm = true
-        }
-        if (!accelerometer || !proximity) Info(t(russian, "Some gestures require sensors this device does not expose.",
-            "Для некоторых жестов требуются датчики, которых нет на этом устройстве."))
-        Info(t(russian, "SIM noise reduction is managed by the device firmware.", "Шумоподавление SIM управляется прошивкой устройства."))
-        LinkRow(t(russian, "System sound settings", "Системные настройки звука")) { open(Settings.ACTION_SOUND_SETTINGS) }
-        LinkRow(t(russian, "SIM and network", "SIM и сеть")) { open(Settings.ACTION_WIRELESS_SETTINGS) }
-        LinkRow(t(russian, "Accessibility", "Специальные возможности")) { open(Settings.ACTION_ACCESSIBILITY_SETTINGS) }
-        if (failed) Info(t(russian, "Settings screen not available.", "Настройка недоступна на устройстве."))
     }
     if (raiseConfirm) AlertDialog(
         onDismissRequest = { raiseConfirm = false },
@@ -337,11 +378,16 @@ internal fun ArchiveScreen(messagesOnly: Boolean, embedded: Boolean = false, con
     var authenticated by remember { mutableStateOf(!prefs.archiveLock) }
     var entries by remember { mutableStateOf<List<RecordingEntry>?>(null) }
     var query by remember { mutableStateOf("") }
-    var favoritesOnly by remember { mutableStateOf(false) }
-    var unreadOnly by remember { mutableStateOf(false) }
-    var newestFirst by remember { mutableStateOf(true) }
-    var page by remember { mutableIntStateOf(0) }
-    var playback by remember { mutableStateOf<Pair<RecordingEntry, MediaDataSource>?>(null) }
+    // Only display preferences and scroll position survive navigation. Never save
+    // the archive's query, selected recording, permission, decrypted data or playback.
+    var favoritesOnly by rememberSaveable { mutableStateOf(false) }
+    var unreadOnly by rememberSaveable { mutableStateOf(false) }
+    var newestFirst by rememberSaveable { mutableStateOf(true) }
+    var page by rememberSaveable { mutableIntStateOf(0) }
+    var readyScrollOffset by rememberSaveable { mutableIntStateOf(0) }
+    val archiveScroll = rememberScrollState()
+    var playback by remember { mutableStateOf<Triple<RecordingEntry, MediaDataSource, DiagnosticOperation>?>(null) }
+    var retryEntry by remember { mutableStateOf<RecordingEntry?>(null) }
     val playbackAccess = remember { AtomicBoolean(false) }
     var deleteCandidate by remember { mutableStateOf<RecordingEntry?>(null) }
     var exportCandidate by remember { mutableStateOf<RecordingEntry?>(null) }
@@ -361,8 +407,12 @@ internal fun ArchiveScreen(messagesOnly: Boolean, embedded: Boolean = false, con
         authenticated = false
         entries = null
         query = ""
+        readyScrollOffset = 0
+        playback?.third?.mark(DiagnosticStage.CANCEL, DiagnosticOutcome.CANCELLED, DiagnosticReason.LOCKED)
         runCatching { playback?.second?.close() }
         playback = null
+        retryEntry = null
+        status = null
         deleteCandidate = null
         exportWarning = null
     }
@@ -393,7 +443,14 @@ internal fun ArchiveScreen(messagesOnly: Boolean, embedded: Boolean = false, con
         playbackAccess.set(archiveCanReveal(authenticated, foreground, screenUsable()))
         while (authenticated && foreground) {
             if (!screenUsable()) { invalidate(); break }
-            if (playback != null && !context.isArchiveAudioUsable()) playback = null
+            if (playback != null && !context.isArchiveAudioUsable()) {
+                playback?.let { (entry, _, operation) ->
+                    operation.mark(DiagnosticStage.CANCEL, DiagnosticOutcome.CANCELLED, DiagnosticReason.REAL_CALL)
+                    retryEntry = entry
+                }
+                playback = null
+                status = archiveFailureText(russian, DiagnosticReason.REAL_CALL)
+            }
             delay(100)
         }
     }
@@ -450,6 +507,65 @@ internal fun ArchiveScreen(messagesOnly: Boolean, embedded: Boolean = false, con
         catch (_: Exception) { status = t(russian, "The protected archive could not be read.", "Не удалось прочитать защищённый архив.") }
     }
 
+    // ScrollState's saver alone may clamp to the short loading placeholder before
+    // decrypted entries arrive. Restore the separately saved UI offset only after
+    // the authorized list has been measured, never from a private search payload.
+    LaunchedEffect(entries != null, authenticated, foreground) {
+        if (entries == null || !archiveCanReveal(authenticated, foreground, screenUsable())) return@LaunchedEffect
+        repeat(2) { withFrameNanos { } }
+        archiveScroll.scrollTo(readyScrollOffset.coerceIn(0, archiveScroll.maxValue))
+        snapshotFlow { archiveScroll.value }.collect { readyScrollOffset = it }
+    }
+
+    fun startPlayback(entry: RecordingEntry) {
+        if (busy) return
+        val operation = DiagnosticRuntime.operation(DiagnosticEvent.ARCHIVE_PLAYBACK, DiagnosticSource.LOCAL_ARCHIVE)
+        operation.mark(DiagnosticStage.REQUEST, DiagnosticOutcome.BEGIN)
+        if (!archiveCanReveal(authenticated, foreground, screenUsable())) {
+            operation.mark(DiagnosticStage.SAFETY, DiagnosticOutcome.BLOCKED, DiagnosticReason.LOCKED)
+            return
+        }
+        if (!context.isArchiveAudioUsable()) {
+            operation.mark(DiagnosticStage.SAFETY, DiagnosticOutcome.BLOCKED, DiagnosticReason.REAL_CALL)
+            retryEntry = entry
+            status = archiveFailureText(russian, DiagnosticReason.REAL_CALL)
+            return
+        }
+        playback?.third?.mark(DiagnosticStage.CANCEL, DiagnosticOutcome.CANCELLED, DiagnosticReason.USER_CANCELLED)
+        playback = null
+        retryEntry = null
+        status = null
+        busy = true
+        scope.launch {
+            val unopened = AtomicReference<MediaDataSource?>(null)
+            try {
+                val source = withContext(Dispatchers.IO) {
+                    archive.openPlaybackSource(entry, ::requirePlaybackAccess).also(unopened::set)
+                }
+                if (archiveCanReveal(authenticated, foreground, screenUsable()) && context.isArchiveAudioUsable()) {
+                    operation.mark(DiagnosticStage.OPEN, DiagnosticOutcome.OK)
+                    playback = Triple(entry, source, operation)
+                    unopened.set(null)
+                } else {
+                    operation.mark(DiagnosticStage.SAFETY, DiagnosticOutcome.BLOCKED, DiagnosticReason.NOT_AVAILABLE)
+                }
+            } catch (cancelled: CancellationException) {
+                operation.mark(DiagnosticStage.CANCEL, DiagnosticOutcome.CANCELLED, DiagnosticReason.USER_CANCELLED)
+                throw cancelled
+            } catch (failure: Exception) {
+                val reason = if (failure is SecurityException) DiagnosticReason.PERMISSION else DiagnosticReason.IO_FAILED
+                operation.mark(DiagnosticStage.OPEN, DiagnosticOutcome.FAILED, reason)
+                if (archiveCanReveal(authenticated, foreground, screenUsable())) {
+                    retryEntry = entry
+                    status = archiveFailureText(russian, reason)
+                }
+            } finally {
+                runCatching { unopened.getAndSet(null)?.close() }
+                busy = false
+            }
+        }
+    }
+
     val body: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
         if (!archiveCanReveal(authenticated, foreground, screenUsable())) {
             Info(t(russian, "Unlock the archive with your device screen lock.", "Откройте архив с помощью блокировки устройства."))
@@ -461,6 +577,15 @@ internal fun ArchiveScreen(messagesOnly: Boolean, embedded: Boolean = false, con
                 else status = t(russian, "Device authentication is not available.", "Проверка подлинности устройства недоступна.")
             }) { Text(t(russian, "Unlock", "Открыть")) }
         } else {
+            // Put a recoverable media error above the long list; retry opens a fresh
+            // encrypted source and rechecks the current call/authorization.
+            retryEntry?.let { entry ->
+                status?.let { Info(it) }
+                OutlinedButton(onClick = { startPlayback(entry) },
+                    enabled = !busy && context.isArchiveAudioUsable(), modifier = Modifier.fillMaxWidth().testTag("archive_audio_retry")) {
+                    Text(t(russian, "Retry audio", "Повторить воспроизведение"))
+                }
+            }
             Text(if (messagesOnly) t(russian, "Local messages only. SIM answering is unavailable through standard Android APIs.", "Только локальные сообщения. Автоответ на SIM через стандартные API Android недоступен.")
                 else t(russian, "Local audio only. SIM calls are not automatically recorded.", "Только локальное аудио. SIM-звонки автоматически не записываются."), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -521,29 +646,9 @@ internal fun ArchiveScreen(messagesOnly: Boolean, embedded: Boolean = false, con
                                     color = if (entry.listened) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
                             }
                             TextButton(enabled = !busy, modifier = Modifier.heightIn(min = 48.dp).testTag("archive_play_" + entry.id),
-                                onClick = {
-                                    if (!archiveCanReveal(authenticated, foreground, screenUsable()) || !context.isArchiveAudioUsable()) return@TextButton
-                                    playback = null
-                                    scope.launch {
-                                        busy = true
-                                        val unopened = AtomicReference<MediaDataSource?>(null)
-                                        try {
-                                            val source = withContext(Dispatchers.IO) {
-                                                archive.openPlaybackSource(entry, ::requirePlaybackAccess).also(unopened::set)
-                                            }
-                                            if (archiveCanReveal(authenticated, foreground, screenUsable())) {
-                                                playback = entry to source
-                                                unopened.set(null)
-                                                status = null
-                                            }
-                                        } catch (e: CancellationException) { throw e }
-                                        catch (_: Exception) { status = t(russian, "Audio unavailable.", "Аудио недоступно.") }
-                                        finally {
-                                            runCatching { unopened.getAndSet(null)?.close() }
-                                            busy = false
-                                        }
-                                    }
-                                }) { Glyph(PhoneGlyph.Play, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(t(russian, "Play", "Слушать")) }
+                                onClick = { startPlayback(entry) }) {
+                                Glyph(PhoneGlyph.Play, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(t(russian, "Play", "Слушать"))
+                            }
                             Box {
                                 TextButton(onClick = { more = true }, enabled = !busy,
                                     modifier = Modifier.heightIn(min = 48.dp)) { Text("⋯") }
@@ -585,17 +690,17 @@ internal fun ArchiveScreen(messagesOnly: Boolean, embedded: Boolean = false, con
                 }
             }
         }
-        status?.let { Info(it) }
+        if (retryEntry == null) status?.let { Info(it) }
     }
     BackHandler(enabled = !embedded, onBack = onBack)
     val content: @Composable () -> Unit = {
         val currentPlayer = playback?.takeIf { archiveCanReveal(authenticated, foreground, screenUsable()) }
         Column(Modifier.fillMaxSize()) {
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(archiveScroll)
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .padding(bottom = if (currentPlayer == null) contentBottomPadding else 0.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp), content = body)
-            currentPlayer?.let { (entry, source) ->
+            currentPlayer?.let { (entry, source, operation) ->
                 Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = contentBottomPadding),
                     shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
@@ -603,10 +708,24 @@ internal fun ArchiveScreen(messagesOnly: Boolean, embedded: Boolean = false, con
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(entry.displayName, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            TextButton(onClick = { playback = null }) { Text(t(russian, "Close", "Закрыть")) }
+                            TextButton(modifier = Modifier.testTag("archive_audio_close"), onClick = {
+                                operation.mark(DiagnosticStage.CANCEL, DiagnosticOutcome.CANCELLED, DiagnosticReason.USER_CANCELLED)
+                                playback = null
+                            }) { Text(t(russian, "Close", "Закрыть")) }
                         }
-                        ArchiveAudioPlayer(source, access = { playbackAccess.get() && screenUsable() && context.isArchiveAudioUsable() },
-                            onFailure = { playback = null; status = t(russian, "Audio playback failed.", "Не удалось воспроизвести аудио.") },
+                        ArchiveAudioPlayer(source, operation,
+                            access = { playbackAccess.get() && screenUsable() && context.isArchiveAudioUsable() },
+                            onFailure = { reason ->
+                                // Do not retain private selection after lock/pause or replace
+                                // a newer playback from a late callback.
+                                if (playback?.third === operation) {
+                                    playback = null
+                                    if (archiveCanReveal(authenticated, foreground, screenUsable())) {
+                                        retryEntry = entry
+                                        status = archiveFailureText(russian, reason)
+                                    }
+                                }
+                            },
                             onStarted = {
                                 if (messagesOnly && archiveCanReveal(authenticated, foreground, screenUsable())) scope.launch {
                                     val saved = withContext(Dispatchers.IO) {
@@ -657,6 +776,7 @@ internal fun ArchiveScreen(messagesOnly: Boolean, embedded: Boolean = false, con
                     deleteCandidate = null
                     if (!archiveCanReveal(authenticated, foreground, screenUsable())) return@TextButton
                     if (playback?.first?.id == entry.id) playback = null
+                    if (retryEntry?.id == entry.id) { retryEntry = null; status = null }
                     scope.launch {
                         try {
                             if (!withContext(Dispatchers.IO) { archive.delete(entry.id) }) throw IOException()
@@ -672,80 +792,208 @@ internal fun ArchiveScreen(messagesOnly: Boolean, embedded: Boolean = false, con
     }
 }
 
+private fun archiveFailureText(russian: Boolean, reason: DiagnosticReason): String = when (reason) {
+    DiagnosticReason.REAL_CALL, DiagnosticReason.COMMUNICATION_MODE -> t(russian,
+        "Playback interrupted by a call. Retry after the call.", "Воспроизведение прервано звонком. Повторите после звонка.")
+    DiagnosticReason.AUDIO_FOCUS_LOST, DiagnosticReason.AUDIO_FOCUS_DENIED -> t(russian,
+        "Audio focus unavailable. Stop other audio and retry.", "Звуковой фокус недоступен. Остановите другое аудио и повторите.")
+    DiagnosticReason.TIMEOUT -> t(russian, "Playback did not progress. Retry.", "Воспроизведение не продвигается. Повторите.")
+    DiagnosticReason.PERMISSION, DiagnosticReason.LOCKED -> t(russian,
+        "Audio access unavailable. Unlock the archive and retry.", "Нет доступа к аудио. Откройте архив и повторите.")
+    DiagnosticReason.INIT_FAILED, DiagnosticReason.IO_FAILED -> t(russian,
+        "Audio file could not be opened or decoded. Retry.", "Не удалось открыть или декодировать аудиофайл. Повторите.")
+    else -> t(russian, "Audio playback unavailable. Retry.", "Воспроизведение аудио недоступно. Повторите.")
+}
+
 @Composable
-private fun ArchiveAudioPlayer(source: MediaDataSource, access: () -> Boolean, onFailure: () -> Unit, onStarted: () -> Unit = {}) =
-    AudioPlayerCore(source, setup = { it.setDataSource(source) }, releaseSource = { source.close() }, access = access,
-        onFailure = onFailure, onStarted = onStarted)
+internal fun ArchiveAudioPlayer(source: MediaDataSource, operation: DiagnosticOperation,
+                                access: () -> Boolean, onFailure: (DiagnosticReason) -> Unit, onStarted: () -> Unit = {}) =
+    AudioPlayerCore(source, setup = { it.setDataSource(source) }, releaseSource = { source.close() }, operation = operation,
+        access = access, onFailure = onFailure, onStarted = onStarted)
 
 @Composable
 private fun AudioPlayerCore(sourceKey: Any, setup: (MediaPlayer) -> Unit,
-                            releaseSource: () -> Unit, access: () -> Boolean, onFailure: () -> Unit, onStarted: () -> Unit) {
+                            releaseSource: () -> Unit, operation: DiagnosticOperation, access: () -> Boolean,
+                            onFailure: (DiagnosticReason) -> Unit, onStarted: () -> Unit) {
     val russian = ru()
     val player = remember(sourceKey) { MediaPlayer() }
     var ready by remember(sourceKey) { mutableStateOf(false) }
     var playing by remember(sourceKey) { mutableStateOf(false) }
     var at by remember(sourceKey) { mutableIntStateOf(0) }
     var duration by remember(sourceKey) { mutableIntStateOf(0) }
+    var completed by remember(sourceKey) { mutableStateOf(false) }
+    var startedOnce by remember(sourceKey) { mutableStateOf(false) }
+    var muted by remember(sourceKey) { mutableStateOf(false) }
+    val released = remember(sourceKey) { AtomicBoolean(false) }
+    val focus = remember(sourceKey) { AtomicReference<PreviewAudioFocus?>(null) }
     val context = LocalContext.current
     val lifecycle = (context.mediaActivity() as? androidx.lifecycle.LifecycleOwner)?.lifecycle
-    DisposableEffect(player, lifecycle) {
-        var released = false
-        fun release() {
-            if (released) return
-            released = true
-            ready = false
-            playing = false
-            runCatching { player.setVolume(0f, 0f) }
-            runCatching { player.release() }
-            runCatching { releaseSource() }
+
+    fun abandonFocus() { focus.getAndSet(null)?.close() }
+    fun release() {
+        if (!released.compareAndSet(false, true)) return
+        ready = false
+        playing = false
+        abandonFocus()
+        runCatching { player.setVolume(0f, 0f) }
+        val playerReleased = runCatching { player.release() }.isSuccess
+        val sourceReleased = runCatching { releaseSource() }.isSuccess
+        operation.mark(DiagnosticStage.RELEASE,
+            if (playerReleased && sourceReleased) DiagnosticOutcome.OK else DiagnosticOutcome.FAILED,
+            if (playerReleased && sourceReleased) null else DiagnosticReason.IO_FAILED)
+    }
+    fun fail(reason: DiagnosticReason, stage: DiagnosticStage = DiagnosticStage.RESULT) {
+        if (released.get()) return
+        operation.mark(stage,
+            if (reason == DiagnosticReason.REAL_CALL || reason == DiagnosticReason.LOCKED) DiagnosticOutcome.CANCELLED
+            else DiagnosticOutcome.FAILED, reason)
+        release()
+        onFailure(reason)
+    }
+    fun start() {
+        if (released.get() || !ready) return
+        if (!access() || !context.isArchiveScreenUsable()) {
+            fail(DiagnosticReason.REAL_CALL, DiagnosticStage.SAFETY)
+            return
         }
+        abandonFocus()
+        val requestedFocus = PreviewAudioFocus(context) {
+            // The focus listener is dispatched on the main looper. Do not auto-resume.
+            fail(DiagnosticReason.AUDIO_FOCUS_LOST, DiagnosticStage.PROGRESS)
+        }
+        focus.set(requestedFocus)
+        if (!requestedFocus.acquire()) {
+            fail(DiagnosticReason.AUDIO_FOCUS_DENIED, DiagnosticStage.START)
+            return
+        }
+        if (released.get() || !access() || !context.isArchiveScreenUsable()) {
+            if (!released.get()) fail(DiagnosticReason.REAL_CALL, DiagnosticStage.SAFETY)
+            return
+        }
+        try {
+            player.start()
+            operation.mark(if (startedOnce) DiagnosticStage.RESUME else DiagnosticStage.START, DiagnosticOutcome.OK)
+            playing = true
+            startedOnce = true
+            completed = false
+            muted = localMediaVolume(context) == DiagnosticVolume.MUTED
+            onStarted()
+        } catch (_: Exception) { fail(DiagnosticReason.START_FAILED, DiagnosticStage.START) }
+    }
+    DisposableEffect(player, lifecycle) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE || event == androidx.lifecycle.Lifecycle.Event.ON_STOP) release()
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE || event == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+                if (!released.get()) operation.mark(DiagnosticStage.CANCEL, DiagnosticOutcome.CANCELLED, DiagnosticReason.BACKGROUND)
+                release()
+            }
         }
         lifecycle?.addObserver(observer)
         try {
             setup(player)
-            player.setAudioAttributes(android.media.AudioAttributes.Builder()
-                .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
-                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            player.setAudioAttributes(previewAudioAttributes)
             player.setOnPreparedListener { p ->
-                if (!released && access() && context.isArchiveScreenUsable()) {
-                    duration = p.duration.coerceAtLeast(0); ready = true
-                    // The user explicitly tapped this entry's Play button; no background autoplay.
-                    runCatching { p.start() }.onSuccess { playing = true; onStarted() }.onFailure { onFailure() }
-                } else release()
+                if (!released.get() && access() && context.isArchiveScreenUsable()) {
+                    duration = p.duration.coerceAtLeast(0)
+                    if (duration <= 0) { fail(DiagnosticReason.IO_FAILED, DiagnosticStage.OPEN); return@setOnPreparedListener }
+                    ready = true
+                    operation.mark(DiagnosticStage.OPEN, DiagnosticOutcome.OK, capability = true)
+                    // The user explicitly tapped Play on this entry.
+                    start()
+                } else if (!released.get()) fail(DiagnosticReason.REAL_CALL, DiagnosticStage.SAFETY)
             }
-            player.setOnCompletionListener { if (!released) { playing = false; at = 0; runCatching { player.seekTo(0) } } }
-            player.setOnErrorListener { _, _, _ -> if (!released) { release(); onFailure() }; true }
+            player.setOnCompletionListener {
+                if (!released.get()) {
+                    playing = false
+                    completed = true
+                    muted = localMediaVolume(context) == DiagnosticVolume.MUTED
+                    operation.mark(DiagnosticStage.COMPLETE, DiagnosticOutcome.OK,
+                        reason = if (muted) DiagnosticReason.MUTED_VOLUME else null,
+                        route = localRoute(runCatching { player.routedDevice }.getOrNull()),
+                        volume = localMediaVolume(context))
+                    at = 0
+                    abandonFocus()
+                    runCatching { player.seekTo(0) }.onFailure { fail(DiagnosticReason.IO_FAILED) }
+                }
+            }
+            player.setOnErrorListener { _, _, _ -> fail(DiagnosticReason.IO_FAILED); true }
             player.prepareAsync()
-        } catch (_: Exception) { release(); onFailure() }
+        } catch (_: Exception) { fail(DiagnosticReason.INIT_FAILED, DiagnosticStage.OPEN) }
         onDispose { lifecycle?.removeObserver(observer); release() }
     }
     LaunchedEffect(player, playing) {
-        while (playing) {
+        var lastPosition = at
+        var advancedAt = android.os.SystemClock.elapsedRealtime()
+        var progress = false
+        var route = com.darkline.phone.diagnostics.DiagnosticRoute.UNKNOWN
+        var volume = DiagnosticVolume.UNKNOWN
+        while (playing && !released.get()) {
             if (!access() || !context.isArchiveScreenUsable()) {
-                runCatching { player.setVolume(0f, 0f); player.pause() }
-                playing = false
+                fail(DiagnosticReason.REAL_CALL, DiagnosticStage.CANCEL)
                 break
             }
-            at = runCatching { player.currentPosition }.getOrDefault(at)
-            delay(200)
+            if (focus.get()?.hasLostFocus() == true) {
+                fail(DiagnosticReason.AUDIO_FOCUS_LOST, DiagnosticStage.PROGRESS)
+                break
+            }
+            val position = runCatching { player.currentPosition }.getOrElse {
+                fail(DiagnosticReason.IO_FAILED, DiagnosticStage.PROGRESS)
+                return@LaunchedEffect
+            }
+            if (position != lastPosition) {
+                if (!progress && position > lastPosition)
+                    operation.mark(DiagnosticStage.PROGRESS, DiagnosticOutcome.OK, capability = true)
+                if (position > lastPosition) progress = true
+                lastPosition = position
+                advancedAt = android.os.SystemClock.elapsedRealtime()
+            } else if (android.os.SystemClock.elapsedRealtime() - advancedAt > 3_000L) {
+                fail(DiagnosticReason.TIMEOUT, DiagnosticStage.PROGRESS)
+                break
+            }
+            at = position
+            val nowRoute = localRoute(runCatching { player.routedDevice }.getOrNull())
+            val nowVolume = localMediaVolume(context)
+            if (nowRoute != route || nowVolume != volume) {
+                route = nowRoute; volume = nowVolume
+                muted = nowVolume == DiagnosticVolume.MUTED
+                operation.mark(DiagnosticStage.ROUTE, DiagnosticOutcome.OK,
+                    reason = if (muted) DiagnosticReason.MUTED_VOLUME else null, route = route, volume = volume)
+            }
+            delay(100)
         }
     }
-    if (!ready) Text(t(russian, "Preparing audio…", "Подготовка аудио…"), style = MaterialTheme.typography.bodySmall)
+    // Missing files and hung decoder setup must end in a recoverable state.
+    LaunchedEffect(player, ready) {
+        if (!ready && !released.get()) {
+            delay(8_000)
+            if (!ready && !released.get()) fail(DiagnosticReason.TIMEOUT, DiagnosticStage.OPEN)
+        }
+    }
+    if (!ready && !released.get()) Text(t(russian, "Preparing audio…", "Подготовка аудио…"), style = MaterialTheme.typography.bodySmall)
     if (ready) {
         Slider(value = at.toFloat().coerceIn(0f, duration.coerceAtLeast(1).toFloat()),
-            onValueChange = { if (access() && context.isArchiveScreenUsable()) { at = it.roundToInt(); runCatching { player.seekTo(at) } } },
-            valueRange = 0f..duration.coerceAtLeast(1).toFloat())
+            onValueChange = {
+                if (!released.get() && access() && context.isArchiveScreenUsable()) {
+                    at = it.roundToInt()
+                    runCatching { player.seekTo(at) }.onFailure { fail(DiagnosticReason.IO_FAILED) }
+                }
+            }, valueRange = 0f..duration.coerceAtLeast(1).toFloat())
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("${timeText(at.toLong())} / ${timeText(duration.toLong())}")
-            OutlinedButton(onClick = {
-                if (!access() || !context.isArchiveScreenUsable()) return@OutlinedButton
-                val wasPlaying = playing
-                runCatching { if (wasPlaying) player.pause() else player.start() }
-                    .onSuccess { playing = !wasPlaying; if (!wasPlaying) onStarted() }.onFailure { onFailure() }
-            }) { Text(if (playing) t(russian, "Pause", "Пауза") else t(russian, "Play", "Слушать")) }
+            OutlinedButton(modifier = Modifier.testTag("archive_audio_control"), onClick = {
+                if (released.get() || !access() || !context.isArchiveScreenUsable()) return@OutlinedButton
+                if (playing) {
+                    try {
+                        player.pause(); playing = false; abandonFocus()
+                        operation.mark(DiagnosticStage.PAUSE, DiagnosticOutcome.OK)
+                    } catch (_: Exception) { fail(DiagnosticReason.IO_FAILED, DiagnosticStage.PAUSE) }
+                } else start()
+            }) { Text(if (playing) t(russian, "Pause", "Пауза")
+                else if (completed) t(russian, "Replay", "Повторить") else t(russian, "Play", "Слушать")) }
         }
+        if (muted) Text(t(russian, "Media volume is muted. Adjust volume to hear the audio.",
+            "Мультимедиа без звука. Отрегулируйте громкость."), style = MaterialTheme.typography.bodySmall)
+        else if (completed) Text(t(russian, "Playback complete. Confirm that it was audible.",
+            "Воспроизведение завершено. Подтвердите, что звук был слышен."), style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -754,22 +1002,33 @@ private fun timeText(milliseconds: Long): String {
     return "${sec / 60}:${(sec % 60).toString().padStart(2, '0')}"
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsLayout(title: String, onBack: () -> Unit, body: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    val russian = ru()
     BackHandler(onBack = onBack)
-    Scaffold(topBar = {
-        TopAppBar(title = { Text(title) }, navigationIcon = {
-            TextButton(onClick = onBack) { Text(t(russian, "Back", "Назад")) }
-        })
-    }) { padding ->
-        val colors = MaterialTheme.colorScheme
-        Column(Modifier.fillMaxSize().padding(padding).background(Brush.verticalGradient(listOf(colors.surface, colors.surfaceContainerLowest.copy(alpha = .40f), colors.surface))).verticalScroll(rememberScrollState()).padding(16.dp),
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxSize().background(colors.surface)
+        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
+        com.darkline.phone.ui.PrismSettingsHeader(title, onBack)
+        Column(Modifier.weight(1f).fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(colors.surface, colors.surfaceContainerLowest.copy(alpha = .40f), colors.surface)))
+            .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             body()
             Spacer(Modifier.height(12.dp))
         }
+    }
+}
+
+@Composable
+private fun SettingsExplanation(detail: String) {
+    val russian = ru()
+    var expanded by rememberSaveable(detail) { mutableStateOf(false) }
+    PhoneSettingsGroup {
+        TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text(if (expanded) t(russian, "Hide details", "Скрыть пояснение") else t(russian, "Details", "Подробнее"))
+        }
+        if (expanded) Text(detail, Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -802,8 +1061,10 @@ private fun LinkRow(label: String, description: String? = null, onClick: () -> U
 
 @Composable
 private fun Toggle(label: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, modifier = Modifier.weight(1f).padding(end = 16.dp))
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
+            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
         Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
     }
 }
@@ -819,13 +1080,18 @@ private fun Info(label: String) {
 
 @Composable
 private fun <T> ChoiceRows(title: String, choices: List<Pair<T,String>>, value: T, choose: (T) -> Unit) {
-    Text(title, style = MaterialTheme.typography.titleMedium)
-    Column {
-        choices.forEach { (key, label) ->
-            Row(Modifier.fillMaxWidth().clickable { choose(key) }.padding(vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.material3.RadioButton(selected = value == key, onClick = null, modifier = Modifier.padding(end = 12.dp))
-                Text(label, style = MaterialTheme.typography.bodyLarge)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(title, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.titleMedium)
+        PhoneSettingsGroup {
+            choices.forEachIndexed { index, (key, label) ->
+                if (index > 0) SettingsRule()
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .selectable(selected = value == key, onClick = { choose(key) }, role = Role.RadioButton)
+                    .padding(horizontal = 14.dp, vertical = 5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.RadioButton(selected = value == key, onClick = null)
+                    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                }
             }
         }
     }

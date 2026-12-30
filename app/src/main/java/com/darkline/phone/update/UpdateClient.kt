@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.darkline.phone.update
 
+import com.darkline.phone.diagnostics.DiagnosticRuntime
+import com.darkline.phone.diagnostics.DiagnosticEvent
+import com.darkline.phone.diagnostics.DiagnosticStage
+import com.darkline.phone.diagnostics.DiagnosticOutcome
+import com.darkline.phone.diagnostics.DiagnosticReason
+
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
@@ -38,8 +44,9 @@ internal object UpdateClient {
         ReleaseVersion.parse(packageInfo(context).versionName.orEmpty())
 
     fun latestRelease(): Release? {
-        val text = getText(latest, setOf("api.github.com"), maxMetadataBytes, allowNotFound = true) ?: return null
-        return parseRelease(text)
+        return traced(DiagnosticEvent.UPDATE_CHECK, DiagnosticStage.CHECK) {
+            getText(latest, setOf("api.github.com"), maxMetadataBytes, allowNotFound = true)?.let(::parseRelease)
+        }
     }
 
     // The exact same metadata parser is used by manual checks and scheduled checks.
@@ -73,7 +80,7 @@ internal object UpdateClient {
     fun downloadAndVerify(
         context: Context, release: Release, progress: (Int) -> Unit, checkActive: () -> Unit = {},
         onVerifying: () -> Unit = {},
-    ): VerifiedApk {
+    ): VerifiedApk = traced(DiagnosticEvent.UPDATE_DOWNLOAD, DiagnosticStage.COMPLETE) {
         checkActive()
         val asset = release.apk ?: throw Failure(FailureKind.NOT_READY)
         if (asset.name != UpdatePolicy.publicApkName || asset.size !in 1L..maxApkBytes ||
@@ -120,12 +127,14 @@ internal object UpdateClient {
             }
             checkActive()
             onVerifying()
-            val actual = hex(hash.digest())
-            if (!MessageDigest.isEqual(actual.toByteArray(Charsets.US_ASCII), checksum.toByteArray(Charsets.US_ASCII)))
-                throw Failure(FailureKind.HASH)
-            validateApk(context, stage, release.tag)
-            checkActive()
-            return VerifiedApk(stage, actual, release.tag)
+            traced(DiagnosticEvent.UPDATE_VERIFY, DiagnosticStage.VERIFY) {
+                val actual = hex(hash.digest())
+                if (!MessageDigest.isEqual(actual.toByteArray(Charsets.US_ASCII), checksum.toByteArray(Charsets.US_ASCII)))
+                    throw Failure(FailureKind.HASH)
+                validateApk(context, stage, release.tag)
+                checkActive()
+                VerifiedApk(stage, actual, release.tag)
+            }
         } catch (failure: Exception) {
             stage.delete()
             throw failure
@@ -150,7 +159,7 @@ internal object UpdateClient {
         }
     }
 
-    private fun validateVerified(context: Context, verified: VerifiedApk) {
+    private fun validateVerified(context: Context, verified: VerifiedApk) = traced(DiagnosticEvent.UPDATE_VERIFY, DiagnosticStage.VERIFY) {
         val parent = File(context.cacheDir, "darkline-updates").canonicalFile
         val file = verified.file.canonicalFile
         if (!UpdateCachePolicy.validDescriptor(verified.file.name, verified.sha256, verified.tag) ||
@@ -216,6 +225,27 @@ internal object UpdateClient {
         if (old.isEmpty() || next.isEmpty() || old != next) throw Failure(FailureKind.SIGNER)
         if (!UpdatePolicy.hasCompatibleUniversalNativeCode(apk, Build.SUPPORTED_ABIS.toList()))
             throw Failure(FailureKind.ABI)
+    }
+
+    private inline fun <T> traced(event: DiagnosticEvent, stage: DiagnosticStage, block: () -> T): T {
+        val trace = DiagnosticRuntime.operation(event)
+        trace.mark(DiagnosticStage.REQUEST, DiagnosticOutcome.BEGIN)
+        return try {
+            block().also { trace.mark(stage, DiagnosticOutcome.OK) }
+        } catch (e: java.util.concurrent.CancellationException) {
+            trace.mark(stage, DiagnosticOutcome.CANCELLED, DiagnosticReason.USER_CANCELLED)
+            throw e
+        } catch (e: Exception) {
+            val reason = when ((e as? Failure)?.kind) {
+                FailureKind.NETWORK, FailureKind.RATE_LIMIT, FailureKind.STORAGE -> DiagnosticReason.IO_FAILED
+                FailureKind.NOT_READY -> DiagnosticReason.NOT_AVAILABLE
+                FailureKind.NO_CHECKSUM, FailureKind.HASH, FailureKind.PACKAGE, FailureKind.SIGNER -> DiagnosticReason.INTEGRITY_FAILED
+                FailureKind.VERSION, FailureKind.ABI -> DiagnosticReason.INCOMPATIBLE
+                null -> DiagnosticReason.UNKNOWN
+            }
+            trace.mark(stage, DiagnosticOutcome.FAILED, reason)
+            throw e
+        }
     }
 
     private fun signatures(info: PackageInfo): Set<String> =

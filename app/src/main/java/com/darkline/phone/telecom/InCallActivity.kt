@@ -27,6 +27,11 @@ import com.darkline.phone.media.IncomingPhotoBackdrop
 import com.darkline.phone.quickreply.QuickReplyStore
 import com.darkline.phone.quickreply.ReplyChoice
 import com.darkline.phone.ui.MainActivity
+import com.darkline.phone.diagnostics.DiagnosticEvent as DE
+import com.darkline.phone.diagnostics.DiagnosticStage as DS
+import com.darkline.phone.diagnostics.DiagnosticOutcome as DO
+import com.darkline.phone.diagnostics.DiagnosticReason as DR
+import com.darkline.phone.diagnostics.DiagnosticRuntime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -34,6 +39,7 @@ import kotlinx.coroutines.launch
 class InCallActivity : ComponentActivity() {
     private var keypad by mutableStateOf(false)
     private var locked by mutableStateOf(true)
+    private var observedLock: Boolean? = null
     private var requestedCallId by mutableStateOf<String?>(null)
     private var registered = false
     private val touchGate = ProximityTouchGate()
@@ -57,6 +63,11 @@ class InCallActivity : ComponentActivity() {
         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         if (privateScreen && !locked) cancelTouchStream()
         locked = privateScreen
+        if (observedLock != privateScreen) {
+            observedLock = privateScreen
+            DiagnosticRuntime.operation(DE.CARRIER_CALL_UI).mark(DS.SNAPSHOT, DO.OK,
+                reason = if (privateScreen) DR.LOCKED else null, capability = !privateScreen)
+        }
     }
 
     private fun clearTouch() { lastAcceptedTouch?.recycle(); lastAcceptedTouch = null }
@@ -103,6 +114,7 @@ class InCallActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        DiagnosticRuntime.operation(DE.CARRIER_CALL_UI).mark(DS.RESUME, DO.OK)
         refreshWindowPrivacy()
         Session.refreshIfBound(this)
     }
@@ -110,12 +122,14 @@ class InCallActivity : ComponentActivity() {
         cancelTouchStream()
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         Session.stream.value.calls.forEach { Session.service?.endToneFor(it.id) }
+        DiagnosticRuntime.operation(DE.CARRIER_CALL_UI).mark(DS.PAUSE, DO.OK, reason = DR.BACKGROUND)
         super.onPause()
     }
     override fun onStop() {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         if (registered) { unregisterReceiver(lockEvents); registered = false }
         locked = true
+        observedLock = null
         super.onStop()
     }
 
@@ -124,6 +138,8 @@ class InCallActivity : ComponentActivity() {
         keypad = intent.getBooleanExtra("keypad", false)
         val snapshot = Session.stream.value
         val valid = requestedCallId == null || snapshot.calls.any { it.id == requestedCallId }
+        DiagnosticRuntime.operation(DE.CARRIER_CALL_UI).mark(DS.SAFETY, if (valid) DO.OK else DO.BLOCKED,
+            reason = if (valid) null else DR.STALE_TARGET, capability = valid)
         setShowWhenLocked(valid && snapshot.calls.isNotEmpty())
         setTurnScreenOn(valid && snapshot.calls.any { it.state == Call.STATE_RINGING })
     }
@@ -148,6 +164,10 @@ class InCallActivity : ComponentActivity() {
                 val expected = requestedCallId
                 val matched = expected == null || session.calls.any { it.id == expected }
                 val show = matched && session.calls.isNotEmpty()
+                LaunchedEffect(show, locked) {
+                    if (show) DiagnosticRuntime.operation(DE.CARRIER_CALL_UI).mark(DS.SNAPSHOT, DO.OK,
+                        reason = if (locked) DR.LOCKED else null, capability = true)
+                }
                 val mayWake = show && session.calls.any { it.state == Call.STATE_RINGING }
                 SideEffect {
                     setShowWhenLocked(show)
@@ -237,8 +257,11 @@ private fun LiveCallScreen(snapshot: LiveSnapshot, keypad: Boolean, locked: Bool
         digit = { id, digit -> if (validTarget(id) && unlockedNow()) Session.service?.digit(id, digit) },
         route = { key -> if (!Session.proximityProtected.value) Session.service?.route(key) },
         addCall = {
-            if (!Session.proximityProtected.value && unlockedNow())
+            val diagnostic = TelecomDiagnostics.start(DE.CALL_ADD)
+            if (!Session.proximityProtected.value && unlockedNow()) {
                 c.startActivity(Intent(c, MainActivity::class.java).setAction(Intent.ACTION_DIAL))
+                diagnostic.mark(DS.DISPATCH, DO.OK)
+            } else diagnostic.mark(DS.SAFETY, DO.BLOCKED, reason = DR.DENIED)
         },
         callerCard = { call -> CallerCard(call.number, call.knownContactName ?: call.name, color = androidx.compose.ui.graphics.Color(0xFFD6DAE7)) },
         portrait = { call -> CallPortrait(call.number, Modifier.fillMaxSize()) { ready ->

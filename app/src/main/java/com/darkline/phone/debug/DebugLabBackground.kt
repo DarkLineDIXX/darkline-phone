@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.darkline.phone.debug
 
+import com.darkline.phone.diagnostics.DiagnosticRuntime
+import com.darkline.phone.diagnostics.DiagnosticEvent
+import com.darkline.phone.diagnostics.DiagnosticStage
+import com.darkline.phone.diagnostics.DiagnosticOutcome
+import com.darkline.phone.diagnostics.DiagnosticReason
+
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.KeyguardManager
@@ -113,9 +119,12 @@ internal object DebugLabBackground {
         val app = context.applicationContext
         runCatching { app.getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID) }
         Session.refreshIfBound(app)
+        val trace = DiagnosticRuntime.operation(DiagnosticEvent.DEBUG_TIMER)
+        trace.mark(DiagnosticStage.REQUEST, DiagnosticOutcome.BEGIN)
         val window = BackgroundLabWindow.create(SystemClock.elapsedRealtime(), delaySeconds) ?: return false
         if (realCallOrUnknown(app) || !available(app)) {
             mutableStatus.value = BackgroundLabStatus.Unavailable
+            trace.mark(DiagnosticStage.START, DiagnosticOutcome.BLOCKED, DiagnosticReason.NOT_AVAILABLE)
             return false
         }
         val req = Request(app, UUID.randomUUID().toString(), fixture.copy(contact = fixture.contact.bounded()), window)
@@ -130,6 +139,7 @@ internal object DebugLabBackground {
         }
         if (active !== req) { watcher?.cancel(); watcher = null; return false }
         due = Runnable { makeReady(req) }.also { handler.postDelayed(it, delaySeconds * 1_000L) }
+        trace.mark(DiagnosticStage.START, DiagnosticOutcome.OK)
         return true
     }
 
@@ -179,6 +189,8 @@ internal object DebugLabBackground {
                 true
             }
         }.getOrDefault(false)
+        DiagnosticRuntime.operation(DiagnosticEvent.DEBUG_TIMER).mark(DiagnosticStage.POST,
+            if (posted) DiagnosticOutcome.OK else DiagnosticOutcome.FAILED, if (posted) null else DiagnosticReason.START_FAILED)
         if (!posted) { cancel(); mutableStatus.value = BackgroundLabStatus.Unavailable; return }
         mutableStatus.value = BackgroundLabStatus.Ready
         expire = Runnable { if (active === req) cancel() }.also {

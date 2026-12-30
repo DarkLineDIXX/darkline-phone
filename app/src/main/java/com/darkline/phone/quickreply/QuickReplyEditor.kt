@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -111,10 +112,11 @@ internal fun QuickReplyEditor(activity: Activity, onBack: () -> Unit) {
         persist(values.toMutableList().apply { add(target, removeAt(index)) })
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)
-        .testTag("quick_reply_editor"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TextButton(onClick = ::leave, enabled = !busy) { Text(stringResource(R.string.quick_reply_back)) }
-        Text(stringResource(R.string.quick_reply_title), style = MaterialTheme.typography.headlineSmall)
+    Column(Modifier.fillMaxSize().systemBarsPadding().testTag("quick_reply_editor")) {
+        com.darkline.phone.ui.PrismSettingsHeader(stringResource(R.string.quick_reply_title),
+            onBack = ::leave, enabled = !busy)
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.quick_reply_explain), style = MaterialTheme.typography.bodyMedium)
         status?.let { Text(stringResource(it), color = if (it == R.string.quick_reply_saved) MaterialTheme.colorScheme.primary
             else MaterialTheme.colorScheme.error, modifier = Modifier.testTag("quick_reply_status")) }
@@ -161,6 +163,7 @@ internal fun QuickReplyEditor(activity: Activity, onBack: () -> Unit) {
         }
         OutlinedButton(enabled = ready && !busy, onClick = { confirmReset = true }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.quick_reply_reset))
+        }
         }
     }
     draft?.let { item ->

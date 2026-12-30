@@ -7,11 +7,9 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.PackageManager
-import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
-import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.media.audiofx.AudioEffect
 import android.media.audiofx.NoiseSuppressor
@@ -52,12 +50,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import com.darkline.phone.telecom.Session
+import com.darkline.phone.diagnostics.DiagnosticEvent
+import com.darkline.phone.diagnostics.DiagnosticOperation
+import com.darkline.phone.diagnostics.DiagnosticOutcome
+import com.darkline.phone.diagnostics.DiagnosticReason
+import com.darkline.phone.diagnostics.DiagnosticRoute
+import com.darkline.phone.diagnostics.DiagnosticRuntime
+import com.darkline.phone.diagnostics.DiagnosticSource
+import com.darkline.phone.diagnostics.DiagnosticStage
+import com.darkline.phone.diagnostics.DiagnosticVolume
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -88,41 +96,56 @@ private fun Context.activityOrNull(): Activity? {
 
 /** Only the application's own foreground local AudioRecord; no Telecom audio access,
  * no screen-off recording, no file/network I/O, no microphone foreground service. */
-private fun previewSafe(context: Context, foreground: AtomicBoolean, requireMicrophone: Boolean = true): Boolean = runCatching {
-    if (!foreground.get()) return@runCatching false
-    if (requireMicrophone && ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return@runCatching false
-    val power = context.getSystemService(PowerManager::class.java) ?: return@runCatching false
-    val keyguard = context.getSystemService(KeyguardManager::class.java) ?: return@runCatching false
-    if (!power.isInteractive || keyguard.isDeviceLocked) return@runCatching false
-    if (Session.stream.value.calls.isNotEmpty()) return@runCatching false
-    if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) return@runCatching false
-    val telecom = context.getSystemService(TelecomManager::class.java) ?: return@runCatching false
-    if (telecom.isInCall) return@runCatching false
-    val audio = context.getSystemService(AudioManager::class.java) ?: return@runCatching false
-    // Also refuse normal app preview while any active communication/ringing mode is visible.
-    audio.mode == AudioManager.MODE_NORMAL
-}.getOrDefault(false)
+private fun previewSafetyReason(context: Context, foreground: AtomicBoolean,
+                                requireMicrophone: Boolean = true): DiagnosticReason? = runCatching {
+    when {
+        !foreground.get() -> return@runCatching DiagnosticReason.BACKGROUND
+        requireMicrophone && ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ->
+            return@runCatching DiagnosticReason.PERMISSION
+    }
+    val power = context.getSystemService(PowerManager::class.java) ?: return@runCatching DiagnosticReason.NOT_AVAILABLE
+    val keyguard = context.getSystemService(KeyguardManager::class.java) ?: return@runCatching DiagnosticReason.NOT_AVAILABLE
+    if (!power.isInteractive || keyguard.isDeviceLocked || keyguard.isKeyguardLocked)
+        return@runCatching DiagnosticReason.LOCKED
+    if (Session.stream.value.calls.isNotEmpty()) return@runCatching DiagnosticReason.REAL_CALL
+    if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED)
+        return@runCatching DiagnosticReason.PERMISSION
+    val telecom = context.getSystemService(TelecomManager::class.java) ?: return@runCatching DiagnosticReason.NOT_AVAILABLE
+    if (telecom.isInCall) return@runCatching DiagnosticReason.REAL_CALL
+    val audio = context.getSystemService(AudioManager::class.java) ?: return@runCatching DiagnosticReason.NOT_AVAILABLE
+    if (audio.mode != AudioManager.MODE_NORMAL) DiagnosticReason.COMMUNICATION_MODE else null
+}.getOrElse { if (it is SecurityException) DiagnosticReason.PERMISSION else DiagnosticReason.NOT_AVAILABLE }
+
+private fun previewSafe(context: Context, foreground: AtomicBoolean, requireMicrophone: Boolean = true): Boolean =
+    previewSafetyReason(context, foreground, requireMicrophone) == null
 
 @android.annotation.SuppressLint("MissingPermission")
 private suspend fun capturePreview(
     context: Context, foreground: AtomicBoolean, requestPlatform: Boolean,
-    inFlight: AtomicReference<ShortArray?>,
+    inFlight: AtomicReference<ShortArray?>, operation: DiagnosticOperation,
 ): PreviewCapture = withContext(Dispatchers.IO) {
-    check(previewSafe(context, foreground))
-    val rate = NoisePreviewPolicy.sampleRate
-    val minBytes = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-    check(minBytes > 0)
-    val recorder = AudioRecord.Builder()
-        .setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
-        .setAudioFormat(AudioFormat.Builder().setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_IN_MONO)
-            .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
-        .setBufferSizeInBytes(maxOf(minBytes, 4096)).build()
+    var stage = DiagnosticStage.SAFETY
+    var releaseRecorder: AudioRecord? = null
     var effect: NoiseSuppressor? = null
-    val captured = ShortArray(NoisePreviewPolicy.maxSamples)
-    inFlight.set(captured)
     val temporary = ShortArray(320)
+    fun ensureSafe() { previewSafetyReason(context, foreground)?.let { throw LocalPlaybackFailure(it) } }
     try {
-        check(recorder.state == AudioRecord.STATE_INITIALIZED)
+        ensureSafe()
+        operation.mark(stage, DiagnosticOutcome.OK)
+        stage = DiagnosticStage.OPEN
+        val rate = NoisePreviewPolicy.sampleRate
+        val minBytes = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+        if (minBytes <= 0) throw LocalPlaybackFailure(DiagnosticReason.INIT_FAILED)
+        val recorder = AudioRecord.Builder()
+            .setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
+            .setAudioFormat(AudioFormat.Builder().setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_IN_MONO)
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
+            .setBufferSizeInBytes(maxOf(minBytes, 4096)).build()
+        releaseRecorder = recorder
+        if (recorder.state != AudioRecord.STATE_INITIALIZED) throw LocalPlaybackFailure(DiagnosticReason.INIT_FAILED)
+        val captured = ShortArray(NoisePreviewPolicy.maxSamples)
+        inFlight.set(captured)
+        operation.mark(stage, DiagnosticOutcome.OK)
         var platform = PlatformNoiseResult.Unsupported
         if (NoiseSuppressor.isAvailable()) {
             val suppressor = runCatching { NoiseSuppressor.create(recorder.audioSessionId) }.getOrNull()
@@ -133,9 +156,11 @@ private suspend fun capturePreview(
                 else if (suppressor.enabled) PlatformNoiseResult.Enabled else PlatformNoiseResult.Disabled
             }.getOrDefault(PlatformNoiseResult.NotControlled)
         }
-        check(previewSafe(context, foreground))
+        ensureSafe()
+        stage = DiagnosticStage.START
         recorder.startRecording()
-        check(recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING)
+        if (recorder.recordingState != AudioRecord.RECORDSTATE_RECORDING) throw LocalPlaybackFailure(DiagnosticReason.START_FAILED)
+        operation.mark(stage, DiagnosticOutcome.OK)
         // The device may change effect state at capture start; report only what the
         // Android effect actually reports for the running session.
         effect?.let { ns ->
@@ -144,61 +169,65 @@ private suspend fun capturePreview(
                 else if (ns.enabled) PlatformNoiseResult.Enabled else PlatformNoiseResult.Disabled
             }.getOrDefault(PlatformNoiseResult.NotControlled)
         }
+        operation.mark(DiagnosticStage.SNAPSHOT,
+            if (platform == PlatformNoiseResult.NotControlled) DiagnosticOutcome.FAILED else DiagnosticOutcome.OK,
+            reason = when (platform) {
+                PlatformNoiseResult.Unsupported -> DiagnosticReason.UNSUPPORTED
+                PlatformNoiseResult.NotControlled -> DiagnosticReason.DENIED
+                else -> null
+            }, capability = platform == PlatformNoiseResult.Enabled)
+        stage = DiagnosticStage.PROGRESS
         val deadline = SystemClock.elapsedRealtime() + 4_000L
         var written = 0
         while (written < captured.size && SystemClock.elapsedRealtime() < deadline) {
             currentCoroutineContext().ensureActive()
-            check(previewSafe(context, foreground))
+            ensureSafe()
             val count = recorder.read(temporary, 0, minOf(temporary.size, captured.size - written), AudioRecord.READ_NON_BLOCKING)
-            check(count >= 0)
+            if (count < 0) throw LocalPlaybackFailure(DiagnosticReason.IO_FAILED)
             if (count > 0) {
                 temporary.copyInto(captured, written, 0, count)
                 written += count
             } else delay(10)
         }
-        check(written >= rate && previewSafe(context, foreground))
+        ensureSafe()
+        if (written < rate) throw LocalPlaybackFailure(DiagnosticReason.TIMEOUT)
         val result = if (written == captured.size) captured else captured.copyOf(written).also {
             captured.fill(0)
             inFlight.set(it)
         }
+        operation.mark(DiagnosticStage.COMPLETE, DiagnosticOutcome.OK, capability = true)
         PreviewCapture(result, platform)
+    } catch (cancelled: CancellationException) {
+        operation.mark(DiagnosticStage.CANCEL, DiagnosticOutcome.CANCELLED, DiagnosticReason.USER_CANCELLED)
+        throw cancelled
+    } catch (failure: LocalPlaybackFailure) {
+        operation.mark(stage, if (stage == DiagnosticStage.SAFETY) DiagnosticOutcome.BLOCKED else DiagnosticOutcome.FAILED, failure.reason)
+        throw failure
+    } catch (failure: Exception) {
+        val reason = if (failure is SecurityException) DiagnosticReason.PERMISSION else when (stage) {
+            DiagnosticStage.OPEN -> DiagnosticReason.INIT_FAILED
+            DiagnosticStage.START -> DiagnosticReason.START_FAILED
+            else -> DiagnosticReason.IO_FAILED
+        }
+        operation.mark(stage, DiagnosticOutcome.FAILED, reason)
+        throw LocalPlaybackFailure(reason)
     } finally {
         temporary.fill(0)
-        runCatching { recorder.stop() }
-        runCatching { effect?.release() }
-        recorder.release()
+        runCatching { releaseRecorder?.stop() }
+        val effectReleased = runCatching { effect?.release() }.isSuccess
+        val recorderReleased = runCatching { releaseRecorder?.release() }.isSuccess
+        operation.mark(DiagnosticStage.RELEASE,
+            if (effectReleased && recorderReleased) DiagnosticOutcome.OK else DiagnosticOutcome.FAILED,
+            if (effectReleased && recorderReleased) null else DiagnosticReason.IO_FAILED)
     }
 }
 
 private suspend fun replayPreview(context: Context, foreground: AtomicBoolean, samples: ShortArray, strength: Int,
-                                  requireMicrophone: Boolean = true) =
+                                  operation: DiagnosticOperation, requireMicrophone: Boolean = true): LocalPlaybackResult =
     withContext(Dispatchers.IO) {
-        check(previewSafe(context, foreground, requireMicrophone))
         val data = NoisePreviewPolicy.filter(samples, strength)
-        var track: AudioTrack? = null
-        try {
-            val player = AudioTrack.Builder()
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-            .setAudioFormat(AudioFormat.Builder().setSampleRate(NoisePreviewPolicy.sampleRate)
-                .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(data.size * 2).build()
-            track = player
-            check(player.state == AudioTrack.STATE_INITIALIZED)
-            check(player.write(data, 0, data.size) == data.size)
-            check(previewSafe(context, foreground, requireMicrophone))
-            player.play()
-            val deadline = SystemClock.elapsedRealtime() + 4_000L
-            while (player.playbackHeadPosition < data.size && SystemClock.elapsedRealtime() < deadline) {
-                currentCoroutineContext().ensureActive()
-                check(previewSafe(context, foreground, requireMicrophone))
-                delay(15)
-            }
-        } finally {
-            runCatching { track?.stop() }
-            runCatching { track?.release() }
-            data.fill(0)
-        }
+        try { LocalPreviewPlayback.play(context, data, operation) { previewSafetyReason(context, foreground, requireMicrophone) } }
+        finally { data.fill(0) }
     }
 
 @Composable
@@ -226,8 +255,39 @@ internal fun NoisePreviewScreen(onBack: () -> Unit) {
     var comparison by remember { mutableStateOf<UiComparison?>(null) }
     var work by remember { mutableStateOf<Job?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
+    var referenceStatus by remember { mutableStateOf<String?>(null) }
+    var activeOperation by remember { mutableStateOf<DiagnosticOperation?>(null) }
 
-    fun clear() {
+    fun reasonText(reason: DiagnosticReason) = when (reason) {
+        DiagnosticReason.PERMISSION -> tr("Required access was not granted.", "Не предоставлено необходимое разрешение.")
+        DiagnosticReason.BACKGROUND, DiagnosticReason.LOCKED -> tr("Keep the test visible and unlocked.", "Оставьте тест открытым на разблокированном экране.")
+        DiagnosticReason.REAL_CALL, DiagnosticReason.COMMUNICATION_MODE -> tr("A call or communication session interrupted the test.", "Звонок или другой сеанс связи прервал тест.")
+        DiagnosticReason.AUDIO_FOCUS_DENIED, DiagnosticReason.AUDIO_FOCUS_LOST -> tr("Audio focus unavailable. Stop other audio and retry.", "Звуковой фокус недоступен. Остановите другое воспроизведение и повторите.")
+        DiagnosticReason.INIT_FAILED -> tr("Audio hardware could not be initialized. Retry.", "Не удалось открыть звуковое устройство. Повторите тест.")
+        DiagnosticReason.WRITE_FAILED -> tr("The audio buffer was not accepted in full. Retry.", "Звуковой буфер принят не полностью. Повторите тест.")
+        DiagnosticReason.START_FAILED -> tr("The audio device did not start. Retry.", "Звуковое устройство не запустилось. Повторите тест.")
+        DiagnosticReason.TIMEOUT -> tr("Playback or recording did not complete in time. Retry.", "Воспроизведение или запись не завершились вовремя. Повторите тест.")
+        DiagnosticReason.MUTED_VOLUME -> tr("Media volume is muted. Adjust volume and retry.", "Мультимедиа без звука. Отрегулируйте громкость и повторите.")
+        else -> tr("Local audio unavailable. Retry.", "Локальный звук недоступен. Повторите тест.")
+    }
+    fun playbackText(result: LocalPlaybackResult): String {
+        val route = when (result.route) {
+            DiagnosticRoute.SPEAKER -> tr("speaker", "динамик")
+            DiagnosticRoute.EARPIECE -> tr("earpiece", "разговорный динамик")
+            DiagnosticRoute.BLUETOOTH -> "Bluetooth"
+            DiagnosticRoute.WIRED -> tr("wired headset", "проводная гарнитура")
+            DiagnosticRoute.USB -> "USB"
+            DiagnosticRoute.OTHER -> tr("other output", "другой выход")
+            DiagnosticRoute.UNKNOWN -> tr("not reported", "не определён")
+        }
+        return if (result.volume == DiagnosticVolume.MUTED) reasonText(DiagnosticReason.MUTED_VOLUME)
+        else tr("Signal played to completion · output: $route. Confirm that it was audible.",
+            "Сигнал воспроизведён до конца · выход: $route. Подтвердите, что звук был слышен.")
+    }
+
+    fun clear(reason: DiagnosticReason = DiagnosticReason.USER_CANCELLED) {
+        if (work != null) activeOperation?.mark(DiagnosticStage.CANCEL, DiagnosticOutcome.CANCELLED, reason)
+        activeOperation = null
         // Keep the job occupied until its worker has actually released AudioRecord/
         // AudioTrack in finally; a new tap cannot race the old sample's cleanup.
         work?.cancel()
@@ -243,7 +303,7 @@ internal fun NoisePreviewScreen(onBack: () -> Unit) {
             if (event == Lifecycle.Event.ON_RESUME) foreground.set(true)
             else if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP || event == Lifecycle.Event.ON_DESTROY) {
                 foreground.set(false)
-                clear()
+                clear(DiagnosticReason.BACKGROUND)
             }
         }
         lifecycle?.addObserver(observer)
@@ -258,8 +318,9 @@ internal fun NoisePreviewScreen(onBack: () -> Unit) {
     // screen lock or permission loss starts, even if this screen remains visible.
     LaunchedEffect(context, foreground) {
         while (true) {
-            if ((sample != null && !previewSafe(context, foreground)) ||
-                (work != null && !previewSafe(context, foreground, requireMicrophone = !referencePlaying))) clear()
+            val reason = previewSafetyReason(context, foreground, requireMicrophone = !referencePlaying)
+            if ((sample != null && !previewSafe(context, foreground)) || (work != null && reason != null))
+                clear(reason ?: DiagnosticReason.NOT_AVAILABLE)
             delay(100)
         }
     }
@@ -293,25 +354,29 @@ internal fun NoisePreviewScreen(onBack: () -> Unit) {
 
     fun startTest() {
         if (work != null) return
+        val operation = DiagnosticRuntime.operation(DiagnosticEvent.NOISE_MIC_CAPTURE, DiagnosticSource.MICROPHONE)
+        operation.mark(DiagnosticStage.REQUEST, DiagnosticOutcome.BEGIN)
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            operation.mark(DiagnosticStage.SAFETY, DiagnosticOutcome.BLOCKED, DiagnosticReason.PERMISSION)
             permission.launch(Manifest.permission.RECORD_AUDIO)
             return
         }
-        if (!previewSafe(context, foreground)) {
-            status = tr("Microphone test is unavailable during a call, screen lock or without phone-state access.",
-                "Тест недоступен во время звонка, блокировки экрана или без доступа к состоянию телефона.")
+        previewSafetyReason(context, foreground)?.let { reason ->
+            operation.mark(DiagnosticStage.SAFETY, DiagnosticOutcome.BLOCKED, reason)
+            status = reasonText(reason)
             return
         }
         clear()
         val requested = requestPlatform
         val transfer = AtomicReference<PreviewCapture?>(null)
+        activeOperation = operation
         recording = true
         captureStarted = SystemClock.elapsedRealtime()
         captureRemaining = 3
         status = null
         work = scope.launch {
             try {
-                val result = capturePreview(context, foreground, requested, inFlight)
+                val result = capturePreview(context, foreground, requested, inFlight, operation)
                 transfer.set(result)
                 currentCoroutineContext().ensureActive()
                 if (previewSafe(context, foreground)) {
@@ -320,12 +385,13 @@ internal fun NoisePreviewScreen(onBack: () -> Unit) {
                     transfer.set(null)
                 }
             } catch (e: CancellationException) { throw e }
-            catch (_: Exception) {
-                status = tr("Local microphone test failed. No recording was saved.", "Тест микрофона не удался. Запись не сохранена.")
-            } finally {
+            catch (failure: LocalPlaybackFailure) { status = reasonText(failure.reason) }
+            catch (_: Exception) { status = reasonText(DiagnosticReason.IO_FAILED) }
+            finally {
                 transfer.getAndSet(null)?.samples?.fill(0)
                 inFlight.getAndSet(null)?.fill(0)
                 recording = false
+                activeOperation = null
                 work = null
             }
         }
@@ -333,57 +399,79 @@ internal fun NoisePreviewScreen(onBack: () -> Unit) {
 
     fun replay(adjusted: Boolean) {
         val captured = sample ?: return
-        if (work != null || !previewSafe(context, foreground)) return
+        if (work != null) return
+        val operation = DiagnosticRuntime.operation(DiagnosticEvent.NOISE_CAPTURE_PLAYBACK, DiagnosticSource.MICROPHONE)
+        operation.mark(DiagnosticStage.REQUEST, DiagnosticOutcome.BEGIN, capability = adjusted)
+        previewSafetyReason(context, foreground)?.let { reason ->
+            operation.mark(DiagnosticStage.SAFETY, DiagnosticOutcome.BLOCKED, reason)
+            status = reasonText(reason)
+            return
+        }
         val amount = if (adjusted) strength else 0
+        activeOperation = operation
         playing = true
+        status = null
         work = scope.launch {
             val local = captured.samples.copyOf()
-            try { replayPreview(context, foreground, local, amount) }
-            catch (e: CancellationException) { throw e }
-            catch (_: Exception) { status = tr("Local playback unavailable.", "Локальное воспроизведение недоступно.") }
-            finally { local.fill(0); playing = false; work = null }
+            try { status = playbackText(replayPreview(context, foreground, local, amount, operation)) }
+            catch (e: CancellationException) {
+                status = tr("Local playback stopped.", "Локальное воспроизведение остановлено.")
+                throw e
+            }
+            catch (failure: LocalPlaybackFailure) { status = reasonText(failure.reason) }
+            catch (_: Exception) { status = reasonText(DiagnosticReason.IO_FAILED) }
+            finally { local.fill(0); activeOperation = null; playing = false; work = null }
         }
     }
 
     fun replayReference(filtered: Boolean) {
         if (work != null) return
-        if (!previewSafe(context, foreground, requireMicrophone = false)) {
-            status = tr("Reference playback needs an unlocked foreground screen and confirmed idle phone state.",
-                "Для воспроизведения эталона откройте приложение, разблокируйте экран и завершите разговор.")
+        val language = referenceLanguage
+        val operation = DiagnosticRuntime.operation(DiagnosticEvent.NOISE_REFERENCE_PLAYBACK,
+            if (language == "ru") DiagnosticSource.REFERENCE_RU else DiagnosticSource.REFERENCE_EN)
+        operation.mark(DiagnosticStage.REQUEST, DiagnosticOutcome.BEGIN, capability = filtered)
+        previewSafetyReason(context, foreground, requireMicrophone = false)?.let { reason ->
+            operation.mark(DiagnosticStage.SAFETY, DiagnosticOutcome.BLOCKED, reason)
+            referenceStatus = reasonText(reason)
             return
         }
         val amount = if (filtered) strength else 0
-        val language = referenceLanguage
         val scene = referenceScene
         val noise = referenceNoise
+        activeOperation = operation
         referencePlaying = true
         playing = true
-        status = null
+        referenceStatus = null
         work = scope.launch {
             try {
-                withContext(Dispatchers.IO) {
+                val (result, human) = withContext(Dispatchers.IO) {
                     val voice = VoiceReference.load(context.applicationContext, language)
                     try {
-                        if (voice == null) withContext(Dispatchers.Main.immediate) {
-                            status = tr("Human reference unavailable; playing labeled synthetic fallback.",
-                                "Запись человеческой речи недоступна; воспроизводится синтетический запасной сигнал.")
-                        }
+                        operation.mark(DiagnosticStage.SOURCE, if (voice == null) DiagnosticOutcome.FAILED else DiagnosticOutcome.OK,
+                            reason = if (voice == null) DiagnosticReason.NOT_AVAILABLE else null,
+                            sourceOverride = if (voice == null) DiagnosticSource.SYNTHETIC else null)
                         val local = NoisePreviewPolicy.reference(voice, scene, noise)
-                        try { replayPreview(context, foreground, local, amount, requireMicrophone = false) }
+                        try { replayPreview(context, foreground, local, amount, operation, requireMicrophone = false) to (voice != null) }
                         finally { local.fill(0) }
                     } finally { voice?.fill(0) }
                 }
-            } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { status = tr("Reference playback unavailable.", "Воспроизведение эталона недоступно.") }
-            finally { referencePlaying = false; playing = false; work = null }
+                referenceStatus = (if (human) "" else tr("Synthetic fallback. ", "Синтетический запасной сигнал. ")) + playbackText(result)
+            } catch (e: CancellationException) {
+                referenceStatus = tr("Reference playback stopped.", "Воспроизведение эталона остановлено.")
+                throw e
+            }
+            catch (failure: LocalPlaybackFailure) { referenceStatus = reasonText(failure.reason) }
+            catch (_: Exception) { referenceStatus = reasonText(DiagnosticReason.IO_FAILED) }
+            finally { activeOperation = null; referencePlaying = false; playing = false; work = null }
         }
     }
 
     BackHandler { clear(); onBack() }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        TextButton(onClick = { clear(); onBack() }) { Text(tr("Back", "Назад")) }
-        Text(tr("Local microphone test", "Локальный тест микрофона"), style = MaterialTheme.typography.headlineMedium)
+    Column(Modifier.fillMaxSize()) {
+        com.darkline.phone.ui.PrismSettingsHeader(tr("Local microphone test", "Локальный тест микрофона"),
+            onBack = { clear(); onBack() })
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(tr("Local microphone preview only. Android does not let a normal dialer control SIM-call audio, or audio inside other calling apps.",
             "Только локальный тест микрофона. Android не позволяет обычной звонилке управлять звуком SIM-разговора и других приложений."))
         Text(tr("No files, no upload, no background recording. Speak for up to 3 seconds; temporary sound stays in memory and is cleared on leaving, locking or a call.",
@@ -419,7 +507,7 @@ internal fun NoisePreviewScreen(onBack: () -> Unit) {
         Text(tr("A/B uses the same voice and deterministic noise; only the software filter differs.",
             "А/Б использует один и тот же голос и воспроизводимый шум; меняется только программный фильтр."),
             style = MaterialTheme.typography.bodySmall)
-        OutlinedButton(onClick = { replayReference(false) }, enabled = work == null, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = { replayReference(false) }, enabled = work == null, modifier = Modifier.fillMaxWidth().testTag("noise_play_reference")) {
             Text(tr("Play original reference", "Прослушать исходный эталон"))
         }
         Text(tr("Software preview filter: $strength%", "Сила фильтра для теста: $strength%"))
@@ -428,7 +516,7 @@ internal fun NoisePreviewScreen(onBack: () -> Unit) {
         Text(tr("Soft amplitude gate for the saved-in-memory sample only; not a system noise-control intensity.",
             "Мягкий фильтр громкости только для тестового звука в памяти; не системная регулировка шумоподавления."),
             style = MaterialTheme.typography.bodySmall)
-        OutlinedButton(onClick = { replayReference(true) }, enabled = work == null, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = { replayReference(true) }, enabled = work == null, modifier = Modifier.fillMaxWidth().testTag("noise_play_filtered")) {
             Text(tr("Play filtered reference", "Прослушать эталон с фильтром"))
         }
         comparison?.takeIf { it.language == referenceLanguage && it.strength == strength && it.scene == referenceScene && it.noiseLevel == referenceNoise }?.let { result ->
@@ -444,7 +532,11 @@ internal fun NoisePreviewScreen(onBack: () -> Unit) {
         Text(tr("These are measurements of the known reference with added noise, not speech quality or actual call SNR.",
             "Это измерения известного эталона с добавленным шумом, а не качество речи или SNR звонка."),
             style = MaterialTheme.typography.bodySmall)
-        if (referencePlaying) OutlinedButton(onClick = { work?.cancel() }) { Text(tr("Stop reference", "Остановить эталон")) }
+        if (referencePlaying) {
+            Text(tr("Playing reference…", "Воспроизводится эталон…"), style = MaterialTheme.typography.bodyMedium)
+            OutlinedButton(onClick = { work?.cancel() }) { Text(tr("Stop reference", "Остановить эталон")) }
+        }
+        referenceStatus?.let { Text(it, modifier = Modifier.testTag("noise_reference_status"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         HorizontalDivider()
         Text(tr("Physical microphone comparison", "Сравнение физического микрофона"), style = MaterialTheme.typography.titleLarge)
         Text(tr("For a repeatable hardware check, play the original reference on a consenting second device at a fixed volume/distance. Capture once with the Android effect off and once on, explicitly tapping Start each time. Hardware suppression is binary; the slider below is only our local software gate.",
@@ -480,5 +572,6 @@ internal fun NoisePreviewScreen(onBack: () -> Unit) {
             TextButton(onClick = { clear() }) { Text(tr("Discard sound", "Удалить тестовый звук")) }
         }
         status?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
     }
 }

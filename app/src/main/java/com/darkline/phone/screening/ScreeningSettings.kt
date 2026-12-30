@@ -39,7 +39,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
@@ -189,10 +188,7 @@ fun ScreeningSettings(onBack: () -> Unit) {
     }
 
     Scaffold(topBar = {
-        TopAppBar(
-            title = { Text(stringResource(R.string.screening_title)) },
-            navigationIcon = { TextButton(onClick = onBack) { Text(stringResource(R.string.screening_back)) } },
-        )
+        com.darkline.phone.ui.PrismSettingsHeader(stringResource(R.string.screening_title), onBack)
     }) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
@@ -580,8 +576,7 @@ private fun RuleEditor(initial: ScreeningRule, confirm: (ScreeningRule) -> Unit,
         else -> R.string.screening_exact_hint
     }
     Scaffold(topBar = {
-        TopAppBar(title = { Text(stringResource(R.string.screening_rule_editor)) },
-            navigationIcon = { TextButton(onClick = close) { Text(stringResource(R.string.screening_back)) } })
+        com.darkline.phone.ui.PrismSettingsHeader(stringResource(R.string.screening_rule_editor), close)
     }) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
@@ -779,8 +774,7 @@ private fun RulesPreviewScreen(rules: List<ScreeningRule>, onBack: () -> Unit) {
     val parsedTime = remember(dateText, zoneText) { parseRulePreviewTime(dateText, zoneText) }
     val valid = (hidden || RuleEngine.compactNumber(input) != null) && parsedTime != null
     Scaffold(topBar = {
-        TopAppBar(title = { Text(stringResource(R.string.screening_preview_rules)) },
-            navigationIcon = { TextButton(onClick = onBack) { Text(stringResource(R.string.screening_back)) } })
+        com.darkline.phone.ui.PrismSettingsHeader(stringResource(R.string.screening_preview_rules), onBack)
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {

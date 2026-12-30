@@ -79,3 +79,22 @@ be checked safely cannot run the preview.
 The software gate's numerical tests use synthetic PCM; Android provider tests
 check that invalid/absent contacts never produce a native call plan. Physical-device
 microphone effect compatibility and provider handoff require voluntary user testing.
+
+## Local playback verification
+
+The static PCM preview initializes an `AudioTrack` in `MODE_STATIC`. Before
+PCM is written, a correctly created static track has `STATE_NO_STATIC_DATA`;
+after all PCM is accepted, require `STATE_INITIALIZED`. Start only with
+foreground, unlocked, confirmed-idle phone state and transient media audio
+focus. Focus loss, real communication mode, lock or leaving the screen aborts
+the operation; it never automatically resumes. Missing or partial data and
+playback-head timeout fail explicitly and can be retried. No system route or
+volume is changed. Device route and muted/nonzero/unknown volume are coarse
+framework facts, not evidence that sound was audible.
+
+The archive mini-player uses an encrypted local source with a fresh source on
+retry, playback focus, actual decoder progress and pause/resume/repeat. Archive
+privacy flags, authentication and real-call priority remain in force. The
+disposable emulator tests exercise the actual laboratory entry and archive
+mini-player with known synthetic/reference audio; physical audibility,
+Bluetooth and OEM-specific behavior must still be tested on a real device.

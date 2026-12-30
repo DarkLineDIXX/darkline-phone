@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.darkline.phone.debug
 
+import com.darkline.phone.diagnostics.DiagnosticRuntime
+import com.darkline.phone.diagnostics.DiagnosticEvent
+import com.darkline.phone.diagnostics.DiagnosticStage
+import com.darkline.phone.diagnostics.DiagnosticOutcome
+import com.darkline.phone.diagnostics.DiagnosticReason
+
 import android.content.ContextWrapper
 import android.content.Intent
 import android.os.SystemClock
@@ -117,7 +123,29 @@ internal fun DebugLabScreen(
         AudioPort("debug-headset", stringResource(R.string.lab_port_headset)),
         AudioPort("debug-bluetooth", "Bluetooth"),
     )
+    fun trace(event: DiagnosticEvent, stage: DiagnosticStage, outcome: DiagnosticOutcome, reason: DiagnosticReason? = null) =
+        DiagnosticRuntime.operation(event, com.darkline.phone.diagnostics.DiagnosticSource.SYNTHETIC).mark(stage, outcome, reason)
+    fun setRun(next: DebugLabState) {
+        if (state !== next) {
+            val event = when (next.latest) {
+                DebugEvent.STARTED, DebugEvent.WAITING -> if (next.snapshot.calls.any { it.state == Call.STATE_RINGING })
+                    DiagnosticEvent.DEBUG_INCOMING else DiagnosticEvent.DEBUG_SIMULATION
+                DebugEvent.CONNECTED -> if (state?.snapshot?.calls?.any { it.state == Call.STATE_RINGING } == true)
+                    DiagnosticEvent.DEBUG_ANSWER else DiagnosticEvent.DEBUG_SIMULATION
+                DebugEvent.REJECTED -> DiagnosticEvent.DEBUG_REJECT
+                DebugEvent.ENDED -> DiagnosticEvent.DEBUG_END
+                DebugEvent.MISSED -> DiagnosticEvent.DEBUG_MISSED
+                DebugEvent.REMOTE_ENDED -> DiagnosticEvent.DEBUG_REMOTE_END
+                else -> DiagnosticEvent.DEBUG_SIMULATION
+            }
+            val failed = next.latest in setOf(DebugEvent.ROUTE_ERROR, DebugEvent.BUSY, DebugEvent.NO_SIM, DebugEvent.NO_ROLE)
+            trace(event, DiagnosticStage.TRANSITION, if (failed) DiagnosticOutcome.BLOCKED else DiagnosticOutcome.OK,
+                if (failed) DiagnosticReason.NOT_AVAILABLE else null)
+        }
+        state = next
+    }
     fun resetRun() {
+        if (counting || state != null) trace(DiagnosticEvent.DEBUG_SIMULATION, DiagnosticStage.CANCEL, DiagnosticOutcome.CANCELLED)
         alert.stop()
         alertStatus = DebugAlertStatus.Idle
         counting = false
@@ -134,8 +162,8 @@ internal fun DebugLabScreen(
         alert.stop()
         alertStatus = DebugAlertStatus.Idle
         runId++
-        state = DebugLabEngine.start(scenario, contact, System.currentTimeMillis(), ports,
-            SystemClock.elapsedRealtime(), generation = runId)
+        setRun(DebugLabEngine.start(scenario, contact, System.currentTimeMillis(), ports,
+            SystemClock.elapsedRealtime(), generation = runId))
         keypad = false
         sensorNear = false
         counting = false
@@ -168,6 +196,7 @@ internal fun DebugLabScreen(
         remaining = delaySeconds
         foregroundDue = SystemClock.elapsedRealtime() + delaySeconds * 1_000L
         runId++
+        trace(DiagnosticEvent.DEBUG_TIMER, DiagnosticStage.START, DiagnosticOutcome.OK)
         if (remaining == 0) openRun() else counting = true
     }
 
@@ -213,7 +242,9 @@ internal fun DebugLabScreen(
                 delay(200)
             }
             val live = Session.stream.value
-            if (counting && live.calls.isEmpty() && live.availability == CallAvailability.Ready) openRun()
+            if (counting && live.calls.isEmpty() && live.availability == CallAvailability.Ready) {
+                trace(DiagnosticEvent.DEBUG_TIMER, DiagnosticStage.COMPLETE, DiagnosticOutcome.OK); openRun()
+            }
             else if (counting) resetRun()
         }
     }
@@ -240,7 +271,7 @@ internal fun DebugLabScreen(
             state?.let { current ->
                 if (current.snapshot.calls.any { it.id == currentRing?.id }) {
                     alert.stop()
-                    state = DebugLabEngine.expireRinging(current, SystemClock.elapsedRealtime())
+                    setRun(DebugLabEngine.expireRinging(current, SystemClock.elapsedRealtime()))
                 }
             }
         }
@@ -256,7 +287,16 @@ internal fun DebugLabScreen(
             while (state?.let(DebugLabEngine::signalRingingId) == signalRingId && foreground) {
                 val gate = DebugAlertPolicy.inspect(context, soundEnabled, vibrationEnabled,
                     foreground = activity?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true)
+                val previous = alertStatus
                 alertStatus = alert.pulse(gate)
+                if (previous != alertStatus) {
+                    val status = alertStatus
+                    val requested = status in setOf(DebugAlertStatus.SoundRequested, DebugAlertStatus.BothRequested, DebugAlertStatus.VibrationRequested)
+                    val failed = status in setOf(DebugAlertStatus.SoundFailed, DebugAlertStatus.VibrationFailed, DebugAlertStatus.Failed)
+                    trace(DiagnosticEvent.DEBUG_SOUND, DiagnosticStage.ALERT,
+                        if (requested) DiagnosticOutcome.OK else if (failed) DiagnosticOutcome.FAILED else DiagnosticOutcome.BLOCKED,
+                        if (requested) null else if (failed) DiagnosticReason.START_FAILED else if (status == DebugAlertStatus.DoNotDisturb) DiagnosticReason.DND else DiagnosticReason.NOT_AVAILABLE)
+                }
                 // If either requested output fails, don't retry it repeatedly; a new test may
                 // retry explicitly. System silence and route eligibility are rechecked otherwise.
                 if (alertStatus in setOf(DebugAlertStatus.SoundFailed, DebugAlertStatus.VibrationFailed, DebugAlertStatus.Failed)) break
@@ -342,7 +382,7 @@ internal fun DebugLabScreen(
                     DebugAlertPolicy.realIdle(context) && !DebugLabEngine.proximityProtected(it, sensorNear) }
                 fun replace(next: DebugLabState) {
                     if (state?.let(DebugLabEngine::signalRingingId) != DebugLabEngine.signalRingingId(next)) alert.stop()
-                    state = next
+                    setRun(next)
                 }
                 val applyAction: (String, String) -> Unit = { id, action ->
                     current()?.let { replace(DebugLabEngine.action(it, id, action, System.currentTimeMillis(), SystemClock.elapsedRealtime())) }
@@ -529,15 +569,15 @@ internal fun DebugLabScreen(
                     current()?.let { next ->
                         val updated = DebugLabEngine.action(next, id, verb, System.currentTimeMillis(), SystemClock.elapsedRealtime())
                         if (DebugLabEngine.signalRingingId(next) != DebugLabEngine.signalRingingId(updated)) alert.stop()
-                        state = updated
+                        setRun(updated)
                     }
                     showCommands = false
                 }
                 if (running.snapshot.calls.any { it.state in setOf(Call.STATE_DIALING, Call.STATE_CONNECTING) })
-                    OutlinedButton(onClick = { current()?.let { state = DebugLabEngine.connect(it, System.currentTimeMillis(), SystemClock.elapsedRealtime()) }; showCommands = false },
+                    OutlinedButton(onClick = { current()?.let { setRun(DebugLabEngine.connect(it, System.currentTimeMillis(), SystemClock.elapsedRealtime())) }; showCommands = false },
                         modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.lab_connect)) }
                 if (running.snapshot.calls.size == 1 && running.snapshot.calls.single().state in setOf(Call.STATE_ACTIVE, Call.STATE_HOLDING))
-                    OutlinedButton(onClick = { current()?.let { state = DebugLabEngine.add(it, contact, true, System.currentTimeMillis(), SystemClock.elapsedRealtime()) }; showCommands = false },
+                    OutlinedButton(onClick = { current()?.let { setRun(DebugLabEngine.add(it, contact, true, System.currentTimeMillis(), SystemClock.elapsedRealtime())) }; showCommands = false },
                         modifier = Modifier.fillMaxWidth().testTag("debug_lab_second")) { Text(stringResource(R.string.lab_second_incoming)) }
                 OutlinedButton(onClick = { current()?.let { state = it.copy(locked = !it.locked) }; showCommands = false },
                     modifier = Modifier.fillMaxWidth()) { Text(stringResource(if (running.locked) R.string.lab_unlock else R.string.lab_lock)) }

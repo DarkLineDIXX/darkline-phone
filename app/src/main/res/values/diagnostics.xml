@@ -7,7 +7,7 @@
     <string name="diagnostics_crash_message">A small local crash summary is available. Review it before deciding whether to save it or open an email draft. Nothing has been sent.</string>
     <string name="diagnostics_review">Review report</string>
     <string name="diagnostics_discard">Discard</string>
-    <string name="diagnostics_privacy">Reports stay on this device until you choose to export. No contact names, phone numbers, call history, conversations, recordings, credentials, or raw system logs are collected. You can review everything included.</string>
+    <string name="diagnostics_privacy">Reports stay on this device until you choose to export. The bounded technical trace includes recent app actions, stages, outcomes and timing, without their contents. No contact names, phone numbers, call history, conversations, recordings, credentials, or raw system logs are collected. You can review everything included.</string>
     <string name="diagnostics_options">Diagnostic options</string>
     <string name="diagnostics_shake">Shake to report</string>
     <string name="diagnostics_shake_help">Off by default. Shake three times while the dialer is visible and unlocked, outside calls. Requires phone-state access on phones.</string>
@@ -64,7 +64,7 @@
     <string name="diagnostics_mail_policy_pending">Email submission is temporarily unavailable. You can still review and save a local ZIP.</string>
     <string name="diagnostics_mail_recipient_unapproved">Email submission is available only to the verified DarkLine support mailbox. Save a local ZIP instead.</string>
     <string name="diagnostics_consent_title">Consent to submit a voluntary test report</string>
-    <string name="diagnostics_consent_scope">Included: app/device diagnostics. Crash summary: %1$s; description: %2$s; screenshot: %3$s.</string>
+    <string name="diagnostics_consent_scope">Included: app/device diagnostics and recent technical action trace. Crash summary: %1$s; description: %2$s; screenshot: %3$s.</string>
     <string name="diagnostics_scope_yes">included</string>
     <string name="diagnostics_scope_no">not included</string>
     <string name="diagnostics_consent_warning">This is for voluntary test reports only: use synthetic examples and minimal technical information of your own, never personal data of others. Your mail app/provider and Outlook may process messages, attachments and sender metadata outside Uzbekistan. Compliance of external processing has not been confirmed; keep identifying material local. You may cancel or save locally. Consent is report-specific, not an electronic signature.</string>

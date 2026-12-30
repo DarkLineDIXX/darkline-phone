@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.darkline.phone.update
 
+import com.darkline.phone.diagnostics.DiagnosticRuntime
+import com.darkline.phone.diagnostics.DiagnosticEvent
+import com.darkline.phone.diagnostics.DiagnosticStage
+import com.darkline.phone.diagnostics.DiagnosticOutcome
+import com.darkline.phone.diagnostics.DiagnosticReason
+
 import android.content.Context
 import android.content.Intent
 import java.util.concurrent.atomic.AtomicReference
@@ -35,6 +41,10 @@ internal object UpdateHistory {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .putLong("checked_at", record.time).putString("outcome", record.outcome.name).apply()
         }
+        DiagnosticRuntime.operation(DiagnosticEvent.UPDATE_CHECK).mark(DiagnosticStage.RESULT,
+            if (outcome == CheckOutcome.ERROR) DiagnosticOutcome.FAILED else DiagnosticOutcome.OK,
+            if (outcome == CheckOutcome.ERROR) DiagnosticReason.UNKNOWN else null,
+            capability = outcome == CheckOutcome.AVAILABLE)
         return record
     }
 }
@@ -302,17 +312,24 @@ internal object UpdateCoordinator {
         val current = mutableState.value
         val verified = current.verified ?: return null
         if (current.busy) return null
+        val trace = DiagnosticRuntime.operation(DiagnosticEvent.UPDATE_PREPARE_INSTALL)
+        trace.mark(DiagnosticStage.REQUEST, DiagnosticOutcome.BEGIN)
         if (!runCatching { app.packageManager.canRequestPackageInstalls() }.getOrDefault(false)) {
+            trace.mark(DiagnosticStage.SAFETY, DiagnosticOutcome.BLOCKED, DiagnosticReason.PERMISSION)
             markPermissionRequired()
             return null
         }
         mutableState.value = current.copy(phase = UpdatePhase.PreparingInstaller, notice = UpdateNotice.NONE, failure = null)
         return try {
-            withContext(Dispatchers.IO) { UpdateClient.installerIntent(app, verified) }
+            withContext(Dispatchers.IO) { UpdateClient.installerIntent(app, verified) }.also {
+                trace.mark(DiagnosticStage.VERIFY, DiagnosticOutcome.OK)
+            }
         } catch (cancel: CancellationException) {
+            trace.mark(DiagnosticStage.CANCEL, DiagnosticOutcome.CANCELLED)
             mutableState.value = mutableState.value.copy(phase = UpdatePhase.Verified, notice = UpdateNotice.CANCELLED)
             throw cancel
         } catch (e: Exception) {
+            trace.mark(DiagnosticStage.VERIFY, DiagnosticOutcome.FAILED, DiagnosticReason.UNKNOWN)
             withContext(NonCancellable) { withContext(Dispatchers.IO) {
                 runCatching { UpdateClient.removeCached(app, verified) }
                 UpdateCacheRecord.clear(app)
@@ -326,6 +343,8 @@ internal object UpdateCoordinator {
     fun installerHandoff(opened: Boolean) {
         val current = mutableState.value
         if (current.phase != UpdatePhase.PreparingInstaller) return
+        DiagnosticRuntime.operation(DiagnosticEvent.UPDATE_PREPARE_INSTALL).mark(DiagnosticStage.DISPATCH,
+            if (opened) DiagnosticOutcome.OK else DiagnosticOutcome.FAILED, if (opened) null else DiagnosticReason.START_FAILED)
         // Launching Android's installer is not proof of installation. Verified file
         // remains available so the user can retry a cancelled installer.
         mutableState.value = current.copy(phase = if (opened) UpdatePhase.InstallerHandoff else UpdatePhase.InstallError,

@@ -16,6 +16,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -37,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.darkline.phone.integrations.CallProvider
+import com.darkline.phone.ui.prismShell
 import com.darkline.phone.ui.ContactNumber
 import com.darkline.phone.ui.Glyph
 import com.darkline.phone.ui.HistoryEvent
@@ -84,12 +87,12 @@ internal fun selectedContactJpeg(context:Context,uri:Uri):ByteArray? {
 
 @Composable internal fun rememberContactPhoto(uri:String?,maxEdge:Int=640):Bitmap? {
     val context=LocalContext.current
-    val value by produceState<Bitmap?>(null,uri,maxEdge){
+    val value by key(uri,maxEdge){produceState<Bitmap?>(null){
         value=withContext(Dispatchers.IO){
             uri?.let{runCatching{Uri.parse(it)}.getOrNull()}?.takeIf{it.authority==ContactsContract.AUTHORITY}
                 ?.let{decodeContactImage(context,it,maxEdge)}
         }
-    }
+    }}
     return value
 }
 internal fun Context.contactSourceLabel(source:ContactSource):String=when(source.type){
@@ -117,9 +120,9 @@ internal fun ContactPortraitImage(name:String,bitmap:Bitmap?,modifier:Modifier=M
 
 @Composable internal fun ContactGlass(title:String,content:@Composable ColumnScope.()->Unit) {
     val cs=MaterialTheme.colorScheme
-    Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(26.dp),color=cs.surfaceContainerHigh,
-        border=BorderStroke(1.dp,cs.outlineVariant.copy(alpha=.65f))){
-        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+    Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),color=cs.surfaceContainerHigh,
+        border=BorderStroke(1.dp,cs.outlineVariant.copy(alpha=.74f))){
+        Column(Modifier.prismShell().padding(horizontal=12.dp,vertical=9.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
             if(title.isNotBlank())Text(title,style=MaterialTheme.typography.labelLarge,color=cs.onSurfaceVariant,fontWeight=FontWeight.SemiBold)
             content()
         }
@@ -164,15 +167,17 @@ internal fun ContactPortraitImage(name:String,bitmap:Bitmap?,modifier:Modifier=M
     onProvider:(CallProvider,String)->Unit,onSim:((ContactNumber)->Unit)?=null,pinned:List<ContactNumber> = emptyList(),
     onPin:((ContactNumber,String)->Unit)?=null,onEdit:()->Unit,history:List<HistoryEvent> = emptyList(),region:String?=null,
     onHistory:((HistoryGroup)->Unit)?=null,onBack:(()->Unit)?=null,
+    onDialContact:((ContactNumber)->Unit)?=null,onEditContact:((ContactNumber)->Unit)?=null,
+    lineNames:Map<android.telecom.PhoneAccountHandle,String> = emptyMap(),simRevision:Int=0,
 ) {
     val c=LocalContext.current;val cs=MaterialTheme.colorScheme
     val repo=remember(activity){ContactRepository(activity.applicationContext)};val scope=rememberCoroutineScope()
     var revision by remember{mutableIntStateOf(0)};var busy by remember{mutableStateOf(false)}
     var message by remember{mutableStateOf("")};var confirmStar by remember{mutableStateOf<Boolean?>(null)}
     var pendingStar by remember{mutableStateOf<Pair<ContactSnapshot,Boolean>?>(null)}
-    val read by produceState<ContactRead?>(null,contact.id,contact.number,activity.contactsRevision,revision){
+    val read by key(contact.id,contact.number,activity.contactsRevision,revision){produceState<ContactRead?>(null){
         value=withContext(Dispatchers.IO){repo.load(contact)}
-    }
+    }}
     fun favorite(snapshot:ContactSnapshot,target:Boolean){
         if(busy)return
         busy=true;scope.launch{
@@ -204,7 +209,9 @@ internal fun ContactPortraitImage(name:String,bitmap:Bitmap?,modifier:Modifier=M
     val snapshot=result.value
     val bitmap=rememberContactPhoto(snapshot.photo)
     val phones=snapshot.rows.filter{it.kind==ContactFieldKind.PHONE&&it.value().isNotBlank()}
-    val primary=phones.firstOrNull{it.id==contact.id}?:phones.firstOrNull()
+    var selectedId by androidx.compose.runtime.saveable.rememberSaveable(snapshot.id,contact.id){mutableStateOf(contact.id)}
+    val primary=phones.firstOrNull{it.id==selectedId} ?: phones.singleOrNull{it.value()==contact.number}
+    var numberOptions by remember(snapshot.id){mutableStateOf<Long?>(null)}
     val safe=primary?.value()?.let(::dialString)
     val phoneKeys=remember(phones,region){phones.mapNotNull{canonicalNumber(it.value(),region)}.toSet()}
     val matching by produceState(emptyList<HistoryEvent>(),history,phoneKeys,region){
@@ -217,12 +224,26 @@ internal fun ContactPortraitImage(name:String,bitmap:Bitmap?,modifier:Modifier=M
     fun callNumber(row:ContactRow):ContactNumber=related.firstOrNull{it.id==row.id && it.number==row.value()}?:
         ContactNumber(row.id,snapshot.id,snapshot.lookup,snapshot.name,row.value(),null,snapshot.starred,
             row.value(Data.DATA2).toIntOrNull(),row.value(Data.DATA3).takeIf{it.isNotBlank()},snapshot.photo)
+    fun dialRow(row:ContactRow){val d=dialString(row.value())?:return;if(onDialContact!=null)onDialContact(callNumber(row))else onDial(d)}
+    fun numberLabel(row:ContactRow):String = row.value(Data.DATA2).toIntOrNull()?.let{Phone.getTypeLabel(c.resources,it,row.value(Data.DATA3)).toString()} ?: c.tr("Phone","Телефон")
+    val store=remember(activity){com.darkline.phone.ui.SimPreferenceStore(activity.applicationContext)}
+    val routing by key(snapshot.lookup,safe,simRevision,lineNames,region){produceState<com.darkline.phone.ui.SimRouting?>(null){
+        if(safe!=null)value=withContext(Dispatchers.IO){store.resolve(snapshot.lookup,safe,region,lineNames.keys.toList())}
+    }}
+    val routeLabel=when(val r=routing){
+        com.darkline.phone.ui.SimRouting.Ask->c.tr("Ask before calling","Спрашивать перед звонком")
+        com.darkline.phone.ui.SimRouting.SystemDefault->c.tr("System default","По умолчанию в системе")
+        is com.darkline.phone.ui.SimRouting.Specific->lineNames[r.handle]
+        null->null
+    }
     LazyColumn(Modifier.fillMaxSize().testTag("contact_portrait"),contentPadding=PaddingValues(bottom=18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
         item{
             Box(Modifier.fillMaxWidth().heightIn(min=264.dp)){
-                ContactPortraitImage(snapshot.name,bitmap,Modifier.fillMaxWidth().height(284.dp),false)
-                Box(Modifier.matchParentSize().background(
-                    Brush.verticalGradient(listOf(Color.Black.copy(alpha=.24f),Color.Transparent,Color.Black.copy(alpha=.74f),Color.Black.copy(alpha=.90f)))))
+                Box(Modifier.matchParentSize().background(Brush.linearGradient(listOf(cs.primaryContainer,cs.surfaceContainerHigh)))){
+                    if(bitmap!=null)Image(bitmap.asImageBitmap(),null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+                }
+                Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha=.2f),Color.Transparent,Color.Black.copy(alpha=.83f)))))
+                Column(Modifier.fillMaxWidth().heightIn(min=264.dp)){
                 Row(Modifier.fillMaxWidth().padding(16.dp),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
                     if(onBack!=null)Surface(onClick=onBack,enabled=!busy,shape=CircleShape,color=Color(0xB5222934),contentColor=Color.White){
                         Box(Modifier.size(48.dp).semantics{contentDescription=c.tr("Back","Назад")},contentAlignment=Alignment.Center){Glyph(PhoneGlyph.Back)}
@@ -232,21 +253,24 @@ internal fun ContactPortraitImage(name:String,bitmap:Bitmap?,modifier:Modifier=M
                         Box(Modifier.size(48.dp).testTag("contact_system_star").semantics{contentDescription=c.tr("Android favorite","Системное избранное")},contentAlignment=Alignment.Center){
                             Text(if(snapshot.starred)"★" else "☆",style=MaterialTheme.typography.headlineSmall)}
                     }
-                    if(snapshot.editableRaws().isNotEmpty())Surface(onClick=onEdit,enabled=!busy,shape=CircleShape,color=Color(0xB5222934),contentColor=Color.White){
+                    if(snapshot.editableRaws().isNotEmpty())Surface(onClick={if(primary!=null && onEditContact!=null)onEditContact(callNumber(primary))else onEdit()},enabled=!busy,shape=CircleShape,color=Color(0xB5222934),contentColor=Color.White){
                         Box(Modifier.size(48.dp).testTag("contact_edit").semantics{contentDescription=c.tr("Edit contact","Изменить контакт")},contentAlignment=Alignment.Center){Text("✎",style=MaterialTheme.typography.headlineSmall)}
                     }
                 }
-                Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal=22.dp,vertical=18.dp)){
+                if(bitmap==null)Box(Modifier.align(Alignment.CenterHorizontally)){ContactPortraitImage(snapshot.name,null,Modifier.size(72.dp))}
+                else Spacer(Modifier.height(72.dp))
+                Column(Modifier.fillMaxWidth().padding(horizontal=22.dp,vertical=18.dp)){
                     Text(snapshot.name,style=MaterialTheme.typography.displaySmall,fontWeight=FontWeight.Bold,color=Color.White,
                         maxLines=2,overflow=TextOverflow.Ellipsis)
                     Text(if(snapshot.starred)c.tr("Android favorite","Системное избранное") else c.tr("Contact","Контакт"),
                         style=MaterialTheme.typography.bodyMedium,color=Color.White)
                 }
+                }
             }
         }
         if(safe!=null)item{
             Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                ContactAction(c.tr("Call","Позвонить"),PhoneGlyph.Call,true,!busy,{onDial(safe)},Modifier.weight(1f))
+                ContactAction(c.tr("Call","Позвонить"),PhoneGlyph.Call,true,!busy,{primary?.let(::dialRow)},Modifier.weight(1f))
                 ContactAction(c.tr("Message","Сообщение"),PhoneGlyph.Link,false,!busy,{open(Uri.fromParts("smsto",safe,null),Intent.ACTION_SENDTO)},Modifier.weight(1f))
                 ContactAction(c.tr("Video","Видео"),PhoneGlyph.Video,false,!busy,{onProvider(CallProvider.Meet,safe)},Modifier.weight(1f))
             }
@@ -254,28 +278,29 @@ internal fun ContactPortraitImage(name:String,bitmap:Bitmap?,modifier:Modifier=M
         if(phones.isNotEmpty())item{
             Box(Modifier.padding(horizontal=16.dp)){ContactGlass(c.tr("PHONE NUMBERS","ТЕЛЕФОНЫ")){
                 for((index,row) in phones.withIndex()){
-                    val raw=row.value();val dial=dialString(raw)
-                    val label=row.value(Data.DATA2).toIntOrNull()?.let{Phone.getTypeLabel(c.resources,it,row.value(Data.DATA3)).toString()}
-                        ?:c.tr("Phone","Телефон")
-                    ContactInfoRow(label,raw,PhoneGlyph.Call,dial?.let{{onDial(it)}})
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                        TextButton({onCopy(raw)}){Text(c.tr("Copy","Копировать"))}
-                        if(onPin!=null){
-                            val current=callNumber(row)
-                            val isPinned=pinned.any{it.lookupKey==snapshot.lookup&&it.number==raw}
-                            TextButton({onPin(current,if(isPinned)"unpin" else "pin")}){
-                                Text(if(isPinned)c.tr("Unpin","Открепить")else c.tr("Pin in DarkLine","Закрепить в DarkLine"))
-                            }
-                        }
-                    }
-                    if(onSim!=null && dial!=null) Surface(onClick={onSim(callNumber(row))},shape=RoundedCornerShape(16.dp),color=cs.primaryContainer,
-                        contentColor=cs.onPrimaryContainer,modifier=Modifier.fillMaxWidth()){
-                        Row(Modifier.padding(12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
-                            Glyph(PhoneGlyph.Tune,Modifier.size(19.dp));Text(c.tr("Preferred SIM for this number","Предпочитаемая SIM для номера"),Modifier.weight(1f))
+                    val raw=row.value()
+                    Surface(onClick={selectedId=row.id;numberOptions=row.id},modifier=Modifier.fillMaxWidth().testTag("portrait_number_"+row.id),
+                        color=if(row.id==primary?.id)cs.secondaryContainer else Color.Transparent,
+                        contentColor=if(row.id==primary?.id)cs.onSecondaryContainer else cs.onSurface,shape=RoundedCornerShape(15.dp)){
+                        Row(Modifier.fillMaxWidth().heightIn(min=56.dp).padding(horizontal=10.dp,vertical=6.dp),
+                            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                            Glyph(PhoneGlyph.Call,Modifier.size(20.dp))
+                            Column(Modifier.weight(1f)){Text(numberLabel(row),style=MaterialTheme.typography.labelMedium)
+                                Text(raw,style=MaterialTheme.typography.titleMedium)}
                             Glyph(PhoneGlyph.Chevron,Modifier.size(18.dp))
                         }
                     }
                     if(index<phones.lastIndex)HorizontalDivider(color=cs.outlineVariant)
+                }
+                if(onSim!=null && primary!=null && safe!=null)Surface(onClick={onSim(callNumber(primary))},
+                    modifier=Modifier.fillMaxWidth().testTag("portrait_selected_sim"),shape=RoundedCornerShape(15.dp),
+                    color=cs.primaryContainer,contentColor=cs.onPrimaryContainer){
+                    Row(Modifier.heightIn(min=50.dp).padding(horizontal=10.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                        Glyph(PhoneGlyph.Tune,Modifier.size(20.dp));Column(Modifier.weight(1f)){
+                            Text(c.tr("Preferred SIM","Предпочитаемая SIM")+" · "+numberLabel(primary),style=MaterialTheme.typography.labelMedium)
+                            if(routeLabel!=null)Text(routeLabel,style=MaterialTheme.typography.bodyMedium)
+                        };Glyph(PhoneGlyph.Chevron,Modifier.size(18.dp))
+                    }
                 }
             }}
         }
@@ -326,6 +351,24 @@ internal fun ContactPortraitImage(name:String,bitmap:Bitmap?,modifier:Modifier=M
                 }
             }
         }
+    }
+    phones.firstOrNull{it.id==numberOptions}?.let { row ->
+        val raw=row.value();val dial=dialString(raw);val target=callNumber(row)
+        val options=mutableListOf<Pair<String,()->Unit>>()
+        if(dial!=null){
+            options+=c.tr("Call this number","Позвонить на этот номер") to {dialRow(row)}
+            options+=c.tr("Message","Сообщение") to {open(Uri.fromParts("smsto",dial,null),Intent.ACTION_SENDTO)}
+            if(onSim!=null)options+=c.tr("Preferred SIM","Предпочитаемая SIM") to {onSim(target)}
+        }
+        options+=c.tr("Copy number","Копировать номер") to {onCopy(raw)}
+        if(onPin!=null){
+            val isPinned=pinned.any{it.lookupKey==snapshot.lookup&&it.number==raw}
+            options+=(if(isPinned)c.tr("Unpin","Открепить")else c.tr("Pin in DarkLine","Закрепить в DarkLine")) to {onPin(target,if(isPinned)"unpin" else "pin")}
+        }
+        AlertDialog(onDismissRequest={numberOptions=null},title={Column{Text(raw);Text(numberLabel(row),style=MaterialTheme.typography.labelLarge)}},
+            text={Column(Modifier.verticalScroll(rememberScrollState())){options.forEach{(label,act)->
+                TextButton({numberOptions=null;act()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(label,Modifier.fillMaxWidth())}
+            }}},confirmButton={TextButton({numberOptions=null}){Text(c.tr("Done","Готово"))}})
     }
     if(message.isNotBlank())AlertDialog(onDismissRequest={message=""},title={Text(c.tr("Contact","Контакт"))},text={Text(message)},
         confirmButton={TextButton({message=""}){Text(c.tr("OK","ОК"))}})

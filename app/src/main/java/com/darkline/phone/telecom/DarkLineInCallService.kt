@@ -35,6 +35,13 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.UUID
+import com.darkline.phone.diagnostics.DiagnosticEvent as DE
+import com.darkline.phone.diagnostics.DiagnosticStage as DS
+import com.darkline.phone.diagnostics.DiagnosticOutcome as DO
+import com.darkline.phone.diagnostics.DiagnosticReason as DR
+import com.darkline.phone.diagnostics.DiagnosticOperation
+import com.darkline.phone.diagnostics.DiagnosticRuntime
+import com.darkline.phone.diagnostics.DiagnosticRoute
 
 internal fun Context.tr(en: String, ru: String) = if (resources.configuration.locales[0].language == "ru") ru else en
 
@@ -150,10 +157,12 @@ class DarkLineInCallService : InCallService() {
         var disconnectRecorded: Boolean = false, var wasVisible: Boolean = false,
         var callbackRegistered: Boolean = false, var registrationAttempts: Int = 0,
         var replyAttempted: Boolean = false,
+        var reportedConference: Triple<Boolean, Int, Int>? = null,
     )
     private data class Pending(
         val command: CallCommand, val oldState: Int, val topology: List<String>,
-        val desiredMute: Boolean?, val timeout: Runnable,
+        val desiredMute: Boolean?, val timeout: Runnable, val diagnostic: DiagnosticOperation?,
+        val conferenceAlreadyConfirmed: Boolean, val mergeTargetId: String?,
     )
     private val main = Handler(Looper.getMainLooper())
     private val entries = linkedMapOf<Call, Entry>()
@@ -175,6 +184,8 @@ class DarkLineInCallService : InCallService() {
     private var routeError = false
     private var routePending: String? = null
     private var routeToken = 0L
+    private var routeDiagnostic: DiagnosticOperation? = null
+    private var actualRoute: DiagnosticRoute = DiagnosticRoute.UNKNOWN
     private var routeTimeout: Runnable? = null
     private var modernRoute: ((String, Long) -> Boolean)? = null
     private var delayedDtmf: Runnable? = null
@@ -220,6 +231,14 @@ class DarkLineInCallService : InCallService() {
         runCatching { calls.toList() }.getOrNull()?.forEach { if (it !in entries && !terminal(it)) attach(it) }
         receivedAuthoritativeState = true
         if (isNew && !terminal(call)) {
+            val initial = state(call)
+            val kind = when (initial) {
+                Call.STATE_RINGING -> DE.CALL_INCOMING
+                Call.STATE_DIALING, Call.STATE_CONNECTING, Call.STATE_SELECT_PHONE_ACCOUNT -> DE.CALL_OUTGOING
+                Call.STATE_ACTIVE, Call.STATE_HOLDING -> DE.CALL_CONNECTED
+                else -> DE.CALL_LIFECYCLE
+            }
+            DiagnosticRuntime.operation(kind).mark(DS.SNAPSHOT, DO.OK)
             lastEnded = null
             operationError = null
         }
@@ -355,6 +374,8 @@ class DarkLineInCallService : InCallService() {
                 end,
                 entry.connectedElapsed?.takeIf { terminalState && it <= end }?.let { (end - it) / 1_000L },
             )
+            if (terminalState) lastEnded?.let { TelecomDiagnostics.terminal(it.reason) }
+            else DiagnosticRuntime.operation(DE.CALL_LIFECYCLE).mark(DS.RELEASE, DO.UNKNOWN, reason = DR.UNKNOWN)
             if (entry.previous == Call.STATE_ACTIVE || entry.previous == Call.STATE_HOLDING) vibrate(false)
         }
         detach(call)
@@ -395,7 +416,24 @@ class DarkLineInCallService : InCallService() {
                 call?.let(::state), p.topology, current, p.desiredMute, muted)
             id.takeIf { changed }
         }
-        done.forEach(::clearPending)
+        done.forEach { id ->
+            val p = pending[id]
+            val call = entries.entries.firstOrNull { it.value.id == id }?.key
+            val conferenceCall = if (p?.command == CallCommand.Merge && call != null) runCatching {
+                if (call.details.hasProperty(Call.Details.PROPERTY_CONFERENCE)) call
+                else call.parent?.takeIf { it.details.hasProperty(Call.Details.PROPERTY_CONFERENCE) }
+            }.getOrNull() else null
+            val explicitTarget = p?.mergeTargetId
+            val pairConfirmed = if (conferenceCall == null) false else if (explicitTarget == null) true else {
+                // Exact call identifiers are transient dispatch state only. Never log them.
+                val target = entries.entries.firstOrNull { it.value.id == explicitTarget }?.key
+                target != null && runCatching {
+                    target == conferenceCall || target.parent == conferenceCall || target in conferenceCall.children
+                }.getOrDefault(false)
+            }
+            if (p != null) clearPending(id, TelecomDiagnostics.observed(p.command, call?.let(::state),
+                p.desiredMute == muted, pairConfirmed && !p.conferenceAlreadyConfirmed))
+        }
     }
 
     private fun refresh() {
@@ -424,12 +462,17 @@ class DarkLineInCallService : InCallService() {
                             old in setOf(Call.STATE_RINGING, Call.STATE_DIALING, Call.STATE_CONNECTING) }
                 }
                 if (old != s) {
+                    if (s == Call.STATE_ACTIVE && old !in setOf(Call.STATE_ACTIVE, Call.STATE_HOLDING))
+                        DiagnosticRuntime.operation(DE.CALL_CONNECTED).mark(DS.TRANSITION, DO.OK)
+                    if (s == Call.STATE_RINGING)
+                        DiagnosticRuntime.operation(DE.CALL_INCOMING).mark(DS.TRANSITION, DO.OK)
                     if (s == Call.STATE_ACTIVE && old in setOf(Call.STATE_RINGING, Call.STATE_DIALING, Call.STATE_CONNECTING)) vibrate(true)
                     if (s == Call.STATE_DISCONNECTED && old in setOf(Call.STATE_ACTIVE, Call.STATE_HOLDING)) vibrate(false)
                 }
                 entry.previous = s
                 if (s == Call.STATE_DISCONNECTED && !entry.disconnectRecorded) {
                     entry.disconnectRecorded = true
+                    if (entry.wasVisible) TelecomDiagnostics.terminal(CallRuntimePolicy.endReason(details?.disconnectCause?.code ?: DisconnectCause.UNKNOWN))
                     if (entry.wasVisible && visible.isEmpty())
                         lastEnded = EndedCall(CallRuntimePolicy.endReason(details?.disconnectCause?.code ?: DisconnectCause.UNKNOWN), nowElapsed,
                             entry.connectedElapsed?.takeIf { it <= nowElapsed }?.let { (nowElapsed - it) / 1_000L })
@@ -474,6 +517,16 @@ class DarkLineInCallService : InCallService() {
                         ConferenceParticipant(childName, state(child).takeIf { it >= 0 })
                     }
                 }.getOrDefault(emptyList()) else emptyList()
+                val summary = Triple(confirmedConference, participants.size, candidates.size)
+                if ((confirmedConference || candidates.isNotEmpty() || entry.reportedConference != null) && entry.reportedConference != summary) {
+                    // A pair of counts cannot reveal a call identity. Do not infer merge success from candidates.
+                    entry.reportedConference = summary.takeIf { confirmedConference || candidates.isNotEmpty() }
+                    DiagnosticRuntime.operation(DE.CALL_MERGE).apply {
+                        mark(DS.EVALUATE, DO.OK, count = candidates.size,
+                            capability = details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) || candidates.isNotEmpty())
+                        mark(DS.SNAPSHOT, DO.OK, count = participants.size, capability = confirmedConference)
+                    }
+                }
                 LiveCall(entry.id, s, number, name, account, details.can(Call.Details.CAPABILITY_HOLD),
                     details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) || candidates.isNotEmpty(),
                     details.can(Call.Details.CAPABILITY_SWAP_CONFERENCE), details.can(Call.Details.CAPABILITY_MUTE),
@@ -494,6 +547,7 @@ class DarkLineInCallService : InCallService() {
                 Call.STATE_RINGING -> 0; Call.STATE_ACTIVE -> 1; Call.STATE_HOLDING -> 3; else -> 2
             } }
         } catch (_: RuntimeException) {
+            DiagnosticRuntime.operation(DE.CALL_LIFECYCLE).mark(DS.SNAPSHOT, DO.FAILED, reason = DR.UNKNOWN)
             // No stale identities/actions on a failed snapshot. A later bound callback or resume may
             // recover. Preserve the existing notification until the system state can be reconciled.
             proximity.close()
@@ -507,7 +561,7 @@ class DarkLineInCallService : InCallService() {
         if (dtmfCall?.let { it !in entries || state(it) != Call.STATE_ACTIVE } == true) endTone()
         observePending()
         if (list.isEmpty()) {
-            pending.keys.toList().forEach(::clearPending)
+            pending.keys.toList().forEach { clearPending(it) }
             clearRoutePending()
             operationError = null
         }
@@ -604,6 +658,13 @@ class DarkLineInCallService : InCallService() {
     private fun legacyAudio(a: CallAudioState) {
         muted = a.isMuted
         currentPort = a.route.toString()
+        actualRoute = when (a.route) {
+            CallAudioState.ROUTE_EARPIECE -> DiagnosticRoute.EARPIECE
+            CallAudioState.ROUTE_SPEAKER -> DiagnosticRoute.SPEAKER
+            CallAudioState.ROUTE_WIRED_HEADSET -> DiagnosticRoute.WIRED
+            CallAudioState.ROUTE_BLUETOOTH -> DiagnosticRoute.BLUETOOTH
+            else -> DiagnosticRoute.UNKNOWN
+        }
         earpieceConfirmed = a.route == CallAudioState.ROUTE_EARPIECE && (a.supportedRouteMask and CallAudioState.ROUTE_EARPIECE) != 0
         ports = listOf(
             CallAudioState.ROUTE_EARPIECE to tr("Phone", "Телефон"),
@@ -643,6 +704,13 @@ class DarkLineInCallService : InCallService() {
     @RequiresApi(34) override fun onCallEndpointChanged(callEndpoint: CallEndpoint) {
         if (!ownsSession()) return
         currentPort = callEndpoint.identifier.toString()
+        actualRoute = when (callEndpoint.endpointType) {
+            CallEndpoint.TYPE_EARPIECE -> DiagnosticRoute.EARPIECE
+            CallEndpoint.TYPE_SPEAKER -> DiagnosticRoute.SPEAKER
+            CallEndpoint.TYPE_WIRED_HEADSET -> DiagnosticRoute.WIRED
+            CallEndpoint.TYPE_BLUETOOTH -> DiagnosticRoute.BLUETOOTH
+            else -> DiagnosticRoute.UNKNOWN
+        }
         earpieceConfirmed = callEndpoint.endpointType == CallEndpoint.TYPE_EARPIECE
         reconcileRoute()
         refresh()
@@ -654,35 +722,48 @@ class DarkLineInCallService : InCallService() {
     private fun reconcileRoute() {
         val requested = routePending ?: return
         when {
-            currentPort == requested -> { clearRoutePending(); routeError = false }
-            ports.none { it.key == requested } -> { clearRoutePending(); routeError = true }
+            currentPort == requested -> { clearRoutePending(DO.OK); routeError = false }
+            ports.none { it.key == requested } -> { clearRoutePending(DO.FAILED, DR.NOT_AVAILABLE); routeError = true }
         }
     }
-    private fun clearRoutePending() {
+    private fun clearRoutePending(result: DO = DO.CANCELLED, reason: DR? = null) {
+        routeDiagnostic?.mark(DS.RESULT, result, reason = reason, route = actualRoute)
+        routeDiagnostic = null
         routeTimeout?.let { main.removeCallbacks(it) }
         routeTimeout = null
         routePending = null
         routeToken++
     }
-    private fun failRoute() { clearRoutePending(); routeError = true; refresh() }
+    private fun failRoute(reason: DR = DR.DENIED) { clearRoutePending(DO.FAILED, reason); routeError = true; refresh() }
 
     internal fun route(key: String) {
         if (Looper.myLooper() != Looper.getMainLooper()) { main.post { route(key) }; return }
-        if (!ownsSession() || !roleHeld() || Session.stream.value.availability != CallAvailability.Ready || Session.stream.value.calls.isEmpty()) return
-        if (key == currentPort) { clearRoutePending(); routeError = false; refresh(); return }
-        if (ports.none { it.key == key }) { failRoute(); return }
-        if (routePending == key) return
+        val diagnostic = TelecomDiagnostics.start(DE.CALL_AUDIO_ROUTE)
+        if (!ownsSession()) { diagnostic.mark(DS.SAFETY, DO.BLOCKED, reason = DR.NOT_AVAILABLE); return }
+        if (!roleHeld()) { diagnostic.mark(DS.SAFETY, DO.BLOCKED, reason = DR.ROLE_MISSING); return }
+        if (Session.stream.value.availability != CallAvailability.Ready || Session.stream.value.calls.isEmpty()) {
+            diagnostic.mark(DS.SAFETY, DO.BLOCKED, reason = DR.NOT_AVAILABLE); return
+        }
+        if (key == currentPort) {
+            diagnostic.mark(DS.RESULT, DO.OK, route = actualRoute)
+            clearRoutePending(); routeError = false; refresh(); return
+        }
+        if (ports.none { it.key == key }) { diagnostic.mark(DS.SAFETY, DO.BLOCKED, reason = DR.NOT_AVAILABLE); failRoute(); return }
+        if (routePending == key) { diagnostic.mark(DS.SAFETY, DO.BLOCKED, reason = DR.BUSY); return }
         clearRoutePending()
+        routeDiagnostic = diagnostic
+        diagnostic.mark(DS.SAFETY, DO.OK, capability = true, count = ports.size)
         routeError = false
         routePending = key
         val token = routeToken
         routeTimeout = Runnable {
-            if (ownsSession() && token == routeToken && routePending == key) failRoute()
+            if (ownsSession() && token == routeToken && routePending == key) failRoute(DR.TIMEOUT)
         }.also { main.postDelayed(it, 4_000) }
         val dispatched = runCatching {
             if (Build.VERSION.SDK_INT >= 34) modernRoute?.invoke(key, token) == true
             else key.toIntOrNull()?.let { setAudioRoute(it); true } ?: false
         }.getOrDefault(false)
+        diagnostic.mark(DS.DISPATCH, if (dispatched) DO.OK else DO.FAILED, reason = if (dispatched) null else DR.DENIED)
         if (!dispatched) failRoute() else refresh()
     }
 
@@ -700,17 +781,24 @@ class DarkLineInCallService : InCallService() {
         } else false
     }.getOrDefault(false)
 
-    private fun clearPending(id: String) { pending.remove(id)?.let { main.removeCallbacks(it.timeout) } }
+    private fun clearPending(id: String, result: DO = DO.CANCELLED, reason: DR? = null) {
+        pending.remove(id)?.let { p ->
+            main.removeCallbacks(p.timeout)
+            p.diagnostic?.mark(DS.RESULT, result, reason = reason)
+        }
+    }
 
-    private fun beginPending(id: String, command: CallCommand, oldState: Int, desiredMute: Boolean? = null) {
+    private fun beginPending(id: String, command: CallCommand, oldState: Int, desiredMute: Boolean? = null,
+                             diagnostic: DiagnosticOperation? = null, conferenceAlreadyConfirmed: Boolean = false,
+                             mergeTargetId: String? = null) {
         val timeout = Runnable {
             if (ownsSession() && pending[id]?.command == command) {
-                clearPending(id)
+                clearPending(id, DO.FAILED, DR.TIMEOUT)
                 operationError = CallOperationError.Timeout
                 refresh()
             }
         }
-        pending[id] = Pending(command, oldState, topology(), desiredMute, timeout)
+        pending[id] = Pending(command, oldState, topology(), desiredMute, timeout, diagnostic, conferenceAlreadyConfirmed, mergeTargetId)
         main.postDelayed(timeout, 4_000)
     }
 
@@ -718,19 +806,23 @@ class DarkLineInCallService : InCallService() {
 
     internal fun apply(id: String, action: String) {
         if (Looper.myLooper() != Looper.getMainLooper()) { main.post { apply(id, action) }; return }
-        if (!ownsSession() || Session.stream.value.availability != CallAvailability.Ready) return
         val parsed = CallRuntimePolicy.parseAction(action) ?: return
         val command = parsed.command
-        val call = entries.entries.firstOrNull { it.value.id == id }?.key ?: return
-        if (!roleHeld()) { reportError(CallOperationError.Unavailable); return }
-        if (pending[id] != null && command != CallCommand.Quiet) return
-        if (command == CallCommand.Mute && pending.values.any { it.command == CallCommand.Mute }) return
-        val d = runCatching { call.details }.getOrNull() ?: run { reportError(CallOperationError.Unavailable); return }
+        val diagnostic = TelecomDiagnostics.start(TelecomDiagnostics.eventFor(command))
+        fun blocked(reason: DR) { diagnostic.mark(DS.SAFETY, DO.BLOCKED, reason = reason) }
+        if (!ownsSession() || Session.stream.value.availability != CallAvailability.Ready) { blocked(DR.NOT_AVAILABLE); return }
+        val call = entries.entries.firstOrNull { it.value.id == id }?.key ?: run { blocked(DR.STALE_TARGET); return }
+        if (!roleHeld()) { blocked(DR.ROLE_MISSING); reportError(CallOperationError.Unavailable); return }
+        if (pending[id] != null && command != CallCommand.Quiet) { blocked(DR.BUSY); return }
+        if (command == CallCommand.Mute && pending.values.any { it.command == CallCommand.Mute }) { blocked(DR.BUSY); return }
+        val d = runCatching { call.details }.getOrNull() ?: run { blocked(DR.NOT_AVAILABLE); reportError(CallOperationError.Unavailable); return }
         val s = state(call)
         val entry = entries[call] ?: return
         val conferenceable = runCatching { call.conferenceableCalls.toList() }.getOrDefault(emptyList())
         val mergeCandidates = conferenceable.filterNot { it === call || terminal(it) }
             .mapNotNull { entries[it]?.id }.distinct()
+        if (command == CallCommand.Merge) diagnostic.mark(DS.EVALUATE, DO.OK, count = mergeCandidates.size,
+            capability = d.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) || mergeCandidates.isNotEmpty())
         if (!CallRuntimePolicy.permitted(command, s,
                 hold = d.can(Call.Details.CAPABILITY_HOLD),
                 merge = d.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) || mergeCandidates.isNotEmpty(),
@@ -738,7 +830,7 @@ class DarkLineInCallService : InCallService() {
                 mute = d.can(Call.Details.CAPABILITY_MUTE),
                 video = call.videoCall != null && VideoProfile.isVideo(d.videoState),
                 waiting = entry.postDialWait)) {
-            reportError(CallOperationError.Rejected); return
+            blocked(DR.UNSUPPORTED); reportError(CallOperationError.Rejected); return
         }
         val directConference = command == CallCommand.Merge && parsed.targetId == null &&
             d.can(Call.Details.CAPABILITY_MERGE_CONFERENCE)
@@ -747,12 +839,20 @@ class DarkLineInCallService : InCallService() {
                 entries.entries.firstOrNull { it.value.id == target && it.key in conferenceable }?.key
             } else null
         if (command == CallCommand.Merge && !directConference && conferenceTarget == null) {
-            reportError(CallOperationError.Rejected); return
+            blocked(DR.STALE_TARGET); reportError(CallOperationError.Rejected); return
         }
         operationError = null
         val immediate = command in setOf(CallCommand.Quiet, CallCommand.ContinueDtmf, CallCommand.CancelDtmf)
         val muteTarget = (!muted).takeIf { command == CallCommand.Mute }
-        if (!immediate) beginPending(id, command, s, muteTarget)
+        diagnostic.mark(DS.SAFETY, DO.OK, capability = true)
+        if (!immediate) {
+            val existingConference = command == CallCommand.Merge && runCatching {
+                d.hasProperty(Call.Details.PROPERTY_CONFERENCE) ||
+                    call.parent?.details?.hasProperty(Call.Details.PROPERTY_CONFERENCE) == true
+            }.getOrDefault(false)
+            beginPending(id, command, s, muteTarget, diagnostic, existingConference,
+                mergeTargetId = conferenceTarget?.let { entries[it]?.id })
+        }
         val accepted = runCatching {
             when(command) {
                 CallCommand.ContinueDtmf, CallCommand.CancelDtmf -> {
@@ -773,7 +873,10 @@ class DarkLineInCallService : InCallService() {
             }
             true
         }.getOrDefault(false)
-        if (!accepted) { if (!immediate) clearPending(id); operationError = CallOperationError.Rejected }
+        diagnostic.mark(DS.DISPATCH, if (accepted) DO.OK else DO.FAILED, reason = if (accepted) null else DR.DENIED)
+        if (!accepted) { if (!immediate) clearPending(id, DO.FAILED, DR.DENIED); operationError = CallOperationError.Rejected }
+        if (immediate && accepted) diagnostic.mark(DS.RESULT, DO.UNKNOWN)
+        else if (immediate) diagnostic.mark(DS.RESULT, DO.FAILED, reason = DR.DENIED)
         refresh()
     }
 
@@ -803,11 +906,19 @@ class DarkLineInCallService : InCallService() {
      * No SEND_SMS, direct SmsManager, retained message text, delivery claim, or fallback reject. */
     internal fun rejectWithText(id: String, templateId: String, text: String) {
         if (Looper.myLooper() != Looper.getMainLooper()) { main.post { rejectWithText(id, templateId, text) }; return }
-        if (!ownsSession() || bindingEnded || Session.stream.value.availability != CallAvailability.Ready) return
-        val matching = entries.entries.firstOrNull { it.value.id == id } ?: return
+        val diagnostic = TelecomDiagnostics.start(DE.CALL_QUICK_REPLY)
+        if (!ownsSession() || bindingEnded || Session.stream.value.availability != CallAvailability.Ready) {
+            diagnostic.mark(DS.SAFETY, DO.BLOCKED, reason = DR.NOT_AVAILABLE); return
+        }
+        val matching = entries.entries.firstOrNull { it.value.id == id } ?: run {
+            diagnostic.mark(DS.SAFETY, DO.BLOCKED, reason = DR.STALE_TARGET); return
+        }
         val call = matching.key
         val entry = matching.value
-        val d = runCatching { call.details }.getOrNull() ?: run { reportError(CallOperationError.Unavailable); return }
+        val d = runCatching { call.details }.getOrNull() ?: run {
+            diagnostic.mark(DS.SAFETY, DO.BLOCKED, reason = DR.NOT_AVAILABLE)
+            reportError(CallOperationError.Unavailable); return
+        }
         val s = state(call)
         val locked = interactiveLockState()
         val available = runCatching { quickReplyAvailable(call, d, s) }.getOrDefault(false)
@@ -815,11 +926,13 @@ class DarkLineInCallService : InCallService() {
             !CallQuickReplyPolicy.maySubmit(available, roleHeld(), true, smsPolicyAllows(),
                 pending.containsKey(id), entry.replyAttempted, text) ||
             Session.proximityProtected.value) {
+            diagnostic.mark(DS.SAFETY, DO.BLOCKED, reason = DR.DENIED)
             if (!entry.replyAttempted && !pending.containsKey(id)) reportError(CallOperationError.Rejected)
             return
         }
         operationError = null
-        beginPending(id, CallCommand.Reply, s)
+        diagnostic.mark(DS.SAFETY, DO.OK, capability = true)
+        beginPending(id, CallCommand.Reply, s, diagnostic = diagnostic)
         val operation = pending[id] ?: return
         val revision = QuickReplyStore.revision
         refresh()
@@ -843,7 +956,7 @@ class DarkLineInCallService : InCallService() {
                     current.handle == d.handle && quickReplyAvailable(call, current, state(call))
                 }.getOrDefault(false)
             if (!stillAvailable) {
-                clearPending(id)
+                clearPending(id, DO.BLOCKED, DR.STALE_TARGET)
                 reportError(CallOperationError.Rejected)
                 return@launch
             }
@@ -852,14 +965,15 @@ class DarkLineInCallService : InCallService() {
             // so repeat taps must not send another SMS for this same incoming call.
             if (QuickReplyStore.revision != revision || interactiveLockState() != locked ||
                 state(call) != Call.STATE_RINGING || !roleHeld()) {
-                clearPending(id)
+                clearPending(id, DO.BLOCKED, DR.STALE_TARGET)
                 reportError(CallOperationError.Rejected)
                 return@launch
             }
             entry.replyAttempted = true
             val submitted = runCatching { call.reject(true, text); true }.getOrDefault(false)
+            diagnostic.mark(DS.DISPATCH, if (submitted) DO.OK else DO.FAILED)
             if (!submitted) {
-                clearPending(id)
+                clearPending(id, DO.FAILED, DR.DENIED)
                 operationError = CallOperationError.Rejected
             }
             refresh()
@@ -871,16 +985,26 @@ class DarkLineInCallService : InCallService() {
 
     internal fun selectLine(id: String, handle: PhoneAccountHandle) {
         if (Looper.myLooper() != Looper.getMainLooper()) { main.post { selectLine(id, handle) }; return }
-        if (!ownsSession() || !roleHeld() || Session.stream.value.availability != CallAvailability.Ready || pending.containsKey(id)) return
-        val call = entries.entries.firstOrNull { it.value.id == id }?.key ?: return
+        val diagnostic = TelecomDiagnostics.start(DE.CALL_SWITCH)
+        if (!ownsSession() || !roleHeld() || Session.stream.value.availability != CallAvailability.Ready || pending.containsKey(id)) {
+            diagnostic.mark(DS.SAFETY, DO.BLOCKED, reason = DR.NOT_AVAILABLE); return
+        }
+        val call = entries.entries.firstOrNull { it.value.id == id }?.key ?: run {
+            diagnostic.mark(DS.SAFETY, DO.BLOCKED, reason = DR.STALE_TARGET); return
+        }
         val s = state(call)
         if (!CallRuntimePolicy.permitted(CallCommand.SelectLine, s) || !DialerTelecom.canUseAccount(this, handle)) {
+            diagnostic.mark(DS.SAFETY, DO.BLOCKED, reason = DR.UNSUPPORTED)
             reportError(CallOperationError.Rejected); return
         }
         operationError = null
-        beginPending(id, CallCommand.SelectLine, s)
-        runCatching { call.phoneAccountSelected(handle, false) }.onFailure {
-            clearPending(id); operationError = CallOperationError.Rejected
+        diagnostic.mark(DS.SAFETY, DO.OK)
+        beginPending(id, CallCommand.SelectLine, s, diagnostic = diagnostic)
+        runCatching { call.phoneAccountSelected(handle, false) }.onSuccess {
+            diagnostic.mark(DS.DISPATCH, DO.OK)
+        }.onFailure {
+            diagnostic.mark(DS.DISPATCH, DO.FAILED)
+            clearPending(id, DO.FAILED, DR.DENIED); operationError = CallOperationError.Rejected
         }
         refresh()
     }
@@ -893,6 +1017,7 @@ class DarkLineInCallService : InCallService() {
         endTone()
         dtmfCall = call
         runCatching { call.playDtmfTone(tone) }.onFailure {
+            DiagnosticRuntime.operation(DE.CALL_DTMF).mark(DS.DISPATCH, DO.FAILED, reason = DR.DENIED)
             endTone(); reportError(CallOperationError.Rejected); return
         }
         delayedDtmf = Runnable { endTone() }.also { main.postDelayed(it, 160) }
@@ -928,7 +1053,7 @@ class DarkLineInCallService : InCallService() {
         }
         subscriptionListener = null
         accountLoading?.cancel(); accountLoading = null; scope.cancel(); accountLabels = emptyList()
-        pending.keys.toList().forEach(::clearPending)
+        pending.keys.toList().forEach { clearPending(it) }
         clearRoutePending()
         entries.forEach { (c,e) -> runCatching { c.unregisterCallback(e.callback) } }
         entries.clear(); endTone()

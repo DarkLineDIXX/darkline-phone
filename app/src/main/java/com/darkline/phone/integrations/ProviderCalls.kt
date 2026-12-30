@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.darkline.phone.integrations
 
+import com.darkline.phone.diagnostics.DiagnosticRuntime
+import com.darkline.phone.diagnostics.DiagnosticEvent
+import com.darkline.phone.diagnostics.DiagnosticStage
+import com.darkline.phone.diagnostics.DiagnosticOutcome
+import com.darkline.phone.diagnostics.DiagnosticReason
+
 import android.Manifest
 import android.app.Activity
 import android.content.ContentUris
@@ -67,16 +73,32 @@ internal object ProviderCalls {
     /** Recheck after explicit user confirmation. If availability or row changes, fail
      * closed rather than silently initiating a different call or launching a different action. */
     suspend fun launch(context: Context, plan: ProviderCallPlan): Boolean {
-        val old = plan.target ?: return false
-        if (context !is Activity || context.isFinishing || context.isDestroyed) return false
+        val event = when (plan.kind) {
+            ProviderCallKind.NativeCall -> if (plan.target?.type in setOf(ProviderCallPolicy.telegramVideo, ProviderCallPolicy.meetVideo))
+                DiagnosticEvent.PROVIDER_VIDEO else DiagnosticEvent.PROVIDER_CALL
+            ProviderCallKind.OpenChat -> DiagnosticEvent.PROVIDER_CHAT
+            ProviderCallKind.OpenApp -> DiagnosticEvent.PROVIDER_OPEN_APP
+            ProviderCallKind.Unavailable -> DiagnosticEvent.PROVIDER_HANDOFF
+        }
+        val trace = DiagnosticRuntime.operation(event)
+        trace.mark(DiagnosticStage.REQUEST, DiagnosticOutcome.BEGIN)
+        fun blocked(reason: DiagnosticReason): Boolean {
+            trace.mark(DiagnosticStage.DISPATCH, DiagnosticOutcome.BLOCKED, reason)
+            return false
+        }
+        val old = plan.target ?: return blocked(DiagnosticReason.NOT_AVAILABLE)
+        if (context !is Activity || context.isFinishing || context.isDestroyed) return blocked(DiagnosticReason.BACKGROUND)
         val fresh = prepare(context, plan.provider, plan.number, plan.region)
-        val now = fresh.target ?: return false
-        if (fresh.kind != plan.kind || !old.filterEquals(now)) return false
+        val now = fresh.target ?: return blocked(DiagnosticReason.NOT_AVAILABLE)
+        if (fresh.kind != plan.kind || !old.filterEquals(now)) return blocked(DiagnosticReason.STALE_TARGET)
         return withContext(Dispatchers.Main.immediate) {
             if (context.isFinishing || context.isDestroyed ||
                 (context as? LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) != true ||
-                !canStart(context, now)) return@withContext false
-            runCatching { context.startActivity(now); true }.getOrDefault(false)
+                !canStart(context, now)) return@withContext blocked(DiagnosticReason.NOT_AVAILABLE)
+            runCatching { context.startActivity(now); true }.getOrDefault(false).also { opened ->
+                trace.mark(DiagnosticStage.DISPATCH, if (opened) DiagnosticOutcome.OK else DiagnosticOutcome.FAILED,
+                    if (opened) null else DiagnosticReason.START_FAILED)
+            }
         }
     }
 

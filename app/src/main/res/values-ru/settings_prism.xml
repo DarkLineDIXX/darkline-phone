@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sc_prism_ready_title">Готовность к звонкам</string>
+    <string name="sc_prism_ready_attention">Требуют внимания проверки: %1$d</string>
+    <string name="sc_prism_ready_local">Настройки проверены; реальные звонки — отдельно на устройстве.</string>
+    <string name="sc_prism_check">Проверить</string>
+    <string name="sc_prism_hide">Скрыть</string>
+    <string name="sc_prism_show_details">Подробнее</string>
+    <string name="sc_prism_hide_details">Скрыть пояснение</string>
+    <string name="sc_prism_sim_group">Выбор SIM</string>
+    <string name="sc_prism_incoming_group">Входящие вызовы</string>
+    <string name="sc_prism_active_group">Во время разговора</string>
+    <string name="sc_prism_testing_group">Проверка</string>
+    <string name="sc_prism_privacy_group">Блокировка и скриншоты</string>
+    <string name="sc_prism_sound_title">Звук и вибрация</string>
+    <string name="sc_prism_sound_detail">Озвучивание звонков, вибрация и жесты.</string>
+    <string name="sc_prism_sim_default">SIM по умолчанию</string>
+    <string name="sc_prism_sim_specific">Назначена доступная линия</string>
+    <string name="sc_prism_sim_unconfirmed">Сохранённая линия сейчас не подтверждена</string>
+    <string name="sc_prism_sim_loading">Проверяем локальный выбор…</string>
+    <string name="sc_prism_contact_priority">Сохранённая линия контакта имеет приоритет над общей для этого контакта. Экстренные вызовы маршрутизирует Android.</string>
+</resources>

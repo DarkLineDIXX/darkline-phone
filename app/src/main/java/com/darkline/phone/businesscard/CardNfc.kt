@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.darkline.phone.businesscard
 
+import com.darkline.phone.diagnostics.DiagnosticRuntime
+import com.darkline.phone.diagnostics.DiagnosticEvent
+import com.darkline.phone.diagnostics.DiagnosticStage
+import com.darkline.phone.diagnostics.DiagnosticOutcome
+import com.darkline.phone.diagnostics.DiagnosticReason
+
 import android.app.Activity
 import android.content.Context
 import android.media.AudioManager
@@ -62,6 +68,7 @@ internal object CardNfcSession {
 class BusinessCardNfcService : HostApduService() {
     private var generation = -1L
     private var tag: NdefTagProtocol? = null
+    private var responseReported = false
 
     override fun processCommandApdu(commandApdu: ByteArray?, extras: Bundle?): ByteArray {
         val session = CardNfcSession.active()
@@ -73,17 +80,25 @@ class BusinessCardNfcService : HostApduService() {
         if (generation != session.id) {
             tag?.clear()
             generation = session.id
+            responseReported = false
             tag = NdefTagProtocol(session.bytes)
         }
         val response = commandApdu?.let { tag?.response(it) } ?: NdefTagProtocol.DENIED
         if (CardNfcSession.active()?.id != session.id || !safeCardExchange(this)) {
             response.fill(0); CardNfcSession.stop(); onDeactivated(0); return NdefTagProtocol.DENIED
         }
+        if (!responseReported && response.size >= 2 &&
+            response[response.size - 2] == NdefTagProtocol.OK[0] && response.last() == NdefTagProtocol.OK[1]) {
+            responseReported = true
+            // A successful local APDU response is only evidence of reader interaction, not full delivery.
+            DiagnosticRuntime.operation(DiagnosticEvent.NFC_SHARE).mark(DiagnosticStage.DISPATCH, DiagnosticOutcome.OK)
+        }
         return response
     }
 
     override fun onDeactivated(reason: Int) {
         generation = -1
+        responseReported = false
         tag?.clear()
         tag = null
     }
@@ -103,24 +118,40 @@ internal class CardNfc(private val activity: Activity) {
     fun startSend(vcard: String, foregroundAllowed: () -> Boolean = { activity.hasWindowFocus() &&
         (activity as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true }): Boolean {
         stop()
-        val nfc = adapter ?: return false
-        if (!canSend || !safeCardExchange(activity) || !foregroundAllowed()) return false
+        val trace = DiagnosticRuntime.operation(DiagnosticEvent.NFC_SHARE)
+        trace.mark(DiagnosticStage.REQUEST, DiagnosticOutcome.BEGIN)
+        fun blocked(reason: DiagnosticReason): Boolean {
+            trace.mark(DiagnosticStage.SAFETY, DiagnosticOutcome.BLOCKED, reason)
+            return false
+        }
+        val nfc = adapter ?: return blocked(DiagnosticReason.UNSUPPORTED)
+        if (!canSend) return blocked(DiagnosticReason.NOT_AVAILABLE)
+        if (!safeCardExchange(activity) || !foregroundAllowed()) return blocked(DiagnosticReason.DENIED)
         return try {
             preferred = CardEmulation.getInstance(nfc).setPreferredService(
                 activity, ComponentName(activity, BusinessCardNfcService::class.java)
             )
             if (preferred) CardNfcSession.start(vcard, foregroundAllowed)
-            preferred
+            preferred.also { ready -> trace.mark(DiagnosticStage.START,
+                if (ready) DiagnosticOutcome.OK else DiagnosticOutcome.BLOCKED, if (ready) null else DiagnosticReason.DENIED) }
         } catch (_: Exception) {
             stop()
+            trace.mark(DiagnosticStage.START, DiagnosticOutcome.FAILED, DiagnosticReason.INIT_FAILED)
             false
         }
     }
 
     fun startRead(result: (String?) -> Unit): Boolean {
         stop()
-        val nfc = adapter ?: return false
-        if (!available || !safeCardExchange(activity)) return false
+        val trace = DiagnosticRuntime.operation(DiagnosticEvent.NFC_READ)
+        trace.mark(DiagnosticStage.REQUEST, DiagnosticOutcome.BEGIN)
+        fun blocked(reason: DiagnosticReason): Boolean {
+            trace.mark(DiagnosticStage.SAFETY, DiagnosticOutcome.BLOCKED, reason)
+            return false
+        }
+        val nfc = adapter ?: return blocked(DiagnosticReason.UNSUPPORTED)
+        if (!available) return blocked(DiagnosticReason.NOT_AVAILABLE)
+        if (!safeCardExchange(activity)) return blocked(DiagnosticReason.DENIED)
         val token = ++readToken
         readDeadline = SystemClock.elapsedRealtime() + 60_000L
         return try {
@@ -129,14 +160,18 @@ internal class CardNfc(private val activity: Activity) {
                 activity.runOnUiThread {
                     if (reading && token == readToken && SystemClock.elapsedRealtime() < readDeadline && safeCardExchange(activity)) {
                         stop()
+                        trace.mark(DiagnosticStage.COMPLETE, if (card != null) DiagnosticOutcome.OK else DiagnosticOutcome.FAILED,
+                            if (card != null) null else DiagnosticReason.IO_FAILED)
                         result(card)
                     }
                 }
             }, NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK, null)
             reading = true
+            trace.mark(DiagnosticStage.START, DiagnosticOutcome.OK)
             true
         } catch (_: Exception) {
             stop()
+            trace.mark(DiagnosticStage.START, DiagnosticOutcome.FAILED, DiagnosticReason.INIT_FAILED)
             false
         }
     }

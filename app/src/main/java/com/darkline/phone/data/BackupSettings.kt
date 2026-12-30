@@ -14,6 +14,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -288,12 +290,12 @@ fun BackupSettings(onBack: () -> Unit) {
 
     val deviceSecure = foreground && keyguard?.isDeviceSecure == true
     BackHandler(onBack = onBack)
-    Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        TextButton(enabled = !busy, onClick = onBack) { Text(tr("Назад", "Back")) }
-        Text(tr("Резервная копия", "Backup"), style = MaterialTheme.typography.headlineSmall)
+    Column(Modifier.fillMaxSize().systemBarsPadding()) {
+        com.darkline.phone.ui.PrismSettingsHeader(tr("Резервная копия", "Backup"), onBack = onBack, enabled = !busy)
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
         Text(tr(
             "Локальная зашифрованная копия правил, меток и настроек. Записи можно добавить отдельно. " +
                 "История, контакты, избранное, SIM-привязки, визитка, данные старых SIP-аккаунтов, выбранные видео/приветствия и разрешения доступа к файлам не переносятся. Автоответ и автозапись больше недоступны; старые настройки не активируют их. Очистка архива и его блокировка не меняются.",
@@ -445,6 +447,7 @@ fun BackupSettings(onBack: () -> Unit) {
         }
         if (busy) CircularProgressIndicator()
         if (notice.isNotEmpty()) Text(notice, style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 

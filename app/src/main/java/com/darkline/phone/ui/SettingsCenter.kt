@@ -27,6 +27,13 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,7 +48,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -54,6 +61,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,6 +71,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.darkline.phone.R
@@ -74,6 +84,7 @@ import com.darkline.phone.telecom.DialerTelecom
 import com.darkline.phone.telecom.IncomingNoticeStatus
 import com.darkline.phone.telecom.Session
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private enum class CapabilityAction { PHONE_ROLE, SCREENING_ROLE, APP, NOTIFICATIONS, INCOMING, ACTIVE, FULL_SCREEN, BATTERY, NFC, SOUND, DND }
@@ -83,6 +94,7 @@ private data class CapabilityRow(
 )
 
 private data class CapabilitiesSnapshot(val revision: Int, val refresh: Int, val rows: List<CapabilityRow>)
+private data class SimModeSnapshot(val revision: Int, val simRevision: Int, val text: Int)
 
 /** Passive, local Android capability checks only; do not activate sensors, initiate calls or resolve personal contacts. */
 private fun collectCapabilities(context: Context): List<CapabilityRow> {
@@ -228,8 +240,8 @@ private data class SettingsLink(val destination: SettingsDestination, val glyph:
 private data class SettingsCategory(val title: Int, val keys: Int, val summary: Int, val glyph: PhoneGlyph, val links: List<SettingsLink>)
 private val settingsCategories = listOf(
     SettingsCategory(R.string.sc_calls_group, R.string.sc_calls_key, R.string.sc121_calls_summary, PhoneGlyph.Keypad, listOf(
-        SettingsLink(SettingsDestination.SPEED, PhoneGlyph.Keypad, R.string.ui_speed_setup, R.string.ui_speed_details),
         SettingsLink(SettingsDestination.SIM, PhoneGlyph.Tune, R.string.sc_sim_preferences, R.string.sc_sim_preferences_detail),
+        SettingsLink(SettingsDestination.SPEED, PhoneGlyph.Keypad, R.string.ui_speed_setup, R.string.ui_speed_details),
         SettingsLink(SettingsDestination.LAB, PhoneGlyph.Tune, R.string.sc_lab_title, R.string.sc_lab_detail),
     )),
     SettingsCategory(R.string.sc121_privacy, R.string.sc121_privacy, R.string.sc121_privacy_summary, PhoneGlyph.Shield, emptyList()),
@@ -245,7 +257,7 @@ private val settingsCategories = listOf(
         SettingsLink(SettingsDestination.QUICK_REPLY, PhoneGlyph.Tune, R.string.quick_reply_title, R.string.quick_reply_settings_detail),
     )),
     SettingsCategory(R.string.sc_sound_group, R.string.sc_sound_key, R.string.sc121_sound_summary, PhoneGlyph.Tune, listOf(
-        SettingsLink(SettingsDestination.SOUND, PhoneGlyph.Tune, R.string.sc_sound_title, R.string.sc_sound_detail),
+        SettingsLink(SettingsDestination.SOUND, PhoneGlyph.Tune, R.string.sc_prism_sound_title, R.string.sc_prism_sound_detail),
         SettingsLink(SettingsDestination.VIDEO, PhoneGlyph.Tune, R.string.sc_video_title, R.string.sc_video_detail),
         SettingsLink(SettingsDestination.NOISE, PhoneGlyph.Tune, R.string.ui12_noise_preview, R.string.ui12_noise_preview_note),
         SettingsLink(SettingsDestination.ARCHIVE, PhoneGlyph.History, R.string.sc_archive_title, R.string.sc_archive_detail),
@@ -284,8 +296,15 @@ internal fun SettingsCenter(
     onContacts: (() -> Unit)? = null,
     onLab: (() -> Unit)? = null,
     onSim: (() -> Unit)? = null,
+    onBack: () -> Unit = {},
+    simRevision: Int = 0,
 ) {
-    var showQuickReplies by remember { mutableStateOf(false) }
+    var showQuickReplies by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var selectedCategory by rememberSaveable { mutableStateOf<Int?>(null) }
+    var openCaps by rememberSaveable { mutableStateOf(false) }
+    val catalogState = rememberLazyListState()
+    val sectionState = androidx.compose.runtime.key(selectedCategory) { rememberLazyListState() }
     if (showQuickReplies) {
         QuickReplyEditor(activity) { showQuickReplies = false }
         return
@@ -294,10 +313,12 @@ internal fun SettingsCenter(
     // This is a process-local observation, never a persistent call log or proof
     // of delivered sound/screen. No caller identity is accessed.
     val lastIncoming by Session.latestIncoming.collectAsState()
-    var query by rememberSaveable { mutableStateOf("") }
-    var selectedCategory by rememberSaveable { mutableStateOf<Int?>(null) }
-    BackHandler(enabled = selectedCategory != null) { selectedCategory = null; query = "" }
-    var openCaps by rememberSaveable { mutableStateOf(false) }
+    fun back() {
+        if (selectedCategory != null) { selectedCategory = null; query = "" }
+        else if (query.isNotBlank()) query = ""
+        else onBack()
+    }
+    BackHandler(enabled = selectedCategory != null || query.isNotBlank()) { back() }
     var refresh by remember { mutableIntStateOf(0) }
     var actionFailure by remember { mutableStateOf(false) }
     var confirmName by remember { mutableStateOf(false) }
@@ -310,6 +331,35 @@ internal fun SettingsCenter(
         mutableStateOf(CallPrivacy.allowUnlockedCallScreenshots(activity.applicationContext))
     }
     val revision = activity.changes
+    val simModeSnapshot by produceState<SimModeSnapshot?>(null, activity, revision, simRevision, selectedCategory) {
+        if (selectedCategory != R.string.sc_calls_group || onSim == null) {
+            value = null
+            return@produceState
+        }
+        val label = withContext(Dispatchers.IO) {
+            val app = activity.applicationContext
+            runCatching {
+                val store = SimPreferenceStore(app)
+                if (!store.isReadable()) R.string.data12_sim_unreadable else {
+                    val preference = store.global()
+                    when (preference.mode) {
+                        SimPreferenceMode.ASK -> R.string.data12_sim_ask
+                        SimPreferenceMode.SYSTEM -> R.string.data12_sim_system
+                        SimPreferenceMode.SPECIFIC -> {
+                            val accounts = DialerTelecom.accounts(app)
+                            if (resolveSimPreference(preference, accounts.map { it.handle }) is SimRouting.Specific)
+                                R.string.sc_prism_sim_specific
+                            else R.string.sc_prism_sim_unconfirmed
+                        }
+                    }
+                }
+            }.getOrDefault(R.string.data12_sim_unreadable)
+        }
+        value = SimModeSnapshot(revision, simRevision, label)
+    }
+    val simModeLabel = simModeSnapshot?.takeIf {
+        it.revision == revision && it.simRevision == simRevision
+    }?.text ?: R.string.sc_prism_sim_loading
     val state by produceState<CapabilitiesSnapshot?>(null, activity, revision, refresh) {
         val rows = withContext(Dispatchers.IO) { runCatching { collectCapabilities(activity.applicationContext) }.getOrDefault(emptyList()) }
         value = CapabilitiesSnapshot(revision, refresh, rows)
@@ -350,7 +400,8 @@ internal fun SettingsCenter(
     }
     fun navigate(destination: SettingsDestination) {
         when(destination) {
-            SettingsDestination.SOUND, SettingsDestination.APPEARANCE -> onPhone("alerts")
+            SettingsDestination.SOUND -> onPhone("sound")
+            SettingsDestination.APPEARANCE -> onPhone("appearance")
             SettingsDestination.VIDEO -> onPhone("video")
             SettingsDestination.ARCHIVE -> onPhone("recordings")
             SettingsDestination.BACKUP -> onPhone("backup")
@@ -399,167 +450,269 @@ internal fun SettingsCenter(
             !(category.title == R.string.sc_calls_group && showLabCode && onLab != null)) null
         else category.copy(links = links)
     }
-    LazyColumn(state = rememberLazyListState(), modifier = Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (selectedCategory != null) item("category_back") {
-            TextButton(onClick = { selectedCategory = null; query = "" }) { Text(stringResource(R.string.quick_reply_back)) }
+    // Each level has one fixed header. PhoneHome consumes its own inset before this
+    // body; standalone children use the same header's safeDrawing inset handling.
+    val scope = rememberCoroutineScope()
+    val coreIds = setOf(R.string.sc_role_phone, R.string.sc_phone_perm, R.string.sc_state_perm,
+        R.string.sc_notifications, R.string.sc_incoming_channel, R.string.sc_active_channel,
+        R.string.sc_fullscreen)
+    val coreRows = rows.orEmpty().filter { it.title in coreIds }
+    val attention = coreRows.count { it.state == CapabilityState.ACTION ||
+        it.state == CapabilityState.UNCHECKED || it.state == CapabilityState.UNSUPPORTED }
+    val readinessSummary = when {
+        rows == null -> stringResource(R.string.sc_cap_loading)
+        rows.isEmpty() -> stringResource(R.string.sc_cap_failure)
+        attention > 0 -> stringResource(R.string.sc_prism_ready_attention, attention)
+        else -> stringResource(R.string.sc_prism_ready_local)
+    }
+
+    @Composable
+    fun RenderLink(link: SettingsLink) {
+        SettingsCenterRow(link) { navigate(link.destination) }
+    }
+    @Composable
+    fun RenderLabSwitch() {
+        SettingsCenterToggle(stringResource(R.string.sc_lab_code), enableLabCode,
+            stringResource(R.string.sc_lab_code_detail), "settings_lab_code") { value ->
+            runCatching { DebugLabCode.setEnabled(activity.applicationContext, value) }
+            enableLabCode = DebugLabCode.enabled(activity.applicationContext)
+            actionFailure = enableLabCode != value
         }
-        if (selectedCategory == null) item("search") {
-            OutlinedTextField(value = query, onValueChange = { query = it.take(120) },
-                modifier = Modifier.fillMaxWidth(), singleLine = true,
-                label = { Text(stringResource(R.string.sc_search)) },
-                trailingIcon = if (query.isNotBlank()) { { TextButton(onClick = { query = "" }) { Text(stringResource(R.string.sc_clear)) } } } else null)
+    }
+    @Composable
+    fun RenderPrivacySwitches() {
+        if (showLock) SettingsCenterToggle(stringResource(R.string.sc_lock_name), showName,
+            stringResource(R.string.sc_lock_name_detail), "settings_lock_name") {
+            if (it) confirmName = true else {
+                runCatching { CallPrivacy.setShowKnownContactOnLock(activity, false) }
+                showName = CallPrivacy.showKnownContactOnLock(activity)
+                actionFailure = showName
+            }
         }
-        if (actionFailure) item("action-error") {
-            Text(stringResource(R.string.sc_action_failed), color = colors.error, style = MaterialTheme.typography.bodyMedium)
+        if (showScreenshots) {
+            if (showLock) SettingsCenterRule()
+            SettingsCenterToggle(stringResource(R.string.sc_call_screenshots), allowScreenshots,
+                stringResource(R.string.sc_call_screenshots_detail), "settings_call_screenshots") {
+                if (it) confirmScreenshots = true else {
+                    runCatching { CallPrivacy.setAllowUnlockedCallScreenshots(activity, false) }
+                    allowScreenshots = CallPrivacy.allowUnlockedCallScreenshots(activity)
+                    actionFailure = allowScreenshots
+                }
+            }
         }
-        if (showCapCard) item("capabilities") {
-            SettingsCenterCard {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.sc_capabilities), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                    Text(stringResource(R.string.sc_cap_detail), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                    val expanded = openCaps || query.isNotBlank()
-                    if (query.isBlank()) OutlinedButton(onClick = { openCaps = !openCaps }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(if (expanded) R.string.sc_cap_collapse else R.string.sc_cap_expand))
+    }
+    @Composable
+    fun RenderChecks(ids: Set<Int>) {
+        val selectedRows = rows.orEmpty().filter { it.title in ids }
+        when {
+            rows == null -> Text(stringResource(R.string.sc_cap_loading),
+                Modifier.padding(14.dp), color = colors.onSurfaceVariant)
+            rows.isEmpty() -> Text(stringResource(R.string.sc_cap_failure),
+                Modifier.padding(14.dp), color = colors.error)
+            else -> selectedRows.forEachIndexed { index, cap ->
+                if (index > 0) SettingsCenterRule()
+                CapabilityRowContent(cap, ::open)
+            }
+        }
+    }
+
+    Column(Modifier.fillMaxSize().navigationBarsPadding()) {
+        PrismSettingsHeader(
+            selectedCategory?.let { stringResource(it) } ?: stringResource(R.string.ui_settings),
+            onBack = ::back,
+        )
+        LazyColumn(state = if (selectedCategory == null) catalogState else sectionState,
+            modifier = Modifier.weight(1f).fillMaxWidth().testTag("settings_list"),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (selectedCategory == null) item("search") {
+                OutlinedTextField(value = query, onValueChange = {
+                    query = it.take(120)
+                    scope.launch { catalogState.scrollToItem(0) }
+                }, modifier = Modifier.fillMaxWidth().testTag("settings_search"), singleLine = true,
+                    shape = RoundedCornerShape(24.dp),
+                    label = { Text(stringResource(R.string.sc_search)) },
+                    leadingIcon = { Glyph(PhoneGlyph.Search, Modifier.size(22.dp), tint = colors.onSurfaceVariant) },
+                    trailingIcon = if (query.isNotBlank()) {
+                        {
+                            val label = stringResource(R.string.sc_clear)
+                            IconButton(onClick = { query = "" }, modifier = Modifier.semantics { contentDescription = label }) {
+                                Glyph(PhoneGlyph.Close, Modifier.size(20.dp))
+                            }
+                        }
+                    } else null)
+            }
+            if (actionFailure) item("action-error") {
+                Text(stringResource(R.string.sc_action_failed), color = colors.error, style = MaterialTheme.typography.bodyMedium)
+            }
+            if (showCapCard) item("capabilities") {
+                val expanded = openCaps || query.isNotBlank()
+                SettingsCenterCard {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        SettingsCenterGlyph(PhoneGlyph.Shield)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(stringResource(R.string.sc_prism_ready_title),
+                                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(readinessSummary, color = colors.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (query.isBlank()) TextButton(
+                            onClick = { openCaps = !openCaps },
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("settings_readiness_expand"),
+                        ) {
+                            Text(stringResource(if (expanded) R.string.sc_prism_hide else R.string.sc_prism_check))
+                        }
                     }
                     if (expanded) {
-                        TextButton(onClick = { refresh++ }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.sc_cap_refresh)) }
-                        when {
-                            rows == null -> Text(stringResource(R.string.sc_cap_loading), color = colors.onSurfaceVariant)
-                            rows.isEmpty() -> Text(stringResource(R.string.sc_cap_failure), color = colors.error)
-                            else -> {
-                                Text(stringResource(R.string.sc_checked_local), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                                Text(stringResource(R.string.sc_real_call_checklist), style = MaterialTheme.typography.bodyMedium)
-                                HorizontalDivider(color = colors.outlineVariant.copy(alpha = .65f))
-                                Text(stringResource(R.string.sc_incoming_observation), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
-                                val observation = lastIncoming
-                                if (observation == null) Text(stringResource(R.string.sc_incoming_observation_none), style = MaterialTheme.typography.bodySmall)
-                                else {
-                                    val elapsed = (SystemClock.elapsedRealtime() - observation.atElapsed).coerceAtLeast(0L) / 1000L
-                                    Text(stringResource(R.string.sc_incoming_observation_age, elapsed),
-                                        style = MaterialTheme.typography.bodyMedium)
-                                    Text(stringResource(when (observation.silentRingingRequested) {
-                                        true -> R.string.sc_observed_silent
-                                        false -> R.string.sc_observed_not_silent
-                                        null -> R.string.sc_observed_silent_unknown
-                                    }), style = MaterialTheme.typography.bodySmall)
-                                    Text(stringResource(when (observation.notification) {
-                                        IncomingNoticeStatus.NotAttempted -> R.string.sc_observed_notice_not_attempted
-                                        IncomingNoticeStatus.Submitted -> R.string.sc_observed_notice_submitted
-                                        IncomingNoticeStatus.Blocked -> R.string.sc_observed_notice_blocked
-                                        IncomingNoticeStatus.Failed -> R.string.sc_observed_notice_failed
-                                    }), style = MaterialTheme.typography.bodySmall)
+                        SettingsCenterRule()
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.sc_cap_detail), color = colors.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyMedium)
+                            TextButton(onClick = { refresh++ }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text(stringResource(R.string.sc_cap_refresh))
+                            }
+                            when {
+                                rows == null -> Text(stringResource(R.string.sc_cap_loading), color = colors.onSurfaceVariant)
+                                rows.isEmpty() -> Text(stringResource(R.string.sc_cap_failure), color = colors.error)
+                                else -> {
+                                    Text(stringResource(R.string.sc_checked_local), color = colors.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodySmall)
+                                    Text(stringResource(R.string.sc_real_call_checklist), style = MaterialTheme.typography.bodyMedium)
+                                    SettingsCenterRule()
+                                    Text(stringResource(R.string.sc_incoming_observation),
+                                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                                    val observation = lastIncoming
+                                    if (observation == null) {
+                                        Text(stringResource(R.string.sc_incoming_observation_none),
+                                            style = MaterialTheme.typography.bodySmall)
+                                    } else {
+                                        val elapsed = (SystemClock.elapsedRealtime() - observation.atElapsed).coerceAtLeast(0L) / 1000L
+                                        Text(stringResource(R.string.sc_incoming_observation_age, elapsed),
+                                            style = MaterialTheme.typography.bodyMedium)
+                                        Text(stringResource(when (observation.silentRingingRequested) {
+                                            true -> R.string.sc_observed_silent
+                                            false -> R.string.sc_observed_not_silent
+                                            null -> R.string.sc_observed_silent_unknown
+                                        }), style = MaterialTheme.typography.bodySmall)
+                                        Text(stringResource(when (observation.notification) {
+                                            IncomingNoticeStatus.NotAttempted -> R.string.sc_observed_notice_not_attempted
+                                            IncomingNoticeStatus.Submitted -> R.string.sc_observed_notice_submitted
+                                            IncomingNoticeStatus.Blocked -> R.string.sc_observed_notice_blocked
+                                            IncomingNoticeStatus.Failed -> R.string.sc_observed_notice_failed
+                                        }), style = MaterialTheme.typography.bodySmall)
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
-        }
-        if (showCapCard && (openCaps || query.isNotBlank())) {
-            val displayed = if (query.isNotBlank() && matchingCaps.isNotEmpty()) matchingCaps else rows.orEmpty()
-            displayed.forEach { cap ->
-                item("cap-"+cap.title) { CapabilityItem(cap, ::open) }
+            if (showCapCard && (openCaps || query.isNotBlank())) {
+                val displayed = if (query.isNotBlank() && matchingCaps.isNotEmpty()) matchingCaps else rows.orEmpty()
+                displayed.forEach { cap ->
+                    item("cap-"+cap.title) { SettingsCenterCard { CapabilityRowContent(cap, ::open) } }
+                }
             }
-        }
-        if (catalog) item("catalog") {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(R.string.sc121_sections), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
-                SettingsCenterCard {
+            if (catalog) item("catalog") {
+                SettingsSection(stringResource(R.string.sc121_sections)) {
                     settingsCategories.forEachIndexed { index, category ->
-                        if (index > 0) HorizontalDivider(modifier = Modifier.padding(start = 62.dp), color = colors.outlineVariant.copy(alpha = .65f))
-                        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable { selectedCategory = category.title }
-                            .padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Surface(shape = RoundedCornerShape(18.dp), color = colors.primaryContainer.copy(alpha = .64f)) {
-                                Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) { Glyph(category.glyph, Modifier.size(23.dp), tint = colors.onPrimaryContainer) }
-                            }
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(stringResource(category.title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                Text(stringResource(category.summary), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        if (index > 0) SettingsCenterRule()
+                        val only = category.links.filter { available(it.destination) }.singleOrNull()
+                        val direct = only != null && category.title in setOf(
+                            R.string.sc_screening_group, R.string.sc121_appearance, R.string.sc121_updates)
+                        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                            .testTag("settings_category_" + settingsCategoryKey(category.title))
+                            .clickable {
+                                if (direct && only != null) navigate(only.destination)
+                                else selectedCategory = category.title
+                            }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            SettingsCenterGlyph(category.glyph)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(stringResource(category.title), style = settingsRowText(), fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(category.summary), color = colors.onSurfaceVariant,
+                                    style = settingsHelpText())
                             }
                             Glyph(PhoneGlyph.Chevron, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
                         }
                     }
                 }
             }
-        }
-        if (!catalog) visibleGroups.forEach { category ->
-            item("group-"+category.title) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(category.title), style = if (selectedCategory != null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium, color = colors.primary,
-                        modifier = Modifier.padding(start = 7.dp), fontWeight = FontWeight.SemiBold)
-                    SettingsCenterCard {
-                        category.links.forEachIndexed { i, link ->
-                            if (i > 0) HorizontalDivider(color = colors.outlineVariant.copy(alpha = .65f))
-                            SettingsCenterRow(link) { navigate(link.destination) }
-                        }
-                        if (category.title == R.string.sc_tools_group && showLabCode && onLab != null) {
-                            if (category.links.isNotEmpty()) HorizontalDivider(color = colors.outlineVariant.copy(alpha = .65f))
-                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                val label = stringResource(R.string.sc_lab_code)
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    verticalAlignment = Alignment.CenterVertically) {
-                                    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                                    Switch(checked = enableLabCode, onCheckedChange = { value ->
-                                        runCatching { DebugLabCode.setEnabled(activity.applicationContext, value) }
-                                        enableLabCode = DebugLabCode.enabled(activity.applicationContext)
-                                        actionFailure = enableLabCode != value
-                                    }, modifier = Modifier.semantics { contentDescription = label })
-                                }
-                                Text(stringResource(R.string.sc_lab_code_detail), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                        if (category.title == R.string.sc121_privacy && showLock) {
-                            if (category.links.isNotEmpty()) HorizontalDivider(color = colors.outlineVariant.copy(alpha = .65f))
-                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    verticalAlignment = Alignment.CenterVertically) {
-                                    val title = stringResource(R.string.sc_lock_name)
-                                    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                                    Switch(checked = showName, onCheckedChange = {
-                                        if (it) confirmName = true else {
-                                            runCatching { CallPrivacy.setShowKnownContactOnLock(activity, false) }
-                                            showName = CallPrivacy.showKnownContactOnLock(activity)
-                                            actionFailure = showName
-                                        }
-                                    }, modifier = Modifier.semantics { contentDescription = title })
-                                }
-                                Text(stringResource(R.string.sc_lock_name_detail), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                        if (category.title == R.string.sc121_privacy && showScreenshots) {
-                            if (category.links.isNotEmpty() || showLock) HorizontalDivider(color = colors.outlineVariant.copy(alpha = .65f))
-                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    verticalAlignment = Alignment.CenterVertically) {
-                                    val title = stringResource(R.string.sc_call_screenshots)
-                                    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                                    Switch(checked = allowScreenshots, onCheckedChange = { enabled ->
-                                        if (enabled) confirmScreenshots = true else {
-                                            runCatching { CallPrivacy.setAllowUnlockedCallScreenshots(activity, false) }
-                                            allowScreenshots = CallPrivacy.allowUnlockedCallScreenshots(activity)
-                                            actionFailure = allowScreenshots
-                                        }
-                                    }, modifier = Modifier.semantics { contentDescription = title })
-                                }
-                                Text(stringResource(R.string.sc_call_screenshots_detail), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                            }
+            if (selectedCategory == R.string.sc_calls_group) {
+                val links = settingsCategories.first { it.title == R.string.sc_calls_group }.links.filter { available(it.destination) }
+                links.firstOrNull { it.destination == SettingsDestination.SIM }?.let { link ->
+                    item("calls-sim") {
+                        SettingsSection(stringResource(R.string.sc_prism_sim_group)) {
+                            RenderLink(link.copy(title = R.string.sc_prism_sim_default, detail = simModeLabel))
+                            SettingsCenterRule()
+                            Text(stringResource(R.string.sc_prism_contact_priority),
+                                Modifier.padding(12.dp), style = settingsHelpText(), color = colors.onSurfaceVariant)
                         }
                     }
                 }
+                item("calls-incoming") {
+                    SettingsSection(stringResource(R.string.sc_prism_incoming_group)) {
+                        RenderChecks(setOf(R.string.sc_role_phone, R.string.sc_fullscreen, R.string.sc_dnd))
+                    }
+                }
+                item("calls-active") {
+                    SettingsSection(stringResource(R.string.sc_prism_active_group)) {
+                        RenderChecks(setOf(R.string.sc_proximity))
+                        SettingsCenterRule()
+                        RenderLink(SettingsLink(SettingsDestination.APPEARANCE, PhoneGlyph.Tune,
+                            R.string.sc121_theme_title, R.string.sc121_appearance_summary))
+                    }
+                }
+                links.firstOrNull { it.destination == SettingsDestination.SPEED }?.let { link ->
+                    item("calls-speed") { SettingsCenterCard { RenderLink(link) } }
+                }
+                links.firstOrNull { it.destination == SettingsDestination.LAB }?.let { link ->
+                    item("calls-lab") {
+                        SettingsSection(stringResource(R.string.sc_prism_testing_group)) {
+                            RenderLink(link)
+                            SettingsCenterRule()
+                            RenderLabSwitch()
+                        }
+                    }
+                }
+            } else if (selectedCategory == R.string.sc121_privacy) {
+                item("privacy-options") {
+                    SettingsSection(stringResource(R.string.sc_prism_privacy_group)) { RenderPrivacySwitches() }
+                }
+                item("privacy-checks") {
+                    SettingsSection(stringResource(R.string.sc121_device_checks)) {
+                        RenderChecks(setOf(R.string.sc_notifications, R.string.sc_incoming_channel,
+                            R.string.sc_active_channel, R.string.sc_fullscreen, R.string.sc_dnd))
+                    }
+                }
+            } else if (!catalog) {
+                visibleGroups.forEach { category ->
+                    item("group-"+category.title) {
+                        // Catalog is the only level whose title is "Settings"; a selected
+                        // category already owns its title in PrismSettingsHeader.
+                        val group: @Composable () -> Unit = {
+                            category.links.forEachIndexed { index, link ->
+                                if (index > 0) SettingsCenterRule()
+                                RenderLink(link)
+                            }
+                            if (category.title == R.string.sc_calls_group && showLabCode && onLab != null) {
+                                if (category.links.isNotEmpty()) SettingsCenterRule()
+                                RenderLabSwitch()
+                            }
+                            if (category.title == R.string.sc121_privacy) RenderPrivacySwitches()
+                        }
+                        if (selectedCategory == null) SettingsSection(stringResource(category.title), group)
+                        else SettingsCenterCard(group)
+                    }
+                }
             }
-        }
-        if (selectedCategory == R.string.sc_calls_group || selectedCategory == R.string.sc121_privacy) {
-            val wanted = if (selectedCategory == R.string.sc_calls_group) setOf(R.string.sc_role_phone, R.string.sc_fullscreen, R.string.sc_dnd, R.string.sc_proximity)
-                else setOf(R.string.sc_notifications, R.string.sc_incoming_channel, R.string.sc_active_channel, R.string.sc_fullscreen, R.string.sc_dnd)
-            item("category_cap_title") { Text(stringResource(R.string.sc121_device_checks), style = MaterialTheme.typography.titleMedium, color = colors.primary) }
-            rows.orEmpty().filter { it.title in wanted }.forEach { cap -> item("selected-cap-"+cap.title) { CapabilityItem(cap, ::open) } }
-        }
-        if (!catalog && !showCapCard && visibleGroups.isEmpty()) item("empty") {
-            Text(stringResource(R.string.sc_empty), color = colors.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth().padding(12.dp))
+            if (!catalog && !showCapCard && visibleGroups.isEmpty() && selectedCategory == null) item("empty") {
+                Text(stringResource(R.string.sc_empty), color = colors.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(12.dp))
+            }
         }
     }
     if (confirmName) AlertDialog(onDismissRequest = { confirmName = false },
@@ -584,63 +737,199 @@ internal fun SettingsCenter(
         dismissButton = { TextButton(onClick = { confirmScreenshots = false }) { Text(stringResource(R.string.sc_cancel)) } })
 }
 
+/** Shared settings header: one accessible back target and one title. Safe insets are
+ * consumed here only when an enclosing Scaffold has not already consumed them. */
+@Composable
+internal fun PrismSettingsHeader(title: String, onBack: () -> Unit, enabled: Boolean = true) {
+    val colors = MaterialTheme.colorScheme
+    val backLabel = stringResource(R.string.ui_back)
+    Surface(color = colors.surface, contentColor = colors.onSurface, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+            .heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 4.dp)
+            .testTag("settings_header"), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            IconButton(onClick = onBack, enabled = enabled,
+                modifier = Modifier.size(48.dp).testTag("settings_back").semantics { contentDescription = backLabel }) {
+                Surface(shape = RoundedCornerShape(24.dp), color = colors.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, colors.outlineVariant)) {
+                    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                        Glyph(PhoneGlyph.Back, Modifier.size(22.dp),
+                            tint = colors.onSurface.copy(alpha = if (enabled) 1f else .38f))
+                    }
+                }
+            }
+            Text(title, Modifier.weight(1f).testTag("settings_title"),
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-.25).sp))
+        }
+    }
+}
+
+private fun settingsCategoryKey(title: Int): String = when (title) {
+    R.string.sc_calls_group -> "calls"
+    R.string.sc121_privacy -> "privacy"
+    R.string.sc_screening_group -> "screening"
+    R.string.sc121_appearance -> "appearance"
+    R.string.sc_contacts_group -> "contacts"
+    R.string.sc_sound_group -> "sound"
+    R.string.sc121_updates -> "updates"
+    R.string.sc_about_group -> "about"
+    else -> "other"
+}
+
+@Composable
+private fun settingsRowText() = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 22.sp)
+
+@Composable
+private fun settingsHelpText() = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp)
+
+@Composable
+private fun SettingsCenterGlyph(glyph: PhoneGlyph) {
+    val colors = MaterialTheme.colorScheme
+    Surface(shape = RoundedCornerShape(18.dp), color = colors.primaryContainer,
+        contentColor = colors.onPrimaryContainer, border = BorderStroke(1.dp, colors.outlineVariant)) {
+        Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
+            Glyph(glyph, Modifier.size(21.dp), tint = colors.onPrimaryContainer)
+        }
+    }
+}
+
+@Composable
+private fun SettingsCenterRule() {
+    HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp), thickness = .5.dp,
+        color = MaterialTheme.colorScheme.outlineVariant)
+}
+
+@Composable
+private fun SettingsSection(title: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(title, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
+        SettingsCenterCard(content)
+    }
+}
+
 @Composable
 private fun SettingsCenterCard(content: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
         color = colors.surfaceContainer, contentColor = colors.onSurface,
         border = BorderStroke(1.dp, colors.outlineVariant)) {
-        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(colors.surfaceVariant.copy(alpha = .38f), colors.surfaceContainer.copy(alpha = 0f))))) { content() }
+        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(
+            colors.surfaceVariant.copy(alpha = .30f), colors.surfaceContainer.copy(alpha = 0f)
+        )))) { content() }
     }
 }
 
 @Composable
 private fun SettingsCenterRow(link: SettingsLink, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().heightIn(min = 58.dp)
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp)
         .testTag("settings_destination_${link.destination.name.lowercase(java.util.Locale.ROOT)}")
-        .clickable(onClick = onClick).padding(14.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-            Glyph(link.glyph, Modifier.size(24.dp), tint = colors.primary)
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(stringResource(link.title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-            link.detail?.let { Text(stringResource(it), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+        .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        SettingsCenterGlyph(link.glyph)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(stringResource(link.title), style = settingsRowText(), fontWeight = FontWeight.Medium)
+            link.detail?.let { Text(stringResource(it), color = colors.onSurfaceVariant, style = settingsHelpText()) }
         }
         Glyph(PhoneGlyph.Chevron, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
     }
 }
 
+/**
+ * The control is kept separate from the explanation target: opening the help
+ * neither changes a setting nor moves to a system permission prompt.
+ */
 @Composable
-private fun CapabilityItem(cap: CapabilityRow, onAction: (CapabilityAction) -> Unit) {
+private fun SettingsCenterToggle(title: String, checked: Boolean, detail: String,
+                                 tag: String, onChange: (Boolean) -> Unit) {
+    var expanded by rememberSaveable(tag) { mutableStateOf(false) }
+    val state = stringResource(if (expanded) R.string.sc_prism_hide_details else R.string.sc_prism_show_details)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f).heightIn(min = 48.dp)
+                .clickable { expanded = !expanded }.semantics { stateDescription = state },
+                verticalArrangement = Arrangement.Center) {
+                Text(title, style = settingsRowText(), fontWeight = FontWeight.Medium)
+                Text(state, style = settingsHelpText(), color = MaterialTheme.colorScheme.primary)
+            }
+            Switch(checked = checked, onCheckedChange = onChange,
+                modifier = Modifier.testTag(tag).semantics { contentDescription = title })
+        }
+        if (expanded) Text(detail, Modifier.padding(bottom = 12.dp), style = settingsHelpText(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Compact device facts; the action remains visible and the longer explanation
+ * is available on its own target, regardless of the action's current availability. */
+@Composable
+private fun CapabilityRowContent(cap: CapabilityRow, onAction: (CapabilityAction) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val stateTitle = when(cap.state) {
+    val stateTitle = stringResource(when (cap.state) {
         CapabilityState.READY -> R.string.sc_ready
         CapabilityState.ACTION -> R.string.sc_action
         CapabilityState.UNSUPPORTED -> R.string.sc_unsupported
         CapabilityState.UNCHECKED -> R.string.sc_unchecked
         CapabilityState.INFO -> R.string.sc_info
+    })
+    var expanded by rememberSaveable(cap.title) { mutableStateOf(false) }
+    val expandedLabel = stringResource(if (expanded) R.string.sc_prism_hide_details else R.string.sc_prism_show_details)
+    val hasExplanation = cap.state != CapabilityState.INFO || cap.extra != null
+    val detail = when {
+        cap.amount == null -> stringResource(cap.detail)
+        cap.limit != null -> stringResource(cap.detail, cap.amount, cap.limit)
+        else -> stringResource(cap.detail, cap.amount)
     }
-    SettingsCenterCard {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(stringResource(cap.title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(stringResource(stateTitle), style = MaterialTheme.typography.labelLarge,
-                color = if (cap.state == CapabilityState.ACTION) colors.error else if (cap.state == CapabilityState.READY) colors.primary else colors.onSurfaceVariant)
-            Text(when {
-                cap.amount == null -> stringResource(cap.detail)
-                cap.limit != null -> stringResource(cap.detail, cap.amount, cap.limit)
-                else -> stringResource(cap.detail, cap.amount)
-            },
-                style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-            cap.extra?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant) }
-            val action = cap.action
-            if (action != null && cap.state != CapabilityState.READY && cap.state != CapabilityState.UNSUPPORTED) {
-                OutlinedButton(onClick = { onAction(action) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text(stringResource(if (action in setOf(CapabilityAction.PHONE_ROLE, CapabilityAction.SCREENING_ROLE))
-                        R.string.sc_role_request else R.string.sc_system_settings))
-                }
+    val action = cap.action
+    val mayOpen = action != null && cap.state != CapabilityState.READY && cap.state != CapabilityState.UNSUPPORTED
+    val c = when (cap.state) {
+        CapabilityState.ACTION -> colors.error
+        CapabilityState.READY -> colors.primary
+        else -> colors.onSurfaceVariant
+    }
+    @Composable
+    fun MainRow(modifier: Modifier = Modifier) {
+        Row(modifier.heightIn(min = 48.dp).then(
+            if (hasExplanation) Modifier.clickable { expanded = !expanded }.semantics { stateDescription = expandedLabel }
+            else Modifier
+        ).padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SettingsCenterGlyph(PhoneGlyph.Shield)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(stringResource(cap.title), style = settingsRowText(), fontWeight = FontWeight.Medium)
+                Text(if (cap.state == CapabilityState.INFO) detail else stateTitle, style = settingsHelpText(), color = c)
             }
+            if (hasExplanation) Glyph(PhoneGlyph.Chevron, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
+        }
+    }
+    @Composable
+    fun OpenButton() {
+        if (mayOpen && action != null) TextButton(onClick = { onAction(action) },
+            modifier = Modifier.heightIn(min = 48.dp).testTag("settings_cap_action_" + cap.title)) {
+            Text(stringResource(if (action in setOf(CapabilityAction.PHONE_ROLE, CapabilityAction.SCREENING_ROLE))
+                R.string.sc_role_request else R.string.sc_prism_check))
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (maxWidth >= 330.dp && androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.3f) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MainRow(Modifier.weight(1f))
+                    OpenButton()
+                }
+            } else Column {
+                MainRow(Modifier.fillMaxWidth())
+                OpenButton()
+            }
+        }
+        if (expanded && hasExplanation) {
+            if (cap.state != CapabilityState.INFO) Text(detail, style = settingsHelpText(), color = colors.onSurfaceVariant)
+            cap.extra?.let { Text(stringResource(it), style = settingsHelpText(), color = colors.onSurfaceVariant) }
         }
     }
 }
