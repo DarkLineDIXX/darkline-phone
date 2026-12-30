@@ -212,7 +212,7 @@ internal fun HistoryPane(
                                             color = if (event.kind == CallKind.Missed) prismContrast(MaterialTheme.colorScheme.error,
                                                 MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha=.9f).compositeOver(MaterialTheme.colorScheme.surface),
                                                 MaterialTheme.colorScheme.onSurface,4.5) else MaterialTheme.colorScheme.onSurface)
-                                        Text(metadata, maxLines = if(tight || repeated || localLabel!=null)2 else 1, overflow = TextOverflow.Ellipsis,
+                                        Text(metadata, maxLines = if(tight)3 else if(repeated || localLabel!=null || event.kind==CallKind.Blocked)2 else 1, overflow = TextOverflow.Ellipsis,
                                             style = MaterialTheme.typography.bodySmall.copy(letterSpacing = 0.sp),
                                             color = if(event.kind==CallKind.Missed)prismContrast(MaterialTheme.colorScheme.error,
                                                 MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha=.9f).compositeOver(MaterialTheme.colorScheme.surface),
@@ -363,7 +363,7 @@ internal fun HistoryFilterMenu(filter:CallKind?,onFilter:(CallKind?)->Unit,onFac
 @Composable internal fun prismSectionDayLabel(day:java.time.LocalDate,timestamp:Long):String {
     val today=LocalCallCalendar.current.second
     val relative=eventDate(timestamp)
-    val locale=LocalConfiguration.current.locales[0]?:java.util.Locale.getDefault()
+    val locale=LocalConfiguration.current.locales[0]?:java.util.Locale.ROOT
     return if(day==today || day==today.minusDays(1))relative+", "+day.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM",locale)) else relative
 }
 

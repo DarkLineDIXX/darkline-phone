@@ -366,10 +366,11 @@ internal fun ContactPortraitImage(name:String,bitmap:Bitmap?,modifier:Modifier=M
             val isPinned=pinned.any{it.lookupKey==snapshot.lookup&&it.number==raw}
             options+=(if(isPinned)c.tr("Unpin","Открепить")else c.tr("Pin in DarkLine","Закрепить в DarkLine")) to {onPin(target,if(isPinned)"unpin" else "pin")}
         }
-        AlertDialog(onDismissRequest={numberOptions=null},title={Column{Text(raw);Text(numberLabel(row),style=MaterialTheme.typography.labelLarge)}},
+        AlertDialog(onDismissRequest={numberOptions=null},modifier=Modifier.testTag("portrait_number_dialog_"+row.id),
+            title={Column{Text(raw,Modifier.testTag("portrait_number_dialog_target"));Text(numberLabel(row),style=MaterialTheme.typography.labelLarge)}},
             text={Column(Modifier.verticalScroll(rememberScrollState())){options.forEach{(label,act)->
                 TextButton({numberOptions=null;act()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(label,Modifier.fillMaxWidth())}
-            }}},confirmButton={TextButton({numberOptions=null}){Text(c.tr("Done","Готово"))}})
+            }}},confirmButton={TextButton({numberOptions=null},modifier=Modifier.testTag("portrait_number_dialog_done")){Text(c.tr("Done","Готово"))}})
     }
     if(message.isNotBlank())AlertDialog(onDismissRequest={message=""},title={Text(c.tr("Contact","Контакт"))},text={Text(message)},
         confirmButton={TextButton({message=""}){Text(c.tr("OK","ОК"))}})

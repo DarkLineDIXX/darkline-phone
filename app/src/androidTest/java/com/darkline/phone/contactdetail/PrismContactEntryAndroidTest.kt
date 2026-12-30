@@ -90,14 +90,26 @@ class PrismContactEntryAndroidTest {
                 val baseline=InstrumentationRegistry.getArguments().getString("prismBaseline")=="true"
                 if(!baseline){
                     ui.onNodeWithTag("contact_portrait").performScrollToNode(hasTestTag("portrait_number_"+rowId))
-                    ui.onNodeWithTag("portrait_number_"+rowId).performClick()
-                    ui.onAllNodesWithText(work).onLast().assertIsDisplayed()
-                    // Dismiss the actual number chooser explicitly, then wait for it to leave the
-                    // Compose tree before tapping a different screen target. Global BACK and an
-                    // immediate touch could race dialog exit / Android window input dispatch.
-                    val done=if(c.resources.configuration.locales[0].language=="ru")"Готово" else "Done"
-                    ui.onNodeWithText(done).assertIsDisplayed().assertHasClickAction().performClick()
-                    ui.waitUntil(10000){ui.onAllNodesWithText(done).fetchSemanticsNodes().isEmpty()}
+                    ui.onNodeWithTag("portrait_number_"+rowId).assertIsDisplayed().assertHasClickAction().performTouchInput{click()}
+                    val dialogTag="portrait_number_dialog_"+rowId
+                    try {
+                        ui.waitUntil(10000){ui.onAllNodesWithTag(dialogTag,useUnmergedTree=true).fetchSemanticsNodes().size==1}
+                        ui.onNodeWithTag(dialogTag,useUnmergedTree=true).assertIsDisplayed()
+                        // The title belongs to the actual work-number dialog. Do not bind a duplicate
+                        // text node in the base portrait window hidden by Android's dialog window.
+                        ui.onNodeWithTag("portrait_number_dialog_target",useUnmergedTree=true).assertIsDisplayed().assertTextEquals(work)
+                        assertEquals("Only fixture contacts allowed",created.toSet(),rawIds())
+                        val frame=ui.onNodeWithTag(dialogTag,useUnmergedTree=true).captureToImage().asAndroidBitmap()
+                        File(c.filesDir,"prism-u03/04-work-number-dialog.png").outputStream().use{assertTrue(frame.compress(Bitmap.CompressFormat.PNG,100,it))}
+                    } catch(failure:Throwable) {
+                        // Only synthetic app-root UI may be captured. Rethrow; never substitute a
+                        // hidden row or callback for an actual dialog.
+                        runCatching{picture("03-chooser-failure-state")}
+                        throw failure
+                    }
+                    // Dismiss the actual chooser and wait for Android's dialog root to disappear.
+                    ui.onNodeWithTag("portrait_number_dialog_done").assertIsDisplayed().assertHasClickAction().performTouchInput{click()}
+                    ui.waitUntil(10000){ui.onAllNodesWithTag(dialogTag,useUnmergedTree=true).fetchSemanticsNodes().isEmpty()}
                     ui.waitForIdle()
                     ui.onNodeWithTag("contact_portrait").performScrollToIndex(0)
                     ui.waitForIdle()

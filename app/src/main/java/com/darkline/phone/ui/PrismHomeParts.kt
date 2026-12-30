@@ -122,6 +122,26 @@ internal fun Modifier.prismShell():Modifier=composed {
     }
 }
 
+@Composable private fun PrismSearchFacet(label:String,index:Int,chosen:Boolean,modifier:Modifier,wrapWhole:Boolean,onClick:()->Unit) {
+    val colors=MaterialTheme.colorScheme
+    Surface(onClick=onClick,shape=CircleShape,color=if(chosen)colors.primaryContainer else colors.surfaceContainerLow,
+        contentColor=if(chosen)colors.onPrimaryContainer else colors.onSurfaceVariant,
+        border=BorderStroke(1.dp,(if(chosen)colors.primary else colors.outlineVariant).copy(alpha=.72f)),
+        modifier=modifier.heightIn(min=48.dp).testTag("prism_search_facet_$index").semantics{selected=chosen}) {
+        Box(Modifier.padding(horizontal=if(wrapWhole)12.dp else 6.dp,vertical=6.dp),contentAlignment=Alignment.Center){
+            Text(label,maxLines=1,softWrap=false,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center,
+                style=MaterialTheme.typography.labelLarge.copy(fontWeight=FontWeight.Medium))
+        }
+    }
+}
+
+@Composable private fun PrismSearchEventTime(event:HistoryEvent) {
+    val colors=MaterialTheme.colorScheme
+    Text(exactTimeLabel(event.timestamp),style=MaterialTheme.typography.labelSmall,color=if(event.kind==CallKind.Missed)
+        prismContrast(colors.error,colors.surfaceContainerLow,colors.onSurfaceVariant,4.5) else colors.onSurfaceVariant,maxLines=1)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun PrismSearchResults(c:Context,contacts:List<ContactNumber>,days:List<HistoryDay>,
     byNumber:Map<String,ContactNumber>,onContact:(ContactNumber)->Unit,onHistory:(HistoryGroup)->Unit,showPrompt:Boolean,
     contactsReady:Boolean=true,historyReady:Boolean=true,canReadContacts:Boolean=true,canReadHistory:Boolean=true,
@@ -129,6 +149,8 @@ internal fun Modifier.prismShell():Modifier=composed {
     contactsFailed:Boolean=false,historyFailed:Boolean=false,query:String="",onRetry:(()->Unit)?=null,
     accounts:Map<String,String> = emptyMap(),onDialContact:((ContactNumber)->Unit)?=null) {
     val colors=MaterialTheme.colorScheme
+    val searchConfig=androidx.compose.ui.platform.LocalConfiguration.current
+    val tight=searchConfig.screenWidthDp<360 || searchConfig.fontScale>=1.3f
     var facet by rememberSaveable { mutableIntStateOf(0) }
     val listState=rememberLazyListState()
     var lastQuery by remember { mutableStateOf(query) }
@@ -148,20 +170,17 @@ internal fun Modifier.prismShell():Modifier=composed {
         item("facets") {
             Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text(c.tr("Search","Поиск"),style=MaterialTheme.typography.headlineMedium.copy(fontWeight=FontWeight.SemiBold))
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                    listOf(c.tr("All","Все"),c.tr("Contacts","Контакты"),c.tr("Calls","Звонки")).forEachIndexed{index,label->
-                        val chosen=facet==index
-                        Surface(onClick={facet=index},shape=CircleShape,
-                            color=if(chosen)colors.primaryContainer else colors.surfaceContainerLow,
-                            contentColor=if(chosen)colors.onPrimaryContainer else colors.onSurfaceVariant,
-                            border=BorderStroke(1.dp,(if(chosen)colors.primary else colors.outlineVariant).copy(alpha=.72f)),
-                            modifier=Modifier.weight(1f).heightIn(min=48.dp).testTag("prism_search_facet_$index").semantics{selected=chosen}) {
-                            Box(Modifier.padding(horizontal=6.dp,vertical=6.dp),contentAlignment=Alignment.Center){
-                                Text(label,maxLines=2,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center,
-                                    style=MaterialTheme.typography.labelLarge.copy(fontWeight=FontWeight.Medium))
-                            }
-                        }
+                val labels=listOf(c.tr("All","Все"),c.tr("Contacts","Контакты"),c.tr("Calls","Звонки"))
+                if(tight){
+                    // Wrap complete chips, not the label within a third of a
+                    // narrow screen. Each selected state and target survives.
+                    FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),
+                        verticalArrangement=Arrangement.spacedBy(6.dp)){
+                        labels.forEachIndexed{index,label->PrismSearchFacet(label,index,facet==index,
+                            Modifier.widthIn(min=76.dp),true){facet=index}}
                     }
+                } else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    labels.forEachIndexed{index,label->PrismSearchFacet(label,index,facet==index,Modifier.weight(1f),false){facet=index}}
                 }
             }
         }
@@ -251,12 +270,12 @@ internal fun Modifier.prismShell():Modifier=composed {
                             CallIcon(event.kind,event.video)
                             Column(Modifier.weight(1f)){
                                 Text((if(contactsUsable)byNumber[key]?.name else null)?:event.cachedName?:event.formatted?:event.number?:stringResource(R.string.ui_hidden_caller),
-                                    maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.titleSmall)
+                                    maxLines=if(tight)2 else 1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.titleSmall)
                                 Text(prismCompactDirection(c,event.kind)+" · "+(event.accountId?.let(accounts::get)?:c.tr("Unknown line","Линия неизвестна")),
-                                    color=colors.onSurfaceVariant,style=MaterialTheme.typography.bodySmall,maxLines=2,overflow=TextOverflow.Ellipsis)
+                                    color=colors.onSurfaceVariant,style=MaterialTheme.typography.bodySmall,maxLines=if(tight)4 else 2,overflow=TextOverflow.Ellipsis)
+                                if(tight)PrismSearchEventTime(event)
                             }
-                            Text(exactTimeLabel(event.timestamp),style=MaterialTheme.typography.labelSmall,color=if(event.kind==CallKind.Missed)
-                                prismContrast(colors.error,colors.surfaceContainerLow,colors.onSurfaceVariant,4.5) else colors.onSurfaceVariant,maxLines=1)
+                            if(!tight)PrismSearchEventTime(event)
                             if(onDial!=null && event.number!=null)Surface(shape=CircleShape,color=colors.surfaceContainerHigh){
                                 GlyphButton(PhoneGlyph.Call,stringResource(R.string.ui_call),{onDial(event.number)})
                             }

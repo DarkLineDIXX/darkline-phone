@@ -744,20 +744,29 @@ internal fun PhoneHome(activity: MainActivity) {
                                 Box { GlyphButton(PhoneGlyph.Settings,stringResource(R.string.ui_settings),{navigate(Panel.Settings)},enabled=!dialpadVisible);if(nfcReady)Box(Modifier.align(Alignment.TopEnd).size(12.dp).background(colors.primary,CircleShape).semantics{contentDescription=activity.tr("NFC business card ready","Визитка NFC готова")}) }
                             }
                         }
+                        val blockedHeader=panel==Panel.Recent && filter==CallKind.Blocked
+                        val blockedHeaderCount=if(blockedHeader) {
+                            val count=if(canReadHistory && historySnapshot!=null && historySnapshot?.historyError!=true && groupedResult!=null)
+                                remember(SnapshotIdentity(shownEventRows)){shownEventRows.count{it.kind==CallKind.Blocked}}.toString() else "—"
+                            activity.tr("Calls: ","Вызовов: ")+count
+                        } else null
                         Row(Modifier.fillMaxWidth().heightIn(min=46.dp),verticalAlignment=Alignment.CenterVertically){
-                            if(panel==Panel.Recent && filter==CallKind.Blocked)GlyphButton(PhoneGlyph.Back,stringResource(R.string.ui_back),{filter=null},enabled=!dialpadVisible)
-                            Text(if(panel==Panel.Recent)if(filter==CallKind.Blocked)activity.tr("Blocked","Блокировки") else activity.tr("Call history","Журнал") else stringResource(title),
-                                Modifier.weight(1f),style=MaterialTheme.typography.headlineMedium.copy(fontWeight=FontWeight.SemiBold,letterSpacing=(-.5).sp),maxLines=1,overflow=TextOverflow.Ellipsis)
+                            if(blockedHeader)GlyphButton(PhoneGlyph.Back,stringResource(R.string.ui_back),{filter=null},enabled=!dialpadVisible)
+                            Text(if(panel==Panel.Recent)if(blockedHeader)activity.tr("Blocked","Блокировки") else activity.tr("Call history","Журнал") else stringResource(title),
+                                Modifier.weight(1f),style=MaterialTheme.typography.headlineMedium.copy(fontWeight=FontWeight.SemiBold,letterSpacing=(-.5).sp),
+                                maxLines=if(historyFilterInline)1 else 2,overflow=TextOverflow.Ellipsis)
                             if(panel==Panel.Contacts){ Surface(shape=CircleShape,color=colors.primaryContainer) {GlyphButton(PhoneGlyph.Add,stringResource(R.string.ui_contact_add),{onCreateContact()},enabled=!dialpadVisible)} }
-                            if(panel==Panel.Recent && filter==CallKind.Blocked) {
-                                val count=if(canReadHistory && historySnapshot!=null && historySnapshot?.historyError!=true && groupedResult!=null)
-                                    remember(SnapshotIdentity(shownEventRows)){shownEventRows.count{it.kind==CallKind.Blocked}}.toString() else "—"
-                                Surface(shape=CircleShape,color=colors.primaryContainer){
-                                    Text(activity.tr("Calls: ","Вызовов: ")+count,modifier=Modifier.padding(horizontal=10.dp,vertical=7.dp),
-                                        style=MaterialTheme.typography.labelMedium,color=colors.onPrimaryContainer)
-                                }
-                            } else if(panel==Panel.Recent && canReadHistory && historyFilterInline) {
+                            if(blockedHeader && historyFilterInline && blockedHeaderCount!=null) {
+                                PrismBlockedCountBadge(blockedHeaderCount)
+                            } else if(!blockedHeader && panel==Panel.Recent && canReadHistory && historyFilterInline) {
                                 HistoryFilterMenu(filter,{filter=it},{showFacets=true},{showStats=true},enabled=!dialpadVisible)
+                            }
+                        }
+                        if(blockedHeader && !historyFilterInline && blockedHeaderCount!=null){
+                            // The heading and count must both remain legible,
+                            // never trade the title's letters for the count pill.
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){
+                                PrismBlockedCountBadge(blockedHeaderCount)
                             }
                         }
                     }
@@ -1444,5 +1453,13 @@ private fun DockAction(glyph: PhoneGlyph, title: Int, active: Boolean, onClick: 
             modifier = Modifier.matchParentSize(),
             update = { it.bind(label, active, colors.onSurface.copy(alpha = 0.16f).toArgb(), onClick, actionable = true) },
         )
+    }
+}
+
+@Composable private fun PrismBlockedCountBadge(label:String){
+    val colors=MaterialTheme.colorScheme
+    Surface(shape=CircleShape,color=colors.primaryContainer){
+        Text(label,modifier=Modifier.padding(horizontal=10.dp,vertical=7.dp),
+            style=MaterialTheme.typography.labelMedium,color=colors.onPrimaryContainer)
     }
 }

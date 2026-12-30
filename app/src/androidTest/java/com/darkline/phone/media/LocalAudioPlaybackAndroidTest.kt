@@ -34,10 +34,13 @@ import com.darkline.phone.diagnostics.DiagnosticStage
 import com.darkline.phone.telecom.Session
 import com.darkline.phone.ui.LegalAcknowledgement
 import com.darkline.phone.ui.MainActivity
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -89,7 +92,24 @@ class LocalAudioPlaybackAndroidTest {
     @Test fun noiseReferenceThroughActualLabReachesOutputHead() {
         requireIdleEmulator()
         val previous = DebugLabCode.enabled(context)
+        val proofDir = File(context.cacheDir, "prism-ux-evidence").apply { mkdirs() }
+        val traceProof = JSONObject()
+        val traces = JSONArray()
+        traceProof.put("operations", traces)
+        fun saveTrace() {
+            File(proofDir, "U07-noise-trace.json").writeText(traceProof.toString(2))
+        }
         try {
+            // Never treat a fallback waveform as successful human source validation.
+            val sourceProof = JSONObject()
+            traceProof.put("humanSourceIntegrity", sourceProof)
+            for (language in listOf("ru", "en")) {
+                val voice = VoiceReference.load(context, language)
+                sourceProof.put(language, voice != null)
+                saveTrace()
+                try { assertNotNull("Bundled human source: $language", voice) }
+                finally { voice?.fill(0) }
+            }
             DebugLabCode.setEnabled(context, true)
             val intent = Intent(context, MainActivity::class.java).setAction(Intent.ACTION_DIAL)
                 .setData(Uri.fromParts("tel", "1", null))
@@ -105,12 +125,38 @@ class LocalAudioPlaybackAndroidTest {
                     val before = afterSequence()
                     ui.onNodeWithTag(tag).performScrollTo().assertIsEnabled().performClick()
                     val complete = event(DiagnosticEvent.NOISE_REFERENCE_PLAYBACK, DiagnosticStage.COMPLETE, before)
-                    assertEquals(true, complete.capability) // playback-head advance, not physically heard
-                    val trace = DiagnosticRuntime.breadcrumbs().filter { it.operation == complete.operation }
-                    for (stage in listOf(DiagnosticStage.SOURCE, DiagnosticStage.OPEN, DiagnosticStage.WRITE,
-                        DiagnosticStage.START, DiagnosticStage.PROGRESS, DiagnosticStage.COMPLETE)) {
-                        assertTrue(stage.name, trace.any { it.stage == stage && it.outcome == DiagnosticOutcome.OK })
+                    // Wait for actual terminal cleanup; capture typed outcomes before
+                    // asserting so a missing stage remains diagnosable even on failure.
+                    val operationProof = JSONObject().put("variant", if (tag == "noise_play_filtered") "filtered" else "original")
+                        .put("headAdvanced", complete.capability == true)
+                    traces.put(operationProof)
+                    fun captureTrace(): List<Breadcrumb> {
+                        val current = DiagnosticRuntime.breadcrumbs().filter { it.operation == complete.operation }
+                        operationProof.put("stages", JSONArray(current.map {
+                            JSONObject().put("stage", it.stage?.name).put("outcome", it.outcome?.name)
+                                .put("reason", it.reason?.name).put("source", it.source?.name)
+                                .put("capability", it.capability)
+                        }))
+                        saveTrace()
+                        return current
                     }
+                    captureTrace()
+                    ui.waitUntil(5_000L) { DiagnosticRuntime.breadcrumbs().any {
+                        it.operation == complete.operation && it.stage == DiagnosticStage.RELEASE
+                    } }
+                    val trace = captureTrace()
+                    assertEquals(true, complete.capability) // playback-head advance, not physically heard
+                    val required = listOf(DiagnosticStage.SOURCE, DiagnosticStage.SAFETY, DiagnosticStage.OPEN, DiagnosticStage.WRITE,
+                        DiagnosticStage.START, DiagnosticStage.PROGRESS, DiagnosticStage.COMPLETE, DiagnosticStage.RELEASE)
+                    val missing = required.filterNot { stage -> trace.any { it.stage == stage && it.outcome == DiagnosticOutcome.OK } }
+                    operationProof.put("missingSuccessfulStages", JSONArray(missing.map { it.name }))
+                    saveTrace()
+                    assertTrue("Successful playback stages missing: " + missing.joinToString { it.name }, missing.isEmpty())
+                    assertTrue("Actual human reference source did not validate", trace.any {
+                        it.stage == DiagnosticStage.SOURCE && it.outcome == DiagnosticOutcome.OK &&
+                            it.source in setOf(com.darkline.phone.diagnostics.DiagnosticSource.REFERENCE_RU,
+                                com.darkline.phone.diagnostics.DiagnosticSource.REFERENCE_EN)
+                    })
                     ui.waitUntil(5_000L) { ui.onAllNodes(hasTestTag("noise_reference_status")).fetchSemanticsNodes().isNotEmpty() }
                     ui.onNodeWithTag("noise_reference_status").performScrollTo().assertIsDisplayed()
                     assertTrue(Session.stream.value.calls.isEmpty())

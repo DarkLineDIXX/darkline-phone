@@ -459,11 +459,11 @@ class PrismNativeTimerAndroidTest {
                     click(tr("Close","Закрыть"))
                     // The simulation's own event list, not a microphone/call route or logcat.
                     click(testBadge)
-                    val expected = normalized(dtmfEvent)
+                    val expectedDtmf = normalized(dtmfEvent)
                     val dl = now()+5_000L
-                    while (now()<dl && visible { node -> labels(node).any { normalized(it).contains(expected) } }==null)
+                    while (now()<dl && visible { node -> labels(node).any { normalized(it).contains(expectedDtmf) } }==null)
                         SystemClock.sleep(90L)
-                    assertNotNull("DTMF fixture confirmed",visible { node -> labels(node).any { normalized(it).contains(expected) } })
+                    assertNotNull("DTMF fixture confirmed",visible { node -> labels(node).any { normalized(it).contains(expectedDtmf) } })
                     mark("synthetic_dtmf_event_confirmed")
                     click(closeDialog)
                     click(tr("Hold","Удержать"))

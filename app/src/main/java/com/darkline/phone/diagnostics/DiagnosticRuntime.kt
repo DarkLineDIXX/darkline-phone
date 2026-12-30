@@ -36,6 +36,7 @@ import java.io.InputStream
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.sqrt
 import kotlin.concurrent.withLock
 
@@ -134,32 +135,46 @@ internal class DiagnosticOperation internal constructor(
     }
 }
 
+/**
+ * Memory-only bounded breadcrumb history. Immutable, atomically published snapshots
+ * let reports and UI tests read without taking a writer lock or losing concurrent
+ * audio/telecom events. CAS assigns the sequence with the event itself, so ordering
+ * cannot diverge from the visible history. This never waits on another thread or
+ * acquires an audio-thread mutex; only the last MAX_EVENTS remain in memory.
+ */
+internal class DiagnosticBreadcrumbRing {
+    private val state = AtomicReference<List<Breadcrumb>>(emptyList())
+
+    fun record(event: Breadcrumb) {
+        while (true) {
+            val current = state.get()
+            val last = current.lastOrNull()?.sequence ?: 0
+            val next = if (last == Int.MAX_VALUE) 1 else last + 1
+            val retained = ArrayList<Breadcrumb>(minOf(current.size + 1, DiagnosticPrivacy.MAX_EVENTS))
+            val first = if (current.size >= DiagnosticPrivacy.MAX_EVENTS) 1 else 0
+            for (i in first until current.size) retained.add(current[i])
+            retained.add(event.copy(sequence = next))
+            // The returned List is unmodifiable even from Java or a mutable cast.
+            val updated = java.util.Collections.unmodifiableList(retained)
+            if (state.compareAndSet(current, updated)) return
+        }
+    }
+
+    fun snapshot(): List<Breadcrumb> = state.get()
+}
+
 /** Memory-only, bounded breadcrumb ring. Only typed constants/bounded fields, never raw app data. */
 internal object DiagnosticRuntime {
     private val installed = AtomicBoolean(false)
     private val recordingCrash = AtomicBoolean(false)
-    private val recent = ArrayDeque<Breadcrumb>()
-    private val eventLock = java.util.concurrent.locks.ReentrantLock()
-    private var sequence = 0
+    private val recent = DiagnosticBreadcrumbRing()
     private val operationCounter = AtomicInteger()
     fun event(event: DiagnosticEvent) = record(Breadcrumb(event, System.currentTimeMillis()))
     fun operation(event: DiagnosticEvent, source: DiagnosticSource? = null): DiagnosticOperation =
         DiagnosticOperation(event, operationCounter.updateAndGet { if (it == Int.MAX_VALUE) 1 else it + 1 },
             source, SystemClock.elapsedRealtime())
-    internal fun record(event: Breadcrumb) {
-        // No waits on the fatal path or under contention; successively accepted
-        // events have sequence numbers even if the OS wall clock changes.
-        if (!eventLock.tryLock()) return
-        try {
-            if (recent.size >= DiagnosticPrivacy.MAX_EVENTS) recent.removeFirst()
-            sequence = if (sequence == Int.MAX_VALUE) 1 else sequence + 1
-            recent.addLast(event.copy(sequence = sequence))
-        } finally { eventLock.unlock() }
-    }
-    fun breadcrumbs(): List<Breadcrumb> {
-        if (!eventLock.tryLock()) return emptyList()
-        return try { recent.toList() } finally { eventLock.unlock() }
-    }
+    internal fun record(event: Breadcrumb) = recent.record(event)
+    fun breadcrumbs(): List<Breadcrumb> = recent.snapshot()
 
     fun install(app: Application) {
         if (!installed.compareAndSet(false, true)) return
