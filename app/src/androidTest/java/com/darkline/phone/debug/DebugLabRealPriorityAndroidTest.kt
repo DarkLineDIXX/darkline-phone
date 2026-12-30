@@ -3,7 +3,6 @@ package com.darkline.phone.debug
 
 import android.annotation.SuppressLint
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.telecom.Call
 import android.telecom.TelecomManager
@@ -44,9 +43,9 @@ class DebugLabRealPriorityAndroidTest {
         marker.delete()
         try {
             ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)
-                .setAction(Intent.ACTION_DIAL).setData(Uri.fromParts("tel", "1", null))).use {
+                .setAction(Intent.ACTION_DIAL)).use {
                 compose.waitUntil(10_000L) { compose.onAllNodesWithTag("dialpad_digit_2").fetchSemanticsNodes().isNotEmpty() }
-                for (digit in '2'..'9') compose.onNodeWithTag("dialpad_digit_$digit").performClick()
+                for (digit in '1'..'9') compose.onNodeWithTag("dialpad_digit_$digit").performClick()
                 compose.waitUntil(10_000L) { compose.onAllNodesWithTag("debug_lab_root").fetchSemanticsNodes().isNotEmpty() }
                 compose.onNodeWithTag("debug_lab_sound").performScrollTo().performClick()
                 compose.onNodeWithTag("debug_lab_vibration").performScrollTo().performClick()

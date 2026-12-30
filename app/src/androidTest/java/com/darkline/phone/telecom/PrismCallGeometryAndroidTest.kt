@@ -2,7 +2,6 @@
 package com.darkline.phone.telecom
 
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.telecom.Call
@@ -34,7 +33,7 @@ class PrismCallGeometryAndroidTest {
     private val density get() = context.resources.displayMetrics.density
     private fun disposableOnly() = assumeTrue(Build.HARDWARE in setOf("ranchu", "goldfish"))
     private fun dial() = Intent(context, MainActivity::class.java).setAction(Intent.ACTION_DIAL)
-        .setData(Uri.fromParts("tel", "1", null))
+        
     private fun node(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true)
     private fun bounds(tag: String): Rect = node(tag).fetchSemanticsNode().boundsInRoot
     private fun present(tag: String) = compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
@@ -73,7 +72,7 @@ class PrismCallGeometryAndroidTest {
         val full = cfg.screenWidthDp >= 375 && cfg.screenHeightDp >= 800 && cfg.fontScale <= 1.3f
         ActivityScenario.launch<MainActivity>(dial()).use {
             compose.waitUntil(10_000L) { present("dialpad_digit_2") }
-            for (n in '2'..'9') compose.onNodeWithTag("dialpad_digit_$n").performClick()
+            for (n in '1'..'9') compose.onNodeWithTag("dialpad_digit_$n").performClick()
             compose.waitUntil(10_000L) { present("debug_lab_root") }
             compose.onNodeWithText(context.getString(R.string.lab_seconds_short, 3)).performScrollTo().performClick()
             compose.onNodeWithTag("debug_lab_start").assertIsDisplayed().performClick()

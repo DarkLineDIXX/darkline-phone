@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="diagnostics_title">DarkLine Diagnostics</string>
+    <string name="diagnostics_title">Сообщить о проблеме</string>
     <string name="diagnostics_back">Назад</string>
     <string name="diagnostics_report_action">Сообщить</string>
     <string name="diagnostics_crash_title">DarkLine Phone завершился с ошибкой</string>
@@ -8,7 +8,7 @@
     <string name="diagnostics_review">Просмотреть отчёт</string>
     <string name="diagnostics_discard">Удалить</string>
     <string name="diagnostics_privacy">Отчёты остаются на устройстве до вашего решения об экспорте. Ограниченный технический журнал содержит недавние действия, этапы, результаты и время, без их содержимого. Имена контактов, номера телефонов, журнал звонков, разговоры, записи, пароли и сырые системные логи не собираются. Всё содержимое можно просмотреть.</string>
-    <string name="diagnostics_options">Настройки диагностики</string>
+    <string name="diagnostics_options">Настройки отчётов</string>
     <string name="diagnostics_shake">Отчёт при встряхивании</string>
     <string name="diagnostics_shake_help">По умолчанию выключено. Трижды встряхните разблокированный телефон, когда звонилка открыта и нет звонков. На телефонах требуется разрешение состояния вызовов.</string>
     <string name="diagnostics_no_accelerometer">Нет акселерометра. Открывайте отчёты здесь.</string>

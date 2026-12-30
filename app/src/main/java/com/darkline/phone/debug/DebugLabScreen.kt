@@ -37,6 +37,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.darkline.phone.ui.DebugDeviceCapabilities
 import com.darkline.phone.ui.Glyph
 import com.darkline.phone.ui.PhoneGlyph
 import com.darkline.phone.R
@@ -120,6 +121,7 @@ internal fun DebugLabScreen(
     var vibrationEnabled by remember(initialFixture) { mutableStateOf(initialFixture?.vibrationEnabled ?: true) }
     var backgroundLeft by remember { mutableStateOf(false) }
     var showNoise by remember { mutableStateOf(false) }
+    var showCapabilities by remember { mutableStateOf(false) }
     var startUnavailable by remember { mutableStateOf(false) }
     val ports = listOf(
         AudioPort("debug-earpiece", stringResource(R.string.lab_port_earpiece)),
@@ -310,6 +312,7 @@ internal fun DebugLabScreen(
     }
     BackHandler {
         when {
+            showCapabilities -> showCapabilities = false
             showNoise -> showNoise = false
             chooseScenario -> chooseScenario = false
             showCommands -> showCommands = false
@@ -317,6 +320,10 @@ internal fun DebugLabScreen(
             counting || state != null -> { resetRun(); if (initialFixture != null) onBack() }
             else -> onBack()
         }
+    }
+    if (showCapabilities) {
+        DebugDeviceCapabilities(activity = activity, onBack = { showCapabilities = false })
+        return
     }
     if (showNoise && noisePreview != null) {
         noisePreview { showNoise = false }
@@ -461,6 +468,12 @@ internal fun DebugLabScreen(
                     .verticalScroll(configurationScroll).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.lab_explanation), style = MaterialTheme.typography.bodyMedium)
+                OutlinedButton(onClick = { showCapabilities = true },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("debug_lab_device_diagnostics")) {
+                    Glyph(PhoneGlyph.Settings, Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.lab_device_diagnostics))
+                }
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(stringResource(R.string.lab_scenario), style = MaterialTheme.typography.titleMedium)

@@ -32,6 +32,7 @@ import com.darkline.phone.media.DarkLinePhoneTheme
 import com.darkline.phone.telecom.CallAlertCapabilities
 import com.darkline.phone.telecom.Session
 import com.darkline.phone.telecom.DialResult
+import com.darkline.phone.debug.DebugLabCode
 import com.darkline.phone.telecom.DialerTelecom
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -227,7 +228,7 @@ class MainActivity : ComponentActivity() {
         number: String,
         account: android.telecom.PhoneAccountHandle? = null,
         video: Boolean = false,
-    ): Int? = when (DialerTelecom.placeCall(this, number, account, video)) {
+    ): Int? = if(DebugLabCode.matches(dialString(number).orEmpty())) R.string.ui_reserved_number_unavailable else when (DialerTelecom.placeCall(this, number, account, video)) {
         DialResult.Placed -> null
         DialResult.NoRole -> {
             // Safe fallback: open the system dialer with the number, without placing the call.

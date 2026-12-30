@@ -138,4 +138,5 @@
     <string name="lab_alert_sound_failed">Test sound could not start. Repeat the test to retry.</string>
     <string name="lab_alert_vibration_failed">Test vibration could not start. Repeat the test to retry.</string>
     <string name="lab_alert_failed">Test sound and vibration could not start. Repeat the test to retry.</string>
+    <string name="lab_device_diagnostics">Device diagnostics</string>
 </resources>

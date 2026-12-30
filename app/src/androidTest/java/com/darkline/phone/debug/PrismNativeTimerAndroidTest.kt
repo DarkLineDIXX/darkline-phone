@@ -2,7 +2,6 @@
 package com.darkline.phone.debug
 
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.graphics.Rect
@@ -231,14 +230,14 @@ class PrismNativeTimerAndroidTest {
         var failure: Throwable? = null
         try {
             ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)
-                .setAction(Intent.ACTION_DIAL).setData(Uri.fromParts("tel", "1", null))).use { frame ->
+                .setAction(Intent.ACTION_DIAL)).use { frame ->
                 frame.onActivity { a ->
                     russian = a.resources.configuration.locales[0].language == "ru"
                     startLabel = a.getString(R.string.lab_start)
                     endReasonLabel = a.getString(R.string.lab_event_ended)
                 }
                 try {
-                    for (digit in '2'..'9') clickDigit(digit)
+                    for (digit in '1'..'9') clickDigit(digit)
                     // Isolated synthetic signal path is already gated and the emulator capture is silent.
                     // Do not alter UI scroll position via optional switches before reaching Start.
                     click(startLabel, mayScroll = true)
@@ -409,7 +408,7 @@ class PrismNativeTimerAndroidTest {
         }
         try {
             ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java)
-                .setAction(Intent.ACTION_DIAL).setData(Uri.fromParts("tel","1",null))).use { frame ->
+                .setAction(Intent.ACTION_DIAL)).use { frame ->
                 frame.onActivity { a ->
                     russian = a.resources.configuration.locales[0].language == "ru"
                     title = a.getString(R.string.lab_title)
@@ -424,7 +423,7 @@ class PrismNativeTimerAndroidTest {
                     resultReason = a.getString(R.string.lab_event_ended)
                 }
                 try {
-                    for (n in '2'..'9') clickDigit(n)
+                    for (n in '1'..'9') clickDigit(n)
                     awaitLabel(title)
                     mark("native_lab_title_verified")
                     click(startLabelLocal,mayScroll=true)
@@ -788,7 +787,7 @@ class PrismNativeTimerAndroidTest {
         }
         try {
             ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java)
-                .setAction(Intent.ACTION_DIAL).setData(Uri.fromParts("tel","1",null))).use { frame ->
+                .setAction(Intent.ACTION_DIAL)).use { frame ->
                 frame.onActivity { a ->
                     russian = a.resources.configuration.locales[0].language == "ru"
                     title = a.getString(R.string.lab_title)
@@ -806,7 +805,7 @@ class PrismNativeTimerAndroidTest {
                     unknownLabel = a.getString(R.string.lab_phone_state_unknown)
                 }
                 try {
-                    for (n in '2'..'9') clickDigit(n)
+                    for (n in '1'..'9') clickDigit(n)
                     awaitLabel(title)
                     mark("native_lab_title_verified")
                     startNativeFixture {
@@ -873,30 +872,69 @@ class PrismNativeTimerAndroidTest {
                     mark("first_held")
                     observeLines("first_held",listOf(a),8,marker)
                     val resumeLabel=tr("Resume","Возобновить")
-                    fun resumeNodes(): List<AccessibilityNodeInfo> = nodes().filter { node ->
-                        node.isVisibleToUser && node.isEnabled &&
-                            node.contentDescription?.toString()?.let(::normalized)==normalized(resumeLabel) &&
+                    fun exactResume(node: AccessibilityNodeInfo) =
+                        labels(node).any { normalized(it)==normalized(resumeLabel) }
+                    fun enabledClick(node: AccessibilityNodeInfo) =
+                        node.isVisibleToUser && node.isEnabled && !node.isEditable &&
                             node.actionList.any { action -> action.id==AccessibilityNodeInfo.ACTION_CLICK }
+                    fun labelOnlyResumeAncestor(node: AccessibilityNodeInfo): Boolean {
+                        if(!enabledClick(node)) return false
+                        val queue=ArrayDeque<AccessibilityNodeInfo>()
+                        queue.add(node)
+                        var found=false
+                        var count=0
+                        while(queue.isNotEmpty() && count<24) {
+                            val child=queue.removeFirst()
+                            count++
+                            if(child.isEditable || child.className.toString().contains("EditText",ignoreCase=true)) return false
+                            if(labels(child).any { normalized(it)!=normalized(resumeLabel) }) return false
+                            if(exactResume(child)) found=true
+                            for(n in 0 until child.childCount) child.getChild(n)?.let(queue::addLast)
+                        }
+                        return queue.isEmpty() && found
                     }
-                    val selectedResume=resumeNodes()
-                    val visibleTitleNodes=nodes().count { node -> node.isVisibleToUser &&
-                        labels(node).any { normalized(it)==normalized(resumeLabel) } }
+                    data class ResumeTarget(val action: AccessibilityNodeInfo,val label: AccessibilityNodeInfo,val path:String)
+                    fun resumeTargets(): List<ResumeTarget> {
+                        val matches=nodes().filter { it.isVisibleToUser && exactResume(it) }
+                        return matches.mapNotNull { leaf ->
+                            if(enabledClick(leaf)) ResumeTarget(leaf,leaf,"exact_direct_action")
+                            else {
+                                var parent=leaf.parent
+                                repeat(5) {
+                                    val candidate=parent
+                                    if(candidate!=null && labelOnlyResumeAncestor(candidate))
+                                        return@mapNotNull ResumeTarget(candidate,leaf,"exact_label_only_ancestor")
+                                    parent=candidate?.parent
+                                }
+                                null
+                            }
+                        }.distinctBy { target -> bounds(target.action).flattenToString()+":"+
+                            target.action.className.toString() }
+                    }
+                    val selectedResume=resumeTargets()
+                    val visibleTitleNodes=nodes().count { node -> node.isVisibleToUser && exactResume(node) }
                     report.put("resume_actionable_nodes",selectedResume.size)
                         .put("resume_visible_title_nodes",visibleTitleNodes)
                     assertEquals("Selected Resume must be one actual accessible action",1,selectedResume.size)
                     assertEquals("No redundant visible Android Resume title",1,visibleTitleNodes)
-                    val resumeNode=selectedResume.single()
+                    val resume=selectedResume.single()
+                    val resumeNode=resume.action
                     val resumeBounds=bounds(resumeNode)
-                    report.put("resume_content_description",resumeNode.contentDescription?.toString())
+                    val leaf=resume.label
+                    val actualText=leaf.text?.toString()?.takeIf { normalized(it)==normalized(resumeLabel) }
+                    val actualDescription=leaf.contentDescription?.toString()?.takeIf { normalized(it)==normalized(resumeLabel) }
+                    report.put("resume_exact_label_text",actualText?:JSONObject.NULL)
+                        .put("resume_exact_label_content_description",actualDescription?:JSONObject.NULL)
+                        .put("resume_action_path",resume.path).put("resume_label_class",leaf.className?.toString())
                         .put("resume_class",resumeNode.className?.toString())
                         .put("resume_state_description",if(Build.VERSION.SDK_INT>=30) resumeNode.stateDescription?.toString() else JSONObject.NULL)
                         .put("resume_bounds",JSONObject().put("left",resumeBounds.left).put("top",resumeBounds.top)
                             .put("right",resumeBounds.right).put("bottom",resumeBounds.bottom))
                     mark("resume_requested")
                     transition("resume") {
-                        val exact=resumeNodes()
+                        val exact=resumeTargets()
                         assertEquals("Resume action remains unique at dispatch",1,exact.size)
-                        val accepted=exact.single().performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                        val accepted=exact.single().action.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                         report.put("resume_accessibility_action_accepted",accepted)
                         assertTrue("Actual selected Resume accessibility action accepted",accepted)
                     }

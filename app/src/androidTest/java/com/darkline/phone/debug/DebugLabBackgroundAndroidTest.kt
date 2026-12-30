@@ -6,7 +6,6 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import androidx.compose.ui.test.assertIsDisplayed
@@ -53,11 +52,11 @@ class DebugLabBackgroundAndroidTest {
     }
 
     private fun labIntent() = Intent(context, MainActivity::class.java)
-        .setAction(Intent.ACTION_DIAL).setData(Uri.fromParts("tel", "1", null))
+        .setAction(Intent.ACTION_DIAL)
 
     private fun openLab() {
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("dialpad_digit_2").fetchSemanticsNodes().isNotEmpty() }
-        for (digit in '2'..'9') compose.onNodeWithTag("dialpad_digit_$digit").performClick()
+        for (digit in '1'..'9') compose.onNodeWithTag("dialpad_digit_$digit").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("debug_lab_root").fetchSemanticsNodes().isNotEmpty() }
     }
 

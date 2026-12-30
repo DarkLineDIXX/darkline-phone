@@ -4,7 +4,6 @@ package com.darkline.phone.telecom
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.view.InputDevice
@@ -87,9 +86,9 @@ class PrismCallMotionAndroidTest {
         try{
             prefs.glassMode=mode;DebugLabCode.setEnabled(context,true)
             ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java)
-                .setAction(Intent.ACTION_DIAL).setData(Uri.fromParts("tel","1",null))).use{s->
+                .setAction(Intent.ACTION_DIAL)).use{s->
                 ready("dialpad_digit_2")
-                for(d in '2'..'9')tag("dialpad_digit_$d").performClick()
+                for(d in '1'..'9')tag("dialpad_digit_$d").performClick()
                 ready("debug_lab_root")
                 tag("debug_lab_sound").performScrollTo().assertIsOn().performClick()
                 tag("debug_lab_vibration").performScrollTo().assertIsOn().performClick()

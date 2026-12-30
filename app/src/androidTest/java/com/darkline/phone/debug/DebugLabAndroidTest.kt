@@ -2,6 +2,8 @@
 package com.darkline.phone.debug
 
 import android.content.Intent
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.net.Uri
 import android.os.Build
 import androidx.compose.ui.test.assertTextEquals
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -35,10 +38,10 @@ class DebugLabAndroidTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private fun disposableOnly() = assumeTrue(Build.HARDWARE in setOf("ranchu", "goldfish"))
     private fun text(id: Int) = context.getString(id)
-    // Explicit ACTION_DIAL only pre-fills the keypad and does not place a call. It also correctly
-    // bypasses the non-gating startup information prompt without altering legal preferences.
+    // ACTION_DIAL without data opens an empty keypad; all nine local taps must establish
+    // provenance. Data-bearing external intents are used only in negative tests.
     private fun dialIntent(digits: String) = Intent(context, MainActivity::class.java)
-        .setAction(Intent.ACTION_DIAL).setData(Uri.fromParts("tel", digits, null))
+        .setAction(Intent.ACTION_DIAL).apply { if (digits.isNotEmpty()) setData(Uri.fromParts("tel",digits,null)) }
 
     @Test fun exactCodeOpensLabAndNeverCalls() {
         disposableOnly()
@@ -50,14 +53,42 @@ class DebugLabAndroidTest {
             assertTrue(compose.onAllNodesWithTag("debug_lab_root").fetchSemanticsNodes().isEmpty())
             assertEquals(before, Session.stream.value.calls)
         }
+        // A manually typed suffix after an external prefix is still not authorized.
         ActivityScenario.launch<MainActivity>(dialIntent("1")).use {
             compose.waitUntil(10_000L) { compose.onAllNodesWithTag("dialpad_digit_2").fetchSemanticsNodes().isNotEmpty() }
-            for (digit in '2'..'9') {
+            for (digit in '2'..'9') compose.onNodeWithTag("dialpad_digit_$digit").performClick()
+            compose.onNodeWithTag("dialpad_number").assertTextEquals(DebugLabCode.VALUE)
+            compose.onNodeWithTag("debug_lab_root").assertDoesNotExist()
+            assertEquals(before, Session.stream.value.calls)
+        }
+        // The actual number-menu paste affordance must never authorize hidden entry.
+        // Only this disposable emulator has a synthetic clipboard value.
+        ActivityScenario.launch<MainActivity>(dialIntent("")).use { scenario ->
+            compose.waitUntil(10_000L) { compose.onAllNodesWithTag("dialpad_digit_2").fetchSemanticsNodes().isNotEmpty() }
+            scenario.onActivity { activity ->
+                activity.getSystemService(ClipboardManager::class.java)
+                    .setPrimaryClip(ClipData.newPlainText("synthetic test",DebugLabCode.VALUE))
+            }
+            val russian=context.resources.configuration.locales[0].language=="ru"
+            compose.onNodeWithContentDescription(if(russian) "Другие действия набора" else "More dialpad actions").performClick()
+            compose.onNodeWithText(if(russian) "Вставить номер" else "Paste number").performClick()
+            compose.onNodeWithTag("dialpad_number").assertTextEquals(DebugLabCode.VALUE)
+            compose.onNodeWithTag("debug_lab_root").assertDoesNotExist()
+            assertEquals(before, Session.stream.value.calls)
+            scenario.onActivity { activity -> activity.getSystemService(ClipboardManager::class.java).clearPrimaryClip() }
+        }
+        ActivityScenario.launch<MainActivity>(dialIntent("")).use {
+            compose.waitUntil(10_000L) { compose.onAllNodesWithTag("dialpad_digit_2").fetchSemanticsNodes().isNotEmpty() }
+            for (digit in '1'..'9') {
                 compose.onNodeWithTag("dialpad_digit_$digit").performClick()
             }
             compose.onNodeWithTag("debug_lab_root").assertIsDisplayed()
             compose.onNodeWithText(text(R.string.lab_title)).assertIsDisplayed()
             compose.onNodeWithText(text(R.string.lab_simulation_badge)).assertIsDisplayed()
+            compose.onNodeWithTag("debug_lab_device_diagnostics").performScrollTo().performClick()
+            compose.onNodeWithTag("debug_device_capabilities").assertIsDisplayed()
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            compose.onNodeWithTag("debug_lab_root").assertIsDisplayed()
             assertEquals(before, Session.stream.value.calls)
         }
         assertEquals(before, Session.stream.value.calls)
@@ -67,9 +98,9 @@ class DebugLabAndroidTest {
         disposableOnly()
         val before = Session.stream.value.calls
         assertTrue("Disposable test must start without a call", before.isEmpty())
-        ActivityScenario.launch<MainActivity>(dialIntent("1")).use {
+        ActivityScenario.launch<MainActivity>(dialIntent("")).use {
             compose.waitUntil(10_000L) { compose.onAllNodesWithTag("dialpad_digit_2").fetchSemanticsNodes().isNotEmpty() }
-            for (digit in '2'..'9') {
+            for (digit in '1'..'9') {
                 compose.onNodeWithTag("dialpad_digit_$digit").performClick()
             }
             compose.waitUntil(10_000L) { compose.onAllNodesWithTag("debug_lab_root").fetchSemanticsNodes().isNotEmpty() }
@@ -100,9 +131,9 @@ class DebugLabAndroidTest {
         disposableOnly()
         val before = Session.stream.value.calls
         assertTrue("Disposable test must start without a call", before.isEmpty())
-        ActivityScenario.launch<MainActivity>(dialIntent("1")).use {
+        ActivityScenario.launch<MainActivity>(dialIntent("")).use {
             compose.waitUntil(10_000L) { compose.onAllNodesWithTag("dialpad_digit_2").fetchSemanticsNodes().isNotEmpty() }
-            for (digit in '2'..'9') compose.onNodeWithTag("dialpad_digit_$digit").performClick()
+            for (digit in '1'..'9') compose.onNodeWithTag("dialpad_digit_$digit").performClick()
             compose.waitUntil(10_000L) { compose.onAllNodesWithTag("debug_lab_root").fetchSemanticsNodes().isNotEmpty() }
             fun start() {
                 compose.onNodeWithTag("debug_lab_start").assertIsDisplayed().performClick()
@@ -135,9 +166,9 @@ class DebugLabAndroidTest {
         disposableOnly()
         val before = Session.stream.value.calls
         assertTrue("Disposable test must start without a call", before.isEmpty())
-        ActivityScenario.launch<MainActivity>(dialIntent("1")).use {
+        ActivityScenario.launch<MainActivity>(dialIntent("")).use {
             compose.waitUntil(10_000L) { compose.onAllNodesWithTag("dialpad_digit_2").fetchSemanticsNodes().isNotEmpty() }
-            for (digit in '2'..'9') compose.onNodeWithTag("dialpad_digit_$digit").performClick()
+            for (digit in '1'..'9') compose.onNodeWithTag("dialpad_digit_$digit").performClick()
             compose.waitUntil(10_000L) { compose.onAllNodesWithTag("debug_lab_root").fetchSemanticsNodes().isNotEmpty() }
             // Disable local outputs on the emulator; pure controller tests independently exercise
             // every gate and output failure, physical audibility remains device acceptance.
@@ -178,11 +209,16 @@ class DebugLabAndroidTest {
 
     @Test fun compactConfigurationKeepsStartReachable() {
         disposableOnly()
+        val output=java.io.File(context.cacheDir,"prism-pinned-start-proof").apply{mkdirs()}
+        val proof=org.json.JSONObject().put("synthetic_only",true).put("font_scale",context.resources.configuration.fontScale)
+            .put("width_dp",context.resources.configuration.screenWidthDp).put("height_dp",context.resources.configuration.screenHeightDp)
+        val focusProof=org.json.JSONArray();proof.put("capture_focus_checks",focusProof)
+        fun saveProof(){java.io.File(output,"proof.json").writeText(proof.toString(2))}
         val before = Session.stream.value.calls
         assertTrue(before.isEmpty())
-        ActivityScenario.launch<MainActivity>(dialIntent("1")).use {
+        ActivityScenario.launch<MainActivity>(dialIntent("")).use {
             compose.waitUntil(10_000L) { compose.onAllNodesWithTag("dialpad_digit_2").fetchSemanticsNodes().isNotEmpty() }
-            for (digit in '2'..'9') compose.onNodeWithTag("dialpad_digit_$digit").performClick()
+            for (digit in '1'..'9') compose.onNodeWithTag("dialpad_digit_$digit").performClick()
             compose.onNodeWithTag("debug_lab_config_toolbar").assertIsDisplayed()
             val bounds = compose.onNodeWithTag("debug_lab_config_toolbar").getUnclippedBoundsInRoot()
             val toolbarHeight=bounds.bottom-bounds.top
@@ -195,20 +231,52 @@ class DebugLabAndroidTest {
             val pinned = button.getUnclippedBoundsInRoot()
             assertTrue("Single primary action",compose.onAllNodesWithTag("debug_lab_start").fetchSemanticsNodes().size==1)
             assertTrue("Primary action at least 48dp",pinned.bottom-pinned.top>=48.dp)
+            fun rect(r:androidx.compose.ui.unit.DpRect)=org.json.JSONArray(listOf(r.left.value,r.top.value,r.right.value,r.bottom.value))
+            fun capture(name:String){
+                compose.waitForIdle()
+                val inst=InstrumentationRegistry.getInstrumentation()
+                inst.waitForIdleSync();android.os.SystemClock.sleep(350)
+                val deadline=android.os.SystemClock.elapsedRealtime()+8_000L
+                var checks=0
+                fun isOwnFocusedRoot()=inst.uiAutomation.rootInActiveWindow?.packageName?.toString()==context.packageName
+                while(!isOwnFocusedRoot() && android.os.SystemClock.elapsedRealtime()<deadline){
+                    checks++;android.os.SystemClock.sleep(100)
+                }
+                val owned=isOwnFocusedRoot()
+                val observation=org.json.JSONObject().put("file",name).put("focus_rechecks",checks).put("own_active_root",owned)
+                focusProof.put(observation);saveProof()
+                assertTrue("Screenshot requires verified app active root after bounded wait",owned)
+                assertTrue("Synthetic fixture only",Session.stream.value.calls.isEmpty())
+                val image=requireNotNull(inst.uiAutomation.takeScreenshot())
+                try{
+                    val stillOwned=isOwnFocusedRoot();observation.put("own_active_root_after_capture",stillOwned);saveProof()
+                    assertTrue("Screenshot remains app-owned",stillOwned)
+                    java.io.File(output,name).outputStream().use{assertTrue(image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it))}
+                }finally{image.recycle()}
+            }
             val form = compose.onNodeWithTag("debug_lab_configuration_form").getUnclippedBoundsInRoot()
             val footer = compose.onNodeWithTag("debug_lab_config_footer").getUnclippedBoundsInRoot()
             assertTrue("Form must not overlap footer", form.bottom<=footer.top+1.dp)
             assertTrue("Footer remains compact",footer.bottom-footer.top<=128.dp)
+            proof.put("start_bounds_dp",rect(pinned)).put("form_bounds_dp",rect(form)).put("footer_bounds_dp",rect(footer));saveProof()
+            capture("initial.png")
             // The lower contact input and upper timer control are independently reachable.
             // Scrolling both directions must never change the primary action's own bounds.
             compose.onNodeWithTag("debug_lab_number").performScrollTo().assertIsDisplayed()
-            assertEquals("Start pinned below scrolled contact",pinned,button.assertIsDisplayed().getUnclippedBoundsInRoot())
+            val afterContact=button.assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertEquals("Start pinned below scrolled contact",pinned,afterContact)
+            proof.put("after_contact_dp",rect(afterContact));capture("contact-scroll.png")
             compose.onNodeWithText(context.getString(R.string.lab_seconds_short, 30)).performScrollTo().performClick()
-            assertEquals("Start pinned below timer section",pinned,button.assertIsDisplayed().getUnclippedBoundsInRoot())
+            val afterTimer=button.assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertEquals("Start pinned below timer section",pinned,afterTimer)
+            proof.put("after_timer_dp",rect(afterTimer));capture("timer-scroll.png")
             compose.onNodeWithTag("debug_lab_start").assertIsDisplayed().performClick()
             compose.onNodeWithTag("debug_lab_close").assertIsDisplayed().performClick()
             compose.onNodeWithTag("debug_lab_start").assertIsDisplayed().assertIsEnabled()
             assertEquals(before, Session.stream.value.calls)
+            proof.put("restored_start_enabled",true)
+            capture("restored.png")
+            proof.put("passed",true);saveProof()
         }
     }
 
@@ -216,9 +284,9 @@ class DebugLabAndroidTest {
         disposableOnly()
         val before = Session.stream.value.calls
         assertTrue(before.isEmpty())
-        ActivityScenario.launch<MainActivity>(dialIntent("1")).use {
+        ActivityScenario.launch<MainActivity>(dialIntent("")).use {
             compose.waitUntil(10_000L) { compose.onAllNodesWithTag("dialpad_digit_2").fetchSemanticsNodes().isNotEmpty() }
-            for (digit in '2'..'9') compose.onNodeWithTag("dialpad_digit_$digit").performClick()
+            for (digit in '1'..'9') compose.onNodeWithTag("dialpad_digit_$digit").performClick()
             compose.onNodeWithTag("debug_lab_sound").performScrollTo().performClick()
             compose.onNodeWithTag("debug_lab_vibration").performScrollTo().performClick()
             compose.onNodeWithText(context.getString(R.string.lab_seconds_short, 0)).performScrollTo().performClick()

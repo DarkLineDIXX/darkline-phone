@@ -4,7 +4,6 @@ package com.darkline.phone.media
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.net.Uri
 import android.os.Build
 import android.view.WindowManager
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -101,13 +100,12 @@ class NoisePreviewThemeAndroidTest {
             for(theme in listOf("light","dark","amoled")) {
                 prefs.themeMode=theme
                 val intent=Intent(ctx,MainActivity::class.java).setAction(Intent.ACTION_DIAL)
-                    .setData(Uri.fromParts("tel","1",null))
                 val result=JSONObject().put("theme",theme)
                 val values=JSONArray()
                 result.put("elements",values);themeEvidence.put(result)
                 ActivityScenario.launch<MainActivity>(intent).use { scenario ->
                     ui.waitUntil(10_000L){present("dialpad_digit_2")}
-                    for(digit in '2'..'9')ui.onNodeWithTag("dialpad_digit_$digit").performClick()
+                    for(digit in '1'..'9')ui.onNodeWithTag("dialpad_digit_$digit").performClick()
                     ui.onNodeWithText(ctx.getString(R.string.lab_noise_preview)).performScrollTo().performClick()
                     ui.waitUntil(10_000L){present("noise_preview_root")}
                     scenario.onActivity {

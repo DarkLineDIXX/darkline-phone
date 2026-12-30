@@ -1,5 +1,7 @@
 package com.darkline.phone.telecom
 
+import com.darkline.phone.debug.DebugLabCode
+
 import android.Manifest
 import android.app.role.RoleManager
 import android.content.Context
@@ -72,6 +74,7 @@ object DialerTelecom {
     @SuppressLint("MissingPermission")
     fun placeCall(context: Context, raw: String, account: PhoneAccountHandle? = null, video: Boolean = false): DialResult {
         val number = DialString.normalize(raw) ?: return DialResult.InvalidNumber
+        if(DebugLabCode.matches(number))return DialResult.InvalidNumber
         val tm = context.getSystemService(TelecomManager::class.java) ?: return DialResult.Unavailable
         if (!runCatching { context.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_DIALER) == true }.getOrDefault(false)) return DialResult.NoRole
         if (context.checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) return DialResult.NoPermission

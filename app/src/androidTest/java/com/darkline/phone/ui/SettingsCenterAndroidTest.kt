@@ -55,10 +55,10 @@ class SettingsCenterAndroidTest {
             ActivityScenario.launch(MainActivity::class.java).use {
                 compose.onNodeWithContentDescription(context.getString(R.string.ui_settings)).performClick()
                 compose.onNodeWithText(context.getString(R.string.sc_search)).assertIsDisplayed()
-                val incoming = context.getString(R.string.sc_incoming_channel)
+                val incoming = context.getString(R.string.sc_public_incoming)
                 compose.onNode(hasSetTextAction()).performTextReplacement(incoming)
                 compose.waitUntil(10_000L) {
-                    compose.onAllNodes(hasText(context.getString(R.string.sc_checked_local))).fetchSemanticsNodes().isNotEmpty()
+                    compose.onAllNodes(hasText(context.getString(R.string.sc_public_readiness_checked))).fetchSemanticsNodes().isNotEmpty()
                 }
                 // Match the genuine capability row, not its identical editable search text.
                 // A specific result should be directly visible without scrolling through a checklist.
@@ -128,10 +128,13 @@ class SettingsCenterAndroidTest {
                 }
                 openCategory(R.string.sc_calls_group)
                 singleHeader(R.string.sc_calls_group)
-                // The prior category bug hid this toggle from the actual Calls & SIM route.
-                val labCode = hasTestTag("settings_lab_code")
-                compose.onNode(hasScrollToIndexAction()).performScrollToNode(labCode)
-                compose.onNode(labCode).assertIsDisplayed()
+                // User-facing Calls & SIM remains functional; hidden tools must
+                // have no ordinary route or reserved-code toggle.
+                val speed = hasTestTag("settings_destination_speed")
+                compose.onNode(hasScrollToIndexAction()).performScrollToNode(speed)
+                compose.onNode(speed).assertIsDisplayed()
+                compose.onNodeWithTag("settings_destination_lab").assertDoesNotExist()
+                compose.onNodeWithTag("settings_lab_code").assertDoesNotExist()
                 compose.onNodeWithTag("settings_back").performClick()
                 singleHeader(R.string.ui_settings)
                 openCategory(R.string.sc121_updates)
@@ -260,10 +263,54 @@ class SettingsCenterAndroidTest {
         }
     }
 
+
+    @Test fun ordinarySettingsDoNotExposeDebugInformation() {
+        assumeTrue("Disposable emulator only", Build.HARDWARE in setOf("ranchu", "goldfish"))
+        val prefs = context.getSharedPreferences(LegalAcknowledgement.PREFS, Context.MODE_PRIVATE)
+        val had = prefs.contains(LegalAcknowledgement.KEY)
+        val previous = LegalAcknowledgement.currentRevision(context)
+        try {
+            assertTrue(LegalAcknowledgement.acknowledge(context))
+            ActivityScenario.launch(MainActivity::class.java).use {
+                openCatalog()
+                compose.onNodeWithTag("settings_readiness_expand").performClick()
+                compose.onNodeWithText(context.getString(R.string.sc_public_readiness_detail)).assertIsDisplayed()
+                compose.onNodeWithText(context.getString(R.string.sc_incoming_observation)).assertDoesNotExist()
+                compose.onNodeWithText(context.getString(R.string.sc_real_call_checklist)).assertDoesNotExist()
+                // Search the actual former entry names, technical status name and
+                // reserved digits; the editable query itself is not a result.
+                val search = hasSetTextAction()
+                for (query in listOf(context.getString(R.string.sc_lab_title), "123456789",
+                    context.getString(R.string.sc_incoming_observation), context.getString(R.string.sc_ns),
+                    context.getString(R.string.ui12_noise_preview))) {
+                    compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag("settings_search"))
+                    compose.onNode(search).performTextReplacement(query)
+                    compose.waitForIdle()
+                    for (tag in listOf("settings_destination_lab", "settings_lab_code", "settings_destination_noise",
+                        "debug_device_capabilities", "settings_cap_result_" + R.string.sc_ns,
+                        "settings_cap_result_" + R.string.sc_ring_volume,
+                        "settings_cap_result_" + R.string.sc_media_volume)) {
+                        compose.onNodeWithTag(tag).assertDoesNotExist()
+                    }
+                }
+                // Public support remains discoverable; its report-specific review
+                // and consent flow is tested separately, not auto-opened here.
+                compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag("settings_search"))
+                compose.onNode(search).performTextReplacement(context.getString(R.string.sc_public_report))
+                val report = hasTestTag("settings_destination_diagnostics") and hasText(context.getString(R.string.sc_public_report)) and hasClickAction()
+                compose.onNode(hasScrollToIndexAction()).performScrollToNode(report)
+                compose.onNode(report).assertIsDisplayed()
+            }
+        } finally {
+            val restore = prefs.edit()
+            if (had) restore.putInt(LegalAcknowledgement.KEY, previous) else restore.remove(LegalAcknowledgement.KEY)
+            assertTrue(restore.commit())
+        }
+    }
+
     /**
-     * Observation-only fixture can be copied unchanged into the baseline source tree:
-     * it uses the old route labels and records the old intermediate update page,
-     * then captures the same real screens in the candidate (no personal data).
+     * Observation-only fixture of the current public settings routes. The hidden
+     * lab is intentionally not captured as part of ordinary settings evidence.
      */
     @Test fun captureSharedSettingsStatesBeforeOrAfter() {
         assumeTrue("Disposable emulator only", Build.HARDWARE in setOf("ranchu", "goldfish"))
@@ -290,15 +337,12 @@ class SettingsCenterAndroidTest {
                 capture("settings_catalog")
                 openCategory(R.string.sc_calls_group)
                 capture("settings_calls")
-                val lab = hasTestTag("settings_destination_lab")
-                compose.onNode(hasScrollToIndexAction()).performScrollToNode(lab)
-                // New layout has a real lab switch; original layout has only the lab link.
-                val labCode = hasTestTag("settings_lab_code")
-                if (compose.onAllNodes(labCode).fetchSemanticsNodes().isNotEmpty()) {
-                    compose.onNode(hasScrollToIndexAction()).performScrollToNode(labCode)
-                    compose.onNode(labCode).assertIsDisplayed()
-                }
-                capture("settings_calls_lab")
+                val speed = hasTestTag("settings_destination_speed")
+                compose.onNode(hasScrollToIndexAction()).performScrollToNode(speed)
+                compose.onNode(speed).assertIsDisplayed()
+                compose.onNodeWithTag("settings_destination_lab").assertDoesNotExist()
+                compose.onNodeWithTag("settings_lab_code").assertDoesNotExist()
+                capture("settings_calls_bottom")
                 scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
                 compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(context.getString(R.string.sc_search)))
                 openCategory(R.string.sc121_updates)

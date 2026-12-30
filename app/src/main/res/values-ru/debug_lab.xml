@@ -138,4 +138,5 @@
     <string name="lab_alert_sound_failed">Не удалось запустить тестовый звук. Повторите тест.</string>
     <string name="lab_alert_vibration_failed">Не удалось запустить тестовую вибрацию. Повторите тест.</string>
     <string name="lab_alert_failed">Не удалось запустить звук и вибрацию. Повторите тест.</string>
+    <string name="lab_device_diagnostics">Диагностика устройства</string>
 </resources>

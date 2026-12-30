@@ -2,7 +2,6 @@
 package com.darkline.phone.telecom
 
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.graphics.Rect
@@ -210,9 +209,9 @@ class PrismNativeCallMotionAndroidTest {
             prefs.glassMode=InstrumentationRegistry.getArguments().getString("prism_motion_mode")?:"auto"
             DebugLabCode.setEnabled(context,true)
             ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java)
-                .setAction(Intent.ACTION_DIAL).setData(Uri.fromParts("tel","1",null))).use{s->
+                .setAction(Intent.ACTION_DIAL)).use{s->
                 s.onActivity{russian=it.resources.configuration.locales[0].language=="ru"}
-                for(d in '2'..'9')clickDigit(d)
+                for(d in '1'..'9')clickDigit(d)
                 awaitLabel(context.getString(R.string.lab_title))
                 click(context.getString(R.string.lab_start),mayScroll=true)
                 awaitLabel(tr("Answer","Ответить"));awaitLabel(context.getString(R.string.lab_test_badge))

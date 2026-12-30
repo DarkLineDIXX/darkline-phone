@@ -8,7 +8,6 @@ import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
-import android.net.Uri
 import android.os.Build
 import android.telecom.TelecomManager
 import android.view.WindowManager
@@ -112,10 +111,9 @@ class LocalAudioPlaybackAndroidTest {
             }
             DebugLabCode.setEnabled(context, true)
             val intent = Intent(context, MainActivity::class.java).setAction(Intent.ACTION_DIAL)
-                .setData(Uri.fromParts("tel", "1", null))
             ActivityScenario.launch<MainActivity>(intent).use { scenario ->
                 ui.waitUntil(10_000L) { ui.onAllNodes(hasTestTag("dialpad_digit_2")).fetchSemanticsNodes().isNotEmpty() }
-                for (digit in '2'..'9') ui.onNodeWithTag("dialpad_digit_$digit").performClick()
+                for (digit in '1'..'9') ui.onNodeWithTag("dialpad_digit_$digit").performClick()
                 ui.onNodeWithText(context.getString(R.string.lab_noise_preview)).performScrollTo().performClick()
                 scenario.onActivity {
                     assertEquals("Ordinary noise screen should permit screenshots while unlocked",

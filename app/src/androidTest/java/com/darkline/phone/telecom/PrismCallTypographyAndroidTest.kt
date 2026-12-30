@@ -4,7 +4,6 @@ package com.darkline.phone.telecom
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.net.Uri
 import android.os.Build
 import android.view.WindowManager
 import androidx.compose.ui.geometry.Rect
@@ -77,10 +76,10 @@ class PrismCallTypographyAndroidTest {
                 prefs.themeMode=theme
                 val labels=JSONArray();all.put(JSONObject().put("theme",theme).put("labels",labels))
                 val intent=Intent(context,MainActivity::class.java).setAction(Intent.ACTION_DIAL)
-                    .setData(Uri.fromParts("tel","1",null))
+                    
                 ActivityScenario.launch<MainActivity>(intent).use { scenario ->
                     ui.waitUntil(10_000L){has("dialpad_digit_2")}
-                    for(digit in '2'..'9')ui.onNodeWithTag("dialpad_digit_$digit").performClick()
+                    for(digit in '1'..'9')ui.onNodeWithTag("dialpad_digit_$digit").performClick()
                     ui.onNodeWithText(context.getString(R.string.lab_seconds_short,3)).performScrollTo().performClick()
                     ui.onNodeWithTag("debug_lab_start").performScrollTo().performClick()
                     ui.waitUntil(12_000L){has("call_answer")}

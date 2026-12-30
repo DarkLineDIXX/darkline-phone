@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.darkline.phone.debug
 
-import android.content.Context
 import android.telecom.Call
 import android.telecom.VideoProfile
 import com.darkline.phone.telecom.AudioPort
@@ -10,19 +9,14 @@ import com.darkline.phone.telecom.ConferenceParticipant
 import com.darkline.phone.telecom.LiveCall
 import com.darkline.phone.telecom.LiveSnapshot
 
-/** Exact raw keypad token only: no trimming, prefix, wildcard or normalized telephone match. */
+/** Reserved exact token; callers must independently establish an uninterrupted
+ * locally typed sequence from an empty keypad. No preference can disable the sole
+ * hidden entry, and external intents/clipboard cannot establish this provenance. */
 internal object DebugLabCode {
     const val VALUE = "123456789"
     fun matches(raw: String): Boolean = raw == VALUE
-    // Preserve the previously advertised code for existing and fresh installations. Users can
-    // explicitly disable this shortcut in settings while the lab remains accessible via About.
-    fun enabled(context: Context): Boolean = context.applicationContext
-        .getSharedPreferences("darkline_debug", Context.MODE_PRIVATE).getBoolean("keypad_shortcut", true)
-    fun setEnabled(context: Context, value: Boolean) {
-        context.applicationContext.getSharedPreferences("darkline_debug", Context.MODE_PRIVATE)
-            .edit().putBoolean("keypad_shortcut", value).apply()
-    }
-    fun active(context: Context, raw: String): Boolean = matches(raw) && enabled(context)
+    fun canOpen(raw: String, manuallyTypedFromEmpty: Boolean): Boolean =
+        manuallyTypedFromEmpty && matches(raw)
 }
 
 /** All data is fictional and held in memory. Never pass these fields to Telecom, providers or logs. */

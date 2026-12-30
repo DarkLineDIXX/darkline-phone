@@ -22,6 +22,7 @@ import android.speech.tts.TextToSpeech
 import android.telecom.TelecomManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.BackHandler
+import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -56,6 +57,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -70,6 +72,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -77,13 +80,14 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.darkline.phone.R
-import com.darkline.phone.debug.DebugLabCode
 import com.darkline.phone.quickreply.QuickReplyEditor
 import com.darkline.phone.telecom.CallAlertCapabilities
 import com.darkline.phone.telecom.CallPrivacy
 import com.darkline.phone.telecom.DialerTelecom
 import com.darkline.phone.telecom.IncomingNoticeStatus
 import com.darkline.phone.telecom.Session
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -97,8 +101,47 @@ private data class CapabilityRow(
 private data class CapabilitiesSnapshot(val revision: Int, val refresh: Int, val rows: List<CapabilityRow>)
 private data class SimModeSnapshot(val revision: Int, val simRevision: Int, val text: Int)
 
+/**
+ * Ordinary settings describe permissions and user-controllable behavior, not
+ * technical logs or feature diagnostics. The full passive matrix is confined to
+ * the laboratory subroute below.
+ */
+private val publicCapabilityIds = setOf(
+    R.string.sc_role_phone, R.string.sc_role_screening, R.string.sc_phone_perm,
+    R.string.sc_state_perm, R.string.sc_history_perm, R.string.sc_contacts_perm,
+    R.string.sc_notifications, R.string.sc_incoming_channel, R.string.sc_active_channel,
+    R.string.sc_fullscreen, R.string.sc_dnd, R.string.sc_proximity,
+    R.string.sc_background, R.string.sc_battery,
+)
+
+private fun publicCapabilityTitle(row: CapabilityRow): Int = when (row.title) {
+    R.string.sc_role_phone -> R.string.sc_public_phone_app
+    R.string.sc_role_screening -> R.string.sc_public_screening
+    R.string.sc_state_perm -> R.string.sc_public_phone_status
+    R.string.sc_incoming_channel -> R.string.sc_public_incoming
+    R.string.sc_active_channel -> R.string.sc_public_active
+    R.string.sc_fullscreen -> R.string.sc_public_fullscreen
+    R.string.sc_proximity -> R.string.sc_public_proximity
+    else -> row.title
+}
+
+private fun publicCapabilityDetail(row: CapabilityRow): Int = when (row.title) {
+    R.string.sc_role_phone -> R.string.sc_public_phone_app_detail
+    R.string.sc_role_screening -> R.string.sc_public_screening_detail
+    R.string.sc_phone_perm -> R.string.sc_public_call_detail
+    R.string.sc_state_perm -> R.string.sc_public_phone_status_detail
+    R.string.sc_history_perm -> R.string.sc_public_history_detail
+    R.string.sc_contacts_perm -> R.string.sc_public_contacts_detail
+    R.string.sc_notifications -> R.string.sc_public_notifications_detail
+    R.string.sc_incoming_channel -> R.string.sc_public_incoming_detail
+    R.string.sc_active_channel -> R.string.sc_public_active_detail
+    R.string.sc_fullscreen -> if (row.action == null) R.string.sc_public_fullscreen_legacy else R.string.sc_public_fullscreen_detail
+    R.string.sc_proximity -> R.string.sc_public_proximity_detail
+    else -> row.detail
+}
+
 /** Passive, local Android capability checks only; do not activate sensors, initiate calls or resolve personal contacts. */
-private fun collectCapabilities(context: Context): List<CapabilityRow> {
+private fun collectCapabilities(context: Context, includeTechnical: Boolean = true): List<CapabilityRow> {
     val policy = SettingsCapabilityPolicy
     val pm = context.packageManager
     val roles = context.getSystemService(RoleManager::class.java)
@@ -113,7 +156,7 @@ private fun collectCapabilities(context: Context): List<CapabilityRow> {
     fun hasGrant(permission: String): Boolean? = runCatching {
         context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
     }.getOrNull()
-    fun feature(name: String): Boolean? = runCatching { pm.hasSystemFeature(name) }.getOrNull()
+    fun feature(name: String): Boolean? = if (includeTechnical) runCatching { pm.hasSystemFeature(name) }.getOrNull() else null
     val alerts = runCatching { CallAlertCapabilities.inspect(context) }.getOrNull()
     val incoming = alerts?.incomingImportance
     val active = alerts?.activeImportance
@@ -125,7 +168,7 @@ private fun collectCapabilities(context: Context): List<CapabilityRow> {
     }
     val manager = runCatching { context.getSystemService(NotificationManager::class.java) }.getOrNull()
     val interruption = runCatching { manager?.currentInterruptionFilter }.getOrNull()
-    val audio = runCatching { context.getSystemService(AudioManager::class.java) }.getOrNull()
+    val audio = if (includeTechnical) runCatching { context.getSystemService(AudioManager::class.java) }.getOrNull() else null
     val ringerMode = runCatching { audio?.ringerMode }.getOrNull()
     fun streamVolume(stream: Int): Pair<Int, Int>? = runCatching {
         audio?.let { it.getStreamVolume(stream) to it.getStreamMaxVolume(stream) }
@@ -135,20 +178,20 @@ private fun collectCapabilities(context: Context): List<CapabilityRow> {
     val restricted = runCatching { context.getSystemService(ActivityManager::class.java)?.isBackgroundRestricted }.getOrNull()
     val phoneGrant = hasGrant(Manifest.permission.READ_PHONE_STATE)
     val telecom = runCatching { context.getSystemService(TelecomManager::class.java) }.getOrNull()
-    val accounts = if (phoneGrant == true && telecom != null)
+    val accounts = if (includeTechnical && phoneGrant == true && telecom != null)
         runCatching { DialerTelecom.accounts(context) }.getOrNull() else null
     val sensor = runCatching { context.getSystemService(SensorManager::class.java) }.getOrNull()
     fun sensorAvailable(type: Int): Boolean? = runCatching { sensor?.getDefaultSensor(type) != null }
         .getOrNull()?.takeIf { sensor != null }
     val pmPower = runCatching { context.getSystemService(PowerManager::class.java) }.getOrNull()
     val batteryExempt = runCatching { pmPower?.isIgnoringBatteryOptimizations(context.packageName) }.getOrNull()
-    val saver = runCatching { pmPower?.isPowerSaveMode }.getOrNull()
-    val nfcFeature = feature(PackageManager.FEATURE_NFC)
+    val saver = if (includeTechnical) runCatching { pmPower?.isPowerSaveMode }.getOrNull() else null
+    val nfcFeature = if (includeTechnical) feature(PackageManager.FEATURE_NFC) else null
     val nfc = if (nfcFeature == true) runCatching { NfcAdapter.getDefaultAdapter(context) }.getOrNull() else null
     val nfcEnabled = runCatching { nfc?.isEnabled }.getOrNull()
-    val tts = runCatching { pm.queryIntentServices(Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE), 0).isNotEmpty() }.getOrNull()
-    val ns = runCatching { NoiseSuppressor.isAvailable() }.getOrNull()
-    val visibleProviders = runCatching {
+    val tts = if (includeTechnical) runCatching { pm.queryIntentServices(Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE), 0).isNotEmpty() }.getOrNull() else null
+    val ns = if (includeTechnical) runCatching { NoiseSuppressor.isAvailable() }.getOrNull() else null
+    val visibleProviders = if (includeTechnical) runCatching {
         listOf(
             listOf("org.telegram.messenger", "org.telegram.messenger.web"),
             listOf("com.whatsapp", "com.whatsapp.w4b"),
@@ -159,7 +202,7 @@ private fun collectCapabilities(context: Context): List<CapabilityRow> {
                 catch (_: PackageManager.NameNotFoundException) { false }
             }
         }
-    }.getOrNull()
+    }.getOrNull() else null
 
     val notificationsEnabled = alerts?.notificationsEnabled
     val incomingState = if (notificationsEnabled == false && incoming != null) CapabilityState.ACTION else
@@ -222,7 +265,7 @@ private fun collectCapabilities(context: Context): List<CapabilityRow> {
             else -> R.string.sc_nfc_unknown
         }, if (nfcFeature == false) CapabilityState.UNSUPPORTED else policy.gate(nfcEnabled), if (nfcFeature == true) CapabilityAction.NFC else null),
         CapabilityRow(R.string.sc_nfc_hce, R.string.sc_nfc_hce_detail, policy.feature(feature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION))),
-        CapabilityRow(R.string.sc_accel, R.string.sc_accel_detail, policy.feature(sensorAvailable(Sensor.TYPE_ACCELEROMETER))),
+        CapabilityRow(R.string.sc_accel, R.string.sc_accel_detail, policy.feature(if (includeTechnical) sensorAvailable(Sensor.TYPE_ACCELEROMETER) else null)),
         CapabilityRow(R.string.sc_proximity, R.string.sc_proximity_detail, policy.feature(sensorAvailable(Sensor.TYPE_PROXIMITY))),
         CapabilityRow(R.string.sc_tts, R.string.sc_tts_detail, policy.feature(tts)),
         CapabilityRow(R.string.sc_camera, R.string.sc_camera_detail, policy.feature(feature(PackageManager.FEATURE_CAMERA_ANY))),
@@ -231,11 +274,11 @@ private fun collectCapabilities(context: Context): List<CapabilityRow> {
         CapabilityRow(R.string.sc_providers, if (visibleProviders == null) R.string.sc_provider_unknown else R.string.sc_providers_detail,
             if (visibleProviders == null) CapabilityState.UNCHECKED else CapabilityState.INFO, amount = visibleProviders),
         CapabilityRow(R.string.sc_sim_record, R.string.sc_sim_record_detail, CapabilityState.UNSUPPORTED),
-    )
+    ).filter { includeTechnical || it.title in publicCapabilityIds }
 }
 
 private enum class SettingsDestination {
-    SOUND, APPEARANCE, VIDEO, SCREENING, SPEED, SIM, QUICK_REPLY, EXPORT, CARD, CONTACTS, NOISE, BACKUP, ARCHIVE, UPDATE, DIAGNOSTICS, LAB, LEGAL, ABOUT, SOURCE, LEGACY
+    SOUND, APPEARANCE, VIDEO, SCREENING, SPEED, SIM, QUICK_REPLY, EXPORT, CARD, CONTACTS, BACKUP, ARCHIVE, UPDATE, DIAGNOSTICS, LEGAL, ABOUT, SOURCE, LEGACY
 }
 private data class SettingsLink(val destination: SettingsDestination, val glyph: SettingsMark, val title: Int, val detail: Int?)
 private data class SettingsCategory(val title: Int, val keys: Int, val summary: Int, val glyph: SettingsMark, val links: List<SettingsLink>)
@@ -243,7 +286,6 @@ private val settingsCategories = listOf(
     SettingsCategory(R.string.sc_calls_group, R.string.sc_calls_key, R.string.sc121_calls_summary, SettingsMark.CALL, listOf(
         SettingsLink(SettingsDestination.SIM, SettingsMark.SIM, R.string.sc_sim_preferences, R.string.sc_sim_preferences_detail),
         SettingsLink(SettingsDestination.SPEED, SettingsMark.KEYPAD, R.string.ui_speed_setup, R.string.ui_speed_details),
-        SettingsLink(SettingsDestination.LAB, SettingsMark.LAB, R.string.sc_lab_title, R.string.sc_lab_detail),
     )),
     SettingsCategory(R.string.sc121_privacy, R.string.sc121_privacy, R.string.sc121_privacy_summary, SettingsMark.PRIVACY, emptyList()),
     SettingsCategory(R.string.sc_screening_group, R.string.sc_screening_key, R.string.sc121_screen_summary, SettingsMark.BLOCK, listOf(
@@ -257,17 +299,16 @@ private val settingsCategories = listOf(
         SettingsLink(SettingsDestination.CARD, SettingsMark.CARD, R.string.business_card_title, null),
         SettingsLink(SettingsDestination.QUICK_REPLY, SettingsMark.MESSAGE, R.string.quick_reply_title, R.string.quick_reply_settings_detail),
     )),
-    SettingsCategory(R.string.sc_sound_group, R.string.sc_sound_key, R.string.sc121_sound_summary, SettingsMark.SOUND, listOf(
+    SettingsCategory(R.string.sc_sound_group, R.string.sc_sound_key, R.string.sc_public_sound_summary, SettingsMark.SOUND, listOf(
         SettingsLink(SettingsDestination.SOUND, SettingsMark.SOUND, R.string.sc_prism_sound_title, R.string.sc_prism_sound_detail),
         SettingsLink(SettingsDestination.VIDEO, SettingsMark.VIDEO, R.string.sc_video_title, R.string.sc_video_detail),
-        SettingsLink(SettingsDestination.NOISE, SettingsMark.WAVE, R.string.ui12_noise_preview, R.string.ui12_noise_preview_note),
         SettingsLink(SettingsDestination.ARCHIVE, SettingsMark.ARCHIVE, R.string.sc_archive_title, R.string.sc_archive_detail),
     )),
     SettingsCategory(R.string.sc121_updates, R.string.sc121_updates, R.string.sc121_updates_summary, SettingsMark.UPDATES, listOf(
         SettingsLink(SettingsDestination.UPDATE, SettingsMark.UPDATES, R.string.sc_updates_title, R.string.sc_updates_detail),
     )),
     SettingsCategory(R.string.sc_about_group, R.string.sc_about_key, R.string.sc121_about_summary, SettingsMark.ABOUT, listOf(
-        SettingsLink(SettingsDestination.DIAGNOSTICS, SettingsMark.DIAGNOSTICS, R.string.ui11_diagnostics, null),
+        SettingsLink(SettingsDestination.DIAGNOSTICS, SettingsMark.MESSAGE, R.string.sc_public_report, R.string.sc_public_report_detail),
         SettingsLink(SettingsDestination.LEGAL, SettingsMark.DOCUMENT, R.string.legal_title, R.string.legal_settings_row_detail),
         SettingsLink(SettingsDestination.ABOUT, SettingsMark.ABOUT, R.string.about_title, null),
         SettingsLink(SettingsDestination.SOURCE, SettingsMark.LINK, R.string.ui_app_source, null),
@@ -292,10 +333,8 @@ internal fun SettingsCenter(
     onLegal: () -> Unit,
     onBusinessCard: () -> Unit,
     onAbout: () -> Unit,
-    onNoise: () -> Unit,
     onDiagnostics: (() -> Unit)? = null,
     onContacts: (() -> Unit)? = null,
-    onLab: (() -> Unit)? = null,
     onSim: (() -> Unit)? = null,
     onBack: () -> Unit = {},
     simRevision: Int = 0,
@@ -311,9 +350,6 @@ internal fun SettingsCenter(
         return
     }
     val colors = MaterialTheme.colorScheme
-    // This is a process-local observation, never a persistent call log or proof
-    // of delivered sound/screen. No caller identity is accessed.
-    val lastIncoming by Session.latestIncoming.collectAsState()
     fun back() {
         if (selectedCategory != null) { selectedCategory = null; query = "" }
         else if (query.isNotBlank()) query = ""
@@ -324,7 +360,6 @@ internal fun SettingsCenter(
     var actionFailure by remember { mutableStateOf(false) }
     var confirmName by remember { mutableStateOf(false) }
     var confirmScreenshots by remember { mutableStateOf(false) }
-    var enableLabCode by remember(activity) { mutableStateOf(DebugLabCode.enabled(activity.applicationContext)) }
     var showName by remember(activity, activity.changes) {
         mutableStateOf(CallPrivacy.showKnownContactOnLock(activity.applicationContext))
     }
@@ -362,7 +397,7 @@ internal fun SettingsCenter(
         it.revision == revision && it.simRevision == simRevision
     }?.text ?: R.string.sc_prism_sim_loading
     val state by produceState<CapabilitiesSnapshot?>(null, activity, revision, refresh) {
-        val rows = withContext(Dispatchers.IO) { runCatching { collectCapabilities(activity.applicationContext) }.getOrDefault(emptyList()) }
+        val rows = withContext(Dispatchers.IO) { runCatching { collectCapabilities(activity.applicationContext, includeTechnical = false) }.getOrDefault(emptyList()) }
         value = CapabilitiesSnapshot(revision, refresh, rows)
     }
     val rows = state?.takeIf { it.revision == revision && it.refresh == refresh }?.rows
@@ -395,7 +430,6 @@ internal fun SettingsCenter(
     fun available(destination: SettingsDestination): Boolean = when(destination) {
         SettingsDestination.DIAGNOSTICS -> onDiagnostics != null
         SettingsDestination.CONTACTS -> onContacts != null
-        SettingsDestination.LAB -> onLab != null
         SettingsDestination.SIM -> onSim != null
         else -> true
     }
@@ -415,33 +449,24 @@ internal fun SettingsCenter(
             SettingsDestination.EXPORT -> onExportHistory()
             SettingsDestination.CARD -> onBusinessCard()
             SettingsDestination.CONTACTS -> onContacts?.invoke()
-            SettingsDestination.NOISE -> onNoise()
             SettingsDestination.DIAGNOSTICS -> onDiagnostics?.invoke()
-            SettingsDestination.LAB -> onLab?.invoke()
             SettingsDestination.LEGAL -> onLegal()
             SettingsDestination.ABOUT -> onAbout()
             SettingsDestination.SOURCE -> onSource()
         }
     }
     val policy = SettingsCapabilityPolicy
-    val capSearch = stringResource(R.string.sc_capabilities) + " " + stringResource(R.string.sc_cap_detail) + " " + stringResource(R.string.sc_cap_key)
+    val capSearch = stringResource(R.string.sc_prism_ready_title) + " " + stringResource(R.string.sc_public_readiness_detail) + " " + stringResource(R.string.sc_public_readiness_key)
     // Capability facts are never used as search input beyond these static non-personal strings.
-    val matchingCaps = rows.orEmpty().filter {
-        policy.matches(query, stringResource(it.title) + " " + stringResource(
-            if (it.amount == null) it.detail else when(it.title) {
-                R.string.sc_sim -> R.string.sc_sim_unknown
-                R.string.sc_providers -> R.string.sc_provider_unknown
-                R.string.sc_ring_volume, R.string.sc_media_volume -> R.string.sc_volume_unknown
-                else -> it.detail
-            }))
-    }.map { row -> row to stringResource(row.title).equals(query.trim(), ignoreCase = true) }
+    val matchingCaps = rows.orEmpty().filter { row ->
+        policy.matches(query, stringResource(publicCapabilityTitle(row)) + " " + stringResource(publicCapabilityDetail(row)))
+    }.map { row -> row to stringResource(publicCapabilityTitle(row)).equals(query.trim(), ignoreCase = true) }
         .sortedByDescending { it.second }.map { it.first }
     val specificCapabilitySearch = query.isNotBlank() && matchingCaps.isNotEmpty()
     val showCapCard = selectedCategory == null && (query.isBlank() || policy.matches(query, capSearch) || matchingCaps.isNotEmpty())
     val lockText = stringResource(R.string.sc_lock_name) + " " + stringResource(R.string.sc_lock_name_detail) + " " + stringResource(R.string.sc_calls_key)
     val showLock = policy.matches(query, lockText)
     val showScreenshots = policy.matches(query, stringResource(R.string.sc_call_screenshots) + " " + stringResource(R.string.sc_call_screenshots_detail) + " " + stringResource(R.string.sc_calls_key))
-    val showLabCode = policy.matches(query, stringResource(R.string.sc_lab_code) + " " + stringResource(R.string.sc_lab_code_detail))
     val catalog = selectedCategory == null && query.isBlank()
     val visibleGroups = settingsCategories.filter { selectedCategory == null || it.title == selectedCategory }.mapNotNull { category ->
         val key = stringResource(category.title) + " " + stringResource(category.keys)
@@ -449,8 +474,7 @@ internal fun SettingsCenter(
             available(link.destination) && (policy.matches(query, key) ||
                 policy.matches(query, stringResource(link.title) + " " + (link.detail?.let { stringResource(it) } ?: "")))
         }
-        if (links.isEmpty() && !(category.title == R.string.sc121_privacy && (showLock || showScreenshots)) &&
-            !(category.title == R.string.sc_calls_group && showLabCode && onLab != null)) null
+        if (links.isEmpty() && !(category.title == R.string.sc121_privacy && (showLock || showScreenshots))) null
         else category.copy(links = links)
     }
     // Each level has one fixed header. PhoneHome consumes its own inset before this
@@ -463,24 +487,15 @@ internal fun SettingsCenter(
     val attention = coreRows.count { it.state == CapabilityState.ACTION ||
         it.state == CapabilityState.UNCHECKED || it.state == CapabilityState.UNSUPPORTED }
     val readinessSummary = when {
-        rows == null -> stringResource(R.string.sc_cap_loading)
-        rows.isEmpty() -> stringResource(R.string.sc_cap_failure)
-        attention > 0 -> stringResource(R.string.sc_prism_ready_attention, attention)
-        else -> stringResource(R.string.sc_prism_ready_local)
+        rows == null -> stringResource(R.string.sc_public_ready_loading)
+        rows.isEmpty() -> stringResource(R.string.sc_public_ready_failure)
+        attention > 0 -> stringResource(R.string.sc_public_ready_attention, attention)
+        else -> stringResource(R.string.sc_public_ready_local)
     }
 
     @Composable
     fun RenderLink(link: SettingsLink) {
         SettingsCenterRow(link) { navigate(link.destination) }
-    }
-    @Composable
-    fun RenderLabSwitch() {
-        SettingsCenterToggle(stringResource(R.string.sc_lab_code), enableLabCode,
-            stringResource(R.string.sc_lab_code_detail), "settings_lab_code") { value ->
-            runCatching { DebugLabCode.setEnabled(activity.applicationContext, value) }
-            enableLabCode = DebugLabCode.enabled(activity.applicationContext)
-            actionFailure = enableLabCode != value
-        }
     }
     @Composable
     fun RenderPrivacySwitches() {
@@ -508,13 +523,13 @@ internal fun SettingsCenter(
     fun RenderChecks(ids: Set<Int>) {
         val selectedRows = rows.orEmpty().filter { it.title in ids }
         when {
-            rows == null -> Text(stringResource(R.string.sc_cap_loading),
+            rows == null -> Text(stringResource(R.string.sc_public_ready_loading),
                 Modifier.padding(14.dp), color = colors.onSurfaceVariant)
-            rows.isEmpty() -> Text(stringResource(R.string.sc_cap_failure),
+            rows.isEmpty() -> Text(stringResource(R.string.sc_public_ready_failure),
                 Modifier.padding(14.dp), color = colors.error)
             else -> selectedRows.forEachIndexed { index, cap ->
                 if (index > 0) SettingsCenterRule()
-                CapabilityRowContent(cap, ::open, compact = true)
+                CapabilityRowContent(cap, ::open, compact = true, publicMode = true)
             }
         }
     }
@@ -573,52 +588,17 @@ internal fun SettingsCenter(
                             Text(stringResource(if (expanded) R.string.sc_prism_hide else R.string.sc_prism_check))
                         }
                     }
-                    // A specific search shows the actual matching results immediately.
-                    // The complete checklist and last observation remain available by clearing
-                    // the query and expanding readiness, or searching for general readiness.
-                    if (specificCapabilitySearch) Text(stringResource(R.string.sc_checked_local),
+                    if (specificCapabilitySearch) Text(stringResource(R.string.sc_public_readiness_checked),
                         Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
                         color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     if (expanded) {
                         SettingsCenterRule()
                         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(stringResource(R.string.sc_cap_detail), color = colors.onSurfaceVariant,
+                            Text(stringResource(R.string.sc_public_readiness_detail), color = colors.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodyMedium)
                             TextButton(onClick = { refresh++ }, modifier = Modifier.heightIn(min = 48.dp)) {
-                                Text(stringResource(R.string.sc_cap_refresh))
-                            }
-                            when {
-                                rows == null -> Text(stringResource(R.string.sc_cap_loading), color = colors.onSurfaceVariant)
-                                rows.isEmpty() -> Text(stringResource(R.string.sc_cap_failure), color = colors.error)
-                                else -> {
-                                    Text(stringResource(R.string.sc_checked_local), color = colors.onSurfaceVariant,
-                                        style = MaterialTheme.typography.bodySmall)
-                                    Text(stringResource(R.string.sc_real_call_checklist), style = MaterialTheme.typography.bodyMedium)
-                                    SettingsCenterRule()
-                                    Text(stringResource(R.string.sc_incoming_observation),
-                                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
-                                    val observation = lastIncoming
-                                    if (observation == null) {
-                                        Text(stringResource(R.string.sc_incoming_observation_none),
-                                            style = MaterialTheme.typography.bodySmall)
-                                    } else {
-                                        val elapsed = (SystemClock.elapsedRealtime() - observation.atElapsed).coerceAtLeast(0L) / 1000L
-                                        Text(stringResource(R.string.sc_incoming_observation_age, elapsed),
-                                            style = MaterialTheme.typography.bodyMedium)
-                                        Text(stringResource(when (observation.silentRingingRequested) {
-                                            true -> R.string.sc_observed_silent
-                                            false -> R.string.sc_observed_not_silent
-                                            null -> R.string.sc_observed_silent_unknown
-                                        }), style = MaterialTheme.typography.bodySmall)
-                                        Text(stringResource(when (observation.notification) {
-                                            IncomingNoticeStatus.NotAttempted -> R.string.sc_observed_notice_not_attempted
-                                            IncomingNoticeStatus.Submitted -> R.string.sc_observed_notice_submitted
-                                            IncomingNoticeStatus.Blocked -> R.string.sc_observed_notice_blocked
-                                            IncomingNoticeStatus.Failed -> R.string.sc_observed_notice_failed
-                                        }), style = MaterialTheme.typography.bodySmall)
-                                    }
-                                }
+                                Text(stringResource(R.string.sc_public_ready_refresh))
                             }
                         }
                     }
@@ -627,7 +607,7 @@ internal fun SettingsCenter(
             if (showCapCard && (openCaps || query.isNotBlank())) {
                 val displayed = if (query.isNotBlank() && matchingCaps.isNotEmpty()) matchingCaps else rows.orEmpty()
                 displayed.forEach { cap ->
-                    item("cap-"+cap.title) { SettingsCenterCard { CapabilityRowContent(cap, ::open) } }
+                    item("cap-"+cap.title) { SettingsCenterCard { CapabilityRowContent(cap, ::open, publicMode = true) } }
                 }
             }
             if (catalog) item("catalog") {
@@ -698,21 +678,12 @@ internal fun SettingsCenter(
                 links.firstOrNull { it.destination == SettingsDestination.SPEED }?.let { link ->
                     item("calls-speed") { SettingsCenterCard { RenderLink(link.copy(detail = R.string.sc_prism_speed_brief)) } }
                 }
-                links.firstOrNull { it.destination == SettingsDestination.LAB }?.let { link ->
-                    item("calls-lab") {
-                        SettingsSection(stringResource(R.string.sc_prism_testing_group)) {
-                            RenderLink(link)
-                            SettingsCenterRule()
-                            RenderLabSwitch()
-                        }
-                    }
-                }
             } else if (selectedCategory == R.string.sc121_privacy) {
                 item("privacy-options") {
                     SettingsSection(stringResource(R.string.sc_prism_privacy_group)) { RenderPrivacySwitches() }
                 }
                 item("privacy-checks") {
-                    SettingsSection(stringResource(R.string.sc121_device_checks)) {
+                    SettingsSection(stringResource(R.string.sc_public_permission_group)) {
                         RenderChecks(setOf(R.string.sc_notifications, R.string.sc_incoming_channel,
                             R.string.sc_active_channel, R.string.sc_fullscreen, R.string.sc_dnd))
                     }
@@ -726,10 +697,6 @@ internal fun SettingsCenter(
                             category.links.forEachIndexed { index, link ->
                                 if (index > 0) SettingsCenterRule()
                                 RenderLink(link)
-                            }
-                            if (category.title == R.string.sc_calls_group && showLabCode && onLab != null) {
-                                if (category.links.isNotEmpty()) SettingsCenterRule()
-                                RenderLabSwitch()
                             }
                             if (category.title == R.string.sc121_privacy) RenderPrivacySwitches()
                         }
@@ -768,6 +735,109 @@ internal fun SettingsCenter(
 
 /** Shared settings header: one accessible back target and one title. Safe insets are
  * consumed here only when an enclosing Scaffold has not already consumed them. */
+/**
+ * The full device facts and current-process incoming observations are reachable
+ * only from DebugLabScreen. Nothing here initiates a call, records audio, runs
+ * external providers or transmits a report; Android setting actions are explicit.
+ */
+@Composable
+internal fun DebugDeviceCapabilities(activity: ComponentActivity?, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val app = context.applicationContext
+    val colors = MaterialTheme.colorScheme
+    var refresh by remember { mutableIntStateOf(0) }
+    var actionFailure by remember { mutableStateOf(false) }
+    val roleRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { refresh++ }
+    DisposableEffect(activity) {
+        val lifecycle = activity?.lifecycle
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) refresh++ }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer) }
+    }
+    val revision = (activity as? MainActivity)?.changes ?: 0
+    val rows by produceState<List<CapabilityRow>?>(null, app, revision, refresh) {
+        value = null
+        value = withContext(Dispatchers.IO) { runCatching { collectCapabilities(app, includeTechnical = true) }.getOrDefault(emptyList()) }
+    }
+    val lastIncoming by Session.latestIncoming.collectAsState()
+    fun start(intent: Intent): Boolean = runCatching {
+        if (activity != null) activity.startActivity(intent)
+        else app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    }.getOrDefault(false)
+    fun chooseRole(role: String): Boolean {
+        if (role == RoleManager.ROLE_DIALER && activity is MainActivity) return activity.requestDialerRole() == null
+        val manager = app.getSystemService(RoleManager::class.java)
+        if (manager?.isRoleAvailable(role) != true) return false
+        if (manager.isRoleHeld(role)) return true
+        return runCatching { roleRequest.launch(manager.createRequestRoleIntent(role)); true }.getOrDefault(false)
+    }
+    fun open(cap: CapabilityAction) {
+        actionFailure = !runCatching {
+            when (cap) {
+                CapabilityAction.PHONE_ROLE -> chooseRole(RoleManager.ROLE_DIALER)
+                CapabilityAction.SCREENING_ROLE -> chooseRole(RoleManager.ROLE_CALL_SCREENING)
+                CapabilityAction.APP -> start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.packageName, null)))
+                CapabilityAction.NOTIFICATIONS -> start(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, app.packageName))
+                CapabilityAction.INCOMING, CapabilityAction.ACTIVE -> start(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, app.packageName).putExtra(Settings.EXTRA_CHANNEL_ID,
+                        if (cap == CapabilityAction.INCOMING) CallAlertCapabilities.INCOMING_CHANNEL else CallAlertCapabilities.ACTIVE_CHANNEL))
+                CapabilityAction.FULL_SCREEN -> Build.VERSION.SDK_INT >= 34 && start(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.fromParts("package", app.packageName, null)))
+                CapabilityAction.BATTERY -> start(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                CapabilityAction.NFC -> start(Intent(Settings.ACTION_NFC_SETTINGS))
+                CapabilityAction.SOUND -> start(Intent(Settings.ACTION_SOUND_SETTINGS))
+                CapabilityAction.DND -> start(Intent("android.settings.ZEN_MODE_SETTINGS")) || start(Intent(Settings.ACTION_SOUND_SETTINGS))
+            }
+        }.getOrDefault(false)
+    }
+    BackHandler(onBack = onBack)
+    Column(Modifier.fillMaxSize().navigationBarsPadding().testTag("debug_device_capabilities")) {
+        PrismSettingsHeader(stringResource(R.string.sc_capabilities), onBack = onBack)
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item("debug-readiness") {
+                SettingsCenterCard(highlighted = true) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.sc_cap_detail), style = MaterialTheme.typography.bodyMedium)
+                        TextButton(onClick = { refresh++ }, modifier = Modifier.heightIn(min = 48.dp).testTag("debug_device_refresh")) {
+                            Text(stringResource(R.string.sc_cap_refresh))
+                        }
+                        if (actionFailure) Text(stringResource(R.string.sc_action_failed), color = colors.error)
+                        when {
+                            rows == null -> Text(stringResource(R.string.sc_cap_loading), color = colors.onSurfaceVariant)
+                            rows.isNullOrEmpty() -> Text(stringResource(R.string.sc_cap_failure), color = colors.error)
+                            else -> Text(stringResource(R.string.sc_checked_local), color = colors.onSurfaceVariant)
+                        }
+                        Text(stringResource(R.string.sc_real_call_checklist), style = MaterialTheme.typography.bodyMedium)
+                        SettingsCenterRule()
+                        Text(stringResource(R.string.sc_incoming_observation), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                        val observation = lastIncoming
+                        if (observation == null) Text(stringResource(R.string.sc_incoming_observation_none), style = MaterialTheme.typography.bodySmall)
+                        else {
+                            val elapsed = (SystemClock.elapsedRealtime() - observation.atElapsed).coerceAtLeast(0L) / 1000L
+                            Text(stringResource(R.string.sc_incoming_observation_age, elapsed), style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(when (observation.silentRingingRequested) {
+                                true -> R.string.sc_observed_silent
+                                false -> R.string.sc_observed_not_silent
+                                null -> R.string.sc_observed_silent_unknown
+                            }), style = MaterialTheme.typography.bodySmall)
+                            Text(stringResource(when (observation.notification) {
+                                IncomingNoticeStatus.NotAttempted -> R.string.sc_observed_notice_not_attempted
+                                IncomingNoticeStatus.Submitted -> R.string.sc_observed_notice_submitted
+                                IncomingNoticeStatus.Blocked -> R.string.sc_observed_notice_blocked
+                                IncomingNoticeStatus.Failed -> R.string.sc_observed_notice_failed
+                            }), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+            rows.orEmpty().forEach { cap ->
+                item("debug-cap-" + cap.title) { SettingsCenterCard { CapabilityRowContent(cap, ::open) } }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun PrismSettingsHeader(title: String, onBack: () -> Unit, enabled: Boolean = true) {
     val colors = MaterialTheme.colorScheme
@@ -886,10 +956,10 @@ private fun SettingsCenterToggle(title: String, checked: Boolean, detail: String
 /** Compact device facts; the action remains visible and the longer explanation
  * is available on its own target, regardless of the action's current availability. */
 @Composable
-private fun CapabilityRowContent(cap: CapabilityRow, onAction: (CapabilityAction) -> Unit, compact: Boolean = false) {
+private fun CapabilityRowContent(cap: CapabilityRow, onAction: (CapabilityAction) -> Unit, compact: Boolean = false, publicMode: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     val stateTitle = stringResource(when (cap.state) {
-        CapabilityState.READY -> R.string.sc_ready
+        CapabilityState.READY -> if (publicMode && cap.title == R.string.sc_proximity) R.string.sc_public_available else R.string.sc_ready
         CapabilityState.ACTION -> R.string.sc_action
         CapabilityState.UNSUPPORTED -> R.string.sc_unsupported
         CapabilityState.UNCHECKED -> R.string.sc_unchecked
@@ -897,13 +967,15 @@ private fun CapabilityRowContent(cap: CapabilityRow, onAction: (CapabilityAction
     })
     var expanded by rememberSaveable(cap.title) { mutableStateOf(false) }
     val expandedLabel = stringResource(if (expanded) R.string.sc_prism_hide_details else R.string.sc_prism_show_details)
-    val hasExplanation = cap.state != CapabilityState.INFO || cap.extra != null
+    val extra = if (publicMode) null else cap.extra
+    val hasExplanation = cap.state != CapabilityState.INFO || extra != null || (compact && cap.title == R.string.sc_dnd)
     val detail = when {
+        publicMode -> stringResource(publicCapabilityDetail(cap))
         cap.amount == null -> stringResource(cap.detail)
         cap.limit != null -> stringResource(cap.detail, cap.amount, cap.limit)
         else -> stringResource(cap.detail, cap.amount)
     }
-    val compactTitle = if (compact) when (cap.title) {
+    val compactTitle = if (publicMode) publicCapabilityTitle(cap) else if (compact) when (cap.title) {
         R.string.sc_role_phone -> R.string.sc_prism_phone_role_brief
         R.string.sc_fullscreen -> R.string.sc_prism_fullscreen_brief
         else -> cap.title
@@ -992,7 +1064,7 @@ private fun CapabilityRowContent(cap: CapabilityRow, onAction: (CapabilityAction
         }
         if (expanded && hasExplanation) {
             if (cap.state != CapabilityState.INFO || displayDetail != detail) Text(detail, style = settingsHelpText(), color = colors.onSurfaceVariant)
-            cap.extra?.let { Text(stringResource(it), style = settingsHelpText(), color = colors.onSurfaceVariant) }
+            extra?.let { Text(stringResource(it), style = settingsHelpText(), color = colors.onSurfaceVariant) }
         }
     }
 }

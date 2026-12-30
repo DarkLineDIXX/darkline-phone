@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.darkline.phone.integrations
 
+import com.darkline.phone.debug.DebugLabCode
+import com.darkline.phone.telecom.DialString
 import com.darkline.phone.diagnostics.DiagnosticRuntime
 import com.darkline.phone.diagnostics.DiagnosticEvent
 import com.darkline.phone.diagnostics.DiagnosticStage
@@ -43,6 +45,8 @@ internal class ProviderCallPlan internal constructor(
 internal object ProviderCalls {
     suspend fun prepare(context: Context, provider: CallProvider, number: String, region: String): ProviderCallPlan =
         withContext(Dispatchers.IO) {
+            if(DebugLabCode.matches(DialString.normalize(number).orEmpty()))
+                return@withContext ProviderCallPlan(ProviderCallKind.Unavailable,provider,number,region,null)
             val target = ProviderCallPolicy.canonical(number, region)
             val native = target?.let { runCatching { nativeIntent(context, provider, it, region) }.getOrNull() }
             if (native != null) return@withContext ProviderCallPlan(ProviderCallKind.NativeCall, provider, number, region, native)

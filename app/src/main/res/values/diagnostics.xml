@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="diagnostics_title">DarkLine Diagnostics</string>
+    <string name="diagnostics_title">Report a problem</string>
     <string name="diagnostics_back">Back</string>
     <string name="diagnostics_report_action">Report</string>
     <string name="diagnostics_crash_title">DarkLine Phone stopped unexpectedly</string>
@@ -8,7 +8,7 @@
     <string name="diagnostics_review">Review report</string>
     <string name="diagnostics_discard">Discard</string>
     <string name="diagnostics_privacy">Reports stay on this device until you choose to export. The bounded technical trace includes recent app actions, stages, outcomes and timing, without their contents. No contact names, phone numbers, call history, conversations, recordings, credentials, or raw system logs are collected. You can review everything included.</string>
-    <string name="diagnostics_options">Diagnostic options</string>
+    <string name="diagnostics_options">Reporting preferences</string>
     <string name="diagnostics_shake">Shake to report</string>
     <string name="diagnostics_shake_help">Off by default. Shake three times while the dialer is visible and unlocked, outside calls. Requires phone-state access on phones.</string>
     <string name="diagnostics_no_accelerometer">Accelerometer unavailable. Open reports here instead.</string>

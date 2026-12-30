@@ -214,9 +214,11 @@ internal fun PhoneHome(activity: MainActivity) {
     }
     fun recordSearch(){val value=search.trim();if(value.isNotEmpty())recentSearches=(listOf(value)+recentSearches.filterNot{it==value}).take(6)}
     var number by rememberSaveable { mutableStateOf("") }
-    // Only locally typed keypad edits may open the private test lab.
-    // External ACTION_DIAL and provider/contact prefill never do so automatically.
-    var localDialEdit by rememberSaveable { mutableStateOf(false) }
+    // A fresh, contiguous sequence of nine actual keypad digit taps from an
+    // empty field is the only hidden-lab authorization. Neither the sequence
+    // nor the lab authorization is persisted across activity recreation.
+    var labTypedCount by remember { mutableIntStateOf(if(number.isEmpty())0 else -1) }
+    var labAuthorized by remember { mutableStateOf(false) }
     var period by rememberSaveable {mutableIntStateOf(0)}
     var lineFilter by remember {mutableStateOf<String?>(null)}
     var showFacets by remember {mutableStateOf(false)}
@@ -509,6 +511,7 @@ internal fun PhoneHome(activity: MainActivity) {
     }
 
     fun navigate(next: Panel) {
+        if(next!=Panel.DebugLab)labAuthorized=false
         // The keypad is an overlay, not a new Recents navigation. Keep the
         // mounted tab (or its SaveableStateProvider state for a full screen sheet).
         val allowed = activity.settingsRecoveryGate() == SettingsRecoveryGate.Open
@@ -521,7 +524,7 @@ internal fun PhoneHome(activity: MainActivity) {
                 if (dialpadParent == Panel.ArchivedMessages && !allowed) dialpadParent = Panel.Recent
                 dialRequest++; dialing=false; pendingCall=null; simEditor=false; simContact=null
                 providerRequest++; providerBusy=false; providerPlan=null; speedSlot=null
-                localDialEdit=false
+                labTypedCount=if(number.isEmpty())0 else -1
                 panel = dialpadParent
                 dialpadVisible = true
             }
@@ -529,7 +532,7 @@ internal fun PhoneHome(activity: MainActivity) {
         }
         coveredBrowseAnchor=null;restoreBrowseAnchor=null
         if (next == Panel.Settings && panel in homeTabs) settingsParent = panel
-        if (next == Panel.DebugLab) labParent = if (panel == Panel.Settings) Panel.Settings else Panel.Keypad
+        if (next == Panel.DebugLab) labParent = Panel.Keypad
         if (next == Panel.ContactSettings) contactSettingsParent = if(panel == Panel.Settings) Panel.Settings else Panel.Contacts
         padExpanded=false
         if (next == Panel.BusinessCard) businessCardParent = if (panel == Panel.Contacts) Panel.Contacts else Panel.Settings
@@ -538,7 +541,7 @@ internal fun PhoneHome(activity: MainActivity) {
         providerBusy = false
         providerPlan = null
         dialpadVisible = false
-        localDialEdit = false
+        labTypedCount = -1
         panel = when {
             next in recoveryGatedPanels && !allowed -> Panel.Settings
             else -> next
@@ -564,27 +567,36 @@ internal fun PhoneHome(activity: MainActivity) {
         } else restoreBrowseAnchor=null
         dialRequest++; dialing=false; pendingCall=null; simEditor=false; simContact=null
         providerRequest++; providerBusy=false; providerPlan=null; speedSlot=null
-        dialpadVisible=false; padExpanded=false; localDialEdit=false
+        dialpadVisible=false; padExpanded=false; labTypedCount=-1
     }
     fun openDebugLab() {
-        number = ""
-        localDialEdit = false
-        pendingCall = null
-        speedSlot = null
+        if(!dialpadVisible || panel !in homeTabs ||
+            !DebugLabCode.canOpen(number,labTypedCount==DebugLabCode.VALUE.length))return
+        labAuthorized=true
+        number=""
+        labTypedCount=-1
+        pendingCall=null;speedSlot=null
         navigate(Panel.DebugLab)
     }
-    fun interceptDebug(raw: String): Boolean {
-        if(!localDialEdit || !dialpadVisible || panel !in homeTabs || raw!=number || !DebugLabCode.active(activity,raw)) return false
-        openDebugLab()
-        return true
+    fun editDigit(part:String){
+        if(number.length>=64 || (part=="+" && number.isNotEmpty()))return
+        val prior=number
+        val prefix=if(prior.isEmpty())0 else labTypedCount
+        val exactPrefix=prefix in 0 until DebugLabCode.VALUE.length &&
+            prior==DebugLabCode.VALUE.take(prefix) && part==DebugLabCode.VALUE[prefix].toString()
+        labTypedCount=if(exactPrefix)prefix+1 else -1
+        number=prior+part
+        // Directly from this actual local tap; a restored or programmatically
+        // updated number never enters this path.
+        if(DebugLabCode.canOpen(number,labTypedCount==DebugLabCode.VALUE.length))openDebugLab()
     }
     fun dial(raw: String, account: DialAccount? = null, lookupOverride:String?=null) {
-        if (interceptDebug(raw)) return
         val valid = dialString(raw)
         if (valid == null) {
             notify(R.string.ui_call_invalid)
             return
         }
+        if(DebugLabCode.matches(valid)){notify(R.string.ui_reserved_number_unavailable);return}
         if (isDialer && !canCall) {
             activity.requestPhonePermissions()
             return
@@ -616,7 +628,8 @@ internal fun PhoneHome(activity: MainActivity) {
         }
     }
     fun openProvider(provider: CallProvider, raw: String) {
-        if (interceptDebug(raw) || providerBusy) return
+        if(DebugLabCode.matches(dialString(raw).orEmpty())){notify(R.string.ui_reserved_number_unavailable);return}
+        if (providerBusy) return
         val request = ++providerRequest
         val fromKeypad = dialpadVisible && panel in homeTabs
         providerBusy = true
@@ -650,16 +663,16 @@ internal fun PhoneHome(activity: MainActivity) {
         notify(R.string.ui_copied)
     }
     fun onCreateContact(raw: String? = null) {
-        if (raw != null && interceptDebug(raw)) return
         if(dialpadVisible) closeDialpad()
         editorContact=null; editorNumber=raw; editingContact=true
     }
     fun openSpeed(slot: String) {
+        labTypedCount=-1
         task.launch {
             val saved = withContext(Dispatchers.IO) { speed.get(slot) }
             if (!dialpadVisible || panel !in homeTabs) return@launch
             if (saved != null) {
-                localDialEdit = false
+                labTypedCount = -1
                 number = saved
                 notify(R.string.ui_speed_filled)
             } else speedSlot = slot
@@ -674,12 +687,9 @@ internal fun PhoneHome(activity: MainActivity) {
     LaunchedEffect(activity.dialIntent?.first) {
         activity.dialIntent?.let { (_, initial) ->
             navigate(Panel.Keypad)
-            localDialEdit = false
+            labTypedCount = -1
             number = initial
         }
-    }
-    LaunchedEffect(number, dialpadVisible, localDialEdit) {
-        if (localDialEdit && dialpadVisible && DebugLabCode.matches(number) && DebugLabCode.active(activity,number)) openDebugLab()
     }
     LaunchedEffect(canReadContacts, canReadHistory) {
         if (!canReadContacts) openContact = null
@@ -725,7 +735,7 @@ internal fun PhoneHome(activity: MainActivity) {
         return
     }
 
-    if (panel == Panel.Sip || panel == Panel.AutoAnswer) {
+    if (panel == Panel.Sip || panel == Panel.AutoAnswer || panel==Panel.Noise) {
         LaunchedEffect(panel) { navigate(Panel.Settings) }
         return
     }
@@ -733,13 +743,13 @@ internal fun PhoneHome(activity: MainActivity) {
         Panel.PhoneSettings -> { PhoneSettings(initialPage = phoneSettingsPage) { navigate(Panel.Settings) }; return }
         Panel.Screening -> { ScreeningSettings { navigate(Panel.Settings) }; return }
         Panel.DebugLab -> {
+            if(!labAuthorized){LaunchedEffect(Unit){navigate(Panel.Recent)};return}
             DebugLabScreen(onBack = { navigate(labParent) },
                 videoPreview = { modifier -> IncomingVideoPreviewBackdrop(modifier) },
                 noisePreview = { back -> NoisePreviewScreen(onBack = back) })
             return
         }
         Panel.BusinessCard -> { BusinessCardScreen(onBack = { navigate(businessCardParent) }); return }
-        Panel.Noise -> { NoisePreviewScreen(onBack = { navigate(Panel.Settings) }); return }
         else -> Unit
     }
 
@@ -849,16 +859,16 @@ internal fun PhoneHome(activity: MainActivity) {
             region = region,
             accounts = accounts,
             lineLabel = ::lineLabel,
-            onKey = { part -> if (number.length < 64 && (part != "+" || number.isEmpty())) { localDialEdit = true; number += part } },
-            onDigitHold = { digit -> if (digit == "0") { if (number.isEmpty()) { localDialEdit = true; number = "+" } } else openSpeed(digit) },
-            onErase = { if (number.isNotEmpty()) { localDialEdit = true; number = number.dropLast(1) } },
-            onClear = { localDialEdit = true; number = "" },
+            onKey = ::editDigit,
+            onDigitHold = { digit -> if (digit == "0") { if(number.isEmpty()){labTypedCount=-1;number="+"} } else openSpeed(digit) },
+            onErase = { if(number.isNotEmpty()){number=number.dropLast(1);labTypedCount=if(number.isEmpty())0 else -1} },
+            onClear = { number="";labTypedCount=0 },
             onPaste = {
                 val pasted = activity.numberFromClipboard()
-                if (pasted != null) { localDialEdit = false; number = pasted } else notify(R.string.ui_paste_invalid)
+                if (pasted != null) { labTypedCount = -1; number = pasted } else notify(R.string.ui_paste_invalid)
             },
             onCopyNumber = { if (number.isNotEmpty()) onCopy(number) },
-            onSuggested = { it.suggestedDialString()?.let { target -> localDialEdit = false; number = target } },
+            onSuggested = { it.suggestedDialString()?.let { target -> labTypedCount = -1; number = target } },
             onDial = { account -> dial(number, account) },
             providerKinds=providerKinds,
             onProvider = { provider -> openProvider(provider, number) },
@@ -960,7 +970,7 @@ internal fun PhoneHome(activity: MainActivity) {
             )
             }
         },
-        snackbarHost = { SnackbarHost(snack) },
+        snackbarHost = { if(!fullOverlay) SnackbarHost(snack) },
     ) { padding ->
         val colors = MaterialTheme.colorScheme
         val bodyBrush = remember(colors.surface,colors.primary) {
@@ -1082,7 +1092,6 @@ internal fun PhoneHome(activity: MainActivity) {
                     simRevision = simRevision,
                     onPhone = { phoneSettingsPage=it; navigate(Panel.PhoneSettings) },
                     onContacts = { navigate(Panel.ContactSettings) },
-                    onLab = ::openDebugLab,
                     onSim = {simContact=null;simEditor=true},
                     onScreening = { navigate(Panel.Screening) },
                     onSpeed = { navigate(Panel.Speed) },
@@ -1091,7 +1100,6 @@ internal fun PhoneHome(activity: MainActivity) {
                     onLegal = { navigate(Panel.Legal) },
                     onBusinessCard = { navigate(Panel.BusinessCard) },
                     onAbout = { navigate(Panel.About) },
-                    onNoise = { navigate(Panel.Noise) },
                     onSource = {
                         if (!activity.launch(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/DarkLineDIXX/darkline-phone"))))
                             notify(R.string.ui_app_unavailable)
@@ -1190,7 +1198,7 @@ internal fun PhoneHome(activity: MainActivity) {
                     onOpen = { dialpadVisible = false; openHistory = it; keyboard?.hide() },
                     onDial = { dial(it) },
                     onCopy = ::onCopy,
-                    onFillDialer = { raw -> navigate(Panel.Keypad); localDialEdit = false; number = dialString(raw).orEmpty() },
+                    onFillDialer = { raw -> navigate(Panel.Keypad); labTypedCount = -1; number = dialString(raw).orEmpty() },
                     onAddContact = ::onCreateContact,
                     onRetry = { loadRetry++ },
                 )
@@ -1275,6 +1283,10 @@ internal fun PhoneHome(activity: MainActivity) {
                    }
                }
            }
+           // The covering full-height sheet is outside Scaffold. Keep the
+           // same snackbar host in the foreground so ordinary failure notices
+           // remain visible without moving any dialpad or browse target.
+           SnackbarHost(snack,Modifier.align(Alignment.BottomCenter).padding(bottom=homeNavBottom))
        }
       }
     }
