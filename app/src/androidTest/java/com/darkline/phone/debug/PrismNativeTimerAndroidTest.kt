@@ -188,7 +188,7 @@ class PrismNativeTimerAndroidTest {
                 }
                 try {
                     for (digit in '2'..'9') clickDigit(digit)
-                    turnOffLabOutput()
+                    // Synthetic emulator only. Optional local alert switches are not a prerequisite for a clock test;\n                    // screenrecord contains no microphone/audio. Do not alter output through inaccessible controls.\n                    report.put("optional_output_settings","default_not_modified")
                     click(startLabel, mayScroll = true)
                     // Wait at the actual ringing surface before authorizing synthetic recording.
                     val ringDeadline = now() + 12_000L
