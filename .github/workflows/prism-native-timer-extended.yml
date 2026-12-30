@@ -2,14 +2,14 @@
 name: Prism extended silent dual-line native timer proof
 on:
   push:
-    branches: ['verify/prism-native-timer-extended-d0eb-20261230']
+    branches: ['verify/prism-native-timer-extended-d0eb-20261230-r2']
 env:
   PRISM_SOURCE_SHA: 'd0ebc3ee51a0c1f23503f10120972929bdecccb3'
 permissions:
   contents: read
 jobs:
   p0:
-    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.ref == 'refs/heads/verify/prism-native-timer-extended-d0eb-20261230' && github.event.sender.id == 204783000 }}
+    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.ref == 'refs/heads/verify/prism-native-timer-extended-d0eb-20261230-r2' && github.event.sender.id == 204783000 }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
