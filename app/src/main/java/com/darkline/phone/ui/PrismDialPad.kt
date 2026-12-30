@@ -18,6 +18,8 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -116,19 +118,54 @@ internal fun DialPad(
             val fullHeightNeeded = fullSuggestions + fullProviders + expandedNumberHeight + actionHeight + minGrid + gap * 4 + 12.dp
             val compact = landscape || maxWidth < 350.dp || maxHeight < fullHeightNeeded + 2.dp || scale > 1.3f
             if (landscape) {
+                val minimumGridHeight = 48.dp * 4 + gap * 3
                 val gridHeight = ((maxHeight - 8.dp - gap * 3) / 4).coerceIn(48.dp, 70.dp)
-                Row(Modifier.fillMaxSize().padding(horizontal = side, vertical = 4.dp),
+                // A split-screen window can be physically too short for four 48dp keys.
+                // Keep the targets rather than clip the bottom row; it must remain reachable.
+                val scrollGrid = maxHeight < minimumGridHeight + 8.dp
+                val wideTall = maxWidth >= 680.dp && maxHeight >= 360.dp && scale <= 1.3f
+                if (wideTall) {
+                    // Tablet: two coherent, equally high columns, instead of three unrelated
+                    // groups separated by hundreds of dp. Results remain a fixed scroll viewport
+                    // and provider status cannot reflow the number or the 70dp keypad.
+                    val groupHeight = 70.dp * 4 + gap * 3
+                    val resultHeight = groupHeight - fullProviders - numberHeight - actionHeight - gap * 3 - 2.dp
+                    Box(Modifier.fillMaxSize().padding(horizontal = side), contentAlignment = Alignment.Center) {
+                        Row(Modifier.widthIn(max = 820.dp).fillMaxWidth().height(groupHeight),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f).fillMaxHeight(),
+                                verticalArrangement = Arrangement.spacedBy(gap)) {
+                                DialPadSuggestions(number, suggestions, region, resultHeight, chooseSuggestion)
+                                DialPadProviders(valid, providerKinds, fullProviders, chooseProvider) { auxiliary = "providers" }
+                                DialPadNumber(number, valid, numberHeight, true, onErase, onClear, onPaste, onCopyNumber, onContact,
+                                    onAlphabet = { auxiliary = "alphabet" })
+                                DialPadLines(accounts, lineLabel, valid, actionHeight, onDial)
+                            }
+                            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                                DialPadGrid(number, ru, 70.dp, gap, onKey, onDigitHold)
+                            }
+                        }
+                    }
+                } else Row(Modifier.fillMaxSize().padding(horizontal = side, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gap)) {
+                    val scrollActions = maxHeight < 48.dp + numberHeight + actionHeight + gap * 3 + 8.dp
+                    Column(Modifier.weight(1f).fillMaxHeight()
+                        .then(if (scrollActions) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+                        verticalArrangement = Arrangement.spacedBy(gap)) {
                         DialPadAuxiliary(suggestions.size, valid,
-                            onMatches = { auxiliary = "matches" }, onProviders = { auxiliary = "providers" })
-                        Spacer(Modifier.weight(1f))
+                            onMatches = { auxiliary = "matches" }, onProviders = { auxiliary = "providers" },
+                            shortLabels = true)
+                        if (!scrollActions) Spacer(Modifier.weight(1f))
                         DialPadNumber(number, valid, numberHeight, true, onErase, onClear, onPaste, onCopyNumber, onContact,
                             onAlphabet = { auxiliary = "alphabet" })
                         DialPadLines(accounts, lineLabel, valid, actionHeight, onDial)
                     }
                     Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                        DialPadGrid(number, ru, gridHeight, gap, onKey, onDigitHold)
+                        if (scrollGrid) Column(Modifier.fillMaxWidth().fillMaxHeight()
+                            .verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                            DialPadGrid(number, ru, gridHeight, gap, onKey, onDigitHold)
+                        } else DialPadGrid(number, ru, gridHeight, gap, onKey, onDigitHold)
                     }
                 }
             } else {
@@ -273,22 +310,23 @@ private fun DialPadHeader(onClose: (() -> Unit)?, expanded: Boolean, onResize: (
 
 @Composable
 private fun DialPadAuxiliary(count: Int, valid: Boolean, onMatches: () -> Unit, onProviders: () -> Unit,
-                             matchesInline: Boolean = false) {
+                             matchesInline: Boolean = false, shortLabels: Boolean = false) {
     val c = LocalContext.current
     val largeFont = LocalDensity.current.fontScale >= 1.5f
+    val compactText = largeFont || shortLabels
     Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (!matchesInline) Surface(onClick = onMatches, modifier = Modifier.weight(1f).fillMaxHeight().testTag("dialpad_matches_action"),
             shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
             Box(contentAlignment = Alignment.Center) {
-                Text((if (largeFont) c.tr("Contacts", "Контакты") else c.tr("Matches", "Совпадения")) + " · $count", Modifier.padding(horizontal = 4.dp),
-                    style = if (largeFont) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 1)
+                Text((if (compactText) c.tr("Contacts", "Контакты") else c.tr("Matches", "Совпадения")) + " · $count", Modifier.padding(horizontal = 4.dp),
+                    style = if (compactText) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 1)
             }
         }
         Surface(onClick = onProviders, modifier = Modifier.weight(1f).fillMaxHeight().testTag("dialpad_provider_menu"),
             shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
             Box(contentAlignment = Alignment.Center) {
-                Text(if (largeFont) c.tr("Apps", "Приложения") else c.tr("Through an app", "Через приложение"), Modifier.padding(horizontal = 4.dp),
-                    style = if (largeFont) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 1,
+                Text(if (compactText) c.tr("Apps", "Приложения") else c.tr("Through an app", "Через приложение"), Modifier.padding(horizontal = 4.dp),
+                    style = if (compactText) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 1,
                     color = if (valid) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

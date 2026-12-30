@@ -94,11 +94,11 @@ class PrismCallGeometryAndroidTest {
             compose.waitUntil(5_000L) { present("call_sheet_close") }
             equalCenter(end,"call_end")
             if (full) equalCenter(name,"prism_name")
-            compose.onNodeWithTag("call_sheet_close").performScrollTo().performClick()
+            compose.onNodeWithTag("call_sheet_close").assertIsDisplayed().performClick()
             compose.onNodeWithTag("call_keypad").performScrollTo().performClick()
             compose.waitUntil(5_000L) { present("call_sheet_close") }
             equalCenter(end,"call_end")
-            compose.onNodeWithTag("call_sheet_close").performScrollTo().performClick()
+            compose.onNodeWithTag("call_sheet_close").assertIsDisplayed().performClick()
             compose.onNodeWithTag("call_hold").performScrollTo().performClick()
             compose.waitUntil(5_000L) { present("call_keypad") }
             compose.onNodeWithTag("call_keypad").assertIsNotEnabled()
@@ -150,7 +150,7 @@ class PrismCallGeometryAndroidTest {
             compose.runOnIdle { snap = snap.copy(calls=listOf(first.copy(mergeTargets=emptyList()), second)) }
             compose.onNodeWithTag("call_merge_target_0").assertDoesNotExist()
             compose.runOnIdle { assertTrue(operations.isEmpty()) }
-            compose.onNodeWithTag("call_sheet_close").performScrollTo().performClick()
+            compose.onNodeWithTag("call_sheet_close").assertIsDisplayed().performClick()
             compose.onNodeWithTag("call_merge").assertDoesNotExist()
             compose.runOnIdle { snap = snap.copy(calls=listOf(first.copy(mergeTargets=listOf("b")),second)) }
             compose.onNodeWithTag("call_merge").performScrollTo().performClick()

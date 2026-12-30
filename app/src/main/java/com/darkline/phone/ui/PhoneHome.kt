@@ -25,6 +25,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import com.darkline.phone.telecom.Session
 import com.darkline.phone.telecom.InCallActivity
@@ -661,6 +662,10 @@ internal fun PhoneHome(activity: MainActivity) {
     val keyboard = LocalSoftwareKeyboardController.current
     val searchFocus = remember { FocusRequester() }
     val historyFilterInline = screen.screenWidthDp>=360 && screen.fontScale<1.3f
+    // A full keypad overlays the browsing header too. Otherwise a short
+    // landscape viewport loses >100dp before the keypad even starts.
+    val viewportDialpadFull=dialpadVisible && (padExpanded || panel==Panel.ArchivedMessages || detail || searchOpen ||
+        screen.screenHeightDp<780 || screen.screenWidthDp>screen.screenHeightDp || screen.fontScale>=1.5f)
     LaunchedEffect(dialpadVisible) { if(dialpadVisible) keyboard?.hide() }
     LaunchedEffect(searchOpen, detail, panel, dialpadVisible) {
         if (searchOpen && !dialpadVisible && !detail && panel in homeTabs) {
@@ -719,6 +724,11 @@ internal fun PhoneHome(activity: MainActivity) {
                     }
                 }
                 if (panel==Panel.Settings && canEditProtected) { /* SettingsCenter owns the header. */ }
+                else if(viewportDialpadFull){
+                    // Keep the real current-call return banner when present.
+                    // Otherwise reserve only the real top system inset.
+                    if(session.calls.isEmpty())Spacer(Modifier.statusBarsPadding())
+                }
                 else if(openContact!=null){Spacer(Modifier.statusBarsPadding())} else if(dialpadVisible && (detail || searchOpen)){Spacer(Modifier.statusBarsPadding())} else if (footerPanel != null && !searchOpen) {
                     val colors=MaterialTheme.colorScheme
                     Column(Modifier.fillMaxWidth().statusBarsPadding().padding(start=16.dp,end=16.dp,top=5.dp,bottom=4.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
@@ -825,8 +835,7 @@ internal fun PhoneHome(activity: MainActivity) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
             val sheetNavPadding=if(browseHasDock)navBottom else 0.dp
             val availableHeight=(maxHeight-sheetNavPadding).coerceAtLeast(0.dp)
-            val fullSheet=dialpadVisible && (padExpanded || panel==Panel.ArchivedMessages || detail || searchOpen || availableHeight<690.dp ||
-                LocalDensity.current.fontScale>=1.5f || maxWidth>availableHeight)
+            val fullSheet=dialpadVisible && (viewportDialpadFull || availableHeight<690.dp || maxWidth>availableHeight)
             // On a normal tall phone the sheet occupies almost all the
             // measured body, under the retained header/context. On short or
             // landscape screens the existing full-sheet route still wins.
@@ -880,7 +889,8 @@ internal fun PhoneHome(activity: MainActivity) {
                     contactsReady=contactSnapshot!=null && (!canReadContacts || (currentIndex!=null && visibleContactsResult!=null)),historyReady=historySnapshot!=null && groupedResult!=null,
                     canReadContacts=canReadContacts,canReadHistory=canReadHistory,
                     contactsFailed=contactSnapshot?.contactsError==true,historyFailed=historySnapshot?.historyError==true,
-                    query=search,onRetry={loadRetry++},accounts=historicalLineNames) }
+                    query=search,onRetry={loadRetry++},accounts=historicalLineNames,
+                    onDialContact={row->recordSearch();dial(row.number,lookupOverride=row.lookupKey)}) }
                 panel == Panel.Settings && !canEditProtected -> SettingsRecoveryNotice(recoveryGate, activity::retrySettingsRecovery)
                 panel == Panel.Settings -> phoneStateHolder.SaveableStateProvider("main-settings") { SettingsCenter(
                     activity = activity,
@@ -1325,7 +1335,11 @@ private fun RowScope.DialerNavTab(
     val accessibleName = stringResource(title)
     val colors = MaterialTheme.colorScheme
     val fontScale=LocalDensity.current.fontScale
-    val labelLines=if(fontScale>1.15f)2 else 1
+    val labelLines=if(fontScale>1.15f && fontScale<1.5f)2 else 1
+    // A concise visible word at accessibility-size text; native semantics
+    // remains the complete original Contacts label and action.
+    val compactVisibleLabel=if(fontScale>=1.5f && title==R.string.ui_contacts)
+        LocalContext.current.tr("People","Люди") else stringResource(visibleTitle)
     val tabHeight=maxOf(54.dp,(38f+16f*fontScale*labelLines).dp)
     val dockBase=colors.primary.copy(alpha=if(colors.surface.luminance()>.5f).04f else .11f).compositeOver(colors.surfaceContainerHigh)
     val targetBase=if(isSelected)colors.primary.copy(alpha=.26f).compositeOver(dockBase) else dockBase
@@ -1358,7 +1372,7 @@ private fun RowScope.DialerNavTab(
             }
             Spacer(Modifier.height(2.dp))
             Text(
-                stringResource(visibleTitle),
+                compactVisibleLabel,
                 style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp, fontWeight = FontWeight.Medium),
                 color = labelTint,
                 maxLines = labelLines,

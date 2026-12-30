@@ -92,7 +92,15 @@ class PrismContactEntryAndroidTest {
                     ui.onNodeWithTag("contact_portrait").performScrollToNode(hasTestTag("portrait_number_"+rowId))
                     ui.onNodeWithTag("portrait_number_"+rowId).performClick()
                     ui.onAllNodesWithText(work).onLast().assertIsDisplayed()
-                    instr.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+                    // Dismiss the actual number chooser explicitly, then wait for it to leave the
+                    // Compose tree before tapping a different screen target. Global BACK and an
+                    // immediate touch could race dialog exit / Android window input dispatch.
+                    val done=if(c.resources.configuration.locales[0].language=="ru")"Готово" else "Done"
+                    ui.onNodeWithText(done).assertIsDisplayed().assertHasClickAction().performClick()
+                    ui.waitUntil(10000){ui.onAllNodesWithText(done).fetchSemanticsNodes().isEmpty()}
+                    ui.waitForIdle()
+                    ui.onNodeWithTag("contact_portrait").performScrollToIndex(0)
+                    ui.waitForIdle()
                 }
                 val editLabel=if(c.resources.configuration.locales[0].language=="ru")"Изменить контакт" else "Edit contact"
                 val editTag=ui.onNodeWithTag("contact_edit",useUnmergedTree=true)
@@ -103,11 +111,22 @@ class PrismContactEntryAndroidTest {
                     ui.onAllNodesWithTag("contact_edit",useUnmergedTree=true).fetchSemanticsNodes().size==1 ||
                         ui.onAllNodesWithContentDescription(editLabel).fetchSemanticsNodes().size==1
                 }
-                if(ui.onAllNodesWithContentDescription(editLabel).fetchSemanticsNodes().size==1 &&
+                if(!baseline){
+                    // Use genuine touch through production semantics, not an injected callback.
+                    ui.onNodeWithTag("contact_edit").assertIsDisplayed().assertHasClickAction()
+                        .assertContentDescriptionEquals(editLabel).performTouchInput{click()}
+                }else if(ui.onAllNodesWithContentDescription(editLabel).fetchSemanticsNodes().size==1 &&
                     ui.onAllNodes(hasContentDescription(editLabel) and hasClickAction()).fetchSemanticsNodes().size==1)
                     ui.onNodeWithContentDescription(editLabel).assertIsDisplayed().performClick()
                 else editTag.assertIsDisplayed().performTouchInput{click()}
-                ui.waitUntil(10000){ui.onAllNodesWithTag("internal_contact_editor",useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
+                try {
+                    ui.waitUntil(10000){ui.onAllNodesWithTag("internal_contact_editor",useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
+                }catch(failure:androidx.compose.ui.test.ComposeTimeoutException){
+                    // Keep the failing state available in clean-fixture CI rather than hide a
+                    // genuine route regression by retrying the editor action.
+                    runCatching{picture("03-editor-failure-state")}
+                    throw failure
+                }
                 ui.waitUntil(10000){ui.onAllNodesWithTag("contact_phone_field",useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
                 picture("03-editor")
                 ui.onAllNodesWithTag("contact_phone_field")[0].performScrollTo().performTextReplacement("+12025550187")

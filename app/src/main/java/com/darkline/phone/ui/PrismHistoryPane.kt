@@ -132,7 +132,15 @@ internal fun HistoryPane(
                 } else {
                     Column(verticalArrangement=Arrangement.spacedBy(PrismTokens.space8)){
                         if(!filterInHeader) HistoryFilterMenu(filter,onFilter,onFacets,onStats,Modifier.fillMaxWidth())
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(PrismTokens.space8)){
+                        if(tight) {
+                            // Large-font/narrow windows must never break a short
+                            // status label inside a half-width chip.
+                            JournalCountCard(c.tr("Missed","Пропущено"),if(loading||failed)null else missedCount,
+                                PhoneGlyph.Missed,filter==CallKind.Missed,
+                                Modifier.fillMaxWidth().testTag("prism_history_missed"),{onFilter(if(filter==CallKind.Missed)null else CallKind.Missed)})
+                            JournalCountCard(c.tr("Blocked","Блокировки"),if(loading||failed)null else blockedCount,
+                                PhoneGlyph.Block,false,Modifier.fillMaxWidth().testTag("prism_history_blocked"),{onFilter(CallKind.Blocked)})
+                        } else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(PrismTokens.space8)){
                             JournalCountCard(c.tr("Missed","Пропущено"),if(loading||failed)null else missedCount,
                                 PhoneGlyph.Missed,filter==CallKind.Missed,
                                 Modifier.weight(1f).testTag("prism_history_missed"),{onFilter(if(filter==CallKind.Missed)null else CallKind.Missed)})
@@ -161,8 +169,12 @@ internal fun HistoryPane(
             }
             else -> groups.forEach { section ->
                 item(key = "day-${section.day}") {
-                    SectionLabel(eventDate(section.groups.first().latest.timestamp),
-                        Modifier.padding(start = 4.dp, top = 7.dp, bottom = 3.dp))
+                    Row(Modifier.fillMaxWidth().padding(start=4.dp,top=7.dp,bottom=3.dp),verticalAlignment=Alignment.CenterVertically,
+                        horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        Text(prismSectionDayLabel(section.day,section.groups.first().latest.timestamp),style=MaterialTheme.typography.labelLarge,
+                            color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        HorizontalDivider(Modifier.weight(1f),thickness=.5.dp,color=MaterialTheme.colorScheme.outlineVariant)
+                    }
                 }
                 itemsIndexed(section.groups, key = { _, group -> "${section.day}:${group.key}:${group.latest.kind == CallKind.Blocked}" }) { index, group ->
                     val event = group.latest
@@ -172,10 +184,8 @@ internal fun HistoryPane(
                     val label = contacts[group.key]?.name ?: localLabel ?: event.cachedName ?: display ?: stringResource(R.string.ui_hidden_caller)
                     val direction=prismCompactDirection(c,event.kind)
                     val actualLine=event.accountId?.let(accounts::get)
-                    var metadata = direction + " · " + (actualLine ?: c.tr("Line: ?","Линия: ?"))
+                    var metadata = direction + " · " + (actualLine ?: c.tr("Unknown line","Линия неизвестна"))
                     if (localLabel != null && contacts[group.key] == null) metadata += " · " + stringResource(R.string.ui_local_label)
-                    if(group.entries.any{it.kind==CallKind.Missed} && event.kind!=CallKind.Missed)
-                        metadata += " · "+c.tr("includes missed","есть пропущенные")
                     var expanded by rememberSaveable { mutableStateOf(false) }
                     var menu by remember { mutableStateOf(false) }
                     val repeated = group.entries.size > 1
@@ -197,12 +207,12 @@ internal fun HistoryPane(
                                 Row(Modifier.fillMaxWidth().heightIn(min=54.dp).padding(start=9.dp,end=3.dp,top=3.dp,bottom=3.dp),verticalAlignment=Alignment.CenterVertically) {
                                     if(contacts[group.key]!=null && event.kind!=CallKind.Blocked) ContactAvatar(label,34,contacts[group.key]?.photoUri) else CallIcon(event.kind, event.video)
                                     Column(Modifier.weight(1f).padding(horizontal = 7.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                        Text(label, maxLines = if(tight)2 else 1, overflow = TextOverflow.Ellipsis,
+                                        Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis,
                                             style = MaterialTheme.typography.titleSmall.copy(fontSize=15.sp,lineHeight=19.sp,fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
                                             color = if (event.kind == CallKind.Missed) prismContrast(MaterialTheme.colorScheme.error,
                                                 MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha=.9f).compositeOver(MaterialTheme.colorScheme.surface),
                                                 MaterialTheme.colorScheme.onSurface,4.5) else MaterialTheme.colorScheme.onSurface)
-                                        Text(metadata, maxLines = if(tight)2 else 1, overflow = TextOverflow.Ellipsis,
+                                        Text(metadata, maxLines = if(tight || repeated || localLabel!=null)2 else 1, overflow = TextOverflow.Ellipsis,
                                             style = MaterialTheme.typography.bodySmall.copy(letterSpacing = 0.sp),
                                             color = if(event.kind==CallKind.Missed)prismContrast(MaterialTheme.colorScheme.error,
                                                 MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha=.9f).compositeOver(MaterialTheme.colorScheme.surface),
@@ -233,6 +243,9 @@ internal fun HistoryPane(
                                             val mixedMissed=group.entries.any {it.kind==CallKind.Missed} && event.kind!=CallKind.Missed
                                             val accent=if(mixedMissed)prismContrast(MaterialTheme.colorScheme.error,MaterialTheme.colorScheme.surfaceContainerLow,MaterialTheme.colorScheme.onSurface,4.5)else MaterialTheme.colorScheme.primary
                                             Row(Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh,CircleShape).padding(horizontal=5.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically) {
+                                                if(mixedMissed)Glyph(PhoneGlyph.Missed,Modifier.size(12.dp).semantics{
+                                                    contentDescription=c.tr("Includes missed calls","Есть пропущенные вызовы")
+                                                },accent)
                                                 Text("×"+group.entries.size,style=MaterialTheme.typography.labelSmall,color=accent)
                                                 Glyph(PhoneGlyph.Chevron,Modifier.size(12.dp).rotate(if(expanded)90f else 0f),accent)
                                             }
@@ -261,11 +274,13 @@ internal fun HistoryPane(
                                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                         CallIcon(entry.kind, entry.video)
                                         Column(Modifier.weight(1f)) {
-                                            Text(stringResource(entry.kind.title), style = MaterialTheme.typography.bodyMedium)
-                                            Text(exactTimeLabel(entry.timestamp) + " • " + durationLabel(entry.durationSeconds),
-                                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(prismCompactDirection(c,entry.kind),style=MaterialTheme.typography.titleSmall)
+                                            Text((entry.accountId?.let(accounts::get)?:c.tr("Unknown line","Линия неизвестна"))+" · "+durationLabel(entry.durationSeconds),
+                                                style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
                                         }
-                                        entry.accountId?.let(accounts::get)?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                        Text(exactTimeLabel(entry.timestamp),style=MaterialTheme.typography.labelMedium,
+                                            color=if(entry.kind==CallKind.Missed)prismContrast(MaterialTheme.colorScheme.error,MaterialTheme.colorScheme.surfaceContainerLow,MaterialTheme.colorScheme.onSurface,4.5)
+                                            else MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1)
                                         if(entry.kind==CallKind.Blocked && onRemoveBlocked!=null) GlyphButton(PhoneGlyph.Delete,c.tr("Remove this blocked entry","Убрать эту запись блокировки"),{onRemoveBlocked(entry)})
                                     }
                                 }
@@ -343,6 +358,13 @@ internal fun HistoryFilterMenu(filter:CallKind?,onFilter:(CallKind?)->Unit,onFac
             if(onStats!=null)DropdownMenuItem(text={Text(c.tr("Statistics","Статистика"))},onClick={open=false;onStats()})
         }
     }
+}
+
+@Composable internal fun prismSectionDayLabel(day:java.time.LocalDate,timestamp:Long):String {
+    val today=LocalCallCalendar.current.second
+    val relative=eventDate(timestamp)
+    val locale=LocalConfiguration.current.locales[0]?:java.util.Locale.getDefault()
+    return if(day==today || day==today.minusDays(1))relative+", "+day.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM",locale)) else relative
 }
 
 internal fun prismCompactDirection(c:android.content.Context,kind:CallKind):String=when(kind){

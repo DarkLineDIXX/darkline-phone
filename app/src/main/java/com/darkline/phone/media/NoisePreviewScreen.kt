@@ -19,7 +19,13 @@ import android.telecom.TelecomManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,6 +39,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,6 +58,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -230,6 +239,7 @@ private suspend fun replayPreview(context: Context, foreground: AtomicBoolean, s
         finally { data.fill(0) }
     }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun NoisePreviewScreen(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -467,111 +477,184 @@ internal fun NoisePreviewScreen(onBack: () -> Unit) {
     }
 
     BackHandler { clear(); onBack() }
-    Column(Modifier.fillMaxSize()) {
-        com.darkline.phone.ui.PrismSettingsHeader(tr("Local microphone test", "Локальный тест микрофона"),
-            onBack = { clear(); onBack() })
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(tr("Local microphone preview only. Android does not let a normal dialer control SIM-call audio, or audio inside other calling apps.",
-            "Только локальный тест микрофона. Android не позволяет обычной звонилке управлять звуком SIM-разговора и других приложений."))
-        Text(tr("No files, no upload, no background recording. Speak for up to 3 seconds; temporary sound stays in memory and is cleared on leaving, locking or a call.",
-            "Без файлов, отправки и фоновой записи. Говорите до 3 секунд: звук остаётся только в памяти и удаляется при выходе, блокировке или звонке."))
-        Text(tr("Repeatable reference (no microphone)", "Эталон для сравнения (без микрофона)"), style = MaterialTheme.typography.titleLarge)
-        Text(tr("A real 3-second human reading in Russian or English from a public-domain LibriVox recording, with synthetic selectable noise textures and known quiet gaps. Compare exactly the same source at each filter level. If the bundled recording fails validation, the fallback is a clearly labeled synthetic test.",
-            "Трёхсекундная запись человеческой речи на русском или английском языке из общественного достояния LibriVox с воспроизводимыми синтетическими шумами и известными тихими участками. Сравнивайте один и тот же звук при разных уровнях фильтра. При недоступности записи используется явно обозначенный синтетический тест."),
-            style = MaterialTheme.typography.bodyMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = referenceLanguage == "ru", onClick = { referenceLanguage = "ru" }, enabled = work == null, label = { Text("Русский") })
-            FilterChip(selected = referenceLanguage == "en", onClick = { referenceLanguage = "en" }, enabled = work == null, label = { Text("English") })
-        }
-        Text(if (referenceLanguage == "ru") tr("Voice: Anastasiia Solokha, Alexander Blok, Night, Street, Lamp, Drugstore, LibriVox (public domain).",
-            "Голос: Анастасия Солоха, Александр Блок, «Ночь, улица, фонарь, аптека», LibriVox (общественное достояние).") else tr("Voice: Deborah Stafford, William Wordsworth, I Wandered Lonely as a Cloud, LibriVox (public domain).",
-            "Голос: Дебора Стаффорд, Уильям Вордсворт, «I Wandered Lonely as a Cloud», LibriVox (общественное достояние)."),
-            style = MaterialTheme.typography.bodySmall)
-        Text(tr("Noise environment (synthetic)", "Шумовая обстановка (синтетическая)"),
-            style = MaterialTheme.typography.titleMedium)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(selected = referenceScene == NoisePreviewPolicy.Scene.Street,
-                onClick = { referenceScene = NoisePreviewPolicy.Scene.Street }, enabled = work == null,
-                label = { Text(tr("Street", "Улица")) })
-            FilterChip(selected = referenceScene == NoisePreviewPolicy.Scene.Office,
-                onClick = { referenceScene = NoisePreviewPolicy.Scene.Office }, enabled = work == null,
-                label = { Text(tr("Office", "Офис")) })
-            FilterChip(selected = referenceScene == NoisePreviewPolicy.Scene.Broadband,
-                onClick = { referenceScene = NoisePreviewPolicy.Scene.Broadband }, enabled = work == null,
-                label = { Text(tr("Even", "Ровный")) })
-        }
-        Text(tr("Added noise: $referenceNoise%", "Интенсивность добавленного шума: $referenceNoise%"))
-        Slider(value = referenceNoise.toFloat(), onValueChange = { referenceNoise = it.toInt().coerceIn(0, 100) },
-            valueRange = 0f..100f, enabled = work == null)
-        Text(tr("A/B uses the same voice and deterministic noise; only the software filter differs.",
-            "А/Б использует один и тот же голос и воспроизводимый шум; меняется только программный фильтр."),
-            style = MaterialTheme.typography.bodySmall)
-        OutlinedButton(onClick = { replayReference(false) }, enabled = work == null, modifier = Modifier.fillMaxWidth().testTag("noise_play_reference")) {
-            Text(tr("Play original reference", "Прослушать исходный эталон"))
-        }
-        Text(tr("Software preview filter: $strength%", "Сила фильтра для теста: $strength%"))
-        Slider(value = strength.toFloat(), onValueChange = { strength = it.toInt().coerceIn(0, 100) },
-            valueRange = 0f..100f, enabled = work == null)
-        Text(tr("Soft amplitude gate for the saved-in-memory sample only; not a system noise-control intensity.",
-            "Мягкий фильтр громкости только для тестового звука в памяти; не системная регулировка шумоподавления."),
-            style = MaterialTheme.typography.bodySmall)
-        OutlinedButton(onClick = { replayReference(true) }, enabled = work == null, modifier = Modifier.fillMaxWidth().testTag("noise_play_filtered")) {
-            Text(tr("Play filtered reference", "Прослушать эталон с фильтром"))
-        }
-        comparison?.takeIf { it.language == referenceLanguage && it.strength == strength && it.scene == referenceScene && it.noiseLevel == referenceNoise }?.let { result ->
-            Text(if (result.human) tr("Source: validated human recording", "Источник: проверенная запись голоса")
-                else tr("Source: synthetic fallback (not a real voice)", "Источник: синтетический запасной сигнал (не реальный голос)"), style = MaterialTheme.typography.labelMedium)
-            val measured = result.value
-            val before = String.format(Locale.ROOT, "%.1f", measured.quietBeforeDbfs)
-            val after = String.format(Locale.ROOT, "%.1f", measured.quietAfterDbfs)
-            val reduction = String.format(Locale.ROOT, "%.1f", measured.quietReductionDb)
-            Text(tr("Noise-only intervals: $before → $after dBFS; attenuation $reduction dB.",
-                "Тихие шумовые участки: $before → $after дБFS; ослабление $reduction дБ."), style = MaterialTheme.typography.labelLarge)
-        }
-        Text(tr("These are measurements of the known reference with added noise, not speech quality or actual call SNR.",
-            "Это измерения известного эталона с добавленным шумом, а не качество речи или SNR звонка."),
-            style = MaterialTheme.typography.bodySmall)
-        if (referencePlaying) {
-            Text(tr("Playing reference…", "Воспроизводится эталон…"), style = MaterialTheme.typography.bodyMedium)
-            OutlinedButton(onClick = { work?.cancel() }) { Text(tr("Stop reference", "Остановить эталон")) }
-        }
-        referenceStatus?.let { Text(it, modifier = Modifier.testTag("noise_reference_status"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        HorizontalDivider()
-        Text(tr("Physical microphone comparison", "Сравнение физического микрофона"), style = MaterialTheme.typography.titleLarge)
-        Text(tr("For a repeatable hardware check, play the original reference on a consenting second device at a fixed volume/distance. Capture once with the Android effect off and once on, explicitly tapping Start each time. Hardware suppression is binary; the slider below is only our local software gate.",
-            "Для повторяемого аппаратного теста запустите исходный эталон на втором устройстве с одинаковой громкостью и расстоянием. Один раз запишите с системным эффектом выключенным, затем включённым — каждый раз явно нажмите «Начать». Системное подавление только вкл./выкл.; ползунок регулирует лишь локальный программный фильтр."),
-            style = MaterialTheme.typography.bodyMedium)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(tr("Android noise suppressor", "Системное шумоподавление"))
-                Text(if (platformAvailable) tr("On/off for the next test only", "Вкл./выкл. только для следующего теста")
-                    else tr("Unavailable on this device", "Устройство не поддерживает"), style = MaterialTheme.typography.bodySmall)
+    val colors = MaterialTheme.colorScheme
+    // This route is entered outside the ordinary settings Surface. Establish the
+    // correct background *and* LocalContentColor rather than relying on ambient black.
+    Surface(Modifier.fillMaxSize().testTag("noise_preview_root"), color = colors.surface,
+        contentColor = colors.onSurface) {
+        Column(Modifier.fillMaxSize()) {
+            com.darkline.phone.ui.PrismSettingsHeader(tr("Local microphone test", "Локальный тест микрофона"),
+                onBack = { clear(); onBack() })
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                NoisePanel {
+                    NoiseText(tr("Local and private", "Локально и приватно"),
+                        style = MaterialTheme.typography.titleMedium)
+                    NoiseText(tr("Local microphone preview only. Android does not let a normal dialer control SIM-call audio, or audio inside other calling apps.",
+                        "Только локальный тест микрофона. Android не позволяет обычной звонилке управлять звуком SIM-разговора и других приложений."),
+                        Modifier.testTag("noise_privacy_scope"))
+                    NoiseText(tr("No files, no upload, no background recording. Speak for up to 3 seconds; temporary sound stays in memory and is cleared on leaving, locking or a call.",
+                        "Без файлов, отправки и фоновой записи. Говорите до 3 секунд: звук остаётся только в памяти и удаляется при выходе, блокировке или звонке."),
+                        Modifier.testTag("noise_privacy_local"), secondary = true)
+                }
+                NoisePanel {
+                    NoiseText(tr("Repeatable reference (no microphone)", "Эталон для сравнения (без микрофона)"),
+                        Modifier.testTag("noise_reference_title"), style = MaterialTheme.typography.titleLarge)
+                    NoiseText(tr("A real 3-second human reading in Russian or English from a public-domain LibriVox recording, with synthetic selectable noise textures and known quiet gaps. Compare exactly the same source at each filter level. If the bundled recording fails validation, the fallback is a clearly labeled synthetic test.",
+                        "Трёхсекундная запись человеческой речи на русском или английском языке из общественного достояния LibriVox с воспроизводимыми синтетическими шумами и известными тихими участками. Сравнивайте один и тот же звук при разных уровнях фильтра. При недоступности записи используется явно обозначенный синтетический тест."),
+                        Modifier.testTag("noise_reference_help"), secondary = true)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        FilterChip(selected = referenceLanguage == "ru", onClick = { referenceLanguage = "ru" },
+                            enabled = work == null, label = { Text("Русский") })
+                        FilterChip(selected = referenceLanguage == "en", onClick = { referenceLanguage = "en" },
+                            enabled = work == null, label = { Text("English") })
+                    }
+                    NoiseText(if (referenceLanguage == "ru") tr("Voice: Anastasiia Solokha, Alexander Blok, Night, Street, Lamp, Drugstore, LibriVox (public domain).",
+                        "Голос: Анастасия Солоха, Александр Блок, «Ночь, улица, фонарь, аптека», LibriVox (общественное достояние).") else tr("Voice: Deborah Stafford, William Wordsworth, I Wandered Lonely as a Cloud, LibriVox (public domain).",
+                        "Голос: Дебора Стаффорд, Уильям Вордсворт, «I Wandered Lonely as a Cloud», LibriVox (общественное достояние)."),
+                        Modifier.testTag("noise_source_credit"), style = MaterialTheme.typography.bodySmall, secondary = true)
+                    HorizontalDivider(color = colors.outlineVariant)
+                    NoiseText(tr("Noise environment (synthetic)", "Шумовая обстановка (синтетическая)"),
+                        Modifier.testTag("noise_environment_title"), style = MaterialTheme.typography.titleMedium)
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        FilterChip(selected = referenceScene == NoisePreviewPolicy.Scene.Street,
+                            onClick = { referenceScene = NoisePreviewPolicy.Scene.Street }, enabled = work == null,
+                            label = { Text(tr("Street", "Улица")) })
+                        FilterChip(selected = referenceScene == NoisePreviewPolicy.Scene.Office,
+                            onClick = { referenceScene = NoisePreviewPolicy.Scene.Office }, enabled = work == null,
+                            label = { Text(tr("Office", "Офис")) })
+                        FilterChip(selected = referenceScene == NoisePreviewPolicy.Scene.Broadband,
+                            onClick = { referenceScene = NoisePreviewPolicy.Scene.Broadband }, enabled = work == null,
+                            label = { Text(tr("Even", "Ровный")) })
+                    }
+                    NoiseText(tr("Added noise: $referenceNoise%", "Интенсивность добавленного шума: $referenceNoise%"),
+                        Modifier.testTag("noise_intensity_label"), style = MaterialTheme.typography.titleSmall)
+                    Slider(value = referenceNoise.toFloat(), onValueChange = { referenceNoise = it.toInt().coerceIn(0, 100) },
+                        valueRange = 0f..100f, enabled = work == null)
+                    NoiseText(tr("A/B uses the same voice and deterministic noise; only the software filter differs.",
+                        "А/Б использует один и тот же голос и воспроизводимый шум; меняется только программный фильтр."),
+                        Modifier.testTag("noise_same_reference"), style = MaterialTheme.typography.bodySmall, secondary = true)
+                    OutlinedButton(onClick = { replayReference(false) }, enabled = work == null,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("noise_play_reference")) {
+                        Text(tr("Play original reference", "Прослушать исходный эталон"))
+                    }
+                    NoiseText(tr("Software preview filter: $strength%", "Сила фильтра для теста: $strength%"),
+                        Modifier.testTag("noise_filter_strength_label"), style = MaterialTheme.typography.titleSmall)
+                    Slider(value = strength.toFloat(), onValueChange = { strength = it.toInt().coerceIn(0, 100) },
+                        valueRange = 0f..100f, enabled = work == null)
+                    NoiseText(tr("Soft amplitude gate for the saved-in-memory sample only; not a system noise-control intensity.",
+                        "Мягкий фильтр громкости только для тестового звука в памяти; не системная регулировка шумоподавления."),
+                        Modifier.testTag("noise_filter_scope"), style = MaterialTheme.typography.bodySmall, secondary = true)
+                    OutlinedButton(onClick = { replayReference(true) }, enabled = work == null,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("noise_play_filtered")) {
+                        Text(tr("Play filtered reference", "Прослушать эталон с фильтром"))
+                    }
+                    comparison?.takeIf { it.language == referenceLanguage && it.strength == strength && it.scene == referenceScene && it.noiseLevel == referenceNoise }?.let { result ->
+                        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+                            color = colors.surfaceContainerHighest, contentColor = colors.onSurface) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                NoiseText(if (result.human) tr("Source: validated human recording", "Источник: проверенная запись голоса")
+                                    else tr("Source: synthetic fallback (not a real voice)", "Источник: синтетический запасной сигнал (не реальный голос)"),
+                                    Modifier.testTag("noise_measurement_source"), style = MaterialTheme.typography.labelMedium)
+                                val measured = result.value
+                                val before = String.format(Locale.ROOT, "%.1f", measured.quietBeforeDbfs)
+                                val after = String.format(Locale.ROOT, "%.1f", measured.quietAfterDbfs)
+                                val reduction = String.format(Locale.ROOT, "%.1f", measured.quietReductionDb)
+                                NoiseText(tr("Noise-only intervals: $before → $after dBFS; attenuation $reduction dB.",
+                                    "Тихие шумовые участки: $before → $after дБFS; ослабление $reduction дБ."),
+                                    Modifier.testTag("noise_reference_measurements"), style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                    NoiseText(tr("These are measurements of the known reference with added noise, not speech quality or actual call SNR.",
+                        "Это измерения известного эталона с добавленным шумом, а не качество речи или SNR звонка."),
+                        Modifier.testTag("noise_measurement_scope"), style = MaterialTheme.typography.bodySmall, secondary = true)
+                    if (referencePlaying) {
+                        NoiseText(tr("Playing reference…", "Воспроизводится эталон…"))
+                        OutlinedButton(onClick = { work?.cancel() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                            Text(tr("Stop reference", "Остановить эталон"))
+                        }
+                    }
+                    referenceStatus?.let {
+                        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+                            color = colors.surfaceContainerHighest, contentColor = colors.onSurface) {
+                            NoiseText(it, Modifier.padding(12.dp).testTag("noise_reference_status"))
+                        }
+                    }
+                }
+                NoisePanel {
+                    NoiseText(tr("Physical microphone comparison", "Сравнение физического микрофона"),
+                        Modifier.testTag("noise_mic_title"), style = MaterialTheme.typography.titleLarge)
+                    NoiseText(tr("For a repeatable hardware check, play the original reference on a consenting second device at a fixed volume/distance. Capture once with the Android effect off and once on, explicitly tapping Start each time. Hardware suppression is binary; the slider below is only our local software gate.",
+                        "Для повторяемого аппаратного теста запустите исходный эталон на втором устройстве с одинаковой громкостью и расстоянием. Один раз запишите с системным эффектом выключенным, затем включённым — каждый раз явно нажмите «Начать». Системное подавление только вкл./выкл.; ползунок регулирует лишь локальный программный фильтр."),
+                        Modifier.testTag("noise_mic_help"), secondary = true)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            NoiseText(tr("Android noise suppressor", "Системное шумоподавление"),
+                                Modifier.testTag("noise_android_effect_title"), style = MaterialTheme.typography.titleSmall)
+                            NoiseText(if (platformAvailable) tr("On/off for the next test only", "Вкл./выкл. только для следующего теста")
+                                else tr("Unavailable on this device", "Устройство не поддерживает"),
+                                Modifier.testTag("noise_android_effect_detail"), style = MaterialTheme.typography.bodySmall, secondary = true)
+                        }
+                        Switch(checked = requestPlatform, onCheckedChange = { requestPlatform = it },
+                            enabled = platformAvailable && work == null)
+                    }
+                    if (recording) {
+                        Text(tr("● Recording microphone · $captureRemaining s", "● Запись микрофона · $captureRemaining с"),
+                            color = colors.error, fontWeight = FontWeight.SemiBold)
+                        OutlinedButton(onClick = { clear() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                            Text(tr("Stop and discard", "Остановить и удалить"))
+                        }
+                    } else Button(onClick = ::startTest, enabled = work == null,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("noise_mic_start")) {
+                        Text(tr("Start 3-second test", "Начать тест на 3 секунды"))
+                    }
+                    sample?.let { captured ->
+                        val length = String.format(Locale.ROOT, "%.2f", captured.samples.size.toDouble() / NoisePreviewPolicy.sampleRate)
+                        NoiseText(tr("Sample length: $length s", "Длина образца: $length с"), style = MaterialTheme.typography.bodySmall)
+                        NoiseText(when (captured.platform) {
+                            PlatformNoiseResult.Unsupported -> tr("System effect: unsupported", "Системный эффект: недоступен")
+                            PlatformNoiseResult.Enabled -> tr("System effect enabled on this sample", "Системный эффект включён для этого теста")
+                            PlatformNoiseResult.Disabled -> tr("System effect disabled on this sample", "Системный эффект выключен для этого теста")
+                            PlatformNoiseResult.NotControlled -> tr("System effect could not be controlled", "Не удалось управлять системным эффектом")
+                        })
+                        OutlinedButton(onClick = { replay(false) }, enabled = work == null,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(tr("Play captured sound", "Прослушать исходный тест")) }
+                        OutlinedButton(onClick = { replay(true) }, enabled = work == null,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(tr("Play software-filtered sound", "Прослушать с фильтром")) }
+                        if (playing) NoiseText(tr("Playing local sample…", "Воспроизводится локальный тест…"))
+                        TextButton(onClick = { clear() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                            Text(tr("Discard sound", "Удалить тестовый звук"))
+                        }
+                    }
+                    status?.let { NoiseText(it, secondary = true) }
+                }
             }
-            Switch(checked = requestPlatform, onCheckedChange = { requestPlatform = it },
-                enabled = platformAvailable && work == null)
-        }
-        if (recording) {
-            Text(tr("● Recording microphone · $captureRemaining s", "● Запись микрофона · $captureRemaining с"), color = MaterialTheme.colorScheme.error)
-            OutlinedButton(onClick = { clear() }) { Text(tr("Stop and discard", "Остановить и удалить")) }
-        } else Button(onClick = ::startTest, enabled = work == null) {
-            Text(tr("Start 3-second test", "Начать тест на 3 секунды"))
-        }
-        sample?.let { captured ->
-            val length = String.format(Locale.ROOT, "%.2f", captured.samples.size.toDouble() / NoisePreviewPolicy.sampleRate)
-            Text(tr("Sample length: $length s", "Длина образца: $length с"), style = MaterialTheme.typography.bodySmall)
-            Text(when (captured.platform) {
-                PlatformNoiseResult.Unsupported -> tr("System effect: unsupported", "Системный эффект: недоступен")
-                PlatformNoiseResult.Enabled -> tr("System effect enabled on this sample", "Системный эффект включён для этого теста")
-                PlatformNoiseResult.Disabled -> tr("System effect disabled on this sample", "Системный эффект выключен для этого теста")
-                PlatformNoiseResult.NotControlled -> tr("System effect could not be controlled", "Не удалось управлять системным эффектом")
-            })
-            OutlinedButton(onClick = { replay(false) }, enabled = work == null) { Text(tr("Play captured sound", "Прослушать исходный тест")) }
-            OutlinedButton(onClick = { replay(true) }, enabled = work == null) { Text(tr("Play software-filtered sound", "Прослушать с фильтром")) }
-            if (playing) Text(tr("Playing local sample…", "Воспроизводится локальный тест…"))
-            TextButton(onClick = { clear() }) { Text(tr("Discard sound", "Удалить тестовый звук")) }
-        }
-        status?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
+}
+
+@Composable
+private fun NoisePanel(content: @Composable ColumnScope.() -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
+        color = colors.surfaceContainerLow, contentColor = colors.onSurface,
+        border = BorderStroke(1.dp, colors.outlineVariant)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+    }
+}
+
+/** Explicit semantic contrast tokens: ordinary body text never inherits the
+ * ambient content color of a parent route outside Material Surface. */
+@Composable
+private fun NoiseText(text: String, modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.bodyMedium, secondary: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
+    Text(text, modifier = modifier, style = style,
+        color = if (secondary) colors.onSurfaceVariant else colors.onSurface)
 }

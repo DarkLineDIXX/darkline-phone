@@ -127,7 +127,7 @@ internal fun Modifier.prismShell():Modifier=composed {
     contactsReady:Boolean=true,historyReady:Boolean=true,canReadContacts:Boolean=true,canReadHistory:Boolean=true,
     onDial:((String)->Unit)?=null,pinned:List<ContactNumber> = emptyList(),recentSearches:List<String> = emptyList(),onRecentSearch:((String)->Unit)?=null,onRemoveRecent:((String)->Unit)?=null,onClearRecent:(()->Unit)?=null,
     contactsFailed:Boolean=false,historyFailed:Boolean=false,query:String="",onRetry:(()->Unit)?=null,
-    accounts:Map<String,String> = emptyMap()) {
+    accounts:Map<String,String> = emptyMap(),onDialContact:((ContactNumber)->Unit)?=null) {
     val colors=MaterialTheme.colorScheme
     var facet by rememberSaveable { mutableIntStateOf(0) }
     val listState=rememberLazyListState()
@@ -200,7 +200,11 @@ internal fun Modifier.prismShell():Modifier=composed {
                                 Text(row.name,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.titleSmall.copy(fontWeight=FontWeight.SemiBold))
                                 Text(row.number,style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis)
                             }
-                            if(onDial!=null)Surface(shape=CircleShape,color=colors.primaryContainer){GlyphButton(PhoneGlyph.Call,stringResource(R.string.ui_call),{onDial(row.number)})}
+                            if(onDialContact!=null || onDial!=null)Surface(shape=CircleShape,color=colors.primaryContainer){
+                                GlyphButton(PhoneGlyph.Call,stringResource(R.string.ui_call),{
+                                    if(onDialContact!=null)onDialContact(row) else onDial?.invoke(row.number)
+                                })
+                            }
                         }
                         HorizontalDivider(Modifier.padding(vertical=4.dp),thickness=.5.dp,color=colors.outlineVariant)
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
@@ -233,7 +237,7 @@ internal fun Modifier.prismShell():Modifier=composed {
             shownCalls.forEach{(day,events)->
                 if(events.isNotEmpty())item("search-day-"+day.day){
                     Row(Modifier.fillMaxWidth().padding(top=5.dp,bottom=2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        Text(eventDate(events.first().second.timestamp),style=MaterialTheme.typography.labelMedium,color=colors.onSurfaceVariant)
+                        Text(prismSectionDayLabel(day.day,events.first().second.timestamp),style=MaterialTheme.typography.labelMedium,color=colors.onSurfaceVariant)
                         HorizontalDivider(Modifier.weight(1f),thickness=.5.dp,color=colors.outlineVariant)
                     }
                 }
@@ -248,8 +252,8 @@ internal fun Modifier.prismShell():Modifier=composed {
                             Column(Modifier.weight(1f)){
                                 Text((if(contactsUsable)byNumber[key]?.name else null)?:event.cachedName?:event.formatted?:event.number?:stringResource(R.string.ui_hidden_caller),
                                     maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.titleSmall)
-                                Text(prismCompactDirection(c,event.kind)+" · "+(event.accountId?.let(accounts::get)?:c.tr("Line: ?","Линия: ?")),
-                                    color=colors.onSurfaceVariant,style=MaterialTheme.typography.bodySmall,maxLines=1,overflow=TextOverflow.Ellipsis)
+                                Text(prismCompactDirection(c,event.kind)+" · "+(event.accountId?.let(accounts::get)?:c.tr("Unknown line","Линия неизвестна")),
+                                    color=colors.onSurfaceVariant,style=MaterialTheme.typography.bodySmall,maxLines=2,overflow=TextOverflow.Ellipsis)
                             }
                             Text(exactTimeLabel(event.timestamp),style=MaterialTheme.typography.labelSmall,color=if(event.kind==CallKind.Missed)
                                 prismContrast(colors.error,colors.surfaceContainerLow,colors.onSurfaceVariant,4.5) else colors.onSurfaceVariant,maxLines=1)

@@ -73,7 +73,7 @@ class PrismJournalSearchAcceptanceTest {
     @Test fun searchSeparatesDeniedLoadingFailureAndCounts() {
         assertTrue("Synthetic UI fixture must run on disposable emulator",Build.HARDWARE in setOf("ranchu","goldfish"))
         val allowed=mutableStateOf(false);val ready=mutableStateOf(false);val failed=mutableStateOf(false)
-        var retries=0;var chosenEvent:HistoryGroup?=null
+        var retries=0;var chosenEvent:HistoryGroup?=null;var dialedContact:ContactNumber?=null
         val privateFixture=ContactNumber(1,1,"fixture","Synthetic Contact","+12025550100",null,true)
         val day=fixtureDay()
         ActivityScenario.launch(MainActivity::class.java).use{scenario->
@@ -83,7 +83,7 @@ class PrismJournalSearchAcceptanceTest {
                         contactsReady=ready.value,historyReady=ready.value,
                         canReadContacts=allowed.value,canReadHistory=allowed.value,
                         contactsFailed=failed.value,historyFailed=failed.value,
-                        onRetry={retries++},query="Synthetic")
+                        onRetry={retries++},query="Synthetic",onDialContact={dialedContact=it})
                 }}
             }}
             ui.onNodeWithText("Synthetic Contact").assertDoesNotExist()
@@ -94,6 +94,8 @@ class PrismJournalSearchAcceptanceTest {
             ui.onNodeWithTag("prism_search_contact_count").assertDoesNotExist()
             ui.runOnIdle{ready.value=true}
             ui.onNodeWithTag("prism_search_contact_count").assertTextEquals("1")
+            ui.onNodeWithContentDescription(c.getString(R.string.ui_call)).performClick()
+            ui.runOnIdle{assertEquals(privateFixture,dialedContact)}
             ui.onNodeWithTag("prism_search_results").performScrollToNode(hasTestTag("prism_search_call_count"))
             ui.onNodeWithTag("prism_search_call_count").assertTextEquals("2")
             ui.onNodeWithTag("prism_search_results").performScrollToNode(hasTestTag("prism_search_facet_2"))

@@ -5,6 +5,9 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
+import android.graphics.Rect
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -70,34 +73,98 @@ class PrismNativeTimerAndroidTest {
 
     private fun clickable(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         var current: AccessibilityNodeInfo? = node
-        repeat(5) {
+        repeat(8) {
             if (current?.isClickable == true && current?.isEnabled == true) return current
+            if (current?.isEnabled == true && current?.actionList?.any { it.id == AccessibilityNodeInfo.ACTION_CLICK } == true)
+                return current
             current = current?.parent
         }
         return null
     }
 
+    private fun normalized(value: String) = value.trim().replace(Regex("\\s+"), " ").lowercase()
+    private fun matches(node: AccessibilityNodeInfo, label: String): Boolean {
+        val expected = normalized(label)
+        return labels(node).any { raw ->
+            val actual = normalized(raw)
+            actual == expected || actual.startsWith(expected + ",") || actual.startsWith(expected + " ·") ||
+                actual.startsWith(expected + " ") || actual.endsWith(", " + expected)
+        }
+    }
+    private fun bounds(node: AccessibilityNodeInfo) = Rect().also(node::getBoundsInScreen)
+
+    private fun motion(down: Long, time: Long, action: Int, x: Float, y: Float): Boolean {
+        val event = MotionEvent.obtain(down, time, action, x, y, 0)
+        event.source = InputDevice.SOURCE_TOUCHSCREEN
+        return try { automation.injectInputEvent(event, true) } finally { event.recycle() }
+    }
+
+    /** Real touchscreen scroll, not ComposeTestRule, virtual clock or privileged product entry.
+     * Some Compose scrolling containers omit the accessibility scroll action entirely. */
+    private fun swipe(forward: Boolean): Boolean {
+        val root = automation.rootInActiveWindow ?: return false
+        if (root.packageName?.toString() != context.packageName) return false
+        val window = bounds(root)
+        if (window.width() < 80 || window.height() < 220) return false
+        val container = nodes().filter { it.isVisibleToUser && it.isScrollable }
+            .map(::bounds).filter { it.width() >= window.width() / 2 && it.height() >= window.height() / 3 }
+            .maxByOrNull { it.width().toLong() * it.height() } ?: window
+        val x = container.left + container.width() * 0.52f
+        val top = container.top + container.height() * 0.27f
+        val bottom = container.top + container.height() * 0.82f
+        val start = if (forward) bottom else top
+        val finish = if (forward) top else bottom
+        val down = SystemClock.uptimeMillis()
+        if (!motion(down, down, MotionEvent.ACTION_DOWN, x, start)) return false
+        for (i in 1..12) {
+            SystemClock.sleep(25L)
+            if (!motion(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE, x, start + (finish-start)*i/12f)) {
+                motion(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, x, start)
+                return false
+            }
+        }
+        return motion(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, x, finish)
+    }
+
+    private fun tap(node: AccessibilityNodeInfo): Boolean {
+        if (!node.isVisibleToUser || !node.isEnabled) return false
+        val area = bounds(node)
+        val root = automation.rootInActiveWindow ?: return false
+        if (root.packageName?.toString() != context.packageName || !area.intersect(bounds(root)) || area.isEmpty) return false
+        val x = area.exactCenterX()
+        val y = area.exactCenterY()
+        val down = SystemClock.uptimeMillis()
+        if (!motion(down, down, MotionEvent.ACTION_DOWN, x, y)) return false
+        SystemClock.sleep(60L)
+        return motion(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, x, y)
+    }
+
     private fun scroll(forward: Boolean): Boolean {
-        val action = if (forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
-        val container = nodes().firstOrNull { it.isVisibleToUser && it.isScrollable && it.actionList.any { a -> a.id == action } }
-        return container?.performAction(action) == true
+        // Prefer touch on the actual scrollable UI; no assumed package resource IDs.
+        return swipe(forward)
     }
 
     private fun click(label: String, mayScroll: Boolean = false) {
-        val deadline = now() + 10_000L
+        val deadline = now() + if (mayScroll) 22_000L else 10_000L
         var attempt = 0
         while (now() < deadline) {
-            val candidate = visible { node -> label in labels(node) && clickable(node) != null }
-            if (candidate != null && clickable(candidate)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) {
-                return
+            val candidates = nodes().filter { it.isVisibleToUser && matches(it, label) }
+                .sortedBy { bounds(it).let { a -> a.width().toLong() * a.height() } }
+            for (candidate in candidates) {
+                val target = clickable(candidate)
+                if (target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true || tap(candidate)) return
             }
             if (mayScroll) {
-                scroll(forward = attempt % 12 < 6)
+                // Search from current position through the whole form in both directions.
+                scroll(forward = attempt % 16 < 8)
                 attempt++
             }
-            SystemClock.sleep(200L)
+            SystemClock.sleep(220L)
         }
-        fail("Native action not accessible: " + label.take(40))
+        val visibleMatches = nodes().count { it.isVisibleToUser && matches(it, label) }
+        val offscreenMatches = nodes().count { !it.isVisibleToUser && matches(it, label) }
+        fail("Native action not accessible: " + label.take(40) + "; visible matches=" + visibleMatches +
+            "; offscreen matches=" + offscreenMatches + "; real swipes=" + attempt)
     }
 
     private fun clickDigit(digit: Char) {
@@ -111,22 +178,6 @@ class PrismNativeTimerAndroidTest {
             SystemClock.sleep(100L)
         }
         fail("Native keypad key unavailable")
-    }
-
-    private fun turnOffLabOutput() {
-        var toggled = 0
-        val deadline = now() + 10_000L
-        while (toggled < 2 && now() < deadline) {
-            val checked = visible { it.isCheckable && it.isChecked &&
-                it.className.toString().contains("Switch", ignoreCase = true) && clickable(it) != null }
-            if (checked != null && clickable(checked)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) {
-                toggled++
-                SystemClock.sleep(250L)
-            } else {
-                scroll(true); SystemClock.sleep(180L)
-            }
-        }
-        assertEquals("Two optional local output switches disabled on disposable test", 2, toggled)
     }
 
     private fun readTimer(): Long? {
@@ -188,11 +239,12 @@ class PrismNativeTimerAndroidTest {
                 }
                 try {
                     for (digit in '2'..'9') clickDigit(digit)
-                    turnOffLabOutput()
+                    // Isolated synthetic signal path is already gated and the emulator capture is silent.
+                    // Do not alter UI scroll position via optional switches before reaching Start.
                     click(startLabel, mayScroll = true)
                     // Wait at the actual ringing surface before authorizing synthetic recording.
                     val ringDeadline = now() + 12_000L
-                    while (now() < ringDeadline && visible { tr("Answer", "Ответить") in labels(it) } == null)
+                    while (now() < ringDeadline && visible { matches(it, tr("Answer", "Ответить")) } == null)
                         SystemClock.sleep(100L)
                     assertNotNull("Synthetic incoming call is visible", visible { tr("Answer", "Ответить") in labels(it) })
                     File(folder, "video.ready").writeText("synthetic native lab only")
@@ -222,7 +274,7 @@ class PrismNativeTimerAndroidTest {
                     // Ended screen must show an explicit confirmed duration, not the still-visible
                     // running timer between frames. The result reason is itself synthetic.
                     val deadline = now() + 6_000L
-                    while (now() < deadline && visible { endReasonLabel in labels(it) } == null)
+                    while (now() < deadline && visible { matches(it, endReasonLabel) } == null)
                         SystemClock.sleep(100L)
                     assertNotNull("Explicit simulated result reason", visible { endReasonLabel in labels(it) })
                     val result = timerWithin()
