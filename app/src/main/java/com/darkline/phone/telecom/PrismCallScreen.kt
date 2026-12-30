@@ -22,6 +22,8 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -416,37 +418,59 @@ private fun PrismHero(modifier: Modifier, title: String, subtitle: String?, acco
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
             0f to deep.copy(alpha = .76f), .22f to deep.copy(alpha = .18f),
             .48f to deep.copy(alpha = .04f), .74f to deep.copy(alpha = .90f), 1f to deep)))
-        // Status and identity have natural measured sizes. The weighted media area
-        // receives only what remains: the initials can never overlap the name.
+        // The status remains pinned. In the fallback, measure the complete identity
+        // first, then give its contiguous avatar–identity group the optical center
+        // of the remaining hero. Media-ready captions retain their lower position.
+        val identity: @Composable () -> Unit = {
+            Column(Modifier.fillMaxWidth()) {
+                PrismIdentity(title, subtitle, white, soft, compact) {
+                    if (!privateIdentity && !compact) bindings.callerCard(call)
+                }
+                if (lineAction != null) TextButton(lineAction, enabled = lineEnabled,
+                    modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp).testTag("call_lines"),
+                    colors = ButtonDefaults.textButtonColors(contentColor = white)) {
+                    Text(c.tr("Lines", "Линии"), maxLines = 1)
+                }
+            }
+        }
         Column(Modifier.fillMaxSize().padding(horizontal = if (compact) 16.dp else 22.dp,
             vertical = if (compact) 6.dp else 12.dp)) {
             PrismStatus(status, account, white, soft, banner)
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(bottom = 16.dp),
-                contentAlignment = Alignment.BottomCenter) {
-                val diameter = minOf(if (incoming) 88.dp else 72.dp, maxHeight, maxWidth)
-                if (!mediaPresent && diameter >= 48.dp) {
-                    Surface(Modifier.size(diameter).testTag("prism_avatar"), shape = CircleShape,
-                        color = lerp(deep, palette.primary, .38f), contentColor = white,
-                        border = BorderStroke(1.dp, white.copy(alpha = .25f))) {
-                        Box(contentAlignment = Alignment.Center) {
-                            val initials = if (privateIdentity || title.firstOrNull()?.isLetter() != true) ""
-                                else bindings.initialsOverride(call)?.filter(Char::isLetter)?.take(2)?.takeIf { it.isNotBlank() }
-                                    ?.uppercase(locale) ?: title.split(' ').filter(String::isNotBlank).take(2)
-                                    .joinToString("") { it.take(1) }.uppercase(locale)
-                            if (initials.isNotEmpty()) Text(initials, fontSize = 28.sp,
-                                maxLines = 1, fontWeight = FontWeight.SemiBold)
-                            else Glyph(if (privateIdentity) PhoneGlyph.Shield else PhoneGlyph.Person, Modifier.size(30.dp))
+            if (mediaPresent) {
+                Spacer(Modifier.weight(1f))
+                identity()
+            } else {
+                SubcomposeLayout(Modifier.weight(1f).fillMaxWidth()) { bounds ->
+                    val identityPlaceable = subcompose("identity", identity).single().measure(
+                        Constraints(maxWidth = bounds.maxWidth, maxHeight = bounds.maxHeight))
+                    val gap = 16.dp.roundToPx()
+                    // Never shrink or overlap identity to accommodate a decoration.
+                    val availableDiameter = minOf(
+                        (if (incoming) 88.dp else 72.dp).roundToPx(),
+                        bounds.maxWidth, (bounds.maxHeight - identityPlaceable.height - gap).coerceAtLeast(0))
+                    val avatar = if (availableDiameter >= 48.dp.roundToPx()) subcompose("avatar") {
+                        Surface(Modifier.testTag("prism_avatar"), shape = CircleShape,
+                            color = lerp(deep, palette.primary, .38f), contentColor = white,
+                            border = BorderStroke(1.dp, white.copy(alpha = .25f))) {
+                            Box(contentAlignment = Alignment.Center) {
+                                val initials = if (privateIdentity || title.firstOrNull()?.isLetter() != true) ""
+                                    else bindings.initialsOverride(call)?.filter(Char::isLetter)?.take(2)?.takeIf { it.isNotBlank() }
+                                        ?.uppercase(locale) ?: title.split(' ').filter(String::isNotBlank).take(2)
+                                        .joinToString("") { it.take(1) }.uppercase(locale)
+                                if (initials.isNotEmpty()) Text(initials, fontSize = 28.sp,
+                                    maxLines = 1, fontWeight = FontWeight.SemiBold)
+                                else Glyph(if (privateIdentity) PhoneGlyph.Shield else PhoneGlyph.Person, Modifier.size(30.dp))
+                            }
                         }
+                    }.single().measure(Constraints.fixed(availableDiameter, availableDiameter)) else null
+                    val avatarExtent = if (avatar != null) avatar.height + gap else 0
+                    val groupHeight = avatarExtent + identityPlaceable.height
+                    val top = ((bounds.maxHeight - groupHeight) / 2).coerceAtLeast(0)
+                    layout(bounds.maxWidth, bounds.maxHeight) {
+                        avatar?.let { it.placeRelative((bounds.maxWidth - it.width) / 2, top) }
+                        identityPlaceable.placeRelative(0, top + avatarExtent)
                     }
                 }
-            }
-            PrismIdentity(title, subtitle, white, soft, compact) {
-                if (!privateIdentity && !compact) bindings.callerCard(call)
-            }
-            if (lineAction != null) TextButton(lineAction, enabled = lineEnabled,
-                modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp).testTag("call_lines"),
-                colors = ButtonDefaults.textButtonColors(contentColor = white)) {
-                Text(c.tr("Lines", "Линии"), maxLines = 1)
             }
         }
     }

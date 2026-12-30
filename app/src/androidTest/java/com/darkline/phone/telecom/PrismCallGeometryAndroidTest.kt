@@ -43,12 +43,18 @@ class PrismCallGeometryAndroidTest {
         assertTrue("$tag moved dx="+(after.center.x-before.center.x)/density+" dy="+(after.center.y-before.center.y)/density,
             abs(after.center.x-before.center.x) <= density+0.5f && abs(after.center.y-before.center.y) <= density+0.5f)
     }
-    private fun fallback() {
+    private fun fallback(incoming: Boolean) {
         node("prism_name").assertIsDisplayed()
+        val cfg = context.resources.configuration
+        if (cfg.screenWidthDp in 375..425 && cfg.screenHeightDp in 800..925 && cfg.fontScale <= 1.1f) {
+            val y = bounds("prism_name").top / density
+            val expected = if (incoming) 330f..380f else 260f..320f
+            assertTrue("name top=$y dp not in target $expected", y in expected)
+            node("prism_avatar").assertIsDisplayed()
+        }
         if (present("prism_avatar")) {
             val gap = (bounds("prism_name").top-bounds("prism_avatar").bottom)/density
             assertTrue("fallback gap=$gap dp, required 12", gap >= 12f-0.25f)
-            val cfg = context.resources.configuration
             if (cfg.screenWidthDp >= 375 && cfg.screenHeightDp >= 800 && cfg.fontScale <= 1.3f)
                 assertTrue("fallback detached from identity: $gap dp", gap <= 32f + .25f)
         }
@@ -72,13 +78,13 @@ class PrismCallGeometryAndroidTest {
             compose.onNodeWithText(context.getString(R.string.lab_seconds_short, 3)).performScrollTo().performClick()
             compose.onNodeWithTag("debug_lab_start").performScrollTo().performClick()
             compose.waitUntil(12_000L) { present("call_answer") }
-            fallback()
+            fallback(incoming = true)
             primary("call_decline")
             primary("call_answer")
             primary("debug_lab_commands")
             compose.onNodeWithTag("call_answer").performClick()
             compose.waitUntil(5_000L) { present("call_end") && present("call_hold") }
-            fallback()
+            fallback(incoming = false)
             primary("call_end")
             val end = bounds("call_end")
             val name = bounds("prism_name")
