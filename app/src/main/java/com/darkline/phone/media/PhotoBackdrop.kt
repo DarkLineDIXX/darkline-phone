@@ -96,7 +96,8 @@ internal fun PhotoDocumentImage(uri: Uri, crop: Boolean, modifier: Modifier = Mo
 }
 
 @Composable
-internal fun IncomingPhotoBackdrop(number: String?, modifier: Modifier = Modifier, globalOnly: Boolean = false) {
+internal fun IncomingPhotoBackdrop(number: String?, modifier: Modifier = Modifier, globalOnly: Boolean = false,
+                                   onState: (VideoPreviewState) -> Unit = {}) {
     val context = LocalContext.current
     val prefs = remember(context) { MediaPreferences(context) }
     fun selected() = if (globalOnly) prefs.globalPhotoUri else prefs.photoUriFor(number)
@@ -116,5 +117,7 @@ internal fun IncomingPhotoBackdrop(number: String?, modifier: Modifier = Modifie
     LaunchedEffect(number, globalOnly, revision) {
         uri = withContext(Dispatchers.IO) { selected() }
     }
-    uri?.let { PhotoDocumentImage(it, crop, modifier) }
+    val report by rememberUpdatedState(onState)
+    LaunchedEffect(uri) { if (uri == null) report(VideoPreviewState.FAILED) }
+    uri?.let { PhotoDocumentImage(it, crop, modifier, onState = report) }
 }
