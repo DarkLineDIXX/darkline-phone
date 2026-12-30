@@ -669,7 +669,9 @@ private data class PrismTile(val icon: PhoneGlyph, val title: String, val on: Bo
                     verticalAlignment = Alignment.Top) {
                     entries.forEach { tile ->
                         if (tile == null) Spacer(Modifier.weight(1f).height(cellHeight))
-                        else {
+                        else key(tile.tag) {
+                            // The slot can change commands (Merge -> Participants). Keep the
+                            // Android accessibility identity keyed to the actual current command.
                             // Press optics affect only the material, not the click target,
                             // slot bounds, or dispatch timing. A disabled action cannot fire.
                             val interaction = remember { MutableInteractionSource() }
@@ -709,15 +711,13 @@ private data class PrismTile(val icon: PhoneGlyph, val title: String, val on: Bo
                                 .onSizeChanged { tileWidth = it.width.coerceAtLeast(1) }
                                 .prismPointerVisualFeedback(optical && tile.enabled) { pointerX = it }
                                 .testTag(tile.tag).semantics {
+                                    // Publish exactly the current localized command, including
+                                    // replacements in the same visual slot and selected/unselected
+                                    // transitions. Visual labels stay separately testable below.
+                                    contentDescription = if (tile.enabled && !tile.subtitle.isNullOrBlank())
+                                        tile.title + ", " + tile.subtitle else tile.title
+                                    role = Role.Button
                                     if (tile.on) {
-                                        // Selected Material tiles otherwise expose the state
-                                        // without their current command title on some Android
-                                        // accessibility bridges (e.g. Hold -> Resume).
-                                        // One explicit action name; the visual child below
-                                        // remains testable but is redundant to accessibility.
-                                        contentDescription = if (tile.enabled && !tile.subtitle.isNullOrBlank())
-                                            tile.title + ", " + tile.subtitle else tile.title
-                                        role = Role.Button
                                         stateDescription = when(tile.tag) {
                                             "call_hold" -> c.tr("On hold", "На удержании")
                                             "call_mute" -> c.tr("Microphone muted", "Микрофон выключен")
@@ -746,12 +746,12 @@ private data class PrismTile(val icon: PhoneGlyph, val title: String, val on: Bo
                                         }
                                     }
                                     Text(tile.title, Modifier.testTag(tile.tag + "_label")
-                                        .then(if(tile.on)Modifier.semantics{hideFromAccessibility()} else Modifier), style = MaterialTheme.typography.labelMedium.copy(fontSize = 14.sp),
+                                        .semantics{hideFromAccessibility()}, style = MaterialTheme.typography.labelMedium.copy(fontSize = 14.sp),
                                         fontWeight = if (tile.on) FontWeight.SemiBold else FontWeight.Medium,
                                         textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
                                         color = if (tile.enabled) colors.onSurface else colors.onSurfaceVariant)
                                     if (!tile.subtitle.isNullOrBlank()) Text(tile.subtitle, Modifier.testTag(tile.tag + "_subtitle")
-                                        .then(if(tile.on)Modifier.semantics{hideFromAccessibility()} else Modifier), color = colors.onSurface,
+                                        .semantics{hideFromAccessibility()}, color = colors.onSurface,
                                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 13.sp), textAlign = TextAlign.Center,
                                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
