@@ -48,6 +48,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 /**
@@ -104,12 +106,63 @@ class PrismOpticalMediaAndroidTest {
         bm.recycle()
     }
 
-    private fun capture(dir:File,name:String):Bitmap {
-        // Real compositor screenshot for synthetic test only; no production use.
-        val image = requireNotNull(inst.uiAutomation.takeScreenshot())
-        File(dir,name).outputStream().use { assertTrue(image.compress(Bitmap.CompressFormat.PNG,100,it)) }
-        return image
+    /** Compose semantics READY means decode completed, not that SurfaceFlinger
+     * has presented that frame. Request and await a real committed window frame
+     * before reading the synthetic scene. Never substitute a fabricated bitmap. */
+    private fun committedFrame(scenario: ActivityScenario<MainActivity>): Bitmap {
+        val committed = CountDownLatch(1)
+        scenario.onActivity { activity ->
+            val root = activity.window.decorView
+            if (Build.VERSION.SDK_INT >= 29 && root.isHardwareAccelerated) {
+                root.viewTreeObserver.registerFrameCommitCallback { committed.countDown() }
+                root.invalidate()
+            } else root.postOnAnimation { root.postOnAnimation { committed.countDown() } }
+        }
+        assertTrue("No compositor frame committed", committed.await(7, TimeUnit.SECONDS))
+        SystemClock.sleep(200) // allow the submitted buffer to be latched for screen capture
+        return requireNotNull(inst.uiAutomation.takeScreenshot())
     }
+    private fun save(dir: File,name: String,image: Bitmap) {
+        File(dir,name).outputStream().use { assertTrue(image.compress(Bitmap.CompressFormat.PNG,100,it)) }
+    }
+    private fun capture(scenario: ActivityScenario<MainActivity>, dir: File,name: String): Bitmap =
+        committedFrame(scenario).also { save(dir,name,it) }
+
+    private fun loadedPlain(scenario: ActivityScenario<MainActivity>, dir: File, proof: JSONObject):Bitmap {
+        var previous: Bitmap? = null
+        var last: Bitmap? = null
+        try {
+            repeat(8) { attempt ->
+                val current = committedFrame(scenario)
+                last?.recycle()
+                last = current
+                val detail = energy(current,.12f,.58f,.25f,.82f)
+                val stripe = energy(current,.12f,.82f,.25f,.90f)
+                val outside = energy(current,.12f,.12f,.25f,.30f)
+                // The baseline is only valid when the actual decoded, patterned
+                // photo has reached the compositor in two consecutive frames.
+                if (detail > .8 && stripe > .8 && outside > .8) {
+                    val prior = previous
+                    if (prior != null && delta(prior,current,.12f,.12f,.25f,.30f)<2.0 &&
+                        delta(prior,current,.12f,.58f,.25f,.90f)<2.0) {
+                        save(dir,"01-edge-plain.png",current)
+                        proof.put("plain_committed_attempts",attempt+1).put("plain_source_stable",true)
+                        last = null
+                        return current
+                    }
+                    previous?.recycle()
+                    previous=current.copy(Bitmap.Config.ARGB_8888,false)
+                }
+            }
+            last?.let { save(dir,"01-edge-plain.png",it) }
+            proof.put("plain_source_stable",false)
+            throw AssertionError("Decoded reference photo did not reach a stable plain compositor frame")
+        } finally {
+            previous?.recycle()
+            last?.recycle()
+        }
+    }
+
     private fun luma(pixel:Int):Float = .2126f*AColor.red(pixel)+.7152f*AColor.green(pixel)+.0722f*AColor.blue(pixel)
     private fun energy(image:Bitmap,x1:Float,y1:Float,x2:Float,y2:Float):Double {
         var sum=0.0;var count=0
@@ -201,21 +254,27 @@ class PrismOpticalMediaAndroidTest {
                 } }
                 waitTag("prism_fixture_ready")
                 waitTag("prism_call_plain_backdrop")
-                val plain=capture(output,"01-edge-plain.png")
+                val plain=loadedPlain(scenario,output,proof)
                 compose.runOnIdle { directOptical=true }
                 val policyInitial = policy
                 proof.put("policy_eligible", policyInitial)
                 if(policyInitial) {
                     waitTag("prism_call_optical_backdrop")
-                    SystemClock.sleep(350)
-                    val optic=capture(output,"02-edge-optical.png")
+                    // First commit the new optical layer, then capture a further committed frame.
+                    committedFrame(scenario).recycle()
+                    val optic=capture(scenario,output,"02-edge-optical.png")
                     val plainInside=energy(plain,.12f,.58f,.25f,.82f)
                     val opticInside=energy(optic,.12f,.58f,.25f,.82f)
+                    val beforeStripe=energy(plain,.12f,.82f,.25f,.90f)
+                    val afterStripe=energy(optic,.12f,.82f,.25f,.90f)
                     val outsideDelta=delta(plain,optic,.12f,.12f,.25f,.30f)
                     proof.put("local_edge_energy_before",plainInside).put("local_edge_energy_after",opticInside)
+                        .put("stripe_energy_before",beforeStripe).put("stripe_energy_after",afterStripe)
                         .put("outside_pixel_delta",outsideDelta)
                     assertTrue("Reference source has no detail",plainInside>.8)
                     assertTrue("No measured attenuation inside actual optical panel",opticInside<plainInside*.85)
+                    assertTrue("Patterned stripe source has no detail",beforeStripe>.8)
+                    assertTrue("No measured attenuation of actual stripes",afterStripe<beforeStripe*.85)
                     assertTrue("Optical effect escaped panel",outsideDelta<4.0)
                     optic.recycle()
                 } else {
@@ -228,10 +287,10 @@ class PrismOpticalMediaAndroidTest {
                 if(policyInitial) waitTag("prism_call_optical_backdrop")
                 else waitTag("prism_call_plain_backdrop")
                 proof.put("photo_decoded",true)
-                capture(output,"03-photo-auto.png").recycle()
+                capture(scenario,output,"03-photo-auto.png").recycle()
                 compose.runOnIdle { prefs.glassMode="off" }
                 waitTag("prism_call_plain_backdrop")
-                capture(output,"04-photo-off.png").recycle()
+                capture(scenario,output,"04-photo-off.png").recycle()
                 compose.runOnIdle { prefs.glassMode="auto";mediaVideo=true }
                 waitTag("prism_fixture_ready",25_000)
                 compose.waitUntil(10_000) { present("call_answer") && !present("prism_avatar") }
@@ -239,13 +298,13 @@ class PrismOpticalMediaAndroidTest {
                 tag("call_answer").assertIsDisplayed();tag("call_decline").assertIsDisplayed()
                 proof.put("video_decoded_first_frame",true)
                 File(output,"video.ready").writeText("ready\n")
-                capture(output,"05-video-auto.png").recycle()
+                capture(scenario,output,"05-video-auto.png").recycle()
                 SystemClock.sleep(4500)
-                capture(output,"05b-video-auto.png").recycle()
+                capture(scenario,output,"05b-video-auto.png").recycle()
                 File(output,"video.finished").writeText("finished\n")
                 compose.runOnIdle { prefs.glassMode="off" }
                 waitTag("prism_call_plain_backdrop")
-                capture(output,"06-video-off.png").recycle()
+                capture(scenario,output,"06-video-off.png").recycle()
             }
             proof.put("complete",true)
         } finally {
