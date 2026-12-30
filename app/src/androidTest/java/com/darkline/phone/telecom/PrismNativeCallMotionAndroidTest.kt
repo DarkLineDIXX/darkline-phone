@@ -61,9 +61,10 @@ class PrismNativeCallMotionAndroidTest {
     }
 
     private fun labels(node: AccessibilityNodeInfo): List<String> =
-        listOfNotNull(node.text?.toString(), node.contentDescription?.toString()).flatMap {
-            it.lines().map(String::trim)
-        }.filter(String::isNotBlank)
+        listOfNotNull(node.text?.toString(), node.contentDescription?.toString(),
+            if (Build.VERSION.SDK_INT >= 30) node.stateDescription?.toString() else null).flatMap {
+            listOf(it.trim()) + it.lines().map(String::trim)
+        }.filter(String::isNotBlank).distinct()
 
     private fun visible(predicate: (AccessibilityNodeInfo) -> Boolean) =
         nodes().firstOrNull { it.isVisibleToUser && predicate(it) }
@@ -84,8 +85,17 @@ class PrismNativeCallMotionAndroidTest {
         val expected = normalized(label)
         return labels(node).any { raw ->
             val actual = normalized(raw)
-            actual == expected || actual.startsWith(expected + ":") || actual.startsWith(expected + ",") || actual.startsWith(expected + " ·") ||
-                actual.startsWith(expected + " ") || actual.endsWith(", " + expected)
+            // Android may merge label and state in either order, with spaces,
+            // line breaks, commas or punctuation. Match a complete phrase only.
+            var i=actual.indexOf(expected)
+            var found=false
+            while(i>=0 && !found){
+                val end=i+expected.length
+                found=(i==0||!actual[i-1].isLetterOrDigit()) &&
+                    (end==actual.length||!actual[end].isLetterOrDigit())
+                i=if(found)-1 else actual.indexOf(expected,i+1)
+            }
+            found
         }
     }
     private fun bounds(node: AccessibilityNodeInfo) = Rect().also(node::getBoundsInScreen)
@@ -141,28 +151,72 @@ class PrismNativeCallMotionAndroidTest {
         return swipe(forward)
     }
 
-    private fun click(label: String, mayScroll: Boolean = false) {
-        val deadline = now() + if (mayScroll) 22_000L else 10_000L
-        var attempt = 0
-        while (now() < deadline) {
-            val candidates = nodes().filter { it.isVisibleToUser && matches(it, label) }
-                .sortedBy { bounds(it).let { a -> a.width().toLong() * a.height() } }
-            for (candidate in candidates) {
-                val target = clickable(candidate)
-                if (target != null && tap(target)) return
-                if (target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return
+    private var lastDispatchedBounds:Rect?=null
+    private var lastTitleConfirmed=true
+    private var lastSelector="none"
+    private var lastSelectorFacts=JSONObject()
+    private fun click(label:String, mayScroll:Boolean=false, pinnedFallback:Rect?=null):String {
+        val deadline=now()+if(mayScroll)22_000L else 10_000L
+        var attempt=0
+        lastDispatchedBounds=null;lastTitleConfirmed=false;lastSelector="none"
+        lastSelectorFacts=JSONObject()
+        while(now()<deadline){
+            val all=nodes()
+            val candidates=all.filter{it.isVisibleToUser&&matches(it,label)}
+            val direct=candidates.mapNotNull(::clickable).distinctBy{bounds(it).toShortString()}
+            val root=automation.rootInActiveWindow
+            val framework=if(root?.packageName?.toString()==context.packageName)
+                runCatching{root?.findAccessibilityNodeInfosByText(label).orEmpty()}.getOrDefault(emptyList())
+                    .filter{it.isVisibleToUser}.mapNotNull(::clickable).distinctBy{bounds(it).toShortString()}
+                else emptyList()
+            val facts=JSONObject().put("visible_label_nodes",candidates.size)
+                .put("exact_clickable_targets",direct.size).put("framework_text_targets",framework.size)
+                .put("pinned_fallback_available",pinnedFallback!=null)
+            // No arbitrary accessibility text is exported; only counts and
+            // bounded selector facts for this synthetic known command.
+            lastSelectorFacts=facts
+            val target=when {
+                direct.size==1 -> direct.single().also{lastSelector="merged_complete_phrase"}
+                direct.isEmpty()&&framework.size==1 -> framework.single().also{lastSelector="native_text_search"}
+                else -> null
             }
-            if (mayScroll) {
-                // Search from current position through the whole form in both directions.
-                scroll(forward = attempt % 16 < 8)
-                attempt++
+            if(target!=null){
+                val area=bounds(target)
+                if(target.performAction(AccessibilityNodeInfo.ACTION_CLICK)){
+                    lastDispatchedBounds=area;lastTitleConfirmed=true
+                    return "accessibility_action"
+                }
+                if(tap(target)){
+                    lastDispatchedBounds=area;lastTitleConfirmed=true
+                    return "native_touch"
+                }
             }
-            SystemClock.sleep(220L)
+            if(mayScroll){scroll(forward=attempt%16<8);attempt++}
+            // Preserve a full native film even if a selected-state text truly
+            // disappears from accessibility. The only allowed fallback is
+            // the SAME previously observed hold control, with unique identical
+            // bounds and current held status verified by the caller. A missing
+            // label is still a FAILED accessibility gate at the end.
+            if(pinnedFallback!=null&&now()+5_000L>=deadline&&direct.isEmpty()&&framework.isEmpty()){
+                val matching=all.filter{it.isVisibleToUser&&it.isEnabled&&it.isClickable}
+                    .filter{bounds(it)==pinnedFallback}
+                facts.put("observed_pinned_clickable_count",matching.size)
+                matching.singleOrNull()?.let{selected->
+                    facts.put("selected_text_present",!selected.text.isNullOrBlank())
+                        .put("selected_content_description_present",!selected.contentDescription.isNullOrBlank())
+                        .put("selected_state_description_present",Build.VERSION.SDK_INT>=30&&!selected.stateDescription.isNullOrBlank())
+                        .put("selected_title_matches",matches(selected,label))
+                }
+                if(matching.size==1&&tap(matching.single())){
+                    lastDispatchedBounds=Rect(pinnedFallback)
+                    lastSelector="previously_observed_pinned_target"
+                    return "native_touch_missing_accessible_title"
+                }
+            }
+            SystemClock.sleep(120L)
         }
-        val visibleMatches = nodes().count { it.isVisibleToUser && matches(it, label) }
-        val offscreenMatches = nodes().count { !it.isVisibleToUser && matches(it, label) }
-        fail("Native action not accessible: " + label.take(40) + "; visible matches=" + visibleMatches +
-            "; offscreen matches=" + offscreenMatches + "; real swipes=" + attempt)
+        fail("Native action unavailable; bounded selector facts: "+lastSelectorFacts.toString())
+        error("Native action unavailable")
     }
 
     private fun clickDigit(digit: Char) {
@@ -205,6 +259,8 @@ class PrismNativeCallMotionAndroidTest {
         val transitions=JSONArray()
         val proof=JSONObject().put("virtual_compose_clock",false).put("synthetic_only",true)
             .put("transitions",transitions)
+.put("system_animators_enabled",android.animation.ValueAnimator.areAnimatorsEnabled())
+            .put("system_animator_duration_scale",android.provider.Settings.Global.getFloat(context.contentResolver,android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,1f).toDouble())
         var started=false
         try{
             prefs.glassMode=InstrumentationRegistry.getArguments().getString("prism_motion_mode")?:"auto"
@@ -212,27 +268,45 @@ class PrismNativeCallMotionAndroidTest {
             ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java)
                 .setAction(Intent.ACTION_DIAL).setData(Uri.fromParts("tel","1",null))).use{s->
                 s.onActivity{russian=it.resources.configuration.locales[0].language=="ru"}
+                proof.put("setup_stage","dialpad")
                 for(d in '2'..'9')clickDigit(d)
                 awaitLabel(context.getString(R.string.lab_title))
-                click(context.getString(R.string.lab_start),mayScroll=true)
-                awaitLabel(tr("Answer","Ответить"));awaitLabel(context.getString(R.string.lab_test_badge))
+                proof.put("setup_stage","lab_title")
+                val startMethod=click(context.getString(R.string.lab_start),mayScroll=true)
+                proof.put("setup_start_method",startMethod).put("setup_stage","start_dispatched")
+                awaitLabel(tr("Answer","Ответить"),12_000L)
+                proof.put("setup_stage","incoming_action")
+                awaitLabel(context.getString(R.string.lab_test_badge))
+                proof.put("setup_stage","synthetic_incoming_verified")
                 val ready=now();started=true
                 File(folder,"video.ready").writeText(JSONObject().put("elapsed_realtime_ms",ready).put("synthetic_only",true).toString())
                 SystemClock.sleep(1_000)
+                var holdTarget:Rect?=null
+                var resumeTitleObserved=false
                 fun step(name:String,action:String,expected:String,mayScroll:Boolean=false){
                     val details=JSONObject().put("name",name);transitions.put(details)
                     frame(s,"$name-before.png")
                     val begin=now()
-                    click(action,mayScroll)
+                    if(name=="resume")awaitLabel(tr("On hold","На удержании"))
+                    val method=try{click(action,mayScroll,if(name=="resume")holdTarget else null)}
+                    catch(t:Throwable){details.put("selector_facts",lastSelectorFacts);throw t}
                     val release=now();details.put("dispatch_completed_elapsed_ms",release-begin)
+                        .put("dispatch_method",method).put("selector",lastSelector)
+                        .put("accessible_title_confirmed",lastTitleConfirmed).put("selector_facts",lastSelectorFacts)
+                    if(name=="hold")holdTarget=lastDispatchedBounds?.let{Rect(it)}
+                    if(name=="resume")resumeTitleObserved=lastTitleConfirmed
                     val timestamps=JSONArray();details.put("frame_ms_after_dispatch",timestamps)
+                    var observed:Long?=null
                     for(t in listOf(0L,70L,150L,300L)){
                         sleepUntil(release+t)
                         val stamp=frame(s,"$name-${t}ms.png")
-                        timestamps.put(stamp-release)
+                        val visibleNow=visible{matches(it,expected)}!=null
+                        if(visibleNow&&observed==null)observed=now()-release
+                        timestamps.put(JSONObject().put("captured_elapsed_ms",stamp-release)
+                            .put("current_state_visible_when_sampled",visibleNow))
                     }
                     awaitLabel(expected)
-                    details.put("current_visible_elapsed_ms",now()-release).put("passed",true)
+                    details.put("current_visible_elapsed_ms",observed?:now()-release).put("passed",true)
                     SystemClock.sleep(280)
                 }
                 step("incoming-active",tr("Answer","Ответить"),tr("Connected","Разговор"))
@@ -249,6 +323,8 @@ class PrismNativeCallMotionAndroidTest {
                 step("merge-conference",tr("Merge","Объединить"),tr("Conference","Конференция"))
                 step("conference-end",tr("End conference","Завершить конференцию"),context.getString(R.string.lab_event_ended))
                 assertTrue(Session.stream.value.calls.isEmpty())
+                proof.put("native_lifecycle_complete",true).put("resume_accessible_title_confirmed",resumeTitleObserved)
+                assertTrue("Selected Resume must have a useful accessible command title",resumeTitleObserved)
                 proof.put("passed",true);SystemClock.sleep(800)
             }
         }finally{
