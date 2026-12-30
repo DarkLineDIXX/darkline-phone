@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-only
-name: Prism audited P0 native timer optical and locked call
+name: Prism audited P0 direct Dp bounds correction
 on:
   push:
-    branches: ['verify/prism-audit-p0-20261230']
+    branches: ['verify/prism-audit-p0-20261230-r2']
 env:
   PRISM_SOURCE_SHA: '890b098c77025c5830157325e670b32a7a38b7ef'
 permissions:
   contents: read
 jobs:
   p0:
-    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.ref == 'refs/heads/verify/prism-audit-p0-20261230' && github.event.sender.id == 204783000 }}
+    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.ref == 'refs/heads/verify/prism-audit-p0-20261230-r2' && github.event.sender.id == 204783000 }}
     runs-on: ubuntu-latest
     timeout-minutes: 85
     steps:
