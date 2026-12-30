@@ -38,6 +38,8 @@ import java.util.UUID
 
 internal fun Context.tr(en: String, ru: String) = if (resources.configuration.locales[0].language == "ru") ru else en
 
+internal data class ConferenceParticipant(val name: String?, val state: Int?)
+
 internal data class LiveCall(
     val id: String, val state: Int, val number: String?, val name: String?, val account: String?,
     val hold: Boolean, val merge: Boolean, val swap: Boolean, val mute: Boolean, val conference: Boolean,
@@ -49,6 +51,7 @@ internal data class LiveCall(
     val screeningSilenced: Boolean? = null,
     val dndSuppressed: Boolean? = null,
     val canRespondViaText: Boolean = false,
+    val participants: List<ConferenceParticipant> = emptyList(),
 )
 internal data class AudioPort(val key: String, val label: String)
 internal data class LiveSnapshot(
@@ -455,10 +458,26 @@ class DarkLineInCallService : InCallService() {
                 }
                 val candidates = runCatching { call.conferenceableCalls.filterNot { it === call || terminal(it) }
                     .mapNotNull { entries[it]?.id }.distinct() }.getOrDefault(emptyList())
+                val confirmedConference = details.hasProperty(Call.Details.PROPERTY_CONFERENCE)
+                val participants = if (confirmedConference) runCatching {
+                    call.children.filterNot { terminal(it) }.map { child ->
+                        val childDetails = runCatching { child.details }.getOrNull()
+                        val allowedChild = childDetails != null &&
+                            CallRuntimePolicy.presentation(childDetails.handlePresentation) == CallerPresentation.Allowed
+                        val childName = if (!allowedChild || childDetails == null) null else {
+                            val known = if (contactsGranted && Build.VERSION.SDK_INT >= 30)
+                                runCatching { childDetails.contactDisplayName }.getOrNull() else null
+                            CallerText.clean(known ?: childDetails.callerDisplayName?.takeIf {
+                                childDetails.callerDisplayNamePresentation == TelecomManager.PRESENTATION_ALLOWED
+                            }, 120)
+                        }
+                        ConferenceParticipant(childName, state(child).takeIf { it >= 0 })
+                    }
+                }.getOrDefault(emptyList()) else emptyList()
                 LiveCall(entry.id, s, number, name, account, details.can(Call.Details.CAPABILITY_HOLD),
                     details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) || candidates.isNotEmpty(),
                     details.can(Call.Details.CAPABILITY_SWAP_CONFERENCE), details.can(Call.Details.CAPABILITY_MUTE),
-                    details.hasProperty(Call.Details.PROPERTY_CONFERENCE), details.connectTimeMillis,
+                    confirmedConference, details.connectTimeMillis,
                     entry.postDialWait, details.videoState, runCatching { call.videoCall != null }.getOrDefault(false),
                     connectedElapsed = entry.connectedElapsed, presentation = presentation,
                     knownContactName = contact, mergeTargets = candidates,
@@ -469,7 +488,8 @@ class DarkLineInCallService : InCallService() {
                         runCatching { details.extras?.takeIf {
                             it.containsKey(Call.EXTRA_IS_SUPPRESSED_BY_DO_NOT_DISTURB)
                         }?.getBoolean(Call.EXTRA_IS_SUPPRESSED_BY_DO_NOT_DISTURB) }.getOrNull() else null,
-                    canRespondViaText = !entry.replyAttempted && runCatching { quickReplyAvailable(call, details, s) }.getOrDefault(false))
+                    canRespondViaText = !entry.replyAttempted && runCatching { quickReplyAvailable(call, details, s) }.getOrDefault(false),
+                    participants = participants)
             }.sortedBy { when (it.state) {
                 Call.STATE_RINGING -> 0; Call.STATE_ACTIVE -> 1; Call.STATE_HOLDING -> 3; else -> 2
             } }
