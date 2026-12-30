@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: Prism illustrated contact portrait verification
+on:
+  push:
+    branches: ['verify/prism-quality-portrait-seam-20261230']
+env:
+  PRISM_SOURCE_SHA: '6100c8839f8c2e0c5a00633550fb0322e7eb0bdb'
+permissions:
+  contents: read
+jobs:
+  p1after:
+    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.ref == 'refs/heads/verify/prism-quality-portrait-seam-20261230' && github.event.sender.id == 204783000 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/wrapper-validation@v4
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install reviewed SDK and prepare disposable AVD
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          git merge-base --is-ancestor "$PRISM_SOURCE_SHA" HEAD
+          test -n "${ANDROID_HOME:-}"
+          mkdir -p "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          if [ ! -f "$ANDROID_HOME/platforms/android-37.2/android.jar" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/platform-37.2_r02.zip -o "$RUNNER_TEMP/platform37.zip"
+            echo "d52b3062af96f7c4dfdca5a479cd1db33ae83762  $RUNNER_TEMP/platform37.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/platform37.zip" -d "$ANDROID_HOME/platforms"
+          fi
+          if [ ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/build-tools_r36_linux.zip -o "$RUNNER_TEMP/buildtools36.zip"
+            echo "b0b6376977657e8ad9b969bacf4093601da2c6fb  $RUNNER_TEMP/buildtools36.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/buildtools36.zip" -d "$ANDROID_HOME/build-tools"
+            mv "$ANDROID_HOME/build-tools/android-16" "$ANDROID_HOME/build-tools/36.0.0"
+          fi
+          test -s "$ANDROID_HOME/platforms/android-37.2/android.jar"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Compile exact integrated runtime and instrumentation
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ -z "$(git diff --name-only "$PRISM_SOURCE_SHA" HEAD -- app/src/main app/build.gradle.kts)" ]]
+          [[ "$(git rev-parse HEAD:app/src/androidTest/java/com/darkline/phone/contactdetail/ContactPortraitThemeAndroidTest.kt)" == "e876e8276531dddd9c7bb878b8224d66db25b2bd" ]]
+          [[ "$(git rev-parse HEAD:app/src/androidTest/java/com/darkline/phone/contactdetail/PrismSecondNumberAndroidTest.kt)" == "a4712833e8339ec73da2303ef9fedc6e5734bc3f" ]]
+          [[ "$(git rev-parse HEAD:app/src/androidTest/java/com/darkline/phone/ui/PrismP1FixtureSetupAndroidTest.kt)" == "3714183ed6675a868e0158a067fc17b5bea93743" ]]
+          [[ "$(git rev-parse HEAD:app/src/main/java/com/darkline/phone/contactdetail/ContactPortrait.kt)" == "7f20f091362e1ffb4249ec6ee6465518b266c8d8" ]]
+          ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Modern API37.2 comparable captures and strict tests
+        id: modern
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: '37.2'
+          system-image-api-level: '37.2'
+          arch: x86_64
+          target: google_apis
+          avd-name: darkline-prism-quality-portrait-modern
+          force-avd-creation: true
+          disable-animations: false
+          emulator-boot-timeout: 900
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: env PRISM_P1_API=37.2 python3 -B scripts/release11/prism_quality_portrait.py
+      - name: Retain only synthetic after evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prism-quality-portrait-synthetic
+          path: prism-quality-portrait/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Fail closed on build, native test or evidence failure
+        if: always()
+        shell: bash
+        run: |
+          test "${{ steps.build.outcome }}" = success
+          test "${{ steps.modern.outcome }}" = success
+          test -s prism-quality-portrait/37.2/proof.json
