@@ -38,6 +38,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalDensity
 import com.darkline.phone.integrations.CallProvider
 import com.darkline.phone.ui.prismShell
 import com.darkline.phone.ui.ContactNumber
@@ -107,14 +109,20 @@ internal fun Context.contactSaveText(result:ContactSave):String=when(result){
     ContactSave.Uncertain->tr("Save result is not confirmed. Reopen contacts to check it; don't repeat blindly.","Сохранение не подтверждено. Проверьте контакт заново; не повторяйте вслепую.")
     else->""
 }
+/** A displayed sRGB channel ≤ .44 provides white contrast > 4.5:1 even if all
+ * channels reach that limit. Black composited only beneath identity text. */
+internal fun contactIdentityScrim(maxChannel:Int):Float {
+    val maximum=maxChannel.coerceIn(0,255)/255f
+    return if(maximum<=.44f)0f else (1f-.44f/maximum).coerceIn(0f,.56f)
+}
 internal fun initials(name:String)=name.trim().split(Regex("\\s+")).filter{it.isNotBlank()}.take(2).mapNotNull{it.firstOrNull()?.uppercase()}.joinToString("")
 @Composable
 internal fun ContactPortraitImage(name:String,bitmap:Bitmap?,modifier:Modifier=Modifier,round:Boolean=true) {
     val cs=MaterialTheme.colorScheme
-    Box(modifier.then(if(round)Modifier.clip(CircleShape)else Modifier).background(
+    BoxWithConstraints(modifier.then(if(round)Modifier.clip(CircleShape)else Modifier).background(
         Brush.linearGradient(listOf(cs.primaryContainer,cs.surfaceContainerHighest))),contentAlignment=Alignment.Center){
         if(bitmap!=null) Image(bitmap.asImageBitmap(),contentDescription=null,modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
-        else Text(initials(name).ifBlank{"?"},style=MaterialTheme.typography.displayMedium,color=cs.onPrimaryContainer,fontWeight=FontWeight.Bold)
+        else Text(initials(name).ifBlank{"?"},style=MaterialTheme.typography.headlineMedium.copy(fontSize=(maxWidth.value/2.3f/LocalDensity.current.fontScale).coerceIn(11f,32f).sp),color=cs.onPrimaryContainer,fontWeight=FontWeight.SemiBold,maxLines=1)
     }
 }
 
@@ -236,6 +244,20 @@ internal fun ContactPortraitImage(name:String,bitmap:Bitmap?,modifier:Modifier=M
         is com.darkline.phone.ui.SimRouting.Specific->lineNames[r.handle]
         null->null
     }
+    // The brightest decoded sRGB channel conservatively bounds the luminance
+    // of white text's backdrop. Only the text band is shaded; the face is untouched.
+    val scrimResult by key(bitmap){produceState((if(bitmap!=null).56f else 0f) to (bitmap==null)){
+        val alpha=if(bitmap==null)0f else withContext(Dispatchers.Default){
+            runCatching {
+                val pixels=IntArray(bitmap.width*bitmap.height)
+                bitmap.getPixels(pixels,0,bitmap.width,0,0,bitmap.width,bitmap.height)
+                val max=pixels.maxOf { pixel->maxOf(android.graphics.Color.red(pixel),android.graphics.Color.green(pixel),android.graphics.Color.blue(pixel)) }
+                contactIdentityScrim(max)
+            }.getOrDefault(.56f)
+        }
+        value=alpha to true
+    }}
+    val scrim=scrimResult.first
     val heroButton=if(bitmap!=null)Color(0xD5222934) else cs.surfaceContainerHighest
     val heroIcon=if(bitmap!=null)Color.White else cs.onSurface
     val heroText=if(bitmap!=null)Color.White else cs.onSurface
@@ -245,7 +267,7 @@ internal fun ContactPortraitImage(name:String,bitmap:Bitmap?,modifier:Modifier=M
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(cs.surfaceContainerHigh,cs.surface)))){
                     if(bitmap!=null)Image(bitmap.asImageBitmap(),null,Modifier.fillMaxSize().testTag("portrait_contact_photo"),contentScale=ContentScale.Crop)
                 }
-                if(bitmap!=null)Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha=.30f),Color.Transparent,Color.Black.copy(alpha=.83f)))))
+
                 Column(Modifier.fillMaxWidth()){
                 Row(Modifier.fillMaxWidth().padding(16.dp),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
                     if(onBack!=null)Surface(onClick=onBack,enabled=!busy,shape=CircleShape,color=heroButton,contentColor=heroIcon,
@@ -264,12 +286,23 @@ internal fun ContactPortraitImage(name:String,bitmap:Bitmap?,modifier:Modifier=M
                     }
                 }
                 if(bitmap==null)Box(Modifier.align(Alignment.CenterHorizontally)){ContactPortraitImage(snapshot.name,null,Modifier.size(72.dp))}
-                else Spacer(Modifier.height(108.dp))
-                Column(Modifier.fillMaxWidth().padding(horizontal=22.dp,vertical=18.dp)){
-                    Text(snapshot.name,style=MaterialTheme.typography.displaySmall,fontWeight=FontWeight.Bold,color=heroText,
+                else {
+                    Spacer(Modifier.fillMaxWidth().height(108.dp).testTag("portrait_photo_clear_zone"))
+                    Spacer(Modifier.fillMaxWidth().height(22.dp).background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(alpha=scrim)))))
+                }
+                Column(Modifier.fillMaxWidth().testTag(if(scrimResult.second)"portrait_identity_ready" else "portrait_identity_loading")
+                    .then(if(bitmap!=null)Modifier.background(Color.Black.copy(alpha=scrim))else Modifier)
+                    .padding(horizontal=22.dp,vertical=if(bitmap!=null)10.dp else 14.dp)){
+                    Text(snapshot.name,Modifier.testTag("portrait_identity_name"),style=MaterialTheme.typography.displaySmall,fontWeight=FontWeight.SemiBold,color=heroText,
                         maxLines=2,overflow=TextOverflow.Ellipsis)
-                    Text(if(snapshot.starred)c.tr("Android favorite","Системное избранное") else c.tr("Contact","Контакт"),
-                        style=MaterialTheme.typography.bodyMedium,color=heroText)
+                    val selectedSource=snapshot.raws.firstOrNull{it.id==snapshot.selectedRawId}?.source
+                    val storageLabel=when(selectedSource?.type){
+                        "com.google"->"Google"
+                        null->c.tr("On this phone","На устройстве")
+                        else->c.tr("System account","Системный аккаунт")
+                    }
+                    Text((if(snapshot.starred)c.tr("Android favorite","Системное избранное")+" · " else "")+storageLabel,
+                        Modifier.testTag("portrait_identity_status"),style=MaterialTheme.typography.bodyMedium,color=heroText)
                 }
                 }
             }

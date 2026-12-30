@@ -11,6 +11,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -28,12 +29,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.darkline.phone.businesscard.SocialLinkCatalog
 import com.darkline.phone.businesscard.SocialService
+import com.darkline.phone.ui.prismShell
 import com.darkline.phone.ui.ContactNumber
 import com.darkline.phone.ui.Glyph
 import com.darkline.phone.ui.MainActivity
 import com.darkline.phone.ui.PhoneGlyph
 import com.darkline.phone.ui.dialString
 import com.darkline.phone.telecom.tr
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.Dispatchers
@@ -95,9 +98,7 @@ private fun android.content.Context.fieldLabel(kind:ContactFieldKind)=when(kind)
     ContactFieldKind.NAME->tr("Name","Имя")
     else->tr("Photo","Фото")
 }
-@Composable private fun TypeField(field:ContactDraftField,enabled:Boolean,onChange:(ContactDraftField)->Unit, modifier:Modifier=Modifier, compact:Boolean=false){
-    val c=LocalContext.current
-    val options=when(field.kind){
+private fun fieldTypeOptions(c:android.content.Context,field:ContactDraftField)=when(field.kind){
         ContactFieldKind.PHONE->listOf(Phone.TYPE_MOBILE to c.tr("Mobile","Мобильный"),Phone.TYPE_HOME to c.tr("Home","Домашний"),
             Phone.TYPE_WORK to c.tr("Work","Рабочий"),Phone.TYPE_OTHER to c.tr("Other","Другой"),Phone.TYPE_CUSTOM to c.tr("Custom","Свой тип"))
         ContactFieldKind.EMAIL->listOf(Email.TYPE_HOME to c.tr("Home","Личный"),Email.TYPE_WORK to c.tr("Work","Рабочий"),
@@ -106,17 +107,29 @@ private fun android.content.Context.fieldLabel(kind:ContactFieldKind)=when(kind)
             StructuredPostal.TYPE_OTHER to c.tr("Other","Другой"),StructuredPostal.TYPE_CUSTOM to c.tr("Custom","Свой тип"))
         else->emptyList()
     }
-    if(options.isEmpty())return
+private fun fieldTypeLabel(c:android.content.Context,field:ContactDraftField):String {
     val type=field.value(Data.DATA2).toIntOrNull()
-    val label=options.firstOrNull{it.first==type}?.second ?: when(field.kind){
+    if(type==0&&field.value(Data.DATA3).isNotBlank())return field.value(Data.DATA3)
+    return fieldTypeOptions(c,field).firstOrNull{it.first==type}?.second ?: when(field.kind){
         ContactFieldKind.PHONE->type?.let{Phone.getTypeLabel(c.resources,it,field.value(Data.DATA3)).toString()}
         ContactFieldKind.EMAIL->type?.let{Email.getTypeLabel(c.resources,it,field.value(Data.DATA3)).toString()}
         ContactFieldKind.ADDRESS->type?.let{StructuredPostal.getTypeLabel(c.resources,it,field.value(Data.DATA3)).toString()}
         else->null
     }?:c.tr("Type","Тип")
+}
+@Composable private fun TypeField(field:ContactDraftField,enabled:Boolean,onChange:(ContactDraftField)->Unit, modifier:Modifier=Modifier,
+    compact:Boolean=false,iconOnly:Boolean=false){
+    val c=LocalContext.current
+    val options=fieldTypeOptions(c,field)
+    if(options.isEmpty())return
+    val type=field.value(Data.DATA2).toIntOrNull()
+    val label=fieldTypeLabel(c,field)
     var expanded by remember{mutableStateOf(false)}
     Box(modifier){
-        if(compact)TextButton(onClick={expanded=true},enabled=enabled,modifier=Modifier.heightIn(min=48.dp),contentPadding=PaddingValues(horizontal=4.dp)){
+        if(iconOnly)IconButton({expanded=true},enabled=enabled,
+            modifier=Modifier.size(48.dp).testTag("contact_editor_type_picker").semantics{contentDescription=c.tr("Change type","Изменить тип")+", "+label}){
+            Glyph(PhoneGlyph.Chevron,Modifier.size(18.dp),tint=MaterialTheme.colorScheme.primary)
+        }else if(compact)TextButton(onClick={expanded=true},enabled=enabled,modifier=Modifier.heightIn(min=48.dp).testTag("contact_editor_type_picker"),contentPadding=PaddingValues(horizontal=4.dp)){
             Text(label,maxLines=2,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelMedium);Spacer(Modifier.width(4.dp));Glyph(PhoneGlyph.Chevron,Modifier.size(15.dp))
         }else OutlinedButton(onClick={expanded=true},enabled=enabled){Text(label,maxLines=1,overflow=TextOverflow.Ellipsis);Spacer(Modifier.width(6.dp));Glyph(PhoneGlyph.Chevron,Modifier.size(15.dp))}
         DropdownMenu(expanded,{expanded=false}){options.forEach{(value,text)->
@@ -153,32 +166,47 @@ private fun android.content.Context.fieldLabel(kind:ContactFieldKind)=when(kind)
                 }
             }
             ContactFieldKind.PHONE,ContactFieldKind.EMAIL,ContactFieldKind.ADDRESS->{
-                Surface(shape=RoundedCornerShape(17.dp),color=MaterialTheme.colorScheme.surface,contentColor=MaterialTheme.colorScheme.onSurface,
-                    border=BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant),modifier=Modifier.fillMaxWidth()){
-                    Column(Modifier.padding(horizontal=8.dp,vertical=0.dp)){
-                        Row(verticalAlignment=Alignment.CenterVertically){
-                            TypeField(field,writable,onChange,Modifier.weight(1f),compact=true)
-                            if(field.row?.readOnly==true)Text(c.tr("Read-only","Только чтение"),style=MaterialTheme.typography.labelSmall)
-                            else IconButton(onClick=onRemove,enabled=writable,modifier=Modifier.semantics{contentDescription=c.tr("Remove field","Удалить поле")}){
+                val cs=MaterialTheme.colorScheme
+                Surface(shape=RoundedCornerShape(17.dp),color=cs.surfaceContainerLow,contentColor=cs.onSurface,
+                    border=BorderStroke(1.dp,cs.outlineVariant),modifier=Modifier.fillMaxWidth()){
+                    BoxWithConstraints(Modifier.fillMaxWidth().prismShell().padding(horizontal=3.dp,vertical=1.dp)){
+                        val stack=maxWidth.value/androidx.compose.ui.platform.LocalDensity.current.fontScale<270f
+                        val remove:@Composable ()->Unit={
+                            if(field.row?.readOnly==true)Text(c.tr("Read-only","Только чтение"),style=MaterialTheme.typography.labelSmall,color=cs.onSurfaceVariant)
+                            else IconButton(onClick=onRemove,enabled=writable,modifier=Modifier.size(48.dp).semantics{contentDescription=c.tr("Remove field","Удалить поле")}){
                                 Glyph(PhoneGlyph.Delete,Modifier.size(20.dp))
                             }
                         }
-                        if(field.value(Data.DATA2).toIntOrNull()==0)ContactEditInput(c.tr("Custom label","Свой тип"),field.value(Data.DATA3),writable,
-                            {edit(Data.DATA3,it)},Modifier.fillMaxWidth())
-                        // The visible type serves as the field heading. Description survives when keyboard is opened.
-                        val caption=c.fieldLabel(field.kind)
-                        TextField(value=field.value(),onValueChange={if(it.length<=4096)edit(Data.DATA1,it)},enabled=writable,
-                            singleLine=field.kind!=ContactFieldKind.ADDRESS,keyboardOptions=KeyboardOptions(keyboardType=when(field.kind){
-                                ContactFieldKind.PHONE->KeyboardType.Phone;ContactFieldKind.EMAIL->KeyboardType.Email;else->KeyboardType.Text}),
-                            placeholder={Text(caption)},modifier=Modifier.fillMaxWidth().semantics{contentDescription=caption}
-                                .then(if(field.kind==ContactFieldKind.PHONE)Modifier.testTag("contact_phone_field")else Modifier),
-                            colors=TextFieldDefaults.colors(focusedTextColor=MaterialTheme.colorScheme.onSurface,
-                                unfocusedTextColor=MaterialTheme.colorScheme.onSurface,disabledTextColor=MaterialTheme.colorScheme.onSurfaceVariant,
-                                focusedPlaceholderColor=MaterialTheme.colorScheme.onSurfaceVariant,unfocusedPlaceholderColor=MaterialTheme.colorScheme.onSurfaceVariant,
-                                disabledPlaceholderColor=MaterialTheme.colorScheme.onSurfaceVariant,focusedContainerColor=MaterialTheme.colorScheme.surface,
-                                unfocusedContainerColor=MaterialTheme.colorScheme.surface,disabledContainerColor=MaterialTheme.colorScheme.surface,
-                                focusedIndicatorColor=MaterialTheme.colorScheme.primary,unfocusedIndicatorColor=androidx.compose.ui.graphics.Color.Transparent,
-                                disabledIndicatorColor=androidx.compose.ui.graphics.Color.Transparent))
+                        Column {
+                            if(stack)Row(verticalAlignment=Alignment.CenterVertically){
+                                TypeField(field,writable,onChange,Modifier.weight(1f),compact=true);remove()
+                            }
+                            val caption=c.fieldLabel(field.kind)
+                            val trailing: (@Composable ()->Unit)?=if(stack||field.row?.readOnly==true)null else ({
+                                Row(verticalAlignment=Alignment.CenterVertically){
+                                    TypeField(field,writable,onChange,compact=true,iconOnly=true);remove()
+                                }
+                            })
+                            TextField(value=field.value(),onValueChange={if(it.length<=4096)edit(Data.DATA1,it)},enabled=writable,
+                                singleLine=field.kind!=ContactFieldKind.ADDRESS,keyboardOptions=KeyboardOptions(keyboardType=when(field.kind){
+                                    ContactFieldKind.PHONE->KeyboardType.Phone;ContactFieldKind.EMAIL->KeyboardType.Email;else->KeyboardType.Text}),
+                                label={Text(if(stack)caption else fieldTypeLabel(c,field))},
+                                placeholder={Text(caption)},
+                                trailingIcon=trailing,
+                                modifier=Modifier.fillMaxWidth().semantics{contentDescription=caption}
+                                    .then(if(field.kind==ContactFieldKind.PHONE)Modifier.testTag("contact_phone_field")else Modifier),
+                                colors=TextFieldDefaults.colors(focusedTextColor=cs.onSurface,unfocusedTextColor=cs.onSurface,disabledTextColor=cs.onSurfaceVariant,
+                                    focusedLabelColor=cs.primary,unfocusedLabelColor=cs.onSurfaceVariant,disabledLabelColor=cs.onSurfaceVariant,
+                                    focusedPlaceholderColor=cs.onSurfaceVariant,unfocusedPlaceholderColor=cs.onSurfaceVariant,disabledPlaceholderColor=cs.onSurfaceVariant,
+                                    focusedContainerColor=androidx.compose.ui.graphics.Color.Transparent,
+                                    unfocusedContainerColor=androidx.compose.ui.graphics.Color.Transparent,disabledContainerColor=androidx.compose.ui.graphics.Color.Transparent,
+                                    focusedIndicatorColor=cs.primary,unfocusedIndicatorColor=androidx.compose.ui.graphics.Color.Transparent,
+                                    disabledIndicatorColor=androidx.compose.ui.graphics.Color.Transparent))
+                            if(!stack&&field.row?.readOnly==true)Text(c.tr("Read-only","Только чтение"),
+                                Modifier.padding(horizontal=12.dp,vertical=4.dp),style=MaterialTheme.typography.labelSmall,color=cs.onSurfaceVariant)
+                            if(field.value(Data.DATA2).toIntOrNull()==0)ContactEditInput(c.tr("Custom label","Свой тип"),field.value(Data.DATA3),writable,
+                                {edit(Data.DATA3,it)},Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=4.dp))
+                        }
                     }
                 }
             }
@@ -349,12 +377,12 @@ private fun android.content.Context.fieldLabel(kind:ContactFieldKind)=when(kind)
         }
         if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=8.dp),
-            verticalArrangement=Arrangement.spacedBy(12.dp)){
+            verticalArrangement=Arrangement.spacedBy(10.dp)){
             var storageDetails by remember {mutableStateOf(false)}
             ContactGlass("") {
                 Box(Modifier.fillMaxWidth()){
                     Surface(onClick={if(creating)accountMenu=true else storageDetails=!storageDetails},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),
-                        enabled=!busy&&!blocked&&!googleChoosing,shape=RoundedCornerShape(15.dp),color=cs.surfaceContainer,contentColor=cs.onSurface){
+                        enabled=!busy&&!blocked&&!googleChoosing,shape=RoundedCornerShape(15.dp),color=androidx.compose.ui.graphics.Color.Transparent,contentColor=cs.onSurface){
                         Row(Modifier.padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                             Glyph(PhoneGlyph.Person,Modifier.size(20.dp),cs.primary)
                             Column(Modifier.weight(1f)){
@@ -403,6 +431,10 @@ private fun android.content.Context.fieldLabel(kind:ContactFieldKind)=when(kind)
                             modifier=Modifier.size(68.dp).semantics{contentDescription=c.tr("Contact photo","Фото контакта")}){
                             ContactPortraitImage(avatarName,when(draft.photo){ContactPhotoChange.Remove->null;is ContactPhotoChange.Replace->preview;else->actualPhoto},Modifier.fillMaxSize())
                         }
+                        Box(Modifier.align(Alignment.BottomEnd).size(23.dp).clearAndSetSemantics{}.background(cs.primary,androidx.compose.foundation.shape.CircleShape),
+                            contentAlignment=Alignment.Center){
+                            Text("✎",color=cs.onPrimary,style=MaterialTheme.typography.labelMedium)
+                        }
                         DropdownMenu(photoMenu,{photoMenu=false}){
                             DropdownMenuItem(text={Text(c.tr("Choose photo","Изменить фото"))},onClick={photoMenu=false;choosePhoto.launch(arrayOf("image/*"))})
                             if(draft.photo is ContactPhotoChange.Replace || raw?.let{r->snapshot?.rowsFor(r)?.any{it.kind==ContactFieldKind.PHOTO}}==true)
@@ -433,27 +465,8 @@ private fun android.content.Context.fieldLabel(kind:ContactFieldKind)=when(kind)
                 if(extras.isNotEmpty())ContactGlass(c.tr("CONTACT DETAILS","СВЯЗЬ")){
                     extras.forEachIndexed{index,f->if(index>0)HorizontalDivider(color=cs.outlineVariant);fieldView(f)}
                 }
-                Box(Modifier.fillMaxWidth()){
-                    OutlinedButton({fieldMenu=true},enabled=enabled&&draft.fields.size<ContactDraftPolicy.MAX_FIELDS,
-                        modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=RoundedCornerShape(19.dp)){
-                        Glyph(PhoneGlyph.Add,Modifier.size(20.dp));Spacer(Modifier.width(8.dp));Text(c.tr("Add field","Добавить поле"))
-                    }
-                    DropdownMenu(fieldMenu,{fieldMenu=false}){
-                        val kinds=listOf(ContactFieldKind.NAME,ContactFieldKind.EMAIL,ContactFieldKind.WEBSITE,ContactFieldKind.NOTE,
-                            ContactFieldKind.ORGANIZATION,ContactFieldKind.ADDRESS,ContactFieldKind.BIRTHDAY)
-                        kinds.forEach{kind->DropdownMenuItem(text={Text(c.fieldLabel(kind))},onClick={
-                            fieldMenu=false
-                            val defaults=when(kind){
-                                ContactFieldKind.EMAIL->mapOf(Data.DATA2 to Email.TYPE_HOME.toString())
-                                ContactFieldKind.WEBSITE->mapOf(Data.DATA2 to Website.TYPE_OTHER.toString())
-                                ContactFieldKind.ADDRESS->mapOf(Data.DATA2 to StructuredPostal.TYPE_HOME.toString())
-                                ContactFieldKind.BIRTHDAY->mapOf(Data.DATA2 to Event.TYPE_BIRTHDAY.toString())
-                                else->emptyMap()
-                            }
-                            draft=draft.copy(fields=draft.fields+ContactDraftField.fresh(kind,defaults));dirty=true
-                        })}
-                    }
-                }
+                if(extras.isEmpty()&&phones.any{it.value().isNotBlank()})
+                    Text(c.tr("COMMUNICATION","СВЯЗЬ"),style=MaterialTheme.typography.labelLarge,color=cs.onSurfaceVariant)
                 phones.filter{it.value().isNotBlank()}.forEach { f -> key(f.key){
                     var simMenu by remember{mutableStateOf(false)}
                     val number=f.value()
@@ -486,6 +499,27 @@ private fun android.content.Context.fieldLabel(kind:ContactFieldKind)=when(kind)
                         })}}
                     }
                 } }
+                Box(Modifier.fillMaxWidth()){
+                    OutlinedButton({fieldMenu=true},enabled=enabled&&draft.fields.size<ContactDraftPolicy.MAX_FIELDS,
+                        modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=RoundedCornerShape(19.dp)){
+                        Glyph(PhoneGlyph.Add,Modifier.size(20.dp));Spacer(Modifier.width(8.dp));Text(c.tr("Add field","Добавить поле"))
+                    }
+                    DropdownMenu(fieldMenu,{fieldMenu=false}){
+                        val kinds=listOf(ContactFieldKind.NAME,ContactFieldKind.EMAIL,ContactFieldKind.WEBSITE,ContactFieldKind.NOTE,
+                            ContactFieldKind.ORGANIZATION,ContactFieldKind.ADDRESS,ContactFieldKind.BIRTHDAY)
+                        kinds.forEach{kind->DropdownMenuItem(text={Text(c.fieldLabel(kind))},onClick={
+                            fieldMenu=false
+                            val defaults=when(kind){
+                                ContactFieldKind.EMAIL->mapOf(Data.DATA2 to Email.TYPE_HOME.toString())
+                                ContactFieldKind.WEBSITE->mapOf(Data.DATA2 to Website.TYPE_OTHER.toString())
+                                ContactFieldKind.ADDRESS->mapOf(Data.DATA2 to StructuredPostal.TYPE_HOME.toString())
+                                ContactFieldKind.BIRTHDAY->mapOf(Data.DATA2 to Event.TYPE_BIRTHDAY.toString())
+                                else->emptyMap()
+                            }
+                            draft=draft.copy(fields=draft.fields+ContactDraftField.fresh(kind,defaults));dirty=true
+                        })}
+                    }
+                }
                 Spacer(Modifier.height(16.dp))
             }
         }

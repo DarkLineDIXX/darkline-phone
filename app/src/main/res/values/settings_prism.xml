@@ -2,7 +2,7 @@
 <resources>
     <string name="sc_prism_ready_title">Call readiness</string>
     <string name="sc_prism_ready_attention">%1$d local checks need attention</string>
-    <string name="sc_prism_ready_local">Local call checks complete; real calls need a device test.</string>
+    <string name="sc_prism_ready_local">Local checks passed. Test calls separately.</string>
     <string name="sc_prism_check">Check</string>
     <string name="sc_prism_hide">Hide</string>
     <string name="sc_prism_show_details">Details</string>

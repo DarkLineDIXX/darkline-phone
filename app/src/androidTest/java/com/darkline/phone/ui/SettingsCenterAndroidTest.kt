@@ -4,6 +4,13 @@ package com.darkline.phone.ui
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.Build
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -152,6 +159,104 @@ class SettingsCenterAndroidTest {
             val restore = prefs.edit()
             if (had) restore.putInt(LegalAcknowledgement.KEY, previous) else restore.remove(LegalAcknowledgement.KEY)
             assertTrue(restore.commit())
+        }
+    }
+
+
+    /**
+     * Verifies the eight real category glyphs, including their rendered silhouettes
+     * and minimum visible ink contrast against each badge's actual background.
+     * Runs in disposable emulators with the explicit local theme persisted before launch.
+     * No capability settings, network, download, phone, or account changes are made.
+     */
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun prismSettingsCategoryBadgesAndContrast() {
+        assumeTrue("Disposable emulator only", Build.HARDWARE in setOf("ranchu", "goldfish"))
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val legal = context.getSharedPreferences(LegalAcknowledgement.PREFS, Context.MODE_PRIVATE)
+        val hadLegal = legal.contains(LegalAcknowledgement.KEY)
+        val previousLegal = LegalAcknowledgement.currentRevision(context)
+        val media = context.getSharedPreferences("darkline_media", Context.MODE_PRIVATE)
+        val keys = listOf("theme_mode", "palette_mode", "glass_mode")
+        val previous = keys.associateWith { media.getString(it, null) }
+        val folder = File(context.cacheDir, "prism-u06-evidence").apply { if (!exists()) assertTrue(mkdir()) }
+        val categoryMarks = linkedMapOf(
+            "calls" to "call", "privacy" to "privacy", "screening" to "block",
+            "appearance" to "appearance", "contacts" to "contacts", "sound" to "sound",
+            "updates" to "updates", "about" to "about",
+        )
+        fun ratio(a: Color, b: Color): Float {
+            val x = a.luminance(); val y = b.luminance()
+            return (maxOf(x, y) + .05f) / (minOf(x, y) + .05f)
+        }
+        fun capture(theme: String, screen: String) {
+            compose.waitForIdle()
+            instrumentation.waitForIdleSync()
+            Thread.sleep(350L)
+            val bitmap = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+            try {
+                File(folder, "settings_${screen}_${theme}.png").outputStream().use {
+                    assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+                }
+            } finally { bitmap.recycle() }
+        }
+        try {
+            assertTrue(LegalAcknowledgement.acknowledge(context))
+            for (theme in listOf("dark", "light", "amoled")) {
+                assertTrue(media.edit().putString("theme_mode", theme).putString("palette_mode", "prism")
+                    .putString("glass_mode", "auto").commit())
+                ActivityScenario.launch(MainActivity::class.java).use {
+                    openCatalog()
+                    singleHeader(R.string.ui_settings)
+                    capture(theme, "catalog")
+                    val silhouettes = mutableSetOf<String>()
+                    categoryMarks.forEach { (category, mark) ->
+                        val categoryMatcher = hasTestTag("settings_category_" + category)
+                        compose.onNode(hasScrollToIndexAction()).performScrollToNode(categoryMatcher)
+                        val icon = compose.onNode(hasTestTag("settings_icon_" + mark) and hasAnyAncestor(categoryMatcher),
+                            useUnmergedTree = true).assertIsDisplayed()
+                        val bitmap = icon.captureToImage()
+                        val pixels = bitmap.toPixelMap()
+                        val x0 = (bitmap.width * .20f).toInt()
+                        val y0 = (bitmap.height * .20f).toInt()
+                        val x1 = (bitmap.width * .80f).toInt()
+                        val y1 = (bitmap.height * .80f).toInt()
+                        val colors = mutableMapOf<Int, Int>()
+                        for (y in y0 until y1) for (x in x0 until x1) {
+                            val argb = pixels[x, y].toArgb()
+                            colors[argb] = (colors[argb] ?: 0) + 1
+                        }
+                        val background = Color(requireNotNull(colors.maxByOrNull { it.value }).key)
+                        // Ignore antialiased edge colors. There must be real full-strength ink
+                        // pixels, and the eight actual rendered silhouettes must differ.
+                        val mask = buildString {
+                            for (y in y0 until y1) for (x in x0 until x1) {
+                                append(if (ratio(pixels[x, y], background) >= 4.0f) '1' else '0')
+                            }
+                        }
+                        assertTrue("$theme $category must have visible contrasting ink", mask.count { bit -> bit == '1' } >= 12)
+                        assertTrue("$theme $category glyph must be visually distinct", silhouettes.add(mask))
+                    }
+                    assertEquals(8, silhouettes.size)
+                    openCategory(R.string.sc_calls_group)
+                    singleHeader(R.string.sc_calls_group)
+                    capture(theme, "calls")
+                    compose.onNodeWithTag("settings_back").performClick()
+                    singleHeader(R.string.ui_settings)
+                    openCategory(R.string.sc121_updates)
+                    singleHeader(R.string.up_title)
+                    compose.onNodeWithTag("settings_update_version").assertIsDisplayed()
+                    capture(theme, "updates")
+                    assertFalse(UpdateCoordinator.state.value.phase in setOf(UpdatePhase.Checking, UpdatePhase.Downloading, UpdatePhase.Verifying))
+                }
+            }
+        } finally {
+            val restoreMedia = media.edit()
+            previous.forEach { (key, value) -> if (value == null) restoreMedia.remove(key) else restoreMedia.putString(key, value) }
+            assertTrue(restoreMedia.commit())
+            val restoreLegal = legal.edit()
+            if (hadLegal) restoreLegal.putInt(LegalAcknowledgement.KEY, previousLegal) else restoreLegal.remove(LegalAcknowledgement.KEY)
+            assertTrue(restoreLegal.commit())
         }
     }
 

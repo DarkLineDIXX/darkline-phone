@@ -2,7 +2,7 @@
 <resources>
     <string name="sc_prism_ready_title">Готовность к звонкам</string>
     <string name="sc_prism_ready_attention">Требуют внимания проверки: %1$d</string>
-    <string name="sc_prism_ready_local">Настройки проверены; реальные звонки — отдельно на устройстве.</string>
+    <string name="sc_prism_ready_local">Локальные проверки пройдены. Звонок — отдельно.</string>
     <string name="sc_prism_check">Проверить</string>
     <string name="sc_prism_hide">Скрыть</string>
     <string name="sc_prism_show_details">Подробнее</string>

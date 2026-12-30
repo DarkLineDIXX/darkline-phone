@@ -52,4 +52,27 @@ class ContactEditorAndroidTest {
             matchingRaws(number).forEach{raw->resolver.delete(ContentUris.withAppendedId(RawContacts.CONTENT_URI,raw),null,null)}
         }
     }
+    @Test fun compactPhoneTypePickerWritesSelectedType(){
+        assertTrue(Build.HARDWARE in setOf("ranchu","goldfish"))
+        val number="+12025550195"
+        assertTrue(matchingRaws(number).isEmpty())
+        val saved=AtomicBoolean(false)
+        try{
+            ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java).setAction(Intent.ACTION_DIAL)).use{frame->
+                frame.onActivity{a->a.setContent{DarkLinePhoneTheme{InternalContactEditor(a,null,null,{},{saved.set(true)})}}}
+                ui.waitUntil(10000L){ui.onAllNodesWithTag("contact_first_name").fetchSemanticsNodes().isNotEmpty()}
+                ui.onNodeWithTag("contact_first_name").performScrollTo().performTextInput("Synthetic typed contact")
+                ui.onNodeWithTag("contact_phone_field").performScrollTo().performTextInput(number)
+                val picker=ui.onNodeWithTag("contact_editor_type_picker",useUnmergedTree=true)
+                picker.performScrollTo().assertIsDisplayed().assertHasClickAction().performTouchInput{click()}
+                val label=if(context.resources.configuration.locales[0].language=="ru")"Рабочий" else "Work"
+                ui.onNodeWithText(label).assertIsDisplayed().performClick()
+                ui.onNodeWithTag("contact_save").assertIsDisplayed().performClick()
+                ui.waitUntil(15000L){saved.get()}
+                val types=resolver.query(Data.CONTENT_URI,arrayOf(Data.DATA2),Data.MIMETYPE+"=? AND "+Data.DATA1+"=?",
+                    arrayOf(Phone.CONTENT_ITEM_TYPE,number),null)!!.use{cursor->buildList{while(cursor.moveToNext())add(cursor.getInt(0))}}
+                assertEquals(listOf(Phone.TYPE_WORK),types)
+            }
+        }finally{matchingRaws(number).forEach{resolver.delete(ContentUris.withAppendedId(RawContacts.CONTENT_URI,it),null,null)}}
+    }
 }

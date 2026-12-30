@@ -50,6 +50,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -236,43 +237,43 @@ private fun collectCapabilities(context: Context): List<CapabilityRow> {
 private enum class SettingsDestination {
     SOUND, APPEARANCE, VIDEO, SCREENING, SPEED, SIM, QUICK_REPLY, EXPORT, CARD, CONTACTS, NOISE, BACKUP, ARCHIVE, UPDATE, DIAGNOSTICS, LAB, LEGAL, ABOUT, SOURCE, LEGACY
 }
-private data class SettingsLink(val destination: SettingsDestination, val glyph: PhoneGlyph, val title: Int, val detail: Int?)
-private data class SettingsCategory(val title: Int, val keys: Int, val summary: Int, val glyph: PhoneGlyph, val links: List<SettingsLink>)
+private data class SettingsLink(val destination: SettingsDestination, val glyph: SettingsMark, val title: Int, val detail: Int?)
+private data class SettingsCategory(val title: Int, val keys: Int, val summary: Int, val glyph: SettingsMark, val links: List<SettingsLink>)
 private val settingsCategories = listOf(
-    SettingsCategory(R.string.sc_calls_group, R.string.sc_calls_key, R.string.sc121_calls_summary, PhoneGlyph.Keypad, listOf(
-        SettingsLink(SettingsDestination.SIM, PhoneGlyph.Tune, R.string.sc_sim_preferences, R.string.sc_sim_preferences_detail),
-        SettingsLink(SettingsDestination.SPEED, PhoneGlyph.Keypad, R.string.ui_speed_setup, R.string.ui_speed_details),
-        SettingsLink(SettingsDestination.LAB, PhoneGlyph.Tune, R.string.sc_lab_title, R.string.sc_lab_detail),
+    SettingsCategory(R.string.sc_calls_group, R.string.sc_calls_key, R.string.sc121_calls_summary, SettingsMark.CALL, listOf(
+        SettingsLink(SettingsDestination.SIM, SettingsMark.SIM, R.string.sc_sim_preferences, R.string.sc_sim_preferences_detail),
+        SettingsLink(SettingsDestination.SPEED, SettingsMark.KEYPAD, R.string.ui_speed_setup, R.string.ui_speed_details),
+        SettingsLink(SettingsDestination.LAB, SettingsMark.LAB, R.string.sc_lab_title, R.string.sc_lab_detail),
     )),
-    SettingsCategory(R.string.sc121_privacy, R.string.sc121_privacy, R.string.sc121_privacy_summary, PhoneGlyph.Shield, emptyList()),
-    SettingsCategory(R.string.sc_screening_group, R.string.sc_screening_key, R.string.sc121_screen_summary, PhoneGlyph.Shield, listOf(
-        SettingsLink(SettingsDestination.SCREENING, PhoneGlyph.Shield, R.string.ui_screening, R.string.ui_screening_note),
+    SettingsCategory(R.string.sc121_privacy, R.string.sc121_privacy, R.string.sc121_privacy_summary, SettingsMark.PRIVACY, emptyList()),
+    SettingsCategory(R.string.sc_screening_group, R.string.sc_screening_key, R.string.sc121_screen_summary, SettingsMark.BLOCK, listOf(
+        SettingsLink(SettingsDestination.SCREENING, SettingsMark.BLOCK, R.string.ui_screening, R.string.ui_screening_note),
     )),
-    SettingsCategory(R.string.sc121_appearance, R.string.sc121_appearance, R.string.sc121_appearance_summary, PhoneGlyph.Tune, listOf(
-        SettingsLink(SettingsDestination.APPEARANCE, PhoneGlyph.Tune, R.string.sc121_theme_title, R.string.sc121_appearance_summary),
+    SettingsCategory(R.string.sc121_appearance, R.string.sc121_appearance, R.string.sc121_appearance_summary, SettingsMark.APPEARANCE, listOf(
+        SettingsLink(SettingsDestination.APPEARANCE, SettingsMark.APPEARANCE, R.string.sc121_theme_title, R.string.sc121_appearance_summary),
     )),
-    SettingsCategory(R.string.sc_contacts_group, R.string.sc_contacts_key, R.string.sc121_contacts_summary, PhoneGlyph.Person, listOf(
-        SettingsLink(SettingsDestination.CONTACTS, PhoneGlyph.Person, R.string.sc_contacts_title, R.string.sc_contacts_detail),
-        SettingsLink(SettingsDestination.CARD, PhoneGlyph.Person, R.string.business_card_title, null),
-        SettingsLink(SettingsDestination.QUICK_REPLY, PhoneGlyph.Tune, R.string.quick_reply_title, R.string.quick_reply_settings_detail),
+    SettingsCategory(R.string.sc_contacts_group, R.string.sc_contacts_key, R.string.sc121_contacts_summary, SettingsMark.CONTACTS, listOf(
+        SettingsLink(SettingsDestination.CONTACTS, SettingsMark.CONTACTS, R.string.sc_contacts_title, R.string.sc_contacts_detail),
+        SettingsLink(SettingsDestination.CARD, SettingsMark.CARD, R.string.business_card_title, null),
+        SettingsLink(SettingsDestination.QUICK_REPLY, SettingsMark.MESSAGE, R.string.quick_reply_title, R.string.quick_reply_settings_detail),
     )),
-    SettingsCategory(R.string.sc_sound_group, R.string.sc_sound_key, R.string.sc121_sound_summary, PhoneGlyph.Tune, listOf(
-        SettingsLink(SettingsDestination.SOUND, PhoneGlyph.Tune, R.string.sc_prism_sound_title, R.string.sc_prism_sound_detail),
-        SettingsLink(SettingsDestination.VIDEO, PhoneGlyph.Tune, R.string.sc_video_title, R.string.sc_video_detail),
-        SettingsLink(SettingsDestination.NOISE, PhoneGlyph.Tune, R.string.ui12_noise_preview, R.string.ui12_noise_preview_note),
-        SettingsLink(SettingsDestination.ARCHIVE, PhoneGlyph.History, R.string.sc_archive_title, R.string.sc_archive_detail),
+    SettingsCategory(R.string.sc_sound_group, R.string.sc_sound_key, R.string.sc121_sound_summary, SettingsMark.SOUND, listOf(
+        SettingsLink(SettingsDestination.SOUND, SettingsMark.SOUND, R.string.sc_prism_sound_title, R.string.sc_prism_sound_detail),
+        SettingsLink(SettingsDestination.VIDEO, SettingsMark.VIDEO, R.string.sc_video_title, R.string.sc_video_detail),
+        SettingsLink(SettingsDestination.NOISE, SettingsMark.WAVE, R.string.ui12_noise_preview, R.string.ui12_noise_preview_note),
+        SettingsLink(SettingsDestination.ARCHIVE, SettingsMark.ARCHIVE, R.string.sc_archive_title, R.string.sc_archive_detail),
     )),
-    SettingsCategory(R.string.sc121_updates, R.string.sc121_updates, R.string.sc121_updates_summary, PhoneGlyph.Tune, listOf(
-        SettingsLink(SettingsDestination.UPDATE, PhoneGlyph.Tune, R.string.sc_updates_title, R.string.sc_updates_detail),
+    SettingsCategory(R.string.sc121_updates, R.string.sc121_updates, R.string.sc121_updates_summary, SettingsMark.UPDATES, listOf(
+        SettingsLink(SettingsDestination.UPDATE, SettingsMark.UPDATES, R.string.sc_updates_title, R.string.sc_updates_detail),
     )),
-    SettingsCategory(R.string.sc_about_group, R.string.sc_about_key, R.string.sc121_about_summary, PhoneGlyph.Link, listOf(
-        SettingsLink(SettingsDestination.DIAGNOSTICS, PhoneGlyph.Tune, R.string.ui11_diagnostics, null),
-        SettingsLink(SettingsDestination.LEGAL, PhoneGlyph.Shield, R.string.legal_title, R.string.legal_settings_row_detail),
-        SettingsLink(SettingsDestination.ABOUT, PhoneGlyph.Tune, R.string.about_title, null),
-        SettingsLink(SettingsDestination.SOURCE, PhoneGlyph.Link, R.string.ui_app_source, null),
-        SettingsLink(SettingsDestination.EXPORT, PhoneGlyph.History, R.string.ui_export_history, R.string.ui11_export_history_note),
-        SettingsLink(SettingsDestination.BACKUP, PhoneGlyph.Copy, R.string.sc_backup_title, R.string.sc_backup_detail),
-        SettingsLink(SettingsDestination.LEGACY, PhoneGlyph.Tune, R.string.sc_legacy_title, R.string.sc_legacy_detail),
+    SettingsCategory(R.string.sc_about_group, R.string.sc_about_key, R.string.sc121_about_summary, SettingsMark.ABOUT, listOf(
+        SettingsLink(SettingsDestination.DIAGNOSTICS, SettingsMark.DIAGNOSTICS, R.string.ui11_diagnostics, null),
+        SettingsLink(SettingsDestination.LEGAL, SettingsMark.DOCUMENT, R.string.legal_title, R.string.legal_settings_row_detail),
+        SettingsLink(SettingsDestination.ABOUT, SettingsMark.ABOUT, R.string.about_title, null),
+        SettingsLink(SettingsDestination.SOURCE, SettingsMark.LINK, R.string.ui_app_source, null),
+        SettingsLink(SettingsDestination.EXPORT, SettingsMark.EXPORT, R.string.ui_export_history, R.string.ui11_export_history_note),
+        SettingsLink(SettingsDestination.BACKUP, SettingsMark.BACKUP, R.string.sc_backup_title, R.string.sc_backup_detail),
+        SettingsLink(SettingsDestination.LEGACY, SettingsMark.LEGACY, R.string.sc_legacy_title, R.string.sc_legacy_detail),
     )),
 )
 
@@ -533,6 +534,11 @@ internal fun SettingsCenter(
                     scope.launch { catalogState.scrollToItem(0) }
                 }, modifier = Modifier.fillMaxWidth().testTag("settings_search"), singleLine = true,
                     shape = RoundedCornerShape(24.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = colors.surfaceContainerLow,
+                        unfocusedContainerColor = colors.surfaceContainerLow,
+                        focusedBorderColor = colors.primary,
+                        unfocusedBorderColor = colors.outlineVariant),
                     label = { Text(stringResource(R.string.sc_search)) },
                     leadingIcon = { Glyph(PhoneGlyph.Search, Modifier.size(22.dp), tint = colors.onSurfaceVariant) },
                     trailingIcon = if (query.isNotBlank()) {
@@ -553,7 +559,7 @@ internal fun SettingsCenter(
                     Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        SettingsCenterGlyph(PhoneGlyph.Shield)
+                        SettingsCenterGlyph(if (attention > 0) SettingsMark.ALERT else if (rows.isNullOrEmpty()) SettingsMark.PRIVACY else SettingsMark.READY)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(stringResource(R.string.sc_prism_ready_title),
                                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -662,6 +668,7 @@ internal fun SettingsCenter(
                                 .semantics { stateDescription = simHelpState }
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SettingsCenterGlyph(SettingsMark.CARD)
                                 Column(Modifier.weight(1f)) {
                                     Text(stringResource(R.string.sc_prism_sim_priority_title), style = settingsRowText())
                                     Text(stringResource(if (simHelp) R.string.sc_prism_hide_details else R.string.sc_prism_show_details),
@@ -684,7 +691,7 @@ internal fun SettingsCenter(
                     SettingsSection(stringResource(R.string.sc_prism_active_group)) {
                         RenderChecks(setOf(R.string.sc_proximity))
                         SettingsCenterRule()
-                        RenderLink(SettingsLink(SettingsDestination.APPEARANCE, PhoneGlyph.Tune,
+                        RenderLink(SettingsLink(SettingsDestination.APPEARANCE, SettingsMark.APPEARANCE,
                             R.string.sc121_theme_title, R.string.sc121_appearance_summary))
                     }
                 }
@@ -806,17 +813,6 @@ private fun settingsRowText() = MaterialTheme.typography.bodyLarge.copy(fontSize
 private fun settingsHelpText() = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 17.sp)
 
 @Composable
-private fun SettingsCenterGlyph(glyph: PhoneGlyph) {
-    val colors = MaterialTheme.colorScheme
-    Surface(shape = RoundedCornerShape(18.dp), color = colors.primaryContainer,
-        contentColor = colors.onPrimaryContainer, border = BorderStroke(1.dp, colors.outlineVariant)) {
-        Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
-            Glyph(glyph, Modifier.size(21.dp), tint = colors.onPrimaryContainer)
-        }
-    }
-}
-
-@Composable
 private fun SettingsCenterRule() {
     HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp), thickness = .5.dp,
         color = MaterialTheme.colorScheme.outlineVariant)
@@ -837,9 +833,11 @@ private fun SettingsCenterCard(highlighted: Boolean = false, content: @Composabl
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
         color = colors.surfaceContainer, contentColor = colors.onSurface,
         border = BorderStroke(1.dp, colors.outlineVariant)) {
-        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(
-            colors.onSurface.copy(alpha = if (highlighted) .12f else .025f), colors.surfaceContainer.copy(alpha = 0f)
-        )))) { content() }
+        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(
+            0f to colors.onSurface.copy(alpha = if (highlighted) .14f else .07f),
+            .18f to colors.onSurface.copy(alpha = .018f),
+            1f to colors.surfaceContainer.copy(alpha = 0f)
+        ))) { content() }
     }
 }
 
@@ -917,10 +915,26 @@ private fun CapabilityRowContent(cap: CapabilityRow, onAction: (CapabilityAction
         R.string.sc_dnd_none -> R.string.sc_prism_dnd_none
         else -> R.string.sc_prism_dnd_unknown
     }) else detail
-    val glyph = when (cap.action) {
-        CapabilityAction.PHONE_ROLE -> PhoneGlyph.Call
-        CapabilityAction.FULL_SCREEN, CapabilityAction.DND, CapabilityAction.SOUND -> PhoneGlyph.Tune
-        else -> PhoneGlyph.Shield
+    val glyph = when (cap.title) {
+        R.string.sc_proximity, R.string.sc_accel -> SettingsMark.PROXIMITY
+        R.string.sc_sim, R.string.sc_state_perm -> SettingsMark.SIM
+        R.string.sc_video, R.string.sc_camera -> SettingsMark.VIDEO
+        R.string.sc_tts, R.string.sc_mic -> SettingsMark.MIC
+        R.string.sc_ns -> SettingsMark.WAVE
+        R.string.sc_nfc, R.string.sc_nfc_hce -> SettingsMark.NFC
+        R.string.sc_sim_record, R.string.sc_history_perm -> SettingsMark.ARCHIVE
+        R.string.sc_contacts_perm -> SettingsMark.CONTACTS
+        R.string.sc_providers -> SettingsMark.LINK
+        else -> when (cap.action) {
+            CapabilityAction.PHONE_ROLE -> SettingsMark.CALL
+            CapabilityAction.SCREENING_ROLE -> SettingsMark.BLOCK
+            CapabilityAction.FULL_SCREEN -> SettingsMark.FULLSCREEN
+            CapabilityAction.DND -> SettingsMark.DND
+            CapabilityAction.SOUND -> SettingsMark.SOUND
+            CapabilityAction.NOTIFICATIONS, CapabilityAction.INCOMING, CapabilityAction.ACTIVE -> SettingsMark.NOTIFY
+            CapabilityAction.BATTERY -> SettingsMark.BATTERY
+            else -> SettingsMark.PRIVACY
+        }
     }
     val action = cap.action
     val mayOpen = action != null && cap.state != CapabilityState.READY && cap.state != CapabilityState.UNSUPPORTED
@@ -928,6 +942,13 @@ private fun CapabilityRowContent(cap: CapabilityRow, onAction: (CapabilityAction
         CapabilityState.ACTION -> colors.error
         CapabilityState.READY -> colors.primary
         else -> colors.onSurfaceVariant
+    }
+    val statusMark = when (cap.state) {
+        CapabilityState.READY -> SettingsMark.CHECK
+        CapabilityState.ACTION -> SettingsMark.ALERT
+        CapabilityState.UNSUPPORTED -> SettingsMark.MINUS
+        CapabilityState.UNCHECKED -> SettingsMark.UNKNOWN
+        CapabilityState.INFO -> null
     }
     @Composable
     fun MainRow(modifier: Modifier = Modifier) {
@@ -939,7 +960,10 @@ private fun CapabilityRowContent(cap: CapabilityRow, onAction: (CapabilityAction
             SettingsCenterGlyph(glyph)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(stringResource(compactTitle), style = settingsRowText(), fontWeight = FontWeight.Medium)
-                Text(if (cap.state == CapabilityState.INFO) displayDetail else stateTitle, style = settingsHelpText(), color = c)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    statusMark?.let { SettingsMarkArt(it, c, Modifier.size(13.dp)) }
+                    Text(if (cap.state == CapabilityState.INFO) displayDetail else stateTitle, style = settingsHelpText(), color = c)
+                }
             }
             if (hasExplanation) Glyph(PhoneGlyph.Chevron, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
         }
