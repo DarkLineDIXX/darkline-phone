@@ -89,7 +89,7 @@ internal fun HistoryPane(
     val state=listState
     val localLabelIndex = remember(localLabels) { CallerLabelIndex(localLabels) }
     LazyColumn(
-        modifier = modifier.testTag("prism_history_list"), state=state,
+        modifier = modifier.testTag("prism_history_list").prismBrowseMetrics(state), state=state,
         contentPadding = PaddingValues(start = PrismTokens.space16,end=PrismTokens.space16,top=PrismTokens.space8,bottom=bottomInset),
         verticalArrangement = Arrangement.spacedBy(PrismTokens.space4),
     ) {

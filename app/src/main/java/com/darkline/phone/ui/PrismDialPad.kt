@@ -62,7 +62,8 @@ import com.darkline.phone.telecom.DialAccount
 import com.darkline.phone.telecom.tr
 
 
-// Dialpad cells sit on the sheet's actual local optical material. They are
+// Dialpad cells share the material family whether the sheet is eligible for
+// local optics or must use the opaque fallback. They are
 // deliberately opaque (no nested capture, blur, or extra layer animation).
 // Only the shared policy permits a restrained specular sheen.
 private fun Modifier.dialMaterial(base: Color, tint: Color, bright: Boolean,

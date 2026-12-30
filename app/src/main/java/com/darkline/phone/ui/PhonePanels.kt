@@ -60,6 +60,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
@@ -139,7 +140,7 @@ internal fun ContactsPane(
     var duplicates by rememberSaveable { mutableStateOf(false) }
     fun call(row: ContactNumber) { if (onDialContact != null) onDialContact(row) else onDial(row.suggestedDialString() ?: row.number) }
     val hasRail = ready && search.isBlank() && entries.isNotEmpty()
-    val showRail = !coveredByDialpad && hasRail
+    val showRail = hasRail // retain exactly the same alphabet rail geometry under a keypad
     val beforeLetters = (if(search.isBlank()) 2 else 1) + (if(pinnedHere.isNotEmpty()) 1 else 0) +
         (if(fav.isNotEmpty()) 1 else 0) + 1 // alphabetical heading precedes section letters
     val targets = remember(entries, beforeLetters) {
@@ -156,7 +157,7 @@ internal fun ContactsPane(
                 else info.visibleItemsInfo.firstOrNull { it.index == beforeLetters }?.let { with(density) { it.offset.coerceAtLeast(0).toDp() } }
             }
         }
-        LazyColumn(state = state, modifier = Modifier.fillMaxSize().testTag("prism_contacts_list"),
+        LazyColumn(state = state, modifier = Modifier.fillMaxSize().testTag("prism_contacts_list").prismBrowseMetrics(state),
             contentPadding = PaddingValues(start=16.dp,end=16.dp,top=4.dp,bottom=bottomInset),
             verticalArrangement = Arrangement.spacedBy(3.dp)) {
             if (search.isBlank()) {
@@ -229,7 +230,7 @@ internal fun ContactsPane(
         val top = railTop
         if(showRail && top!=null && maxHeight-top-bottomInset>=48.dp) {
             Box(Modifier.align(Alignment.TopEnd).padding(top=top,end=8.dp,bottom=bottomInset).fillMaxHeight()) {
-                ContactIndexRail(targets) { i -> jumpJob?.cancel();jumpJob=scope.launch{if(i in 0 until state.layoutInfo.totalItemsCount)state.scrollToItem(i)} }
+                ContactIndexRail(targets,enabled=!coveredByDialpad) { i -> jumpJob?.cancel();jumpJob=scope.launch{if(!coveredByDialpad && i in 0 until state.layoutInfo.totalItemsCount)state.scrollToItem(i)} }
             }
         }
     }
@@ -263,8 +264,9 @@ internal fun ContactsPane(
 }
 
 @Composable
-private fun ContactIndexRail(targets: List<Pair<String, Int>>, onJump: (Int) -> Unit) {
-    BoxWithConstraints(Modifier.width(48.dp).fillMaxHeight().padding(vertical = 8.dp), contentAlignment = Alignment.TopCenter) {
+private fun ContactIndexRail(targets: List<Pair<String, Int>>, enabled:Boolean=true, onJump: (Int) -> Unit) {
+    BoxWithConstraints(Modifier.width(48.dp).fillMaxHeight().padding(vertical = 8.dp)
+        .then(if(!enabled)Modifier.clearAndSetSemantics{hideFromAccessibility()}else Modifier), contentAlignment = Alignment.TopCenter) {
         val available = maxHeight
         val colors = MaterialTheme.colorScheme
         if (available >= (targets.size * 48).dp && targets.size <= 8) {
@@ -279,7 +281,10 @@ private fun ContactIndexRail(targets: List<Pair<String, Int>>, onJump: (Int) -> 
                         AndroidView(
                             factory = { NativeDialerActionControl(it) },
                             modifier = Modifier.matchParentSize(),
-                            update = { view -> view.bind(jumpLabel, true, ripple) { onJump(target) } },
+                            update = { view ->
+                                view.bind(jumpLabel,enabled,ripple){if(enabled)onJump(target)}
+                                view.importantForAccessibility=if(enabled)View.IMPORTANT_FOR_ACCESSIBILITY_YES else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                            },
                         )
                     }
                 }
@@ -307,9 +312,10 @@ private fun ContactIndexRail(targets: List<Pair<String, Int>>, onJump: (Int) -> 
                     modifier = Modifier.matchParentSize(),
                     update = { view ->
                         view.bind(railName, actionLabels) { index ->
-                            selected = index
-                            targets.getOrNull(index)?.let { onJump(it.second) }
+                            if(enabled){selected = index;targets.getOrNull(index)?.let { onJump(it.second) }}
                         }
+                        view.isEnabled=enabled
+                        view.importantForAccessibility=if(enabled)View.IMPORTANT_FOR_ACCESSIBILITY_YES else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
                     },
                 )
             }

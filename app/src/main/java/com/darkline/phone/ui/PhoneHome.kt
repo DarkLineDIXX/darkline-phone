@@ -537,7 +537,8 @@ internal fun PhoneHome(activity: MainActivity) {
         val list=anchor?.let{browseState(it.panel)}
         val identity=browseIdentity(panel)
         if(anchor!=null && list!=null && panel==anchor.panel && (identity==null || identity==anchor.identity)){
-            if(unchanged(anchor,list,identity)){
+            if(unchanged(anchor,list,identity) && (list.firstVisibleItemIndex!=anchor.index ||
+                list.firstVisibleItemScrollOffset!=anchor.offset)){
                 // Both values are captured before showing the keypad. Request
                 // on the next remeasure, not against transient full-sheet geometry.
                 list.requestScrollToItem(anchor.index,anchor.offset)
@@ -761,6 +762,16 @@ internal fun PhoneHome(activity: MainActivity) {
     // landscape viewport loses >100dp before the keypad even starts.
     val viewportDialpadFull=dialpadVisible && (padExpanded || panel==Panel.ArchivedMessages || detail || searchOpen ||
         screen.screenHeightDp<780 || screen.screenWidthDp>screen.screenHeightDp || screen.fontScale>=1.5f)
+    // Keep the measured browse layout independent of the keypad route.
+    // Full-height keypad is a root sibling, not a smaller Scaffold topBar.
+    val homeNavBottom=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    var lastBrowseAvailableHeight by remember(screen.screenWidthDp,screen.screenHeightDp,screen.fontScale){
+        mutableStateOf<androidx.compose.ui.unit.Dp?>(null)
+    }
+    var dockMeasuredPx by remember(screen.screenWidthDp,screen.fontScale){mutableIntStateOf(0)}
+    var dockSize by remember(screen.screenWidthDp,screen.fontScale){mutableStateOf(IntSize.Zero)}
+    val fullOverlay=dialpadVisible && (viewportDialpadFull || lastBrowseAvailableHeight?.let{it<690.dp}==true)
+    val homeLocalOptics=rememberHomeLocalOpticsAllowed(activity)
     LaunchedEffect(dialpadVisible) { if(dialpadVisible) keyboard?.hide() }
     LaunchedEffect(searchOpen, detail, panel, dialpadVisible) {
         if (searchOpen && !dialpadVisible && !detail && panel in homeTabs) {
@@ -802,29 +813,58 @@ internal fun PhoneHome(activity: MainActivity) {
                     }
     }
 
-    androidx.compose.runtime.CompositionLocalProvider(LocalCallCalendar provides clock) { Scaffold(
+    val callReturnBanner: @Composable () -> Unit = {
+        session.calls.firstOrNull()?.let { current ->
+            Surface(onClick={activity.startActivity(InCallActivity.intent(activity,false))},modifier=Modifier.fillMaxWidth().statusBarsPadding(),
+                color=MaterialTheme.colorScheme.primaryContainer,contentColor=MaterialTheme.colorScheme.onPrimaryContainer) {
+                Row(Modifier.heightIn(min=48.dp).padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Glyph(PhoneGlyph.Call,Modifier.size(20.dp))
+                    Text(activity.tr("Return to call","Вернуться к звонку")+" · "+callState(activity,current.state),style=MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
+    val keypadContent: @Composable ColumnScope.() -> Unit = {
+                DialPad(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            number = number,
+            suggestions = keypadSuggestions,
+            region = region,
+            accounts = accounts,
+            lineLabel = ::lineLabel,
+            onKey = { part -> if (number.length < 64 && (part != "+" || number.isEmpty())) { localDialEdit = true; number += part } },
+            onDigitHold = { digit -> if (digit == "0") { if (number.isEmpty()) { localDialEdit = true; number = "+" } } else openSpeed(digit) },
+            onErase = { if (number.isNotEmpty()) { localDialEdit = true; number = number.dropLast(1) } },
+            onClear = { localDialEdit = true; number = "" },
+            onPaste = {
+                val pasted = activity.numberFromClipboard()
+                if (pasted != null) { localDialEdit = false; number = pasted } else notify(R.string.ui_paste_invalid)
+            },
+            onCopyNumber = { if (number.isNotEmpty()) onCopy(number) },
+            onSuggested = { it.suggestedDialString()?.let { target -> localDialEdit = false; number = target } },
+            onDial = { account -> dial(number, account) },
+            providerKinds=providerKinds,
+            onProvider = { provider -> openProvider(provider, number) },
+            onContact = { dialString(number)?.let { onCreateContact(it) } },
+            onClose = ::closeDialpad,
+            expanded = padExpanded,
+            onResize = { expand -> if(!expand && !padExpanded) closeDialpad() else padExpanded=expand },
+        )
+    }
+
+    androidx.compose.runtime.CompositionLocalProvider(LocalCallCalendar provides clock) {
+      Box(Modifier.fillMaxSize()) {
+       Scaffold(
+        modifier=Modifier.fillMaxSize().then(if(fullOverlay)Modifier.clearAndSetSemantics{hideFromAccessibility()} else Modifier),
         containerColor = MaterialTheme.colorScheme.surface,
         contentWindowInsets=WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal+WindowInsetsSides.Top),
         topBar = {
             // Large, quiet title and separate utility capsule on browsing pages.
             // A compact header when dialing leaves the full 3×4 keypad reachable.
             Column(Modifier.fillMaxWidth().animateContentSize(tween(160))) {
-                session.calls.firstOrNull()?.let { current ->
-                    Surface(onClick={activity.startActivity(InCallActivity.intent(activity,false))},modifier=Modifier.fillMaxWidth().statusBarsPadding(),
-                        color=MaterialTheme.colorScheme.primaryContainer,contentColor=MaterialTheme.colorScheme.onPrimaryContainer) {
-                        Row(Modifier.heightIn(min=48.dp).padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                            Glyph(PhoneGlyph.Call,Modifier.size(20.dp))
-                            Text(activity.tr("Return to call","Вернуться к звонку")+" · "+callState(activity,current.state),style=MaterialTheme.typography.labelLarge)
-                        }
-                    }
-                }
+                callReturnBanner()
                 if (panel==Panel.Settings && canEditProtected) { /* SettingsCenter owns the header. */ }
-                else if(viewportDialpadFull){
-                    // Keep the real current-call return banner when present.
-                    // Otherwise reserve only the real top system inset.
-                    if(session.calls.isEmpty())Spacer(Modifier.statusBarsPadding())
-                }
-                else if(openContact!=null){Spacer(Modifier.statusBarsPadding())} else if(dialpadVisible && (detail || searchOpen)){Spacer(Modifier.statusBarsPadding())} else if (footerPanel != null && !searchOpen) {
+                else if(openContact!=null){Spacer(Modifier.statusBarsPadding())} else if (footerPanel != null && !searchOpen) {
                     val colors=MaterialTheme.colorScheme
                     Column(Modifier.fillMaxWidth().statusBarsPadding().padding(start=16.dp,end=16.dp,top=5.dp,bottom=4.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -914,62 +954,61 @@ internal fun PhoneHome(activity: MainActivity) {
         }
         val browseHasDock=footerPanel!=null && !rail && !searchOpen
         val dockVisible=browseHasDock && !dialpadVisible
-        val navBottom=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        var dockMeasuredPx by remember(screen.screenWidthDp, screen.fontScale) { mutableIntStateOf(0) }
+        val navBottom=homeNavBottom
         val density=LocalDensity.current
         val dockHeight=if(dockMeasuredPx>0) with(density){dockMeasuredPx.toDp()} else 62.dp
-        // The geometry is measured from the actual four-tab surface; include
-        // its 9dp bottom gap, system navigation, and a clear 12dp scroll margin.
+        // The dock footprint never changes when covered. The measured height is
+        // owned by the outer home composition, not Scaffold's subcomposition.
         val dockInset=if(browseHasDock)dockHeight+9.dp+navBottom+12.dp else 12.dp
-        val glassEnabled=rememberPrismBlurEnabled() && dockVisible && panel!=Panel.ArchivedMessages
-        val backdrop=rememberGraphicsLayer()
-        var dockSize by remember(screen.screenWidthDp,screen.fontScale){mutableStateOf(IntSize.Zero)}
-        // The local dock canvas is already translated over the rendered browse
-        // layer. Apply the same measured rounded lens as the call console to only
-        // that canvas, never to foreground controls or another app/window.
+        val opticalEligible=rememberPrismBlurEnabled() && homeLocalOptics &&
+            panel in listOf(Panel.Recent,Panel.Contacts) && !detail && !searchOpen
+        val dockRequested=opticalEligible && dockVisible
+        val sheetRequested=opticalEligible && dialpadVisible && !fullOverlay
+        // Allocate/retain a local layer only for an eligible visible optical
+        // surface. Off, lock, background, archive, and full overlay dispose it.
+        val backdrop=if(dockRequested || sheetRequested)rememberGraphicsLayer() else null
         val dockLight=colors.surface.luminance()>.5f
-        val dockLens=remember(glassEnabled,dockSize,density.density,colors.surfaceContainerHigh,dockLight){
-            if(!glassEnabled || dockSize.width<=4 || dockSize.height<=4 || android.os.Build.VERSION.SDK_INT<31)null else
+        val dockLens=remember(dockRequested,dockSize,density.density,colors.surfaceContainerHigh,dockLight){
+            if(!dockRequested || dockSize.width<=4 || dockSize.height<=4 || android.os.Build.VERSION.SDK_INT<31)null else
                 PrismLocalLens.create(Rect(0f,0f,dockSize.width.toFloat(),dockSize.height.toFloat()),
                     density.density,colors.surfaceContainerHigh,dockLight,cornerDp=1000f)?.asComposeRenderEffect()
         }
-        val dockOptical=glassEnabled && dockLens!=null
+        val dockOptical=dockRequested && backdrop!=null && dockLens!=null
         var sourceOrigin by remember { mutableStateOf(Offset.Zero) }
         var dockOrigin by remember { mutableStateOf(Offset.Zero) }
-        // A full-height keypad changes Scaffold's available content height by
-        // temporarily covering its header. The hidden, retained LazyColumn
-        // must not remeasure at that larger size: end-clamping would change
-        // its first visible row even though no browse interaction occurred.
-        var retainedBrowseHeight by remember(screen.screenWidthDp,screen.screenHeightDp,screen.fontScale) {
-            mutableStateOf<androidx.compose.ui.unit.Dp?>(null)
-        }
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).background(bodyBrush)) {
-        Row(Modifier.fillMaxSize().padding(bottom=if(browseHasDock)0.dp else navBottom).then(if(searchOpen && !dialpadVisible)Modifier.imePadding() else Modifier).onGloballyPositioned{sourceOrigin=it.positionInRoot()}.then(if(glassEnabled) Modifier.drawWithContent { backdrop.record { this@drawWithContent.drawContent() }; drawLayer(backdrop) } else Modifier)) {
+        Row(Modifier.fillMaxSize().padding(bottom=if(browseHasDock)0.dp else navBottom).then(if(searchOpen && !dialpadVisible)Modifier.imePadding() else Modifier)) {
         if(rail && rootPanel!=null) PrismRail(rootPanel.name,dialpadVisible,{index->navigate(listOf(Panel.Recent,Panel.Contacts,Panel.ArchivedMessages)[index])},{
             if(dialpadVisible) closeDialpad() else navigate(Panel.Keypad)
         })
-        if(split && detail && !searchOpen && !dialpadVisible && rootPanel in listOf(Panel.Recent,Panel.Contacts)) {
+        if(split && detail && !searchOpen && rootPanel in listOf(Panel.Recent,Panel.Contacts)) {
             Box(Modifier.width(300.dp).fillMaxHeight().background(colors.surfaceContainerLow)) {
                 PrismSearchResults(activity,if(panel==Panel.Contacts)contactRows else emptyList(),if(panel==Panel.Recent)grouped else emptyList(),
                     contactMap, onContact={openContact=it;openHistory=null}, onHistory={openHistory=it;openContact=null},showPrompt=false,accounts=historicalLineNames)
             }
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
-            val measuredBrowseHeight=maxHeight
-            if(!dialpadVisible)SideEffect{retainedBrowseHeight=measuredBrowseHeight}
-            val hiddenBrowseHeight=if(dialpadVisible)retainedBrowseHeight else null
             val sheetNavPadding=if(browseHasDock)navBottom else 0.dp
             val availableHeight=(maxHeight-sheetNavPadding).coerceAtLeast(0.dp)
-            val fullSheet=dialpadVisible && (viewportDialpadFull || availableHeight<690.dp || maxWidth>availableHeight)
-            // On a normal tall phone the sheet occupies almost all the
-            // measured body, under the retained header/context. On short or
-            // landscape screens the existing full-sheet route still wins.
-            val sheetHeight=if(fullSheet) availableHeight else (availableHeight*.97f).coerceIn(
+            SideEffect{lastBrowseAvailableHeight=availableHeight}
+            val sheetHeight=(availableHeight*.97f).coerceIn(
                 626.dp.coerceAtMost(availableHeight),760.dp.coerceAtMost(availableHeight))
-            if (!(dialpadVisible && panel==Panel.ArchivedMessages)) Box(Modifier.fillMaxWidth()
-                .then(if(hiddenBrowseHeight!=null)Modifier.height(hiddenBrowseHeight) else Modifier.fillMaxHeight())
-                .then(if(dialpadVisible) Modifier.clearAndSetSemantics { hideFromAccessibility() }
-                else Modifier)) {
+            var sheetSize by remember(screen.screenWidthDp,screen.fontScale){mutableStateOf(IntSize.Zero)}
+            var sheetOrigin by remember {mutableStateOf(Offset.Zero)}
+            val sheetLens=remember(sheetRequested,sheetSize,density.density,colors.surfaceContainer,dockLight){
+                if(!sheetRequested || sheetSize.width<=4 || sheetSize.height<=4 || android.os.Build.VERSION.SDK_INT<31)null else
+                    PrismLocalLens.create(Rect(0f,0f,sheetSize.width.toFloat(),sheetSize.height.toFloat()),density.density,
+                        colors.surfaceContainer,dockLight,cornerDp=28f)?.asComposeRenderEffect()
+            }
+            val sheetOptical=sheetRequested && backdrop!=null && sheetLens!=null
+            // Only this actual browse subtree is the texture input. The keypad
+            // and dock are siblings, so no feedback, screenshot, or self-sampling.
+            if (!(dialpadVisible && panel==Panel.ArchivedMessages)) Box(Modifier.fillMaxSize()
+                .onGloballyPositioned{sourceOrigin=it.positionInRoot()}
+                .then(if(backdrop!=null)Modifier.drawWithContent{
+                    backdrop.record{this@drawWithContent.drawContent()};drawLayer(backdrop)
+                } else Modifier)
+                .then(if(dialpadVisible) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier)){
             val history = if(canReadHistory) openHistory?.let { chosen ->
                 val ids=remember(chosen) { chosen.entries.mapTo(hashSetOf()){it.id} }
                 val current=remember(chosen,eventRows){eventRows.filter{it.id in ids}}
@@ -1096,7 +1135,7 @@ internal fun PhoneHome(activity: MainActivity) {
                 else -> phoneStateHolder.SaveableStateProvider("home-history") {
                     HistoryPane(
                     modifier = Modifier.fillMaxSize(),
-                    compactOverlay = dialpadVisible,
+                    compactOverlay = false, // retained data/layout behind the keypad, never remove empty/header rows
                     filterInHeader=historyFilterInline,listState=journalBrowseState,
                     bottomInset=dockInset,
                     blockedCount=if(canReadHistory && historySnapshot!=null && historySnapshot?.historyError!=true && groupedResult!=null) remember(SnapshotIdentity(shownEventRows)){shownEventRows.count{it.kind==CallKind.Blocked}} else null,
@@ -1138,60 +1177,42 @@ internal fun PhoneHome(activity: MainActivity) {
                 }
             }
             }
-            if (dialpadVisible) {
-                // Covered content never receives a touch or accessibility action.
-                // A full-height sheet deliberately unmounts the secure archive,
-                // releasing its playback and authentication session.
-                if(!fullSheet) Box(Modifier.matchParentSize()
-                    .background(colors.scrim.copy(alpha=.18f))
-                    .clickable(interactionSource=remember { MutableInteractionSource() }, indication=null, onClick=::closeDialpad)
-                    .clearAndSetSemantics { hideFromAccessibility() })
-                Surface(
-                    Modifier.align(Alignment.BottomCenter).padding(bottom=sheetNavPadding).height(sheetHeight).fillMaxWidth().testTag("prism_dialpad_sheet")
-                        .pointerInput(Unit){awaitPointerEventScope {
-                            // Own the hit path for blank sheet space, without
-                            // consuming a child's legitimate key or scroll gesture.
-                            while(true) awaitPointerEvent()
-                        }},
-                    shape = if(fullSheet) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart=28.dp,topEnd=28.dp),
-                    color = colors.surfaceContainer,
-                    border = if(fullSheet) null else BorderStroke(1.dp,colors.outlineVariant.copy(alpha=.65f)),
-                ) {
-                    Column(Modifier.fillMaxSize().prismShell()) {
-                        DialPad(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    number = number,
-                    suggestions = keypadSuggestions,
-                    region = region,
-                    accounts = accounts,
-                    lineLabel = ::lineLabel,
-                    onKey = { part -> if (number.length < 64 && (part != "+" || number.isEmpty())) { localDialEdit = true; number += part } },
-                    onDigitHold = { digit -> if (digit == "0") { if (number.isEmpty()) { localDialEdit = true; number = "+" } } else openSpeed(digit) },
-                    onErase = { if (number.isNotEmpty()) { localDialEdit = true; number = number.dropLast(1) } },
-                    onClear = { localDialEdit = true; number = "" },
-                    onPaste = {
-                        val pasted = activity.numberFromClipboard()
-                        if (pasted != null) { localDialEdit = false; number = pasted } else notify(R.string.ui_paste_invalid)
-                    },
-                    onCopyNumber = { if (number.isNotEmpty()) onCopy(number) },
-                    onSuggested = { it.suggestedDialString()?.let { target -> localDialEdit = false; number = target } },
-                    onDial = { account -> dial(number, account) },
-                    providerKinds=providerKinds,
-                    onProvider = { provider -> openProvider(provider, number) },
-                    onContact = { dialString(number)?.let { onCreateContact(it) } },
-                    onClose = ::closeDialpad,
-                    expanded = padExpanded,
-                    onResize = { expand -> if(!expand && !padExpanded) closeDialpad() else padExpanded=expand },
-                )
-
+            if(dialpadVisible && !fullOverlay) {
+                // Actual partial overlay, with the same fixed keypad geometry.
+                Box(Modifier.matchParentSize().background(colors.scrim.copy(alpha=.18f))
+                    .clickable(interactionSource=remember { MutableInteractionSource() }, indication=null,onClick=::closeDialpad)
+                    .clearAndSetSemantics{hideFromAccessibility()})
+                val sheetShape=RoundedCornerShape(28.dp)
+                Box(Modifier.align(Alignment.BottomCenter).padding(bottom=sheetNavPadding).height(sheetHeight).fillMaxWidth()
+                    .clip(sheetShape).onGloballyPositioned{sheetOrigin=it.positionInRoot()}.onSizeChanged{sheetSize=it}
+                    .testTag("prism_dialpad_sheet").prismBrowseMetrics(browseState(panel))
+                    .pointerInput(Unit){awaitPointerEventScope{while(true)awaitPointerEvent()}}){
+                    if(sheetOptical && backdrop!=null)Canvas(Modifier.matchParentSize().testTag("prism_dialpad_optical_backing")
+                        .graphicsLayer{renderEffect=sheetLens}){
+                        drawRect(colors.surface)
+                        val delta=sourceOrigin-sheetOrigin
+                        translate(delta.x,delta.y){drawLayer(backdrop)}
+                    }
+                    Surface(modifier=Modifier.fillMaxSize().testTag(if(sheetOptical)"prism_dialpad_optical_face" else "prism_dialpad_opaque_face"),
+                        shape=sheetShape,color=if(sheetOptical)Color.Transparent else colors.surfaceContainer,contentColor=colors.onSurface,
+                        border=if(sheetOptical)null else BorderStroke(1.dp,colors.outlineVariant.copy(alpha=.65f))){
+                        val face=if(sheetOptical)Modifier.prismMaterialFace(colors.surfaceContainer,colors.primary,true,cornerDp=28f,bright=dockLight)
+                            else Modifier.prismShell()
+                        Column(Modifier.fillMaxSize().then(face),content=keypadContent)
                     }
                 }
             }
         } }
-        if(dockVisible && footerPanel!=null){
+        if(browseHasDock && footerPanel!=null){
             Box(Modifier.align(Alignment.BottomCenter).padding(start=14.dp,end=14.dp,top=9.dp,bottom=9.dp+navBottom).widthIn(max=520.dp).fillMaxWidth().clip(CircleShape)
-                .onGloballyPositioned{dockOrigin=it.positionInRoot()}.onSizeChanged{dockMeasuredPx=it.height;dockSize=it}.testTag("prism_navigation_dock")) {
-                if(dockOptical) Canvas(Modifier.matchParentSize().testTag("prism_dock_optical_backing")
+                .onGloballyPositioned{dockOrigin=it.positionInRoot()}.onSizeChanged{dockMeasuredPx=it.height;dockSize=it}.testTag("prism_navigation_dock")
+                .then(if(dialpadVisible)Modifier.clearAndSetSemantics{hideFromAccessibility()}else Modifier)) {
+              if(dialpadVisible) {
+                // Keep the exact measured footprint, but mount no covered native
+                // tab controls (an AndroidView can otherwise outlive virtual semantics).
+                Spacer(Modifier.fillMaxWidth().height(dockHeight))
+              } else {
+                if(dockOptical && backdrop!=null) Canvas(Modifier.matchParentSize().testTag("prism_dock_optical_backing")
                     .graphicsLayer{renderEffect=dockLens}) {
                     // Only our existing local browse layer. The archive never
                     // records into it; no screenshot, wallpaper or other window.
@@ -1208,10 +1229,35 @@ internal fun PhoneHome(activity: MainActivity) {
                         DialerNavTab(PhoneGlyph.Keypad,R.string.ui_keypad,false,actionable=true){navigate(Panel.Keypad)}
                     }
                 }
+              }
             }
         }
         }
-    } }
+       }
+
+       // The full-height keypad is a real covering root sibling. The Scaffold,
+       // browse header, list rows, rail footprint and content padding retain
+       // their original measurement throughout the transition.
+       if(fullOverlay){
+           val colors=MaterialTheme.colorScheme
+           Column(Modifier.fillMaxSize().background(colors.surface)
+               .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+               .pointerInput(Unit){awaitPointerEventScope{while(true)awaitPointerEvent()}}){
+               if(session.calls.isEmpty())Spacer(Modifier.statusBarsPadding()) else callReturnBanner()
+               Row(Modifier.weight(1f).fillMaxWidth().padding(bottom=homeNavBottom)){
+                   if(rail && rootPanel!=null)PrismRail(rootPanel.name,true,{index->
+                       navigate(listOf(Panel.Recent,Panel.Contacts,Panel.ArchivedMessages)[index])
+                   },::closeDialpad)
+                   Surface(modifier=Modifier.weight(1f).fillMaxHeight().testTag("prism_dialpad_sheet")
+                       .prismBrowseMetrics(browseState(panel)),
+                       shape=RoundedCornerShape(0.dp),color=colors.surfaceContainer,contentColor=colors.onSurface){
+                       Column(Modifier.fillMaxSize().testTag("prism_dialpad_opaque_face").prismShell(),content=keypadContent)
+                   }
+               }
+           }
+       }
+      }
+    }
 
     // Informational only: never gate Telecom, InCallActivity, or an ACTION_DIAL
     // launch (including a dial intent delivered while this dialog is open).

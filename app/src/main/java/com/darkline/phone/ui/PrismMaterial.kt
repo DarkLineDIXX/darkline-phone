@@ -3,6 +3,8 @@ package com.darkline.phone.ui
 
 import android.animation.ValueAnimator
 import android.app.ActivityManager
+import android.app.KeyguardManager
+import androidx.activity.ComponentActivity
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -25,6 +27,7 @@ import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.*
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
@@ -36,6 +39,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import kotlin.math.ceil
@@ -70,7 +77,11 @@ internal fun ProvidePrismRenderPolicy(mode:String,content:@Composable ()->Unit) 
     val lowRam=remember(c){c.getSystemService(ActivityManager::class.java)?.isLowRamDevice!=false}
     var saver by remember(pm){mutableStateOf(pm?.isPowerSaveMode!=false)}
     var access by remember(am){mutableStateOf(am?.isTouchExplorationEnabled!=false)}
-    var animators by remember{ mutableStateOf(ValueAnimator.areAnimatorsEnabled()) }
+    fun systemAllowsMotion():Boolean=runCatching{
+        Settings.Global.getFloat(c.contentResolver,Settings.Global.ANIMATOR_DURATION_SCALE,1f)>0f &&
+            ValueAnimator.areAnimatorsEnabled()
+    }.getOrDefault(false)
+    var animators by remember{ mutableStateOf(systemAllowsMotion()) }
     DisposableEffect(c,pm,am){
         val receiver=object:BroadcastReceiver(){
             override fun onReceive(context:Context?,intent:Intent?){saver=pm?.isPowerSaveMode!=false}
@@ -84,7 +95,7 @@ internal fun ProvidePrismRenderPolicy(mode:String,content:@Composable ()->Unit) 
         val accessRegistered=runCatching{am?.addTouchExplorationStateChangeListener(listener)==true}.getOrDefault(false)
         if(!accessRegistered)access=true
         val observer=object:ContentObserver(Handler(Looper.getMainLooper())){
-            override fun onChange(selfChange:Boolean){animators=ValueAnimator.areAnimatorsEnabled()}
+            override fun onChange(selfChange:Boolean){animators=systemAllowsMotion()}
         }
         val animatorRegistered=runCatching{
             c.contentResolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),false,observer);true
@@ -100,6 +111,55 @@ internal fun ProvidePrismRenderPolicy(mode:String,content:@Composable ()->Unit) 
         touchExploration=access,systemAnimators=animators)
     CompositionLocalProvider(LocalPrismRenderPolicy provides policy,content=content)
 }
+
+/** Home browse materials are optically eligible only in a resumed, unlocked,
+ * interactive window. This is a home-specific gate; the call screen separately
+ * handles anonymized lock-screen material and its own media eligibility. */
+@Composable
+internal fun rememberHomeLocalOpticsAllowed(activity:ComponentActivity):Boolean{
+    val keyguard=remember(activity){activity.getSystemService(KeyguardManager::class.java)}
+    val power=remember(activity){activity.getSystemService(PowerManager::class.java)}
+    fun unlocked():Boolean=runCatching{
+        power?.isInteractive==true && keyguard?.isDeviceLocked==false && keyguard?.isKeyguardLocked==false
+    }.getOrDefault(false)
+    fun eligible():Boolean=activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)&&unlocked()
+    var allowed by remember(activity){mutableStateOf(eligible())}
+    DisposableEffect(activity,keyguard,power){
+        val observer=LifecycleEventObserver{_,event->
+            allowed=when(event){
+                Lifecycle.Event.ON_RESUME->unlocked()
+                Lifecycle.Event.ON_PAUSE,Lifecycle.Event.ON_STOP,Lifecycle.Event.ON_DESTROY->false
+                else->eligible()
+            }
+        }
+        val receiver=object:BroadcastReceiver(){
+            override fun onReceive(context:Context?,intent:Intent?){
+                allowed=if(intent?.action==Intent.ACTION_SCREEN_OFF)false else eligible()
+            }
+        }
+        val filter=IntentFilter().apply{addAction(Intent.ACTION_SCREEN_OFF);addAction(Intent.ACTION_SCREEN_ON);addAction(Intent.ACTION_USER_PRESENT)}
+        val registered=runCatching{
+            ContextCompat.registerReceiver(activity,receiver,filter,ContextCompat.RECEIVER_NOT_EXPORTED);true
+        }.getOrDefault(false)
+        if(registered){activity.lifecycle.addObserver(observer);allowed=eligible()}else allowed=false
+        onDispose{if(registered){
+            activity.lifecycle.removeObserver(observer)
+            runCatching{activity.unregisterReceiver(receiver)}
+        }}
+    }
+    return allowed
+}
+
+/** Numeric layout-only introspection used to verify the physical browse viewport
+ * while a sheet covers it. Custom semantics is not spoken, contains no row data,
+ * IDs, text, account information or numbers, and is never exported by the app. */
+internal val PrismBrowseMetricsKey=SemanticsPropertyKey<String>("PrismBrowseMetrics")
+internal fun Modifier.prismBrowseMetrics(state:LazyListState?):Modifier =
+    if(state==null)this else semantics {
+        val layout=state.layoutInfo
+        this[PrismBrowseMetricsKey]="${state.firstVisibleItemIndex},${state.firstVisibleItemScrollOffset},"+
+            "${layout.totalItemsCount},${layout.viewportSize.width},${layout.viewportSize.height}"
+    }
 
 /** The input is a caller-owned local RenderNode. No capture, readback, or image
  * export. This returns null for unsupported/invalid geometry, preserving opaque fallback.
