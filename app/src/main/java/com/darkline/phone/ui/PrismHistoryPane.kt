@@ -2,6 +2,7 @@
 package com.darkline.phone.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -80,21 +81,12 @@ internal fun HistoryPane(
     hiddenBlocked: Set<String> = emptySet(),
     onToggleBlockedNumber: ((String)->Unit)? = null,
     onRemoveBlocked: ((HistoryEvent)->Unit)? = null,
+    filterInHeader:Boolean=false,
 ) {
     val c=LocalContext.current
     val tight=LocalConfiguration.current.screenWidthDp<360 || LocalDensity.current.fontScale>=1.3f
     val state=rememberLazyListState()
     val localLabelIndex = remember(localLabels) { CallerLabelIndex(localLabels) }
-    val options = listOf(
-        null to R.string.ui_kind_all,
-        CallKind.Missed to R.string.ui_kind_missed,
-        CallKind.Incoming to R.string.ui_kind_in,
-        CallKind.Outgoing to R.string.ui_kind_out,
-        CallKind.Blocked to R.string.ui_kind_blocked,
-        CallKind.Rejected to R.string.ui_kind_rejected,
-        CallKind.Voicemail to R.string.ui_kind_voicemail,
-        CallKind.Other to R.string.ui_kind_other,
-    )
     LazyColumn(
         modifier = modifier.testTag("prism_history_list"), state=state,
         contentPadding = PaddingValues(start = PrismTokens.space16,end=PrismTokens.space16,top=PrismTokens.space8,bottom=bottomInset),
@@ -124,7 +116,6 @@ internal fun HistoryPane(
         }
         if (canRead) {
             item {
-                var more by remember { mutableStateOf(false) }
                 if(filter==CallKind.Blocked){
                     Surface(shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha=.8f),
                         border=BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant)) {
@@ -140,18 +131,7 @@ internal fun HistoryPane(
                     }
                 } else {
                     Column(verticalArrangement=Arrangement.spacedBy(PrismTokens.space8)){
-                        Box(Modifier.fillMaxWidth()){
-                            FilterChip(selected=filter!=null,onClick={more=true},
-                                label={Text(stringResource(options.firstOrNull{it.first==filter}?.second ?: R.string.ui_kind_all),maxLines=2)},
-                                leadingIcon={Glyph(PhoneGlyph.Tune,Modifier.size(18.dp))},
-                                trailingIcon={Glyph(PhoneGlyph.Chevron,Modifier.size(16.dp))},
-                                modifier=Modifier.fillMaxWidth().heightIn(min=PrismTokens.minTarget).testTag("prism_history_filter"))
-                            DropdownMenu(more,{more=false}){
-                                options.filterNot{it.first==CallKind.Blocked}.forEach{(kind,label)->DropdownMenuItem(text={Text(stringResource(label))},onClick={more=false;onFilter(kind)})}
-                                if(onFacets!=null)DropdownMenuItem(text={Text(c.tr("Period and line","Период и линия"))},onClick={more=false;onFacets()})
-                                if(onStats!=null)DropdownMenuItem(text={Text(c.tr("Statistics","Статистика"))},onClick={more=false;onStats()})
-                            }
-                        }
+                        if(!filterInHeader) HistoryFilterMenu(filter,onFilter,onFacets,onStats,Modifier.fillMaxWidth())
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(PrismTokens.space8)){
                             JournalCountCard(c.tr("Missed","Пропущено"),if(loading||failed)null else missedCount,
                                 PhoneGlyph.Missed,filter==CallKind.Missed,
@@ -162,11 +142,8 @@ internal fun HistoryPane(
                     }
                 }
                 if(facetsActive) TextButton(onClearFacets){Text(c.tr("Clear period and line filters","Сбросить фильтры периода и линии"))}
-                if (filter != null && filter != CallKind.Missed && filter != CallKind.Blocked) {
-                    FilterChip(selected = true, onClick = { onFilter(null) },
-                        label = { Text(stringResource(options.first { it.first == filter }.second)) },
-                        trailingIcon = { Glyph(PhoneGlyph.Close, Modifier.size(16.dp)) })
-                }
+                // The selected filter is named by the filter control itself. "All calls"
+                // resets it; a second redundant chip would make the header taller.
             }
         }
         when {
@@ -185,7 +162,7 @@ internal fun HistoryPane(
             else -> groups.forEach { section ->
                 item(key = "day-${section.day}") {
                     SectionLabel(eventDate(section.groups.first().latest.timestamp),
-                        Modifier.padding(start = 4.dp, top = 10.dp, bottom = 6.dp))
+                        Modifier.padding(start = 4.dp, top = 7.dp, bottom = 3.dp))
                 }
                 itemsIndexed(section.groups, key = { _, group -> "${section.day}:${group.key}:${group.latest.kind == CallKind.Blocked}" }) { index, group ->
                     val event = group.latest
@@ -193,9 +170,12 @@ internal fun HistoryPane(
                     val display = event.formatted ?: number?.let { displayNumber(it, region) }
                     val localLabel = localLabelIndex.lookup(canonicalNumber(number,event.regionIso ?: region) ?: group.key)
                     val label = contacts[group.key]?.name ?: localLabel ?: event.cachedName ?: display ?: stringResource(R.string.ui_hidden_caller)
-                    var metadata = stringResource(event.kind.title)
-                    metadata += " • "+(event.accountId?.let(accounts::get) ?: c.tr("Unknown line","Неизвестная линия"))
-                    if (localLabel != null && contacts[group.key] == null) metadata += " • " + stringResource(R.string.ui_local_label)
+                    val direction=prismCompactDirection(c,event.kind)
+                    val actualLine=event.accountId?.let(accounts::get)
+                    var metadata = direction + " · " + (actualLine ?: c.tr("Line: ?","Линия: ?"))
+                    if (localLabel != null && contacts[group.key] == null) metadata += " · " + stringResource(R.string.ui_local_label)
+                    if(group.entries.any{it.kind==CallKind.Missed} && event.kind!=CallKind.Missed)
+                        metadata += " · "+c.tr("includes missed","есть пропущенные")
                     var expanded by rememberSaveable { mutableStateOf(false) }
                     var menu by remember { mutableStateOf(false) }
                     val repeated = group.entries.size > 1
@@ -213,42 +193,55 @@ internal fun HistoryPane(
                             color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha=.9f),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .58f)),
                         ) {
-                            Column {
-                                Row(Modifier.fillMaxWidth().heightIn(min=60.dp).padding(start=10.dp,end=2.dp,top=5.dp,bottom=5.dp),verticalAlignment=Alignment.CenterVertically) {
-                                    if(contacts[group.key]!=null && event.kind!=CallKind.Blocked) ContactAvatar(label,36,contacts[group.key]?.photoUri) else CallIcon(event.kind, event.video)
-                                    Column(Modifier.weight(1f).padding(horizontal = 9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium, letterSpacing = (-0.1).sp),
+                            Column(if(expanded)Modifier.prismShell() else Modifier) {
+                                Row(Modifier.fillMaxWidth().heightIn(min=54.dp).padding(start=9.dp,end=3.dp,top=3.dp,bottom=3.dp),verticalAlignment=Alignment.CenterVertically) {
+                                    if(contacts[group.key]!=null && event.kind!=CallKind.Blocked) ContactAvatar(label,34,contacts[group.key]?.photoUri) else CallIcon(event.kind, event.video)
+                                    Column(Modifier.weight(1f).padding(horizontal = 7.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                        Text(label, maxLines = if(tight)2 else 1, overflow = TextOverflow.Ellipsis,
+                                            style = MaterialTheme.typography.titleSmall.copy(fontSize=15.sp,lineHeight=19.sp,fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
                                             color = if (event.kind == CallKind.Missed) prismContrast(MaterialTheme.colorScheme.error,
                                                 MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha=.9f).compositeOver(MaterialTheme.colorScheme.surface),
                                                 MaterialTheme.colorScheme.onSurface,4.5) else MaterialTheme.colorScheme.onSurface)
-                                        Text(metadata, maxLines = if(tight)3 else 2, overflow = TextOverflow.Ellipsis,
-                                            style = MaterialTheme.typography.bodyMedium.copy(letterSpacing = 0.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(metadata, maxLines = if(tight)2 else 1, overflow = TextOverflow.Ellipsis,
+                                            style = MaterialTheme.typography.bodySmall.copy(letterSpacing = 0.sp),
+                                            color = if(event.kind==CallKind.Missed)prismContrast(MaterialTheme.colorScheme.error,
+                                                MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha=.9f).compositeOver(MaterialTheme.colorScheme.surface),
+                                                MaterialTheme.colorScheme.onSurfaceVariant,4.5) else MaterialTheme.colorScheme.onSurfaceVariant)
                                         if(tight || event.kind==CallKind.Blocked) Text(timeLabel(event.timestamp),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
                                         if (event.kind == CallKind.Blocked && number != null && blockedNumberKey(event,region) in hiddenBlocked)
                                             Text(c.tr("Hidden in journal","Скрыт из журнала"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                                        else if (group.entries.any { it.kind==CallKind.Missed } && event.kind != CallKind.Missed)
-                                            Text(c.tr("Includes missed calls","Есть пропущенные"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.error)
+
                                     }
                                     if (!tight && event.kind==CallKind.Blocked && onToggleBlockedNumber!=null && blockedNumberKey(event,region)!=null){
                                         val hash=blockedNumberKey(event,region)!!
-                                        TextButton({onToggleBlockedNumber(hash)},contentPadding=PaddingValues(horizontal=5.dp,vertical=0.dp)){Text(if(hash in hiddenBlocked)c.tr("Restore","Вернуть") else c.tr("Hide","Скрыть"),maxLines=1)}
+                                        Surface(shape=RoundedCornerShape(13.dp),color=if(hash in hiddenBlocked)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            border=BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant.copy(alpha=.65f))) {
+                                            TextButton({onToggleBlockedNumber(hash)},contentPadding=PaddingValues(horizontal=8.dp,vertical=0.dp)){
+                                                Text(if(hash in hiddenBlocked)c.tr("Restore","Вернуть") else c.tr("Hide","Скрыть"),maxLines=1,style=MaterialTheme.typography.labelMedium)
+                                            }
+                                        }
                                         GlyphButton(PhoneGlyph.More,c.tr("More","Действия"),{menu=true})
                                     } else if(!tight && event.kind!=CallKind.Blocked) {
-                                    Text(timeLabel(event.timestamp),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1)
+                                    Text(timeLabel(event.timestamp),style=MaterialTheme.typography.labelMedium,
+                                        color=if(event.kind==CallKind.Missed)prismContrast(MaterialTheme.colorScheme.error,MaterialTheme.colorScheme.surfaceContainerLow,MaterialTheme.colorScheme.onSurfaceVariant,4.5) else MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1)
                                     }
                                     if (repeated) {
                                         val summary=stringResource(if(expanded)R.string.ui12_history_collapse else R.string.ui12_history_expand,group.entries.size)
                                         Box(Modifier.sizeIn(minWidth=PrismTokens.minTarget,minHeight=PrismTokens.minTarget)
                                             .clip(CircleShape).clickable{expanded=!expanded}.testTag("prism_history_expand")
                                             .semantics{contentDescription=summary},contentAlignment=Alignment.Center) {
-                                            Row(verticalAlignment=Alignment.CenterVertically) {
-                                                Text("×"+group.entries.size,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
-                                                Glyph(PhoneGlyph.Chevron,Modifier.size(13.dp).rotate(if(expanded)90f else 0f),MaterialTheme.colorScheme.primary)
+                                            val mixedMissed=group.entries.any {it.kind==CallKind.Missed} && event.kind!=CallKind.Missed
+                                            val accent=if(mixedMissed)prismContrast(MaterialTheme.colorScheme.error,MaterialTheme.colorScheme.surfaceContainerLow,MaterialTheme.colorScheme.onSurface,4.5)else MaterialTheme.colorScheme.primary
+                                            Row(Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh,CircleShape).padding(horizontal=5.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically) {
+                                                Text("×"+group.entries.size,style=MaterialTheme.typography.labelSmall,color=accent)
+                                                Glyph(PhoneGlyph.Chevron,Modifier.size(12.dp).rotate(if(expanded)90f else 0f),accent)
                                             }
                                         }
                                     }
-                                    if (number != null && event.kind!=CallKind.Blocked) GlyphButton(PhoneGlyph.Call, stringResource(R.string.ui_call), { onDial(number) })
+                                    if (number != null && event.kind!=CallKind.Blocked) Surface(shape=CircleShape,
+                                        color=if(expanded)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh){
+                                        GlyphButton(PhoneGlyph.Call, stringResource(R.string.ui_call), { onDial(number) })
+                                    }
                                     else if (!repeated && event.kind!=CallKind.Blocked) Glyph(PhoneGlyph.Chevron, Modifier.padding(end = 10.dp).size(20.dp))
                                 }
                                 if(tight && event.kind==CallKind.Blocked && blockedNumberKey(event,region)!=null && onToggleBlockedNumber!=null) {
@@ -264,7 +257,7 @@ internal fun HistoryPane(
                                     HorizontalDivider(Modifier.padding(horizontal = 14.dp), thickness = .5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) {
                                         onOpen(HistoryGroup(group.key, listOf(entry)))
-                                    }.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    }.padding(horizontal = 12.dp, vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                         CallIcon(entry.kind, entry.video)
                                         Column(Modifier.weight(1f)) {
@@ -302,24 +295,79 @@ internal fun HistoryPane(
                 }
             }
         }
+        if(filter==CallKind.Blocked && canRead && !loading && !failed) item("blocked-rule-note") {
+            Surface(shape=RoundedCornerShape(14.dp),color=MaterialTheme.colorScheme.surfaceContainerLow,
+                border=BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant.copy(alpha=.7f)),
+                modifier=Modifier.fillMaxWidth().padding(top=8.dp)) {
+                Text(c.tr("Deleting an entry does not remove its blocking rule.","Удаление записи не снимает блокировку."),
+                    style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier=Modifier.padding(horizontal=12.dp,vertical=10.dp))
+            }
+        }
     }
+}
+
+/** The same filter menu can live beside the title on phones, or remain in the
+ * scrolling list at larger fonts/narrow widths; only one instance is shown. */
+@Composable
+internal fun HistoryFilterMenu(filter:CallKind?,onFilter:(CallKind?)->Unit,onFacets:(()->Unit)?,onStats:(()->Unit)?,
+    modifier:Modifier=Modifier,enabled:Boolean=true) {
+    val c=LocalContext.current
+    val colors=MaterialTheme.colorScheme
+    var open by remember{mutableStateOf(false)}
+    val options=listOf(
+        null to R.string.ui_kind_all,
+        CallKind.Missed to R.string.ui_kind_missed,
+        CallKind.Incoming to R.string.ui_kind_in,
+        CallKind.Outgoing to R.string.ui_kind_out,
+        CallKind.Blocked to R.string.ui_kind_blocked,
+        CallKind.Rejected to R.string.ui_kind_rejected,
+        CallKind.Voicemail to R.string.ui_kind_voicemail,
+        CallKind.Other to R.string.ui_kind_other,
+    )
+    Box(modifier){
+        Surface(onClick={open=true},enabled=enabled,shape=CircleShape,
+            color=if(filter!=null)colors.primaryContainer else colors.surfaceContainerLow,
+            border=BorderStroke(1.dp,colors.outlineVariant.copy(alpha=.75f)),
+            modifier=Modifier.heightIn(min=PrismTokens.minTarget).testTag("prism_history_filter")) {
+            Row(Modifier.padding(horizontal=11.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                Glyph(PhoneGlyph.Tune,Modifier.size(18.dp),colors.primary)
+                Text(if(filter==null)c.tr("All calls","Все вызовы") else stringResource(options.first{it.first==filter}.second),
+                    style=MaterialTheme.typography.labelLarge,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.widthIn(max=109.dp))
+            }
+        }
+        DropdownMenu(open,{open=false}){
+            options.filterNot{it.first==CallKind.Blocked}.forEach{(kind,label)->DropdownMenuItem(text={Text(stringResource(label))},onClick={open=false;onFilter(kind)})}
+            if(onFacets!=null)DropdownMenuItem(text={Text(c.tr("Period and line","Период и линия"))},onClick={open=false;onFacets()})
+            if(onStats!=null)DropdownMenuItem(text={Text(c.tr("Statistics","Статистика"))},onClick={open=false;onStats()})
+        }
+    }
+}
+
+internal fun prismCompactDirection(c:android.content.Context,kind:CallKind):String=when(kind){
+    CallKind.Incoming -> c.tr("Incoming","Входящий")
+    CallKind.Outgoing -> c.tr("Outgoing","Исходящий")
+    CallKind.Missed -> c.tr("Missed","Пропущенный")
+    CallKind.Blocked -> c.tr("Blocked","Заблокирован")
+    else -> c.getString(kind.title)
 }
 
 @Composable
 private fun JournalCountCard(title:String,count:Int?,glyph:PhoneGlyph,selected:Boolean,modifier:Modifier,onClick:()->Unit) {
     val colors=MaterialTheme.colorScheme
-    Surface(onClick=onClick,modifier=modifier.heightIn(min=76.dp).semantics{this.selected=selected},shape=RoundedCornerShape(20.dp),
+    val tight=LocalConfiguration.current.screenWidthDp<360 || LocalDensity.current.fontScale>=1.3f
+    Surface(onClick=onClick,modifier=modifier.heightIn(min=48.dp).semantics{this.selected=selected},shape=CircleShape,
         color=if(selected)colors.primaryContainer else colors.surfaceContainerHigh,
         contentColor=if(selected)colors.onPrimaryContainer else colors.onSurface,
-        border=BorderStroke(1.dp,colors.outlineVariant.copy(alpha=.8f))) {
-        Column(Modifier.prismShell().padding(horizontal=PrismTokens.space12,vertical=PrismTokens.space8),
-            verticalArrangement=Arrangement.spacedBy(PrismTokens.space4)) {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                Glyph(glyph,Modifier.size(20.dp),if(selected)colors.onPrimaryContainer else prismContrast(colors.error,colors.surfaceContainerHigh,colors.onSurface,3.0))
-                Text(count?.toString() ?: "—",style=MaterialTheme.typography.headlineSmall,
-                    fontWeight=FontWeight.SemiBold)
+        border=BorderStroke(1.dp,colors.outlineVariant.copy(alpha=.75f))) {
+        Row(Modifier.prismShell().padding(horizontal=10.dp,vertical=6.dp),
+            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            Glyph(glyph,Modifier.size(18.dp),if(selected)colors.onPrimaryContainer else prismContrast(colors.error,colors.surfaceContainerHigh,colors.onSurface,3.0))
+            Text(title,modifier=Modifier.weight(1f),style=MaterialTheme.typography.labelLarge.copy(letterSpacing=0.sp),maxLines=if(tight)2 else 1,overflow=TextOverflow.Ellipsis)
+            Box(Modifier.background(colors.primary.copy(alpha=.15f),CircleShape).padding(horizontal=7.dp,vertical=4.dp),contentAlignment=Alignment.Center){
+                Text(count?.toString() ?: "—",style=MaterialTheme.typography.labelLarge,fontWeight=FontWeight.SemiBold)
             }
-            Text(title,style=MaterialTheme.typography.bodyMedium)
         }
     }
 }

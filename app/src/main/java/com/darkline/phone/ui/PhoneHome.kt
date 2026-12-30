@@ -59,6 +59,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.geometry.Offset
@@ -69,6 +70,7 @@ import com.darkline.phone.contactdetail.InternalContactDetail
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -658,6 +660,7 @@ internal fun PhoneHome(activity: MainActivity) {
     val historyToExport=remember(canReadHistory,openHistory,historySelection,filter,includeBlocked,hiddenBlocked){if(!canReadHistory)emptyList() else openHistory?.entries ?: historySelection.orEmpty().filter{event->if(filter!=null)event.kind==filter else event.kind!=CallKind.Blocked || (includeBlocked && blockedNumberKey(event,region) !in hiddenBlocked)}}
     val keyboard = LocalSoftwareKeyboardController.current
     val searchFocus = remember { FocusRequester() }
+    val historyFilterInline = screen.screenWidthDp>=360 && screen.fontScale<1.3f
     LaunchedEffect(dialpadVisible) { if(dialpadVisible) keyboard?.hide() }
     LaunchedEffect(searchOpen, detail, panel, dialpadVisible) {
         if (searchOpen && !dialpadVisible && !detail && panel in homeTabs) {
@@ -739,35 +742,41 @@ internal fun PhoneHome(activity: MainActivity) {
                             if(panel==Panel.Recent && filter==CallKind.Blocked) {
                                 val count=if(canReadHistory && historySnapshot!=null && historySnapshot?.historyError!=true && groupedResult!=null)
                                     remember(SnapshotIdentity(shownEventRows)){shownEventRows.count{it.kind==CallKind.Blocked}}.toString() else "—"
-                                Text(activity.tr("Calls: ","Вызовов: ")+count,style=MaterialTheme.typography.labelMedium,color=colors.primary)
+                                Surface(shape=CircleShape,color=colors.primaryContainer){
+                                    Text(activity.tr("Calls: ","Вызовов: ")+count,modifier=Modifier.padding(horizontal=10.dp,vertical=7.dp),
+                                        style=MaterialTheme.typography.labelMedium,color=colors.onPrimaryContainer)
+                                }
+                            } else if(panel==Panel.Recent && canReadHistory && historyFilterInline) {
+                                HistoryFilterMenu(filter,{filter=it},{showFacets=true},{showStats=true},enabled=!dialpadVisible)
                             }
+                        }
+                    }
+                } else if(searchOpen && !detail && panel in homeTabs) {
+                    val colors=MaterialTheme.colorScheme
+                    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start=16.dp,end=16.dp,top=5.dp,bottom=4.dp),
+                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        Surface(shape=CircleShape,color=colors.surfaceContainerHigh,border=BorderStroke(1.dp,colors.outlineVariant.copy(alpha=.8f))){
+                            GlyphButton(PhoneGlyph.Back,stringResource(R.string.ui_back),::back)
+                        }
+                        Surface(shape=CircleShape,color=colors.surfaceContainerLow,
+                            border=BorderStroke(1.dp,colors.outlineVariant.copy(alpha=.85f)),modifier=Modifier.weight(1f)){
+                            TextField(
+                                value=search,onValueChange={search=it.take(100)},
+                                modifier=Modifier.fillMaxWidth().prismShell().focusRequester(searchFocus).testTag("prism_search_field"),
+                                singleLine=true,shape=CircleShape,
+                                textStyle=MaterialTheme.typography.bodyLarge,
+                                colors=TextFieldDefaults.colors(focusedContainerColor=Color.Transparent,
+                                    unfocusedContainerColor=Color.Transparent,focusedIndicatorColor=Color.Transparent,unfocusedIndicatorColor=Color.Transparent),
+                                leadingIcon={Glyph(PhoneGlyph.Search,Modifier.size(20.dp),colors.primary)},
+                                trailingIcon={GlyphButton(PhoneGlyph.Close,stringResource(R.string.ui_clear_search),{search="";searchFocus.requestFocus();keyboard?.show()})},
+                                placeholder={Text(activity.tr("Contacts and calls","Контакты и звонки"),maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.bodyMedium)},
+                                keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),keyboardActions=KeyboardActions(onSearch={recordSearch();keyboard?.hide()}),
+                            )
                         }
                     }
                 } else TopAppBar(
                 title = {
-                    if (searchOpen && !detail && panel in listOf(Panel.Contacts,Panel.Recent,Panel.ArchivedMessages)) {
-                        TextField(
-                            value = search,
-                            onValueChange = { search = it.take(100) },
-                            modifier = Modifier.fillMaxWidth().focusRequester(searchFocus).testTag("prism_search_field"),
-                            singleLine = true,
-                            shape = RoundedCornerShape(18.dp),
-                            colors = TextFieldDefaults.colors(
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                                unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                            ),
-                            placeholder = {
-                                Text(
-                                    activity.tr("Contacts and calls","Контакты и звонки"),
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                )
-                            },
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = { recordSearch();keyboard?.hide() }),
-                        )
-                    } else Text(stringResource(title),
+                    Text(stringResource(title),
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.35).sp),
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                 },
@@ -783,8 +792,11 @@ internal fun PhoneHome(activity: MainActivity) {
         snackbarHost = { SnackbarHost(snack) },
     ) { padding ->
         val colors = MaterialTheme.colorScheme
-        val bodyBrush = remember(colors.surface, colors.surfaceContainerLowest) {
-            Brush.verticalGradient(listOf(colors.surface, colors.surfaceContainerLowest.copy(alpha = .42f), colors.surface))
+        val bodyBrush = remember(colors.surface,colors.primary) {
+            // Respect AMOLED true black. Other themes get a restrained local
+            // palette tint at the top, rather than a static unrelated color.
+            val top=if(colors.surface==Color.Black)Color.Black else colors.primary.copy(alpha=if(colors.surface.luminance()>.5f).025f else .055f).compositeOver(colors.surface)
+            Brush.verticalGradient(listOf(top,colors.surface,colors.surface))
         }
         val browseHasDock=footerPanel!=null && !rail && !searchOpen
         val dockVisible=browseHasDock && !dialpadVisible
@@ -807,7 +819,7 @@ internal fun PhoneHome(activity: MainActivity) {
         if(split && detail && !searchOpen && !dialpadVisible && rootPanel in listOf(Panel.Recent,Panel.Contacts)) {
             Box(Modifier.width(300.dp).fillMaxHeight().background(colors.surfaceContainerLow)) {
                 PrismSearchResults(activity,if(panel==Panel.Contacts)contactRows else emptyList(),if(panel==Panel.Recent)grouped else emptyList(),
-                    contactMap, onContact={openContact=it;openHistory=null}, onHistory={openHistory=it;openContact=null},showPrompt=false)
+                    contactMap, onContact={openContact=it;openHistory=null}, onHistory={openHistory=it;openContact=null},showPrompt=false,accounts=historicalLineNames)
             }
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
@@ -815,7 +827,11 @@ internal fun PhoneHome(activity: MainActivity) {
             val availableHeight=(maxHeight-sheetNavPadding).coerceAtLeast(0.dp)
             val fullSheet=dialpadVisible && (padExpanded || panel==Panel.ArchivedMessages || detail || searchOpen || availableHeight<690.dp ||
                 LocalDensity.current.fontScale>=1.5f || maxWidth>availableHeight)
-            val sheetHeight=if(fullSheet) availableHeight else 626.dp.coerceAtMost(availableHeight)
+            // On a normal tall phone the sheet occupies almost all the
+            // measured body, under the retained header/context. On short or
+            // landscape screens the existing full-sheet route still wins.
+            val sheetHeight=if(fullSheet) availableHeight else (availableHeight*.97f).coerceIn(
+                626.dp.coerceAtMost(availableHeight),760.dp.coerceAtMost(availableHeight))
             if (!(dialpadVisible && panel==Panel.ArchivedMessages)) Box(Modifier.fillMaxSize().then(
                 if(dialpadVisible) Modifier.clearAndSetSemantics { hideFromAccessibility() }
                 else Modifier)) {
@@ -864,7 +880,7 @@ internal fun PhoneHome(activity: MainActivity) {
                     contactsReady=contactSnapshot!=null && (!canReadContacts || (currentIndex!=null && visibleContactsResult!=null)),historyReady=historySnapshot!=null && groupedResult!=null,
                     canReadContacts=canReadContacts,canReadHistory=canReadHistory,
                     contactsFailed=contactSnapshot?.contactsError==true,historyFailed=historySnapshot?.historyError==true,
-                    query=search,onRetry={loadRetry++}) }
+                    query=search,onRetry={loadRetry++},accounts=historicalLineNames) }
                 panel == Panel.Settings && !canEditProtected -> SettingsRecoveryNotice(recoveryGate, activity::retrySettingsRecovery)
                 panel == Panel.Settings -> phoneStateHolder.SaveableStateProvider("main-settings") { SettingsCenter(
                     activity = activity,
@@ -945,6 +961,7 @@ internal fun PhoneHome(activity: MainActivity) {
                     HistoryPane(
                     modifier = Modifier.fillMaxSize(),
                     compactOverlay = dialpadVisible,
+                    filterInHeader=historyFilterInline,
                     bottomInset=dockInset,
                     blockedCount=if(canReadHistory && historySnapshot!=null && historySnapshot?.historyError!=true && groupedResult!=null) remember(SnapshotIdentity(shownEventRows)){shownEventRows.count{it.kind==CallKind.Blocked}} else null,
                     missedCount=if(canReadHistory && historySnapshot!=null && historySnapshot?.historyError!=true && groupedResult!=null) remember(SnapshotIdentity(shownEventRows)){shownEventRows.count{it.kind==CallKind.Missed}} else null,hiddenBlocked=hiddenBlocked,
@@ -1038,12 +1055,18 @@ internal fun PhoneHome(activity: MainActivity) {
         if(dockVisible && footerPanel!=null){
             Box(Modifier.align(Alignment.BottomCenter).padding(start=14.dp,end=14.dp,top=9.dp,bottom=9.dp+navBottom).widthIn(max=520.dp).fillMaxWidth().clip(CircleShape)
                 .onGloballyPositioned{dockOrigin=it.positionInRoot()}.onSizeChanged{dockMeasuredPx=it.height}.testTag("prism_navigation_dock")) {
-                if(glassEnabled) Canvas(Modifier.matchParentSize().blur(16.dp)) {
+                if(glassEnabled) Canvas(Modifier.matchParentSize().blur(9.dp)) {
+                    // The only source is our own already rendered scroll layer.
+                    // Local slight magnification models optical displacement; no
+                    // screenshot, wallpaper, other window, or archive source.
+                    drawRect(colors.surface)
                     val delta=sourceOrigin-dockOrigin
-                    translate(delta.x,delta.y){drawLayer(backdrop)}
+                    scale(scaleX=1.025f,scaleY=1.07f,pivot=center) {
+                        translate(delta.x,delta.y){drawLayer(backdrop)}
+                    }
                 }
-                Surface(shape=CircleShape,color=colors.surfaceContainerHigh.copy(alpha=if(glassEnabled).68f else .96f),border=BorderStroke(1.dp,colors.outlineVariant.copy(alpha=.8f))) {
-                    Row(Modifier.fillMaxWidth().prismShell().padding(4.dp)) {
+                Surface(shape=CircleShape,color=if(glassEnabled)Color.Transparent else colors.surfaceContainerHigh,border=prismDockRim(glassEnabled)) {
+                    Row(Modifier.fillMaxWidth().prismDockFace(glassEnabled).padding(4.dp)) {
                         DialerNavTab(PhoneGlyph.History,R.string.ui_recent,footerPanel==Panel.Recent){navigate(Panel.Recent)}
                         DialerNavTab(PhoneGlyph.Person,R.string.ui_contacts,footerPanel==Panel.Contacts){navigate(Panel.Contacts)}
                         DialerNavTab(PhoneGlyph.AnswerMachine,R.string.ui11_answer_tab,footerPanel==Panel.ArchivedMessages,visibleTitle=R.string.ui11_answer_tab_short){navigate(Panel.ArchivedMessages)}
@@ -1304,18 +1327,19 @@ private fun RowScope.DialerNavTab(
     val fontScale=LocalDensity.current.fontScale
     val labelLines=if(fontScale>1.15f)2 else 1
     val tabHeight=maxOf(54.dp,(38f+16f*fontScale*labelLines).dp)
-    val dockBase=colors.surfaceContainerHigh.copy(alpha=.68f).compositeOver(colors.surface)
-    val targetBase=if(isSelected)colors.primary.copy(alpha=.18f).compositeOver(dockBase) else dockBase
+    val dockBase=colors.primary.copy(alpha=if(colors.surface.luminance()>.5f).04f else .11f).compositeOver(colors.surfaceContainerHigh)
+    val targetBase=if(isSelected)colors.primary.copy(alpha=.26f).compositeOver(dockBase) else dockBase
     val iconTint = prismContrast(if (isSelected) colors.primary else colors.onSurfaceVariant,targetBase,colors.onSurface,3.0)
     val labelTint = prismContrast(if (isSelected) colors.onSurface else colors.onSurfaceVariant,targetBase,colors.onSurface,4.5)
     val selectionColor by animateColorAsState(
-        if (isSelected) colors.primary.copy(alpha = .18f) else androidx.compose.ui.graphics.Color.Transparent,
+        if (isSelected) colors.primary.copy(alpha = .26f) else androidx.compose.ui.graphics.Color.Transparent,
         animationSpec = tween(180), label = "navigation selection",
     )
     Box(
         modifier = Modifier.weight(1f).height(tabHeight)
             .clip(CircleShape)
-            .background(selectionColor),
+            .background(selectionColor)
+            .then(if(isSelected)Modifier.border(BorderStroke(1.dp,colors.primary.copy(alpha=.44f)),CircleShape) else Modifier),
     ) {
         // Preserve the Compose artwork and Material theme. This sibling is
         // purely decorative: it must not compete with the real native control.

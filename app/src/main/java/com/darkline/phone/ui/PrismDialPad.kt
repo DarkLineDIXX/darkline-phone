@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
@@ -104,8 +105,8 @@ internal fun DialPad(
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val landscape = maxWidth > maxHeight && maxWidth >= 440.dp
-            val gap = if (scale > 1.3f || maxHeight < 520.dp) 4.dp else 6.dp
-            val side = if (landscape || maxWidth < 360.dp) 8.dp else 16.dp
+            val gap = if (scale > 1.3f || maxHeight < 520.dp) PrismTokens.space4 else 6.dp
+            val side = if (landscape || maxWidth < 360.dp) PrismTokens.space8 else PrismTokens.space16
             val actionHeight = if (scale >= 1.5f) 60.dp else 58.dp
             val numberHeight = if (scale >= 1.5f) 58.dp else 56.dp
             val expandedNumberHeight = numberHeight + 48.dp
@@ -113,7 +114,7 @@ internal fun DialPad(
             val fullProviders = 58.dp
             val minGrid = (if (scale > 1.3f) 62.dp else 52.dp) * 4 + gap * 3
             val fullHeightNeeded = fullSuggestions + fullProviders + expandedNumberHeight + actionHeight + minGrid + gap * 4 + 12.dp
-            val compact = landscape || maxWidth < 350.dp || maxHeight < fullHeightNeeded || scale > 1.3f
+            val compact = landscape || maxWidth < 350.dp || maxHeight < fullHeightNeeded + 2.dp || scale > 1.3f
             if (landscape) {
                 val gridHeight = ((maxHeight - 8.dp - gap * 3) / 4).coerceIn(48.dp, 70.dp)
                 Row(Modifier.fillMaxSize().padding(horizontal = side, vertical = 4.dp),
@@ -131,26 +132,63 @@ internal fun DialPad(
                     }
                 }
             } else {
-                val auxiliaryHeight = if (compact) 48.dp else fullSuggestions + fullProviders + gap
+                // All allocation is determined once by the measured window and typography.
+                // Fill the available height with useful scrollable results and keys, never
+                // center the grid in a leftover weighted box (which created two ~100 dp holes).
+                val tall = !compact && maxHeight >= fullHeightNeeded + 74.dp
+                val compactInline = compact && maxHeight >= 610.dp
+                val providerHeight = fullProviders + (if (tall) 18.dp else 0.dp)
+                val hintsHeight = if (tall) 18.dp + 20.dp else 0.dp
                 val currentNumberHeight = if (compact) numberHeight else expandedNumberHeight
-                val availableGrid = maxHeight - auxiliaryHeight - currentNumberHeight - actionHeight - gap * 3 - 12.dp
-                val gridHeight = ((availableGrid - gap * 3) / 4).coerceIn(48.dp, 70.dp)
+                val outerSpacing = gap * (when { compactInline -> 4; compact -> 3; tall -> 6; else -> 4 })
+                // 2 dp safety budget absorbs density rounding across fixed-height siblings.
+                val available = maxHeight - 14.dp - currentNumberHeight - actionHeight - hintsHeight - outerSpacing
+                val gridBudget = available - (if (compact)
+                    48.dp + (if (compactInline) 100.dp else 0.dp) else providerHeight + fullSuggestions)
+                val gridHeight = if (compact) {
+                    val natural = ((gridBudget - gap * 3) / 4).coerceAtLeast(48.dp)
+                    if (compactInline) natural.coerceAtMost(86.dp) else natural
+                } else {
+                    // A growing viewport gives 55% of its extension to the grid; all remaining
+                    // extension goes into the fixed result viewport (never the result count).
+                    val extra = (gridBudget - minGrid).coerceAtLeast(0.dp)
+                    (52.dp + extra * .55f / 4).coerceIn(52.dp, 86.dp)
+                }
+                val resultHeight = (available - providerHeight - gridHeight * 4 - gap * 3).coerceAtLeast(fullSuggestions)
+                val compactResultHeight = (available - 48.dp - gridHeight * 4 - gap * 3).coerceAtLeast(100.dp)
                 Column(Modifier.fillMaxSize().padding(horizontal = side, vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(gap)) {
                     if (compact) {
+                        if (compactInline) DialPadSuggestions(number, suggestions, region, compactResultHeight, chooseSuggestion)
                         DialPadAuxiliary(suggestions.size, valid,
-                            onMatches = { auxiliary = "matches" }, onProviders = { auxiliary = "providers" })
+                            onMatches = { auxiliary = "matches" }, onProviders = { auxiliary = "providers" },
+                            matchesInline = compactInline)
                     } else {
-                        DialPadSuggestions(number, suggestions, region, fullSuggestions, chooseSuggestion)
-                        DialPadProviders(valid, providerKinds, fullProviders, chooseProvider) { auxiliary = "providers" }
+                        DialPadSuggestions(number, suggestions, region, resultHeight, chooseSuggestion)
+                        Column(Modifier.fillMaxWidth().height(providerHeight)) {
+                            if (tall) Text(c.tr("CALLS THROUGH APPS", "ВЫЗОВЫ ЧЕРЕЗ ПРИЛОЖЕНИЯ"),
+                                modifier = Modifier.fillMaxWidth().height(18.dp).padding(start = 3.dp),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 0.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            DialPadProviders(valid, providerKinds, fullProviders, chooseProvider) { auxiliary = "providers" }
+                        }
                     }
                     DialPadNumber(number, valid, numberHeight, compact, onErase, onClear, onPaste, onCopyNumber, onContact,
                         onAlphabet = { auxiliary = "alphabet" })
-                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        DialPadGrid(number, ru, gridHeight, gap, onKey, onDigitHold)
+                    DialPadGrid(number, ru, gridHeight, gap, onKey, onDigitHold)
+                    if (tall) Box(Modifier.fillMaxWidth().height(18.dp), contentAlignment = Alignment.Center) {
+                        Text(c.tr("Hold 0 at the start: +", "Удержание 0 в начале: +"),
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center, maxLines = 1)
                     }
                     DialPadLines(accounts, lineLabel, valid, actionHeight, onDial)
+                    if (tall) Box(Modifier.fillMaxWidth().height(20.dp), contentAlignment = Alignment.Center) {
+                        Text(if (valid) c.tr("Choose how to call", "Выберите способ звонка")
+                            else c.tr("Enter a number or choose a contact", "Введите номер или выберите контакт"),
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center, maxLines = 1)
+                    }
                 }
             }
         }
@@ -201,7 +239,9 @@ private fun DialPadHeader(onClose: (() -> Unit)?, expanded: Boolean, onResize: (
     val distance = with(LocalDensity.current) { 24.dp.toPx() }
     Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("dialpad_header")) {
         Text(c.tr("Dial number", "Набор номера"), Modifier.align(Alignment.CenterStart).padding(start = 16.dp, end = 64.dp, top = 12.dp),
-            style = if (LocalDensity.current.fontScale >= 1.5f) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            style = if (LocalDensity.current.fontScale >= 1.5f) MaterialTheme.typography.titleMedium
+                else MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp, lineHeight = 24.sp,
+                    fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (onResize != null) {
             val resizeLabel = c.tr("Dialpad size", "Размер клавиатуры")
             val actionLabel = c.tr("Change size", "Изменить размер")
@@ -220,18 +260,24 @@ private fun DialPadHeader(onClose: (() -> Unit)?, expanded: Boolean, onResize: (
             }
         }
         onClose?.let {
-            GlyphButton(PhoneGlyph.Close, c.tr("Close dialpad", "Свернуть клавиатуру"), it,
-                Modifier.align(Alignment.CenterEnd).padding(end = 6.dp).testTag("dialpad_close"))
+            val closeLabel = c.tr("Close dialpad", "Свернуть клавиатуру")
+            Surface(onClick = it, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 6.dp)
+                .size(PrismTokens.minTarget).testTag("dialpad_close").semantics { contentDescription = closeLabel },
+                shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                Box(contentAlignment = Alignment.Center) { Glyph(PhoneGlyph.Close, Modifier.size(20.dp)) }
+            }
         }
     }
 }
 
 @Composable
-private fun DialPadAuxiliary(count: Int, valid: Boolean, onMatches: () -> Unit, onProviders: () -> Unit) {
+private fun DialPadAuxiliary(count: Int, valid: Boolean, onMatches: () -> Unit, onProviders: () -> Unit,
+                             matchesInline: Boolean = false) {
     val c = LocalContext.current
     val largeFont = LocalDensity.current.fontScale >= 1.5f
     Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Surface(onClick = onMatches, modifier = Modifier.weight(1f).fillMaxHeight().testTag("dialpad_matches_action"),
+        if (!matchesInline) Surface(onClick = onMatches, modifier = Modifier.weight(1f).fillMaxHeight().testTag("dialpad_matches_action"),
             shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
             Box(contentAlignment = Alignment.Center) {
                 Text((if (largeFont) c.tr("Contacts", "Контакты") else c.tr("Matches", "Совпадения")) + " · $count", Modifier.padding(horizontal = 4.dp),
@@ -259,33 +305,55 @@ private fun DialPadSuggestions(number: String, suggestions: List<ContactNumber>,
         border = BorderStroke(1.dp, colors.outlineVariant)) {
         Column(Modifier.padding(horizontal = 8.dp, vertical = 5.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(c.tr("CONTACT MATCHES", "СОВПАДЕНИЯ КОНТАКТОВ"), Modifier.weight(1f),
-                    style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, maxLines = 1)
-                Text(suggestions.size.toString(), style = MaterialTheme.typography.labelMedium, color = colors.primary,
-                    modifier = Modifier.testTag("dialpad_match_count"))
+                Text(if (number.isBlank()) c.tr("CONTACT SEARCH", "ПОИСК ПО КОНТАКТАМ")
+                    else c.tr("CONTACT MATCHES", "СОВПАДЕНИЯ КОНТАКТОВ"), Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
+                    color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Box(Modifier.widthIn(min = 32.dp).clip(RoundedCornerShape(12.dp))
+                    .background(colors.secondaryContainer).padding(horizontal = PrismTokens.space8, vertical = 2.dp),
+                    contentAlignment = Alignment.Center) {
+                    Text(suggestions.size.toString(), style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
+                        color = colors.onSecondaryContainer, modifier = Modifier.testTag("dialpad_match_count"))
+                }
             }
             if (suggestions.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Glyph(PhoneGlyph.Search, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
-                        Text(if (number.isBlank()) c.tr("Enter digits to match contacts", "Введите цифры для поиска") else c.tr("No matching contacts", "Нет совпадений"),
-                            style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+                        Glyph(PhoneGlyph.Search, Modifier.size(18.dp), tint = colors.primary)
+                        Text(if (number.isBlank()) c.tr("Start entering digits", "Начните вводить цифры") else c.tr("No matching contacts", "Нет совпадений"),
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
+                            color = colors.onSurface, textAlign = TextAlign.Center)
+                        if (number.isBlank() && height >= 84.dp && LocalDensity.current.fontScale <= 1.3f) {
+                            Text(c.tr("Matches will appear here", "Совпадения появятся в этой области."),
+                                style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
+                                color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+                        }
                     }
                 }
             } else {
-                LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("dialpad_match_list"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     items(suggestions, key = { it.id }) { row ->
-                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
+                        val exactMatch = dialString(number) != null && dialString(row.number) == dialString(number)
+                        val rowColor = if (exactMatch) colors.secondaryContainer else colors.surfaceContainerHigh
+                        Row(Modifier.fillMaxWidth().heightIn(min = PrismTokens.minTarget).clip(RoundedCornerShape(12.dp))
+                            .background(rowColor).border(1.dp, colors.outlineVariant, RoundedCornerShape(12.dp))
                             .clickable(role = Role.Button) { onSuggested(row) }.padding(horizontal = 6.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ContactAvatar(row.name, 30, row.photoUri)
                             Column(Modifier.weight(1f)) {
-                                Text(row.name, style = MaterialTheme.typography.labelLarge, maxLines = 1,
+                                Text(row.name, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
+                                    color = if (exactMatch) colors.onSecondaryContainer else colors.onSurface, maxLines = 1,
                                     overflow = TextOverflow.Ellipsis)
-                                Text(displayNumber(row.number, region), style = MaterialTheme.typography.labelSmall,
-                                    color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(displayNumber(row.number, region), style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
+                                    color = if (exactMatch) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            Glyph(PhoneGlyph.Chevron, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
+                            if (exactMatch) {
+                                Box(Modifier.size(24.dp).clip(CircleShape).background(colors.primaryContainer)
+                                    .clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+                                    Text("✓", color = colors.onPrimaryContainer, style = MaterialTheme.typography.labelLarge)
+                                }
+                            } else Glyph(PhoneGlyph.Chevron, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
                         }
                     }
                 }
@@ -316,30 +384,52 @@ private fun DialPadProviders(valid: Boolean, kinds: Map<CallProvider, ProviderCa
         c.tr("Unavailable", "Недоступно"), c.tr("Call", "Вызов"), c.tr("Chat", "Чат"), c.tr("Video", "Видео"))
     val measure = rememberTextMeasurer()
     val density = LocalDensity.current
-    val titleStyle = MaterialTheme.typography.labelMedium
-    val statusStyle = MaterialTheme.typography.labelSmall
+    val titleStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)
+    val statusStyle = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp)
     BoxWithConstraints(Modifier.fillMaxWidth().height(height).testTag("dialpad_providers")) {
         // Measure the longest possible status, not the current asynchronous result.
         val cellWidth = with(density) { ((maxWidth - 8.dp) / 3 - 8.dp).roundToPx().coerceAtLeast(1) }
-        val fits = labels.all { !measure.measure(AnnotatedString(it.second), titleStyle, softWrap = false, maxLines = 1,
-            constraints = Constraints(maxWidth = cellWidth)).hasVisualOverflow } &&
-            statusVariants.all { !measure.measure(AnnotatedString(it), statusStyle, softWrap = false, maxLines = 1,
-                constraints = Constraints(maxWidth = cellWidth)).hasVisualOverflow }
+        fun fitLabels(width: Int) = labels.all { !measure.measure(AnnotatedString(it.second), titleStyle,
+            softWrap = false, maxLines = 1, constraints = Constraints(maxWidth = width)).hasVisualOverflow } &&
+            statusVariants.all { !measure.measure(AnnotatedString(it), statusStyle, softWrap = false,
+                maxLines = 1, constraints = Constraints(maxWidth = width)).hasVisualOverflow }
+        val fits = fitLabels(cellWidth)
+        // Icons are useful only when the full provider name and longest state still fit.
+        // The decision remains invariant through checking/native/chat/unavailable transitions.
+        val iconWidth = with(density) { 20.dp.roundToPx() }
+        val withIcons = fits && cellWidth > iconWidth && fitLabels(cellWidth - iconWidth)
         if (fits) {
-            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(PrismTokens.space4)) {
                 labels.forEach { (provider, label) ->
                     val kind = kinds[provider]
                     val actionable = valid && kind.isDialAction()
+                    val background = if (actionable) colors.secondaryContainer else colors.surfaceContainerHigh
+                    val foreground = prismContrast(if (actionable) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                        background, colors.onSurface, 4.5)
+                    val icon = when {
+                        kind == ProviderCallKind.OpenChat && actionable -> PhoneGlyph.Link
+                        provider == CallProvider.Meet -> PhoneGlyph.Video
+                        else -> PhoneGlyph.Call
+                    }
                     Surface(onClick = { if (actionable) onProvider(provider) }, enabled = actionable,
                         modifier = Modifier.weight(1f).fillMaxHeight().testTag("dialpad_provider_$provider"),
-                        shape = RoundedCornerShape(14.dp), color = colors.surfaceContainerHigh,
-                        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .75f))) {
-                        Column(Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Text(label, style = titleStyle, maxLines = 1,
-                                color = if (actionable) colors.onSurface else colors.onSurfaceVariant)
-                            Text(providerStatus(provider, valid, kind), style = statusStyle, maxLines = 1,
-                                color = if (actionable) colors.primary else colors.onSurfaceVariant)
+                        shape = RoundedCornerShape(14.dp), color = background,
+                        border = BorderStroke(1.dp, if (actionable) colors.primary.copy(alpha = .65f)
+                            else colors.outlineVariant)) {
+                        Row(Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center) {
+                            if (withIcons) {
+                                Glyph(icon, Modifier.size(16.dp).clearAndSetSemantics {}, tint = foreground)
+                                Spacer(Modifier.width(4.dp))
+                            }
+                            Column(if (withIcons) Modifier.weight(1f) else Modifier,
+                                horizontalAlignment = if (withIcons) Alignment.Start else Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center) {
+                                Text(label, style = titleStyle, maxLines = 1, color = foreground)
+                                Text(providerStatus(provider, valid, kind), style = statusStyle,
+                                    maxLines = 1, color = foreground)
+                            }
                         }
                     }
                 }
@@ -393,9 +483,11 @@ private fun DialPadNumber(number: String, valid: Boolean, height: Dp, compact: B
                     val width = with(density) { maxWidth.roundToPx().coerceAtLeast(1) }
                     val heightPx = with(density) { maxHeight.roundToPx().coerceAtLeast(1) }
                     val base = MaterialTheme.typography.titleLarge
-                    val preferred = if (compact) 24 else 30
-                    val candidates = listOf(preferred, 24, 20, 16, 14, 12).distinct().map {
-                        base.copy(fontSize = it.sp, lineHeight = (it + 4).sp, fontWeight = FontWeight.Medium)
+                    val preferred = if (number.isBlank()) 18 else if (compact) 24 else 28
+                    val candidates = (if (number.isBlank()) listOf(18, 16, 14, 12)
+                        else listOf(preferred, 24, 20, 16, 14, 12).filter { it <= preferred }).distinct().map {
+                        base.copy(fontSize = it.sp, lineHeight = (it + 4).sp,
+                            fontWeight = if (number.isBlank()) FontWeight.Normal else FontWeight.SemiBold, letterSpacing = 0.sp)
                     }
                     val fit = candidates.firstOrNull { style ->
                         !measure.measure(AnnotatedString(content), style, softWrap = false, maxLines = 1,
@@ -437,7 +529,12 @@ private fun DialPadGrid(number: String, ru: Boolean, height: Dp, gap: Dp,
     val colors = MaterialTheme.colorScheme
     val density = LocalDensity.current
     val measure = rememberTextMeasurer()
-    val keyShape = RoundedCornerShape(18.dp)
+    val keyShape = RoundedCornerShape(22.dp)
+    val cellTop = colors.primaryContainer.copy(alpha = .20f).compositeOver(colors.surfaceContainerHighest)
+    val cellBottom = colors.surfaceContainerHigh
+    val digitColor = prismContrast(colors.onSurface, cellTop,
+        prismContrast(colors.onSurface, cellBottom, colors.onSurface, 4.5), 4.5)
+    val lettersColor = prismContrast(colors.onSurfaceVariant, cellTop, digitColor, 4.5)
     BoxWithConstraints(Modifier.widthIn(max = 420.dp).fillMaxWidth().testTag("dialpad_grid")) {
         val keyWidth = (maxWidth - 12.dp) / 3
         val pixelWidth = with(density) { (keyWidth - 8.dp).roundToPx().coerceAtLeast(1) }
@@ -449,9 +546,9 @@ private fun DialPadGrid(number: String, ru: Boolean, height: Dp, gap: Dp,
         val baseDigit = MaterialTheme.typography.headlineSmall
         val baseLetters = MaterialTheme.typography.labelSmall
         fun digitStyle(size: Int) = baseDigit.copy(fontSize = size.sp, lineHeight = (size + if (size >= 24) 6 else 2).sp,
-            fontWeight = FontWeight.Normal, letterSpacing = 0.sp)
+            fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)
         fun lettersStyle(size: Int) = baseLetters.copy(fontSize = size.sp, lineHeight = (size + if (size >= 11) 3 else 1).sp,
-            fontWeight = FontWeight.Medium, letterSpacing = 0.sp)
+            fontWeight = FontWeight.Normal, letterSpacing = 0.sp)
         fun fullLetters(index: Int) = if (ru) latin[index] + " · " + cyrillic[index] else latin[index]
         fun localLetters(index: Int) = if (ru) cyrillic[index] else latin[index]
         fun measureText(value: String, style: TextStyle) =
@@ -492,11 +589,11 @@ private fun DialPadGrid(number: String, ru: Boolean, height: Dp, gap: Dp,
                                 onLongClick = if (holdLabel != null) ({ onDigitHold(digit) }) else null,
                                 onLongClickLabel = holdLabel).semantics { contentDescription = spoken },
                             shape = keyShape, color = colors.surfaceContainerHigh,
-                            border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .8f))) {
+                            border = BorderStroke(1.dp, colors.outlineVariant)) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-                                modifier = Modifier.background(Brush.verticalGradient(listOf(colors.surfaceContainerHighest, colors.surfaceContainerHigh)))) {
-                                Text(digit, style = ds, maxLines = 1)
-                                Text(sub.ifBlank { " " }, style = ls, color = colors.onSurfaceVariant, maxLines = 1,
+                                modifier = Modifier.background(Brush.verticalGradient(listOf(cellTop, cellBottom)))) {
+                                Text(digit, style = ds, maxLines = 1, color = digitColor)
+                                Text(sub.ifBlank { " " }, style = ls, color = lettersColor, maxLines = 1,
                                     modifier = Modifier.testTag("dialpad_letters_$digit"))
                             }
                         }
@@ -537,11 +634,14 @@ private fun RowScope.PinnedCallAction(label: String, secondary: String?, accessi
     val colors = MaterialTheme.colorScheme
     val largeFont = LocalDensity.current.fontScale >= 1.5f
     val shape = RoundedCornerShape(16.dp)
-    val background = if (enabled) colors.primary else colors.surfaceContainerHigh
-    val foreground = if (enabled) colors.onPrimary else colors.onSurfaceVariant
+    val background = if (enabled) colors.primaryContainer else colors.surfaceContainerHigh
+    val bottom = if (enabled) colors.primary.copy(alpha = .10f).compositeOver(background) else background
+    val foreground = prismContrast(if (enabled) colors.onPrimaryContainer else colors.onSurfaceVariant,
+        bottom, colors.onSurface, 4.5)
     Box(Modifier.weight(1f).height(height).clip(shape).testTag(tag)
-        .background(Brush.verticalGradient(listOf(background, if (enabled) colors.primary.copy(alpha = .86f) else background)))
-        .border(1.dp, colors.outlineVariant, shape), contentAlignment = Alignment.Center) {
+        .background(Brush.verticalGradient(listOf(background, bottom)))
+        .border(1.dp, if (enabled) colors.primary.copy(alpha = .65f) else colors.outlineVariant, shape),
+        contentAlignment = Alignment.Center) {
         Row(Modifier.fillMaxSize().clearAndSetSemantics {}.padding(horizontal = 6.dp),
             horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Glyph(PhoneGlyph.Call, Modifier.size(20.dp), tint = foreground)

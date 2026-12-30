@@ -73,13 +73,13 @@ class PrismJournalSearchAcceptanceTest {
     @Test fun searchSeparatesDeniedLoadingFailureAndCounts() {
         assertTrue("Synthetic UI fixture must run on disposable emulator",Build.HARDWARE in setOf("ranchu","goldfish"))
         val allowed=mutableStateOf(false);val ready=mutableStateOf(false);val failed=mutableStateOf(false)
-        var retries=0
+        var retries=0;var chosenEvent:HistoryGroup?=null
         val privateFixture=ContactNumber(1,1,"fixture","Synthetic Contact","+12025550100",null,true)
         val day=fixtureDay()
         ActivityScenario.launch(MainActivity::class.java).use{scenario->
             scenario.onActivity{activity->activity.setContent{
                 DarkLinePhoneTheme{Surface(Modifier.fillMaxSize().systemBarsPadding()){
-                    PrismSearchResults(c,listOf(privateFixture),listOf(day),emptyMap(),{},{},showPrompt=false,
+                    PrismSearchResults(c,listOf(privateFixture),listOf(day),emptyMap(),{}, {chosenEvent=it},showPrompt=false,
                         contactsReady=ready.value,historyReady=ready.value,
                         canReadContacts=allowed.value,canReadHistory=allowed.value,
                         contactsFailed=failed.value,historyFailed=failed.value,
@@ -99,6 +99,15 @@ class PrismJournalSearchAcceptanceTest {
             ui.onNodeWithTag("prism_search_results").performScrollToNode(hasTestTag("prism_search_facet_2"))
             ui.onNodeWithTag("prism_search_facet_2").performClick()
             ui.onNodeWithTag("prism_search_contact_count").assertDoesNotExist()
+            // The visible count represents two actual journal events, not one
+            // ambiguous aggregate. Both exact event IDs remain independently
+            // reachable and open only their own recorded history.
+            for(entry in day.groups.first().entries){
+                val tag="prism_search_event_"+entry.id
+                ui.onNodeWithTag("prism_search_results").performScrollToNode(hasTestTag(tag))
+                ui.onNodeWithTag(tag).assertIsDisplayed().performClick()
+                ui.runOnIdle{assertEquals(listOf(entry.id),chosenEvent?.entries?.map{it.id})}
+            }
             ui.runOnIdle{failed.value=true}
             ui.onNodeWithText("Synthetic caller").assertDoesNotExist()
             ui.onNodeWithTag("prism_search_call_count").assertDoesNotExist()

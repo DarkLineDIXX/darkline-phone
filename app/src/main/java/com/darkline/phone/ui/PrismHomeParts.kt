@@ -6,6 +6,8 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,11 +24,17 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.darkline.phone.R
@@ -54,11 +62,46 @@ internal fun Modifier.prismShell():Modifier=composed {
         onDispose {p.prefs.unregisterOnSharedPreferenceChangeListener(listener);if(registered)runCatching{c.unregisterReceiver(receiver)};am?.removeTouchExplorationStateChangeListener(access)}
     }
     if(mode!="auto" || saver || accessible || minimalDevice || !motionAllowed) this else {
-        val tint=MaterialTheme.colorScheme.primary
+        val colors=MaterialTheme.colorScheme
+        val bright=colors.surface.luminance()>.5f
+        val tint=colors.primary
         drawWithCache {
-            val sheen=Brush.verticalGradient(0f to Color.White.copy(alpha=.26f),.10f to tint.copy(alpha=.14f),.35f to Color.Transparent,.75f to Color.Transparent,1f to Color.White.copy(alpha=.09f))
-            onDrawWithContent { drawRect(sheen);drawContent() }
+            // Tinted material, not a painted horizontal stripe. Top-left
+            // specular rolloff and thin edge highlight echo the call surfaces.
+            val sheen=Brush.verticalGradient(0f to Color.White.copy(alpha=if(bright).34f else .19f),
+                .09f to tint.copy(alpha=if(bright).04f else .11f),.35f to Color.Transparent,
+                .83f to Color.Transparent,1f to Color.White.copy(alpha=if(bright).10f else .045f))
+            val lateral=Brush.radialGradient(listOf(Color.White.copy(alpha=if(bright).13f else .07f),Color.Transparent),
+                center=Offset(size.width*.17f,0f),radius=maxOf(size.width*.4f,size.height*.75f).coerceAtLeast(1f))
+            onDrawWithContent { drawRect(sheen);drawRect(lateral);drawContent() }
         }
+    }
+}
+
+/** Dedicated glass face for the dock's in-process local backdrop. Fallback
+ * is opaque and shares the exact same dimensions and accessibility targets. */
+@Composable internal fun prismDockRim(optical:Boolean):BorderStroke {
+    val colors=MaterialTheme.colorScheme
+    if(!optical)return BorderStroke(1.dp,colors.outlineVariant)
+    val bright=colors.surface.luminance()>.5f
+    return BorderStroke(1.dp,Brush.verticalGradient(0f to Color.White.copy(alpha=if(bright).65f else .47f),
+        .25f to colors.primary.copy(alpha=.35f),.62f to colors.outlineVariant.copy(alpha=.8f),
+        1f to colors.primary.copy(alpha=if(bright).4f else .55f)))
+}
+@Composable internal fun Modifier.prismDockFace(optical:Boolean):Modifier {
+    val colors=MaterialTheme.colorScheme
+    if(!optical)return background(colors.surfaceContainerHigh)
+    val bright=colors.surface.luminance()>.5f
+    val base=colors.primary.copy(alpha=if(bright).04f else .11f).compositeOver(colors.surfaceContainerHigh)
+    return drawWithCache {
+        val face=Brush.verticalGradient(0f to base.copy(alpha=.65f),.2f to base.copy(alpha=.54f),
+            .76f to base.copy(alpha=.52f),1f to base.copy(alpha=.72f))
+        val specular=Brush.verticalGradient(0f to Color.White.copy(alpha=if(bright).36f else .21f),
+            .15f to Color.White.copy(alpha=if(bright).09f else .05f),.45f to Color.Transparent,
+            .8f to Color.Transparent,1f to colors.primary.copy(alpha=.08f))
+        val left=Brush.radialGradient(listOf(Color.White.copy(alpha=if(bright).14f else .07f),Color.Transparent),
+            center=Offset(size.width*.17f,0f),radius=maxOf(size.width*.42f,size.height*.8f).coerceAtLeast(1f))
+        onDrawWithContent{drawRect(face);drawRect(specular);drawRect(left);drawContent()}
     }
 }
 
@@ -83,7 +126,8 @@ internal fun Modifier.prismShell():Modifier=composed {
     byNumber:Map<String,ContactNumber>,onContact:(ContactNumber)->Unit,onHistory:(HistoryGroup)->Unit,showPrompt:Boolean,
     contactsReady:Boolean=true,historyReady:Boolean=true,canReadContacts:Boolean=true,canReadHistory:Boolean=true,
     onDial:((String)->Unit)?=null,pinned:List<ContactNumber> = emptyList(),recentSearches:List<String> = emptyList(),onRecentSearch:((String)->Unit)?=null,onRemoveRecent:((String)->Unit)?=null,onClearRecent:(()->Unit)?=null,
-    contactsFailed:Boolean=false,historyFailed:Boolean=false,query:String="",onRetry:(()->Unit)?=null) {
+    contactsFailed:Boolean=false,historyFailed:Boolean=false,query:String="",onRetry:(()->Unit)?=null,
+    accounts:Map<String,String> = emptyMap()) {
     val colors=MaterialTheme.colorScheme
     var facet by rememberSaveable { mutableIntStateOf(0) }
     val listState=rememberLazyListState()
@@ -93,16 +137,30 @@ internal fun Modifier.prismShell():Modifier=composed {
     }
     val contactsUsable=canReadContacts && contactsReady && !contactsFailed
     val historyUsable=canReadHistory && historyReady && !historyFailed
+    val rows=if(!contactsUsable)emptyList() else if(showPrompt)(pinned+contacts.filter{it.starred}).distinctBy{it.contactId}.take(12) else contacts
+    val shown=if(!historyUsable)emptyList() else if(showPrompt)days.take(2).map{it.copy(groups=it.groups.take(4))} else days
+    val shownCalls=shown.map { day->day to day.groups.flatMap{group->group.entries.map{entry->group.key to entry}}
+        .sortedByDescending{it.second.timestamp}.let{events->if(showPrompt)events.take(4) else events} }
+    val visibleCallCount=shownCalls.sumOf{it.second.size}
     LazyColumn(Modifier.fillMaxSize().testTag("prism_search_results"),state=listState,
         contentPadding=PaddingValues(horizontal=PrismTokens.space16,vertical=PrismTokens.space8),
         verticalArrangement=Arrangement.spacedBy(PrismTokens.space4)) {
         item("facets") {
             Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                Text(c.tr("Search","Поиск"),style=MaterialTheme.typography.headlineMedium)
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                Text(c.tr("Search","Поиск"),style=MaterialTheme.typography.headlineMedium.copy(fontWeight=FontWeight.SemiBold))
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     listOf(c.tr("All","Все"),c.tr("Contacts","Контакты"),c.tr("Calls","Звонки")).forEachIndexed{index,label->
-                        FilterChip(selected=facet==index,onClick={facet=index},label={Text(label,maxLines=2)},
-                            modifier=Modifier.weight(1f).heightIn(min=48.dp).testTag("prism_search_facet_$index"))
+                        val chosen=facet==index
+                        Surface(onClick={facet=index},shape=CircleShape,
+                            color=if(chosen)colors.primaryContainer else colors.surfaceContainerLow,
+                            contentColor=if(chosen)colors.onPrimaryContainer else colors.onSurfaceVariant,
+                            border=BorderStroke(1.dp,(if(chosen)colors.primary else colors.outlineVariant).copy(alpha=.72f)),
+                            modifier=Modifier.weight(1f).heightIn(min=48.dp).testTag("prism_search_facet_$index").semantics{selected=chosen}) {
+                            Box(Modifier.padding(horizontal=6.dp,vertical=6.dp),contentAlignment=Alignment.Center){
+                                Text(label,maxLines=2,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center,
+                                    style=MaterialTheme.typography.labelLarge.copy(fontWeight=FontWeight.Medium))
+                            }
+                        }
                     }
                 }
             }
@@ -114,12 +172,10 @@ internal fun Modifier.prismShell():Modifier=composed {
         if(facet!=2){
             // The presentation layer independently rejects denied/failed/stale
             // provider data. A loading result is not an empty result or a count.
-            val rows=if(!contactsUsable)emptyList() else if(showPrompt)(pinned+contacts.filter{it.starred}).distinctBy{it.contactId}.take(12) else contacts
             item("contacts-label"){
                 val label=if(showPrompt)c.tr("Favorites","Избранные") else c.tr("Contacts","Контакты")
                 SectionLabel(label,Modifier.padding(top=10.dp,bottom=4.dp)){
-                    if(contactsUsable) Text(rows.size.toString(),Modifier.testTag("prism_search_contact_count"),
-                        style=MaterialTheme.typography.labelLarge,color=colors.onSurfaceVariant)
+                    if(contactsUsable) PrismSearchCount(rows.size,Modifier.testTag("prism_search_contact_count"))
                 }
             }
             if(!contactsUsable || rows.isEmpty())item("contacts-status"){
@@ -135,21 +191,32 @@ internal fun Modifier.prismShell():Modifier=composed {
                 }
             }
             items(rows,key={"c-"+it.id}){row->
-                Surface(onClick={onContact(row)},modifier=Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.medium,color=colors.surfaceContainerLow){
-                    Row(Modifier.heightIn(min=54.dp).padding(horizontal=10.dp,vertical=2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                        ContactAvatar(row.name,40,row.photoUri)
-                        Column(Modifier.weight(1f)){Text(row.name,maxLines=1,overflow=TextOverflow.Ellipsis);Text(row.number,style=MaterialTheme.typography.labelMedium,color=colors.onSurfaceVariant)}
-                        if(onDial!=null)GlyphButton(PhoneGlyph.Call,stringResource(R.string.ui_call),{onDial(row.number)})
+                Surface(onClick={onContact(row)},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),color=colors.surfaceContainerLow,
+                    border=BorderStroke(1.dp,colors.outlineVariant.copy(alpha=.62f))){
+                    Column(Modifier.prismShell().padding(horizontal=10.dp,vertical=5.dp)){
+                        Row(Modifier.heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
+                            ContactAvatar(row.name,40,row.photoUri)
+                            Column(Modifier.weight(1f)){
+                                Text(row.name,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.titleSmall.copy(fontWeight=FontWeight.SemiBold))
+                                Text(row.number,style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis)
+                            }
+                            if(onDial!=null)Surface(shape=CircleShape,color=colors.primaryContainer){GlyphButton(PhoneGlyph.Call,stringResource(R.string.ui_call),{onDial(row.number)})}
+                        }
+                        HorizontalDivider(Modifier.padding(vertical=4.dp),thickness=.5.dp,color=colors.outlineVariant)
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                            val source=when(row.accountType){"com.google"->"Google";null->c.tr("On device","На устройстве");else->c.tr("Account","Аккаунт")}
+                            Text((if(row.starred)c.tr("Favorite","Избранное")+" · " else "")+source,modifier=Modifier.weight(1f),
+                                style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis)
+                            Text(c.tr("Open contact","Открыть контакт"),style=MaterialTheme.typography.labelMedium,color=colors.primary)
+                        }
                     }
                 }
             }
         }
         if(facet!=1){
-            val shown=if(!historyUsable)emptyList() else if(showPrompt)days.take(2).map{it.copy(groups=it.groups.take(4))} else days
             item("calls-label"){
                 SectionLabel(c.tr("Calls","Звонки"),Modifier.padding(top=10.dp,bottom=4.dp)){
-                    if(historyUsable)Text(shown.sumOf{day->day.groups.sumOf{it.entries.size}}.toString(),
-                        Modifier.testTag("prism_search_call_count"),style=MaterialTheme.typography.labelLarge,color=colors.onSurfaceVariant)
+                    if(historyUsable)PrismSearchCount(visibleCallCount,Modifier.testTag("prism_search_call_count"))
                 }
             }
             if(!historyUsable || shown.isEmpty())item("calls-status"){
@@ -163,28 +230,60 @@ internal fun Modifier.prismShell():Modifier=composed {
                     if(historyFailed && onRetry!=null)TextButton(onRetry){Text(stringResource(R.string.ui_retry))}
                 }
             }
-            shown.forEach{d->items(d.groups,key={"g-"+d.day+":"+it.key+":"+(it.latest.kind==CallKind.Blocked)}){group->
-                val last=group.latest
-                Surface(onClick={onHistory(group)},modifier=Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.medium,color=colors.surfaceContainerLow){
-                    Row(Modifier.heightIn(min=54.dp).padding(horizontal=10.dp,vertical=2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                        CallIcon(last.kind,last.video)
-                        Column(Modifier.weight(1f)){
-                            Text((if(contactsUsable)byNumber[group.key]?.name else null)?:last.cachedName?:last.formatted?:last.number?:stringResource(R.string.ui_hidden_caller),maxLines=2,overflow=TextOverflow.Ellipsis)
-                            Text(eventDate(last.timestamp)+" · "+timeLabel(last.timestamp)+" · "+stringResource(last.kind.title),
-                                color=colors.onSurfaceVariant,style=MaterialTheme.typography.labelMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
-                        }
-                        if(onDial!=null && last.number!=null)GlyphButton(PhoneGlyph.Call,stringResource(R.string.ui_call),{onDial(last.number)})
+            shownCalls.forEach{(day,events)->
+                if(events.isNotEmpty())item("search-day-"+day.day){
+                    Row(Modifier.fillMaxWidth().padding(top=5.dp,bottom=2.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        Text(eventDate(events.first().second.timestamp),style=MaterialTheme.typography.labelMedium,color=colors.onSurfaceVariant)
+                        HorizontalDivider(Modifier.weight(1f),thickness=.5.dp,color=colors.outlineVariant)
                     }
                 }
-            }}
+                items(events,key={"search-call-"+it.second.id}){(key,event)->
+                    // Count and rows both represent individual real journal
+                    // events. Tapping opens the exact event, never a different
+                    // sibling in an aggregate used to render the main journal.
+                    Surface(onClick={onHistory(HistoryGroup(key,listOf(event)))},modifier=Modifier.fillMaxWidth().testTag("prism_search_event_"+event.id),shape=RoundedCornerShape(16.dp),color=colors.surfaceContainerLow,
+                        border=BorderStroke(1.dp,colors.outlineVariant.copy(alpha=.62f))){
+                        Row(Modifier.heightIn(min=54.dp).padding(horizontal=8.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            CallIcon(event.kind,event.video)
+                            Column(Modifier.weight(1f)){
+                                Text((if(contactsUsable)byNumber[key]?.name else null)?:event.cachedName?:event.formatted?:event.number?:stringResource(R.string.ui_hidden_caller),
+                                    maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.titleSmall)
+                                Text(prismCompactDirection(c,event.kind)+" · "+(event.accountId?.let(accounts::get)?:c.tr("Line: ?","Линия: ?")),
+                                    color=colors.onSurfaceVariant,style=MaterialTheme.typography.bodySmall,maxLines=1,overflow=TextOverflow.Ellipsis)
+                            }
+                            Text(exactTimeLabel(event.timestamp),style=MaterialTheme.typography.labelSmall,color=if(event.kind==CallKind.Missed)
+                                prismContrast(colors.error,colors.surfaceContainerLow,colors.onSurfaceVariant,4.5) else colors.onSurfaceVariant,maxLines=1)
+                            if(onDial!=null && event.number!=null)Surface(shape=CircleShape,color=colors.surfaceContainerHigh){
+                                GlyphButton(PhoneGlyph.Call,stringResource(R.string.ui_call),{onDial(event.number)})
+                            }
+                        }
+                    }
+                }
+            }
         }
         item("local-note"){Surface(shape=MaterialTheme.shapes.large,color=colors.surfaceContainerHigh,modifier=Modifier.fillMaxWidth().padding(top=12.dp)){
             Row(Modifier.prismShell().padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 Glyph(PhoneGlyph.Shield,Modifier.size(24.dp),colors.primary)
-                Column {Text(c.tr("Local search","Локальный поиск"),style=MaterialTheme.typography.titleSmall);Text(c.tr("Search runs on this phone; no search data is sent.","Поиск выполняется на телефоне. Данные поиска не отправляются."),style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)}
+                Column {
+                    val summaries=buildList{
+                        if(facet!=2 && contactsUsable)add(c.tr("Contacts: ","Контакты: ")+rows.size)
+                        if(facet!=1 && historyUsable)add(c.tr("Call entries: ","Записи журнала: ")+visibleCallCount)
+                    }
+                    Text(if(summaries.isNotEmpty())c.tr("Found on this phone","Найдено на телефоне") else c.tr("Local search","Локальный поиск"),style=MaterialTheme.typography.titleSmall)
+                    if(summaries.isNotEmpty())Text(summaries.joinToString(" · "),style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
+                    Text(c.tr("Search data is not sent.","Данные поиска не отправляются."),style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
+                }
             }
         }}
 
+    }
+}
+
+@Composable private fun PrismSearchCount(count:Int,modifier:Modifier=Modifier){
+    val colors=MaterialTheme.colorScheme
+    Box(Modifier.background(colors.primary.copy(alpha=.14f),CircleShape).padding(horizontal=10.dp,vertical=5.dp),
+        contentAlignment=Alignment.Center){
+        Text(count.toString(),modifier=modifier,style=MaterialTheme.typography.labelLarge,color=colors.onSurface)
     }
 }
 

@@ -43,6 +43,18 @@ class PrismDialpadGeometryTest {
         return (digits.map { "dialpad_digit_$it" } +
             listOf("dialpad_sim_0","dialpad_sim_1","dialpad_number_bar",matches) + providers).associateWith(::bounds)
     }
+    private fun assertCompactStack() {
+        val density = rule.activity.resources.displayMetrics.density
+        val number = bounds("dialpad_number_bar")
+        val grid = bounds("dialpad_grid")
+        val sim = bounds("dialpad_lines")
+        val verticalStack = grid.left < number.right && grid.right > number.left
+        if (!verticalStack) return // Landscape deliberately separates the grid as a second column.
+        val topGap = (grid.top - number.bottom) / density
+        val bottomGap = (sim.top - grid.bottom) / density
+        assertTrue("Number-to-grid gap $topGap dp; expected 0..12", topGap in -1f..12f)
+        assertTrue("Grid-to-SIM gap $bottomGap dp; expected 0..32 (includes optional hold hint)", bottomGap in -1f..32f)
+    }
     private fun assertAlphabet() {
         val russian = rule.activity.resources.configuration.locales[0]?.language == "ru"
         val latin = listOf("ABC","DEF","GHI","JKL","MNO","PQRS","TUV","WXYZ")
@@ -100,11 +112,13 @@ class PrismDialpadGeometryTest {
         }
         rule.waitForIdle()
         val empty = snapshot()
+        assertCompactStack()
         assertAlphabet()
         capture("empty")
         rule.runOnIdle { number.value = "2025550100"; suggestions.value = listOf(contact(1)) }
         rule.waitForIdle()
         assertStable(empty)
+        assertCompactStack()
         capture("pending")
         rule.runOnIdle {
             suggestions.value = (1..10).map(::contact)
@@ -113,6 +127,7 @@ class PrismDialpadGeometryTest {
         }
         rule.waitForIdle()
         assertStable(empty)
+        assertCompactStack()
         assertAlphabet()
         capture("resolved-ten")
         rule.runOnIdle {
@@ -121,6 +136,7 @@ class PrismDialpadGeometryTest {
         }
         rule.waitForIdle()
         assertStable(empty)
+        assertCompactStack()
         capture("unavailable")
         assertEquals(0,actualCalls)
         assertEquals(0,actualProviderCalls)
