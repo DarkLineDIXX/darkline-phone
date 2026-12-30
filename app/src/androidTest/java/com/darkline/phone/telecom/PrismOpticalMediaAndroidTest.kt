@@ -22,10 +22,12 @@ import android.view.MotionEvent
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
@@ -60,6 +62,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.pow
+import kotlin.math.sqrt
 
 /**
  * Synthetic local assets only: generated illustrated portrait PNG and procedural
@@ -189,6 +192,46 @@ class PrismOpticalMediaAndroidTest {
             }
         return sum/count.coerceAtLeast(1)
     }
+    /** Estimate local horizontal pattern displacement between the same raw
+     * source and the inner refracted rim. Removing broad luma variation keeps
+     * the measurement about curvature, not the adaptive tint. */
+    private fun phaseShift(raw:Bitmap,optical:Bitmap,left:Float,right:Float):JSONObject {
+        val width=raw.width
+        val top=(raw.height*.926f).toInt();val bottom=(raw.height*.934f).toInt().coerceAtLeast(top+1)
+        fun signal(bitmap:Bitmap):DoubleArray {
+            val p=DoubleArray(width){x->
+                var sum=0.0
+                for(y in top until bottom)sum+=luma(bitmap.getPixel(x,y))
+                sum/(bottom-top)
+            }
+            val radius=(context.resources.displayMetrics.density*6f).toInt().coerceAtLeast(1)
+            return DoubleArray(width){x->
+                val l=(x-radius).coerceAtLeast(0);val r=(x+radius).coerceAtMost(width-1)
+                var avg=0.0;for(i in l..r)avg+=p[i]
+                p[x]-avg/(r-l+1)
+            }
+        }
+        val a=signal(raw);val b=signal(optical)
+        val max=(context.resources.displayMetrics.density*10f).toInt().coerceAtLeast(2)
+        val l=(width*left).toInt().coerceAtLeast(max+1)
+        val r=(width*right).toInt().coerceAtMost(width-max-1)
+        var best=-1.0;var shift=0
+        for(k in -max..max){
+            var ar=0.0;var br=0.0
+            for(x in l until r){ar+=a[x+k];br+=b[x]}
+            val n=(r-l).coerceAtLeast(1)
+            ar/=n;br/=n
+            var cross=0.0;var aa=0.0;var bb=0.0
+            for(x in l until r){
+                val u=a[x+k]-ar;val v=b[x]-br
+                cross+=u*v;aa+=u*u;bb+=v*v
+            }
+            val q=if(aa>0&&bb>0)cross/sqrt(aa*bb) else -1.0
+            if(q>best){best=q;shift=k}
+        }
+        return JSONObject().put("shift_px",shift).put("max_shift_px",max).put("correlation",best)
+    }
+
     private fun delta(a:Bitmap,b:Bitmap,x1:Float,y1:Float,x2:Float,y2:Float):Double {
         assertEquals(a.width,b.width);assertEquals(a.height,b.height)
         var sum=0.0;var count=0
@@ -284,14 +327,41 @@ class PrismOpticalMediaAndroidTest {
                     val beforeStripe=energy(plain,.12f,.82f,.25f,.90f)
                     val afterStripe=energy(optic,.12f,.82f,.25f,.90f)
                     val outsideDelta=delta(plain,optic,.12f,.12f,.25f,.30f)
+                    // Same vertical pattern under core and INNER bottom rim.
+                    // A curved edge should preserve slightly more local detail
+                    // than the Gaussian core, while still below the raw source.
+                    val coreEnergy=energy(optic,.26f,.845f,.74f,.880f)
+                    val rimEnergy=energy(optic,.26f,.924f,.74f,.936f)
+                    val rawRim=energy(plain,.26f,.924f,.74f,.936f)
                     proof.put("local_edge_energy_before",plainInside).put("local_edge_energy_after",opticInside)
                         .put("stripe_energy_before",beforeStripe).put("stripe_energy_after",afterStripe)
                         .put("outside_pixel_delta",outsideDelta)
+                        .put("inner_rim_energy",rimEnergy).put("core_pattern_energy",coreEnergy)
+                        .put("raw_rim_pattern_energy",rawRim)
+                        .put("rim_core_ratio",rimEnergy/coreEnergy.coerceAtLeast(.001))
                     assertTrue("Reference source has no detail",plainInside>.8)
                     assertTrue("No measured attenuation inside actual optical panel",opticInside<plainInside*.85)
                     assertTrue("Patterned stripe source has no detail",beforeStripe>.8)
                     assertTrue("No measured attenuation of actual stripes",afterStripe<beforeStripe*.85)
                     assertTrue("Optical effect escaped panel",outsideDelta<4.0)
+                    // Only the modern AGSL branch implements optical edge
+                    // curvature; API31–32 remains honest Gaussian-only fallback.
+                    if(Build.VERSION.SDK_INT>=33){
+                        assertTrue("Curved inner rim has no distinct optical depth",
+                            rimEnergy>coreEnergy*1.15&&rimEnergy>.10)
+                        assertTrue("Inner rim is raw/unblurred rather than glass",rimEnergy<rawRim*.95)
+                        val leftPhase=phaseShift(plain,optic,.18f,.38f)
+                        val rightPhase=phaseShift(plain,optic,.62f,.82f)
+                        proof.put("rim_left_phase",leftPhase).put("rim_right_phase",rightPhase)
+                        // Two sides should bend in opposite directions. Keep
+                        // the actual measured correlation and exclude an edge
+                        // search alias rather than claiming curvature from blur.
+                        val ls=leftPhase.getInt("shift_px");val rs=rightPhase.getInt("shift_px")
+                        assertTrue("No measured mirrored rim displacement",
+                            ls*rs<0&&abs(ls)>1&&abs(rs)>1&&
+                            abs(ls)<leftPhase.getInt("max_shift_px")&&abs(rs)<rightPhase.getInt("max_shift_px")&&
+                            leftPhase.getDouble("correlation")>.28&&rightPhase.getDouble("correlation")>.28)
+                    }
                     optic.recycle()
                 } else {
                     waitTag("prism_call_plain_backdrop")
@@ -331,8 +401,9 @@ class PrismOpticalMediaAndroidTest {
         }
     }
 
-    private fun renderedLabelContrast(id:String):JSONObject {
-        val bitmap=requireNotNull(tag(id).assertIsDisplayed().captureToImage().asAndroidBitmap()
+    private fun renderedLabelContrast(id:String):JSONObject = renderedLabelContrast(id,tag(id))
+    private fun renderedLabelContrast(id:String,target:androidx.compose.ui.test.SemanticsNodeInteraction):JSONObject {
+        val bitmap=requireNotNull(target.assertIsDisplayed().captureToImage().asAndroidBitmap()
             .copy(Bitmap.Config.ARGB_8888,false))
         try {
             fun ch(v:Int):Double{val n=v/255.0;return if(n<=.04045)n/12.92 else ((n+.055)/1.055).pow(2.4)}
@@ -349,6 +420,19 @@ class PrismOpticalMediaAndroidTest {
             return JSONObject().put("label",id).put("max_contrast",ratios.values.maxOrNull()?:1.0)
                 .put("qualifying_ink",ink).put("passes",ink>=minInk)
         }finally{bitmap.recycle()}
+    }
+
+    private fun sampleMaterialPatch(bitmap:Bitmap):JSONObject {
+        // Actual blank incoming face area, away from quiet/answer labels and rim.
+        // Same normalized ROI used on the prior 5d15 evidence for all exposures.
+        var ySum=0.0;var chroma=0.0;var count=0
+        for(y in (bitmap.height*.742f).toInt() until (bitmap.height*.81f).toInt() step 4)
+            for(x in (bitmap.width*.13f).toInt() until (bitmap.width*.29f).toInt() step 4){
+                val p=bitmap.getPixel(x,y)
+                val rgb=listOf(AColor.red(p),AColor.green(p),AColor.blue(p))
+                ySum+=luma(p);chroma+=rgb.maxOrNull()!!-rgb.minOrNull()!!;count++
+            }
+        return JSONObject().put("luma",ySum/count.coerceAtLeast(1)).put("chroma",chroma/count.coerceAtLeast(1))
     }
 
     private fun meanSource(file:File):Double {
@@ -406,6 +490,7 @@ class PrismOpticalMediaAndroidTest {
             var muteActions by mutableIntStateOf(0)
             var anchor by mutableLongStateOf(0L)
             var policy by mutableStateOf(false)
+            var lightPalette by mutableStateOf(false)
             var keypad by mutableStateOf(false)
             prefs.glassMode="auto"
             val entry=Intent(context,MainActivity::class.java).setAction(Intent.ACTION_DIAL)
@@ -414,7 +499,8 @@ class PrismOpticalMediaAndroidTest {
                 scenario.onActivity{activity->activity.setContent{
                     DarkLinePhoneTheme {
                         val eligible=rememberPrismBlurEnabled()
-                        SideEffect {policy=eligible}
+                        val isLight=MaterialTheme.colorScheme.surface.luminance()>.5f
+                        SideEffect {policy=eligible;lightPalette=isLight}
                         key(media) {
                             var loaded by remember{mutableStateOf(false)}
                             val current=fixture().copy(state=if(active)Call.STATE_ACTIVE else Call.STATE_RINGING,
@@ -442,7 +528,7 @@ class PrismOpticalMediaAndroidTest {
                 }}
                 waitTag("prism_fixture_ready")
                 val expectedOptics=policy
-                proof.put("policy_eligible",expectedOptics)
+                proof.put("policy_eligible",expectedOptics).put("actual_light_palette",lightPalette)
                 if(InstrumentationRegistry.getArguments().getString("prism_require_optics")=="true")
                     assertTrue("Requested optics unavailable under actual device/effect policy",expectedOptics)
 
@@ -452,12 +538,30 @@ class PrismOpticalMediaAndroidTest {
                     committedFrame(scenario).recycle()
                 }
                 val textLabels=listOf("prism_status_label","prism_sim_label","prism_name","prism_number",
-                    "call_answer_label","call_decline_label")
+                    "call_quiet_label","call_answer_label","call_decline_label")
+                val activeLabels=listOf("prism_status_label","prism_sim_label","prism_name","prism_number",
+                    "call_timer","call_mute_label","call_keypad_label","call_audio_label","call_audio_subtitle",
+                    "call_hold_label","call_add_label","call_end_label")
+                val incomingSamples=mutableMapOf<String,JSONObject>()
+                fun routeProof(name:String,mode:String):List<JSONObject>{
+                    tag("call_audio").assertIsDisplayed().performClick()
+                    waitTag("call_port_0")
+                    capture(scenario,output,"photo-$name-route-$mode.png").recycle()
+                    val optionNodes=compose.onAllNodesWithTag("prism_option_label",useUnmergedTree=true)
+                    val count=optionNodes.fetchSemanticsNodes().size
+                    assertEquals("Both local audio ports accessible",2,count)
+                    val measured=(0 until count).map{index->
+                        renderedLabelContrast("route_option_$index",optionNodes[index])
+                    }
+                    tag("call_sheet_close").performClick();waitTag("call_audio")
+                    return measured
+                }
                 for(name in modes){
                     compose.runOnIdle{media=name;active=false;prefs.glassMode="off"}
                     ready();waitTag("prism_call_plain_backdrop")
                     val off=capture(scenario,output,"photo-$name-off.png")
-                    val offContrast=textLabels.map(::renderedLabelContrast)
+                    val offContrast=textLabels.map{renderedLabelContrast(it)}
+                    val offPatch=sampleMaterialPatch(off)
                     val decodeBefore=compose.runOnIdle{decoded[name]?:0}
                     compose.runOnIdle{prefs.glassMode="auto"}
                     if(expectedOptics)waitTag("prism_call_optical_backdrop")else waitTag("prism_call_plain_backdrop")
@@ -465,22 +569,57 @@ class PrismOpticalMediaAndroidTest {
                     val on=capture(scenario,output,"photo-$name-auto.png")
                     val unchanged=delta(off,on,.12f,.18f,.25f,.34f)
                     val faceDifference=delta(off,on,.15f,.75f,.85f,.86f)
+                    val onPatch=sampleMaterialPatch(on);incomingSamples[name]=onPatch
                     off.recycle();on.recycle()
-                    val onContrast=textLabels.map(::renderedLabelContrast)
+                    val onContrast=textLabels.map{renderedLabelContrast(it)}
                     val decodeAfter=compose.runOnIdle{decoded[name]?:0}
-                    rows.put(JSONObject().put("source",name).put("outside_delta",unchanged)
+                    val row=JSONObject().put("source",name).put("outside_delta",unchanged)
                         .put("panel_delta",faceDifference).put("decoded_ready_before",decodeBefore)
                         .put("decoded_ready_after",decodeAfter).put("off_text_contrast",JSONArray(offContrast))
-                        .put("on_text_contrast",JSONArray(onContrast)))
+                        .put("on_text_contrast",JSONArray(onContrast))
+                        .put("incoming_face_off",offPatch).put("incoming_face_auto",onPatch)
+                    rows.put(row)
                     assertEquals("Toggle must not decode a different photo",decodeBefore,decodeAfter)
                     assertTrue("Rendered text contrast below 4.5:1 over $name",
                         (offContrast+onContrast).all{it.getBoolean("passes")})
                     assertTrue("Photo outside panel changed between same-source pair",unchanged<4.0)
                     if(expectedOptics)assertTrue("No measurable material change for $name",faceDifference>1.0)
                     tag("call_answer").assertIsDisplayed();tag("call_decline").assertIsDisplayed()
+
+                    // The active console is materially different and carries
+                    // more critical text/icons than incoming. Verify same source
+                    // and every visible active/route label over all exposures.
+                    compose.runOnIdle{active=true;anchor=SystemClock.elapsedRealtime();prefs.glassMode="off"}
+                    ready();waitTag("call_end");waitTag("prism_call_plain_backdrop")
+                    val activeOff=capture(scenario,output,"photo-$name-active-off.png")
+                    val activeOffText=activeLabels.map{renderedLabelContrast(it)}+routeProof(name,"off")
+                    compose.runOnIdle{prefs.glassMode="auto"}
+                    if(expectedOptics)waitTag("prism_call_optical_backdrop")else waitTag("prism_call_plain_backdrop")
+                    compose.waitForIdle();committedFrame(scenario).recycle()
+                    val activeOn=capture(scenario,output,"photo-$name-active-auto.png")
+                    val activeOutside=delta(activeOff,activeOn,.12f,.18f,.25f,.34f)
+                    val activePanel=delta(activeOff,activeOn,.13f,.62f,.32f,.70f)
+                    activeOff.recycle();activeOn.recycle()
+                    val activeOnText=activeLabels.map{renderedLabelContrast(it)}+routeProof(name,"auto")
+                    row.put("active_outside_delta",activeOutside).put("active_panel_delta",activePanel)
+                        .put("active_off_text_contrast",JSONArray(activeOffText))
+                        .put("active_on_text_contrast",JSONArray(activeOnText))
+                    assertTrue("Active/route text contrast below 4.5:1 over $name",
+                        (activeOffText+activeOnText).all{it.getBoolean("passes")})
+                    assertTrue("Active photo effect changed outside region",activeOutside<.05)
+                    assertEquals("Active scene must keep same decoded source",decodeBefore,compose.runOnIdle{decoded[name]?:0})
+                    if(expectedOptics)assertTrue("Active console has no actual material difference",activePanel>1.0)
+                }
+                val spread=incomingSamples.getValue("bright").getDouble("luma")-incomingSamples.getValue("dark").getDouble("luma")
+                proof.put("incoming_face_bright_dark_response_luma",spread)
+                if(expectedOptics&&Build.VERSION.SDK_INT>=33){
+                    // Prior verified material varied only 4.57 in LIGHT and
+                    // 30.5 in DARK. Light must transmit substantially more real
+                    // exposure difference, not a uniform matte light-grey fill.
+                    assertTrue("Glass face lost real exposure variation",spread >= (if(lightPalette)10.0 else 25.0))
                 }
 
-                compose.runOnIdle{media="video";prefs.glassMode="auto"}
+                compose.runOnIdle{media="video";active=false;prefs.glassMode="auto"}
                 ready();if(expectedOptics)waitTag("prism_call_optical_backdrop")
                 File(output,"video.ready").writeText("ready\n")
                 val autoFrames=(0..7).map{

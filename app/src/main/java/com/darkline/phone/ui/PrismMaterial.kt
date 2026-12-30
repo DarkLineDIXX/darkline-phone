@@ -166,10 +166,10 @@ internal fun Modifier.prismBrowseMetrics(state:LazyListState?):Modifier =
  * The call-rim default stays the same as the independently verified 32dp lens. */
 internal object PrismLocalLens {
     @RequiresApi(31)
-    fun create(rect:Rect,density:Float,material:Color,light:Boolean,cornerDp:Float=32f):PlatformEffect? =
+    fun create(rect:Rect,density:Float,material:Color,light:Boolean,cornerDp:Float=32f,depth:Boolean=false):PlatformEffect? =
         if(rect.width<=4f || rect.height<=4f || density<=0f || cornerDp<0f) null else runCatching {
             when {
-                Build.VERSION.SDK_INT>=33 -> PrismLens33.create(rect,density,material,light,cornerDp)
+                Build.VERSION.SDK_INT>=33 -> PrismLens33.create(rect,density,material,light,cornerDp,depth)
                 Build.VERSION.SDK_INT>=31 -> PrismLens31.create(rect,density,cornerDp)
                 else -> null
             }
@@ -237,7 +237,81 @@ private object PrismLens33 {
             setFloatUniform("cornerDp",cornerDp)
         }
 
-    fun create(rect: Rect, density: Float, material: Color, light: Boolean, cornerDp: Float): PlatformEffect {
+
+    // The optical core is blurred once, while the thin annulus samples a
+    // separately softened local scene after refraction. This preserves curved
+    // edge detail rather than smearing it through the core's Gaussian kernel.
+    // All branch input is the same private local render node; no readback.
+    private const val DEPTH_EDGE = """
+        uniform shader scene;
+        uniform float4 panel;
+        uniform float dp;
+        uniform float cornerDp;
+        half4 main(float2 p) {
+            float2 center=(panel.xy+panel.zw)*0.5;
+            float2 ext=(panel.zw-panel.xy)*0.5;
+            float rad=min(cornerDp*dp,min(ext.x,ext.y));
+            float2 q=abs(p-center)-ext+rad;
+            float sd=length(max(q,float2(0)))+min(max(q.x,q.y),0.0)-rad;
+            float2 outward=(p-center)/max(ext,float2(1));
+            float bend=smoothstep(-18.0*dp,-3.0*dp,sd);
+            float disp=min(12.0*dp,min(ext.x,ext.y)*0.26);
+            return scene.eval(p+outward*bend*disp);
+        }
+    """
+    private const val DEPTH_ANNULUS = """
+        uniform float4 panel;
+        uniform float dp;
+        uniform float cornerDp;
+        half4 main(float2 p) {
+            float2 center=(panel.xy+panel.zw)*0.5;
+            float2 ext=(panel.zw-panel.xy)*0.5;
+            float rad=min(cornerDp*dp,min(ext.x,ext.y));
+            float2 q=abs(p-center)-ext+rad;
+            float sd=length(max(q,float2(0)))+min(max(q.x,q.y),0.0)-rad;
+            float band=min(18.0*dp,min(ext.x,ext.y)*0.45);
+            half a=half(smoothstep(-band,-5.0*dp,sd)*(1.0-smoothstep(-1.5*dp,0.0,sd)));
+            return half4(a,a,a,a);
+        }
+    """
+    // Bound output lightness before the foreground face. Preserve the source's
+    // color differences and local lightness rather than converging all pixels
+    // to a single palette tone. Conservative luma limits protect the semantic
+    // content at either brightness; foreground text never enters this shader.
+    private const val DEPTH_TONE = """
+        uniform shader scene;
+        uniform float4 tone;
+        uniform float bright;
+        half4 main(float2 p) {
+            half4 c=scene.eval(p);
+            float3 src=float3(c.rgb);
+            float y=dot(src,float3(0.2126,0.7152,0.0722));
+            float target=mix(0.065+0.37*y,0.63+0.30*y,bright);
+            float3 chroma=src-float3(y);
+            float3 tinted=float3(target)+0.21*chroma;
+            float3 rgb=mix(tinted,tone.rgb,0.09);
+            return half4(half3(clamp(rgb,0.0,1.0)),c.a);
+        }
+    """
+    private fun depthEffect(rect:Rect,density:Float,material:Color,light:Boolean,cornerDp:Float):PlatformEffect {
+        val core=PlatformEffect.createBlurEffect(10.5f*density,10.5f*density,Shader.TileMode.CLAMP)
+        val softEdge=PlatformEffect.createBlurEffect(3.4f*density,3.4f*density,Shader.TileMode.CLAMP)
+        val edge=PlatformEffect.createChainEffect(
+            PlatformEffect.createRuntimeShaderEffect(roundedShader(DEPTH_EDGE,rect,density,cornerDp),"scene"),softEdge)
+        val annulus=PlatformEffect.createShaderEffect(roundedShader(DEPTH_ANNULUS,rect,density,cornerDp))
+        val maskedEdge=PlatformEffect.createBlendModeEffect(annulus,edge,BlendMode.SRC_IN)
+        val combined=PlatformEffect.createBlendModeEffect(core,maskedEdge,BlendMode.SRC_OVER)
+        val adaptive=RuntimeShader(DEPTH_TONE).apply {
+            setFloatUniform("tone",material.red,material.green,material.blue,1f)
+            setFloatUniform("bright",if(light)1f else 0f)
+        }
+        val mapped=PlatformEffect.createChainEffect(PlatformEffect.createRuntimeShaderEffect(adaptive,"scene"),combined)
+        val mask=PlatformEffect.createShaderEffect(roundedShader(ROUND_MASK,rect,density,cornerDp))
+        return prismLocalLensBlend(mask,mapped)
+    }
+
+    fun create(rect: Rect, density: Float, material: Color, light: Boolean, cornerDp: Float, depth:Boolean): PlatformEffect {
+        if(depth) return depthEffect(rect,density,material,light,cornerDp)
         val refracted = PlatformEffect.createRuntimeShaderEffect(roundedShader(REFRACTION,rect,density,cornerDp),"scene")
         // Android GPU Gaussian blur is separable and optimized. Input is the
         // local RenderNode itself, with one real photo/video decoder in composition.
@@ -285,27 +359,39 @@ private fun prismLocalLensBlend(mask: PlatformEffect, optical: PlatformEffect): 
  * backdrop. Foreground text/controls are never included in this draw layer. */
 internal fun Modifier.prismMaterialFace(base: Color, tint: Color, optical: Boolean,
     cornerDp: Float = 32f, bright: Boolean, interaction: Float = 0f,
-    lightX: Float = .20f, selected: Boolean = false, reveal: Float = 1f): Modifier = drawWithCache {
+    lightX: Float = .20f, selected: Boolean = false, reveal: Float = 1f, depth:Boolean=false): Modifier = drawWithCache {
     val radius = cornerDp.dp.toPx().coerceAtMost(minOf(size.width,size.height)*.5f).coerceAtLeast(0f)
     val tintMix = lerp(base,tint, if (bright) .04f else .11f)
     val adaptive = optical && Build.VERSION.SDK_INT >= 33
+    val deep = depth && adaptive
     // On AGSL devices the actual backdrop already adapts to local luminance.
     // Expose that optical depth instead of hiding it under opaque plastic.
-    val topOpacity = when { !optical -> 1f; selected -> .90f; adaptive -> .55f; else -> .76f }
-    val middleOpacity = when { !optical -> 1f; selected -> .84f; adaptive -> .47f; else -> .72f }
-    val bottomOpacity = when { !optical -> 1f; selected -> .92f; adaptive -> .68f; else -> .83f }
+    val topOpacity = when { !optical -> 1f; selected -> .90f; deep -> .29f; adaptive -> .55f; else -> .76f }
+    val middleOpacity = when { !optical -> 1f; selected -> .84f; deep -> .20f; adaptive -> .47f; else -> .72f }
+    val bottomOpacity = when { !optical -> 1f; selected -> .92f; deep -> .36f; adaptive -> .68f; else -> .83f }
     fun opacity(target:Float)=1f+(target-1f)*reveal.coerceIn(0f,1f)
     val face = Brush.verticalGradient(0f to tintMix.copy(alpha=opacity(topOpacity)),
         .42f to base.copy(alpha=opacity(middleOpacity)),
         1f to lerp(base,tint,.05f).copy(alpha=opacity(bottomOpacity)))
-    val topLight = Brush.verticalGradient(
+    val specularStop = (10.dp.toPx()/size.height.coerceAtLeast(1f)).coerceIn(.02f,.28f)
+    val topLight = if(deep) Brush.verticalGradient(
+        0f to Color.White.copy(alpha=(if(bright).34f else .28f)+.18f*interaction),
+        specularStop*.32f to Color.White.copy(alpha=.10f+.15f*interaction),
+        specularStop to Color.Transparent,1f to Color.Transparent
+    ) else Brush.verticalGradient(
         0f to Color.White.copy(alpha = (if (bright) .30f else .22f)+.17f*interaction),
         .13f to tint.copy(alpha = .12f+.10f*interaction), .35f to Color.Transparent, 1f to Color.Transparent)
-    val innerLight = Brush.radialGradient(
+    val innerLight = if(deep) Brush.radialGradient(
+        listOf(Color.White.copy(alpha=(if(bright).07f else .05f)+.28f*interaction),Color.Transparent),
+        center=Offset(size.width*lightX.coerceIn(.05f,.95f),size.height*.015f),
+        radius=(size.width*(.38f+.14f*interaction)).coerceAtLeast(1f)
+    ) else Brush.radialGradient(
         colors = listOf(Color.White.copy(alpha=(if(bright) .14f else .08f)+.20f*interaction),Color.Transparent),
         center = Offset(size.width*lightX.coerceIn(.05f,.95f),size.height*.04f), radius = (size.width*.72f).coerceAtLeast(1f))
     val rim = Brush.verticalGradient(0f to Color.White.copy(alpha=(if(bright) .56f else .48f)+.22f*interaction),
         .30f to Color.White.copy(alpha=.12f+.16f*interaction),.76f to tint.copy(alpha=.24f),1f to Color.White.copy(alpha=.24f))
+    val insideRim = Brush.verticalGradient(0f to Color.White.copy(alpha=.24f+.12f*interaction),
+        .14f to Color.White.copy(alpha=.04f),.76f to Color.Black.copy(alpha=.10f),1f to tint.copy(alpha=.26f))
     val edge = 1.dp.toPx()
     val half = edge*.5f
     onDrawWithContent {
@@ -316,6 +402,13 @@ internal fun Modifier.prismMaterialFace(base: Color, tint: Color, optical: Boole
             if (size.width>edge && size.height>edge) {
                 drawRoundRect(rim, topLeft=Offset(half,half),size=Size(size.width-edge,size.height-edge),
                     cornerRadius=CornerRadius((radius-half).coerceAtLeast(0f)),style=Stroke(edge),alpha=reveal.coerceIn(0f,1f))
+                if(deep && size.width>edge*4f && size.height>edge*4f) {
+                    val inset=edge*1.8f
+                    drawRoundRect(insideRim,topLeft=Offset(inset,inset),
+                        size=Size(size.width-inset*2f,size.height-inset*2f),
+                        cornerRadius=CornerRadius((radius-inset).coerceAtLeast(0f)),
+                        style=Stroke(edge*.7f),alpha=reveal.coerceIn(0f,1f))
+                }
             }
         }
         drawContent()

@@ -13,6 +13,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -52,7 +54,7 @@ internal fun PrismCallBackdrop(modifier: Modifier, panelInRoot: Rect?, call: Liv
     val effect = remember(optical, rect, scale, material, light) {
         if (!optical || rect == null) null else runCatching {
             if (Build.VERSION.SDK_INT >= 31)
-                PrismLocalLens.create(rect, scale, material, light, cornerDp = 32f)?.asComposeRenderEffect()
+                PrismLocalLens.create(rect, scale, material, light, cornerDp = 32f, depth = true)?.asComposeRenderEffect()
             else null
         }.getOrNull()
     }
@@ -74,7 +76,16 @@ internal fun PrismCallBackdrop(modifier: Modifier, panelInRoot: Rect?, call: Liv
 
 /** Keep red/green semantic controls legible while their material responds to press. */
 internal fun Modifier.prismActionSheen(interaction: Float): Modifier = drawWithCache {
-    val sheen=Brush.radialGradient(colors=listOf(Color.White.copy(alpha=.12f+.14f*interaction),Color.Transparent),
-        center=Offset(size.width*.32f,size.height*.08f),radius=size.width*.78f)
-    onDrawWithContent { drawCircle(sheen);drawContent() }
+    val center=Offset(size.width*.30f,size.height*.08f)
+    val sheen=Brush.radialGradient(colors=listOf(Color.White.copy(alpha=.15f+.14f*interaction),Color.Transparent),
+        center=center,radius=size.width*.42f)
+    val rim=Brush.verticalGradient(0f to Color.White.copy(alpha=.52f+.18f*interaction),
+        .32f to Color.White.copy(alpha=.10f),.68f to Color.Transparent,1f to Color.Black.copy(alpha=.18f))
+    val stroke=1.dp.toPx()
+    val radius=(minOf(size.width,size.height)-stroke).coerceAtLeast(0f)*.5f
+    onDrawWithContent {
+        drawCircle(sheen)
+        if(radius>0f)drawCircle(rim,radius=radius,style=Stroke(stroke))
+        drawContent()
+    }
 }
