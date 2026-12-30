@@ -123,6 +123,7 @@ internal fun DialPad(
                 // A split-screen window can be physically too short for four 48dp keys.
                 // Keep the targets rather than clip the bottom row; it must remain reachable.
                 val scrollGrid = maxHeight < minimumGridHeight + 8.dp
+                val scrollActions = maxHeight < 48.dp + numberHeight + actionHeight + gap * 3 + 8.dp
                 val wideTall = maxWidth >= 680.dp && maxHeight >= 360.dp && scale <= 1.3f
                 if (wideTall) {
                     // Tablet: two coherent, equally high columns, instead of three unrelated
@@ -149,7 +150,6 @@ internal fun DialPad(
                     }
                 } else Row(Modifier.fillMaxSize().padding(horizontal = side, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    val scrollActions = maxHeight < 48.dp + numberHeight + actionHeight + gap * 3 + 8.dp
                     Column(Modifier.weight(1f).fillMaxHeight()
                         .then(if (scrollActions) Modifier.verticalScroll(rememberScrollState()) else Modifier),
                         verticalArrangement = Arrangement.spacedBy(gap)) {
