@@ -185,9 +185,10 @@ class DebugLabAndroidTest {
             for (digit in '2'..'9') compose.onNodeWithTag("dialpad_digit_$digit").performClick()
             compose.onNodeWithTag("debug_lab_config_toolbar").assertIsDisplayed()
             val bounds = compose.onNodeWithTag("debug_lab_config_toolbar").getUnclippedBoundsInRoot()
-            assertTrue("Toolbar must remain compact: ${bounds.height}", bounds.height <= 128.dp)
+            val toolbarHeight=bounds.bottom-bounds.top
+            assertTrue("Toolbar must remain compact: $toolbarHeight", toolbarHeight <= 128.dp)
             val close = compose.onNodeWithTag("debug_lab_close").assertIsDisplayed().getUnclippedBoundsInRoot()
-            assertTrue(close.width >= 48.dp && close.height >= 48.dp)
+            assertTrue(close.right-close.left >= 48.dp && close.bottom-close.top >= 48.dp)
             compose.onNodeWithTag("debug_lab_config_title").assertIsDisplayed()
             compose.onNodeWithTag("debug_lab_start").performScrollTo().assertIsDisplayed().assertIsEnabled()
             compose.onNodeWithText(context.getString(R.string.lab_seconds_short, 30)).performScrollTo().performClick()
