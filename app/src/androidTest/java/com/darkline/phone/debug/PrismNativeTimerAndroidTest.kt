@@ -101,7 +101,7 @@ class PrismNativeTimerAndroidTest {
 
     /** Real touchscreen scroll, not ComposeTestRule, virtual clock or privileged product entry.
      * Some Compose scrolling containers omit the accessibility scroll action entirely. */
-    private fun swipe(forward: Boolean): Boolean {
+    private fun swipe(forward: Boolean, xFraction: Float = 0.52f): Boolean {
         val root = automation.rootInActiveWindow ?: return false
         if (root.packageName?.toString() != context.packageName) return false
         val window = bounds(root)
@@ -109,7 +109,7 @@ class PrismNativeTimerAndroidTest {
         val container = nodes().filter { it.isVisibleToUser && it.isScrollable }
             .map(::bounds).filter { it.width() >= window.width() / 2 && it.height() >= window.height() / 3 }
             .maxByOrNull { it.width().toLong() * it.height() } ?: window
-        val x = container.left + container.width() * 0.52f
+        val x = container.left + container.width() * xFraction.coerceIn(.03f,.97f)
         val top = container.top + container.height() * 0.27f
         val bottom = container.top + container.height() * 0.82f
         val start = if (forward) bottom else top
@@ -546,6 +546,359 @@ class PrismNativeTimerAndroidTest {
             report.put("samples",samples).put("events",events).put("passed",failure==null)
             failure?.let { report.put("failure_type",it.javaClass.simpleName) }
             File(folder,"timer.json").writeText(report.toString(2))
+        }
+    }
+
+    @Test fun nativePrismElevenStateMotionWithConference() {
+        assertTrue("Disposable emulator only", Build.HARDWARE in setOf("ranchu", "goldfish"))
+        assertTrue("No real call before test", Session.stream.value.calls.isEmpty())
+        val events = JSONArray()
+        val transitions = JSONArray()
+        val motionFolder = File(context.cacheDir,"prism-scene-motion-native").apply { if (!exists()) assertTrue(mkdir()) }
+        val report = JSONObject().put("schema","darkline-prism-native-motion-eleven-state-v1")
+            .put("synthetic_only",true).put("virtual_compose_clock",false).put("api",Build.VERSION.SDK_INT)
+        var failure: Throwable? = null
+        var marker = 0L
+        var startLabelLocal = ""
+        var title = ""
+        var testBadge = ""
+        var closeDialog = ""
+        var firstName = ""
+        var secondName = ""
+        var secondIncoming = ""
+        var speaker = ""
+        var dtmfEvent = ""
+        var resultReason = ""
+        var commandTitle = ""
+        var countdownLabel = ""
+        var unknownLabel = ""
+        fun mark(event: String) {
+            events.put(JSONObject().put("event",event).put("elapsed_realtime_ms",now())
+                .put("elapsed_from_ready_ms",if (marker > 0L) now()-marker else JSONObject.NULL))
+        }
+        fun startNativeFixture(imeVisible: () -> Boolean) {
+            fun exact(node: AccessibilityNodeInfo,label: String) =
+                labels(node).any { normalized(it)==normalized(label) }
+            fun exactEnabledButton(): AccessibilityNodeInfo? {
+                return nodes().filter { it.isVisibleToUser && exact(it,startLabelLocal) }
+                    .mapNotNull { node ->
+                        val target=clickable(node) ?: return@mapNotNull null
+                        // A visible text leaf can be inside a disabled button or an unrelated
+                        // scrollable parent. Require the exact action's enabled button node.
+                        if (!target.isEnabled || !target.isVisibleToUser ||
+                            (!target.className.toString().contains("Button",ignoreCase=true) && !exact(target,startLabelLocal)))
+                            return@mapNotNull null
+                        val box=bounds(target)
+                        val leaf=bounds(node)
+                        if (box.isEmpty || leaf.isEmpty || !box.contains(leaf)) return@mapNotNull null
+                        target
+                    }.minByOrNull { bounds(it).let { r -> r.width().toLong()*r.height() } }
+            }
+            fun nativeScroll(forward: Boolean): Boolean {
+                val root=automation.rootInActiveWindow ?: return false
+                val rect=bounds(root)
+                val action=if(forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                    else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+                val scrolling=nodes().filter { it.isVisibleToUser && it.isScrollable &&
+                    it.actionList.any { a -> a.id==action } }.filter { node ->
+                    val r=bounds(node)
+                    r.width()>=rect.width()/2 && r.height()>=rect.height()/3
+                }.maxByOrNull { bounds(it).let { r -> r.width().toLong()*r.height() } }
+                if (scrolling?.performAction(action)==true) return true
+                // Measured edge path falls outside the form's text/slider input area.
+                // Center swipes were observed focusing «Метка» and opening an IME.
+                return swipe(forward,xFraction=.055f)
+            }
+            val deadline=now()+35_000L
+            var attempts=0
+            var taps=0
+            while(now()<deadline) {
+                if (imeVisible()) {
+                    mark("config_ime_visible")
+                    // Back only while actual Android IME insets confirm the keyboard is shown.
+                    assertTrue("Dismiss confirmed IME",automation.performGlobalAction(
+                        android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
+                    val hiddenDeadline=now()+3_000L
+                    while(now()<hiddenDeadline && imeVisible()) SystemClock.sleep(90L)
+                    assertFalse("IME still visible after dismissal",imeVisible())
+                    awaitLabel(title)
+                    mark("config_ime_dismissed")
+                }
+                if (visible { matches(it,tr("Answer","Ответить")) }!=null) return
+                if (visible { matches(it,countdownLabel) }!=null) {
+                    mark("native_countdown_observed")
+                    return
+                }
+                val button=exactEnabledButton()
+                if(button!=null) {
+                    val box=bounds(button)
+                    report.put("native_start_last_target",JSONObject().put("left",box.left).put("top",box.top)
+                        .put("right",box.right).put("bottom",box.bottom).put("enabled",button.isEnabled)
+                        .put("ime_visible",imeVisible()).put("session_availability",Session.stream.value.availability.name))
+                    assertTrue("No real call at exact Start",Session.stream.value.calls.isEmpty())
+                    assertTrue("Exact Start physical button tap",tap(button))
+                    taps++
+                    mark("native_start_exact_target_tapped")
+                    val stateDeadline=now()+6_000L
+                    while(now()<stateDeadline) {
+                        if (visible { matches(it,tr("Answer","Ответить")) }!=null) return
+                        if (visible { matches(it,countdownLabel) }!=null) {
+                            mark("native_countdown_observed")
+                            return
+                        }
+                        if(imeVisible()) break
+                        SystemClock.sleep(90L)
+                    }
+                    if (visible { matches(it,unknownLabel) }!=null) {
+                        error("Actual lab start blocked by phone state, availability="+Session.stream.value.availability.name)
+                    }
+                    // Never tap again after countdown/ringing; bounded retry only on configuration.
+                    awaitLabel(title)
+                    if(taps>=2) error("Exact enabled Start tapped twice but neither countdown nor incoming was observed")
+                } else {
+                    nativeScroll(forward=attempts%16<8)
+                    attempts++
+                    SystemClock.sleep(250L)
+                }
+            }
+            report.put("native_start_scroll_attempts",attempts).put("native_start_taps",taps)
+                .put("native_start_ime_visible",imeVisible())
+            error("Exact enabled Start not reached on native lab configuration")
+        }
+        fun captureMotionFrame(name: String, suffix: String, anchor: Long, requestedOffset: Long?): JSONObject {
+            assertTrue("No actual call during motion capture",Session.stream.value.calls.isEmpty())
+            val root = automation.rootInActiveWindow ?: error("No native app window during motion")
+            assertEquals("Native motion may capture only app window",context.packageName,root.packageName?.toString())
+            val known = listOf(title,testBadge,firstName,secondName,commandTitle,resultReason,
+                tr("Conference","Конференция")).filter(String::isNotBlank)
+            assertTrue("Motion capture outside known synthetic UI",known.any { expected -> visible { matches(it,expected) }!=null })
+            val begin=now()
+            val screenshot=automation.takeScreenshot() ?: error("Native screenshot unavailable")
+            val end=now()
+            val area=bounds(root)
+            try {
+                assertTrue("Synthetic window screenshot bounds",area.intersect(0,0,screenshot.width,screenshot.height) && !area.isEmpty)
+                val cropped=android.graphics.Bitmap.createBitmap(screenshot,area.left,area.top,area.width(),area.height())
+                try {
+                    File(motionFolder,"$name-$suffix.png").outputStream().use {
+                        assertTrue("Native frame write",cropped.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it))
+                    }
+                } finally { if (cropped!==screenshot) cropped.recycle() }
+            } finally { screenshot.recycle() }
+            return JSONObject().put("file","$name-$suffix.png")
+                .put("requested_offset_ms",requestedOffset ?: JSONObject.NULL)
+                .put("capture_started_elapsed_ms",begin).put("capture_finished_elapsed_ms",end)
+                .put("capture_started_offset_ms",begin-anchor).put("capture_finished_offset_ms",end-anchor)
+        }
+        fun transition(name: String, action: () -> Unit) {
+            // Actual Android frames and timestamps only. Requested offsets are targets
+            // relative to completed accessibility dispatch, not claims of precise timing.
+            val frames=JSONArray()
+            frames.put(captureMotionFrame(name,"before",now(),null))
+            val requested=now()
+            action()
+            val returned=now()
+            for (offset in listOf(0L,70L,150L,300L)) {
+                sleepUntil(returned+offset)
+                frames.put(captureMotionFrame(name,"${offset}ms",returned,offset))
+            }
+            transitions.put(JSONObject().put("name",name).put("state",name)
+                .put("action_requested_elapsed_ms",requested).put("action_returned_elapsed_ms",returned)
+                .put("elapsed_from_ready_ms",requested-marker).put("frames",frames))
+        }
+        try {
+            ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java)
+                .setAction(Intent.ACTION_DIAL).setData(Uri.fromParts("tel","1",null))).use { frame ->
+                frame.onActivity { a ->
+                    russian = a.resources.configuration.locales[0].language == "ru"
+                    title = a.getString(R.string.lab_title)
+                    startLabelLocal = a.getString(R.string.lab_start)
+                    testBadge = a.getString(R.string.lab_test_badge)
+                    closeDialog = a.getString(R.string.lab_close)
+                    firstName = a.getString(R.string.lab_default_name)
+                    secondName = a.getString(R.string.lab_default_secondary)
+                    secondIncoming = a.getString(R.string.lab_second_incoming)
+                    speaker = a.getString(R.string.lab_port_speaker)
+                    dtmfEvent = a.getString(R.string.lab_event_dtmf)
+                    resultReason = a.getString(R.string.lab_event_ended)
+                    commandTitle = a.getString(R.string.lab_commands)
+                    countdownLabel = a.getString(R.string.lab_countdown)
+                    unknownLabel = a.getString(R.string.lab_phone_state_unknown)
+                }
+                try {
+                    for (n in '2'..'9') clickDigit(n)
+                    awaitLabel(title)
+                    mark("native_lab_title_verified")
+                    startNativeFixture {
+                        var shown=false
+                        frame.onActivity { a ->
+                            if (Build.VERSION.SDK_INT >= 30) shown=a.window.decorView.rootWindowInsets
+                                ?.isVisible(android.view.WindowInsets.Type.ime())==true
+                            else shown=automation.windows.any { it.type==android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+                        }
+                        shown
+                    }
+                    mark("native_start_state_observed")
+                    awaitLabel(tr("Answer","Ответить"),12_000L)
+                    mark("native_answer_control_visible")
+                    awaitLabel(firstName)
+                    mark("native_first_fixture_visible")
+                    marker = now()
+                    File(motionFolder,"video.ready").writeText(JSONObject().put("synthetic_only",true)
+                        .put("elapsed_realtime_ms",marker).toString())
+                    ready = true
+                    mark("first_ringing")
+                    SystemClock.sleep(2_400L) // wait for external recorder, no virtual clock
+                    val aLower = now()
+                    mark("first_answer_requested")
+                    transition("incoming-active") { click(tr("Answer","Ответить")) }
+                    val a = Anchor(aLower,awaitTimers(1).first)
+                    mark("first_answer")
+                    observeLines("first_connected",listOf(a),12,marker)
+                    mark("audio_menu_open_requested")
+                    transition("audio-open") { click(tr("Audio","Звук")) }
+                    mark("audio_menu_open")
+                    observeLines("audio_menu",listOf(a),6,marker)
+                    mark("audio_route_select_requested")
+                    transition("audio-close") { click(speaker,mayScroll=true) }
+                    awaitLabel(speaker)
+                    mark("synthetic_speaker_route_confirmed")
+                    mark("audio_menu_closed_after_route")
+                    observeLines("speaker_selected",listOf(a),8,marker)
+                    mark("dtmf_open_requested")
+                    transition("dtmf-open") { click(tr("Keypad","Клавиши")) }
+                    mark("dtmf_open")
+                    click("2"); click("5"); click("#")
+                    mark("synthetic_dtmf_digits_accepted")
+                    observeLines("dtmf_keypad",listOf(a),7,marker)
+                    mark("dtmf_close_requested")
+                    transition("dtmf-close") { click(tr("Close","Закрыть")) }
+                    mark("dtmf_closed")
+                    // The simulation's own event list, not a microphone/call route or logcat.
+                    mark("test_commands_open_requested")
+                    click(testBadge)
+                    mark("test_commands_open")
+                    val expectedDtmf = normalized(dtmfEvent)
+                    val dl = now()+5_000L
+                    while (now()<dl && visible { node -> labels(node).any { normalized(it).contains(expectedDtmf) } }==null)
+                        SystemClock.sleep(90L)
+                    assertNotNull("DTMF fixture confirmed",visible { node -> labels(node).any { normalized(it).contains(expectedDtmf) } })
+                    mark("synthetic_dtmf_event_confirmed")
+                    mark("test_commands_close_requested")
+                    click(closeDialog)
+                    mark("test_commands_closed")
+                    mark("hold_requested")
+                    transition("hold") { click(tr("Hold","Удержать")) }
+                    awaitLabel(tr("On hold","На удержании"))
+                    mark("first_held")
+                    observeLines("first_held",listOf(a),8,marker)
+                    mark("resume_requested")
+                    transition("resume") { click(tr("Resume","Возобновить")) }
+                    awaitLabel(tr("Connected","Разговор"))
+                    mark("first_resumed")
+                    observeLines("first_resumed",listOf(a),8,marker)
+                    mark("test_commands_second_open_requested")
+                    click(testBadge)
+                    mark("second_incoming_requested")
+                    transition("second-incoming") { click(secondIncoming,mayScroll=true) }
+                    awaitLabel(secondName)
+                    awaitLabel(tr("Answer","Ответить"))
+                    mark("second_ringing")
+                    observeLines("first_during_second_ring",listOf(a),4,marker)
+                    val bLower = now()
+                    mark("second_answer_requested")
+                    transition("second-active") { click(tr("Answer","Ответить")) }
+                    val b = Anchor(bLower,awaitTimers(2).first)
+                    mark("second_answer_first_held")
+                    awaitLabel(tr("On hold","На удержании"))
+                    awaitLabel("SIM 1")
+                    awaitLabel("SIM 2")
+                    observeLines("two_independent_lines",listOf(a,b),10,marker)
+                    // At this point ≥60s of continuous native observation is expected.
+                    // Guard actual duration, not number of test commands.
+                    if (now()-marker < 64_000L) observeLines("two_independent_lines_tail",listOf(a,b),
+                        (((64_000L-(now()-marker))/1_050L)+2L).toInt().coerceAtLeast(3),marker)
+                    assertTrue("Native continuous trace at least 64 seconds", now()-marker>=64_000L)
+                    // The same actual DebugLab pair now follows a confirmed merge instead of
+                    // ending each line separately. No fake conference renderer or Telecom action.
+                    val mergeLower = now()
+                    mark("merge_requested")
+                    transition("merge-conference") { click(tr("Merge","Объединить")) }
+                    awaitLabel(tr("Conference","Конференция"))
+                    val joined = Anchor(mergeLower,awaitTimers(1).first)
+                    mark("conference_confirmed")
+                    observeLines("conference_connected",listOf(joined),5,marker)
+                    mark("participants_open_requested")
+                    click(tr("Participants","Участники"))
+                    awaitLabel(tr("Participants: 2","Участников: 2"))
+                    awaitLabel(firstName)
+                    awaitLabel(secondName)
+                    mark("participants_panel_confirmed")
+                    observeLines("conference_participants",listOf(joined),4,marker)
+                    mark("participants_close_requested")
+                    click(tr("Close","Закрыть"))
+                    mark("participants_closed")
+                    val last = observeLines("conference_after_close",listOf(joined),3,marker).single()
+                    val eLower = now()
+                    mark("conference_end_requested")
+                    transition("conference-end") { click(tr("End conference","Завершить конференцию")) }
+                    awaitLabel(resultReason)
+                    val ended = awaitTimers(1)
+                    val expected = valueRange(joined,ended.first)
+                    assertTrue("Result must belong to confirmed simulated conference",ended.second.single() >= last &&
+                        ended.second.single() in expected &&
+                        ended.second.single() >= ((eLower-joined.upper).coerceAtLeast(0L)/1_000L-1).coerceAtLeast(0L))
+                    report.put("ended_seconds",ended.second.single()).put("ended_expected_min",expected.first)
+                        .put("ended_expected_max",expected.last)
+                        .put("conference_anchor_lower_elapsed_ms",joined.lower)
+                        .put("conference_anchor_upper_elapsed_ms",joined.upper)
+                        .put("confirmed_participants",2)
+                    mark("conference_ended_confirmed")
+                    assertTrue("Exactly eleven actual motion transitions",transitions.length()==11)
+                    assertTrue("No real call created",Session.stream.value.calls.isEmpty())
+                    assertTrue("Two independent connection anchors", b.lower > a.upper)
+                    report.put("first_anchor_lower_elapsed_ms",a.lower).put("first_anchor_upper_elapsed_ms",a.upper)
+                        .put("second_anchor_lower_elapsed_ms",b.lower).put("second_anchor_upper_elapsed_ms",b.upper)
+                    SystemClock.sleep(2_000L)
+                } catch (problem: Throwable) {
+                    // Allowlisted selector statistics distinguish merged semantics,
+                    // disabled start, and missing call. No arbitrary UI dump.
+                    val allowed = listOf("lab_title" to title,"lab_start" to startLabelLocal,
+                        "test_badge" to testBadge,"incoming_answer" to tr("Answer","Ответить"),
+                        "countdown" to countdownLabel,"phone_state_unknown" to unknownLabel,
+                        "first_fixture" to firstName,"second_fixture" to secondName,
+                        "resume" to tr("Resume","Возобновить"),"held" to tr("On hold","На удержании"),
+                        "merge" to tr("Merge","Объединить"),"conference" to tr("Conference","Конференция"),
+                        "participants" to tr("Participants","Участники"))
+                    val counts = JSONObject()
+                    for ((key,label) in allowed) if (label.isNotBlank()) {
+                        val matching = nodes().filter { matches(it,label) }
+                        counts.put(key,JSONObject().put("visible",matching.count { it.isVisibleToUser })
+                            .put("enabled_clickable",matching.count { it.isVisibleToUser && clickable(it)!=null }))
+                    }
+                    report.put("failure_selector_counts",counts)
+                    report.put("synthetic_failure_screenshot",runCatching {
+                        captureMotionFrame("synthetic-failure","current",now(),null); true
+                    }.getOrDefault(false))
+                    mark("native_failure")
+                    throw problem
+                } finally {
+                    if (ready) {
+                        val end = now()
+                        report.put("continuous_marker_interval_ms",end-marker)
+                        File(motionFolder,"video.finished").writeText(JSONObject().put("elapsed_realtime_ms",end)
+                            .put("synthetic_only",true).toString())
+                        SystemClock.sleep(1_300L)
+                    }
+                }
+            }
+        } catch(ex: Throwable) {
+            failure=ex
+            throw ex
+        } finally {
+            report.put("samples",samples).put("events",events).put("transitions",transitions).put("passed",failure==null)
+            failure?.let { report.put("failure_type",it.javaClass.simpleName) }
+            File(motionFolder,"proof.json").writeText(report.toString(2))
         }
     }
 }
