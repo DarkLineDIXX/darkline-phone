@@ -4,7 +4,7 @@
     <string name="lab_simulation_badge">СИМУЛЯЦИЯ • БЕЗ РЕАЛЬНОГО ЗВОНКА</string>
     <string name="lab_close">Закрыть лабораторию</string>
     <string name="lab_back_to_config">К настройке</string>
-    <string name="lab_explanation">Выберите сценарий и настройте вымышленные данные абонента. Все действия со звонком ниже имитируются в памяти. Ничего не набирается, не сохраняется, не загружается и не отправляется. Предпросмотр не подтверждает работу оператора или устройства. Таймер работает только в открытой лаборатории; выход из приложения отменяет его. Реальный входящий вызов всегда имеет приоритет.</string>
+    <string name="lab_explanation">Выберите сценарий и настройте вымышленные данные. Все вызовы имитируются только в памяти; ничего не набирается, не сохраняется и не отправляется. Сигнал и вибрация местные. Таймер открытой лаборатории отменяется при уходе; для фона доступно отдельное ТЕСТ-уведомление. Реальный вызов всегда имеет приоритет. Этот тест не подтверждает работу оператора или устройства.</string>
     <string name="lab_countdown">Симуляция начнётся через</string>
     <string name="lab_cancel_countdown">Отменить отсчёт</string>
     <string name="lab_scenario">Сценарий</string>
@@ -18,7 +18,7 @@
     <string name="lab_company">Организация / сведения</string>
     <string name="lab_label">Метка</string>
     <string name="lab_region">Страна / регион</string>
-    <string name="lab_initials">Инициалы аватара</string>
+    <string name="lab_initials">Инициалы (необязательно, 2 буквы)</string>
     <string name="lab_sim">Название SIM</string>
     <string name="lab_secondary">Второй вымышленный абонент</string>
     <string name="lab_reset_contact">Восстановить пример абонента</string>
@@ -88,7 +88,7 @@
     <string name="lab_delay_exact">Точная задержка (секунды)</string>
     <string name="lab_delay_range">Введите от 0 до 300 секунд.</string>
     <string name="lab_background_title">Фоновое ТЕСТ-уведомление</string>
-    <string name="lab_background_help">Явно включите одноразовое ТЕСТ-уведомление. Оно не звонит, не будит экран и не обходит ограничения Android. Сон может задержать таймер; выгрузка процесса отменяет его.</string>
+    <string name="lab_background_help">Если лаборатория остаётся открытой, сценарий начнётся по таймеру. В фоне появится одноразовое тихое ТЕСТ-уведомление: нажмите его после разблокировки. Оно не будит экран и не обходит Android. Сон может задержать таймер; выгрузка процесса отменяет его.</string>
     <string name="lab_background_armed">Тест останется активен после сворачивания, пока Android не завершит процесс. Реальный звонок отменяет тест.</string>
     <string name="lab_background_ready">Тест готов до одной минуты. Откройте его здесь или через ТЕСТ-уведомление.</string>
     <string name="lab_background_open">Открыть имитацию</string>
@@ -119,4 +119,23 @@
     <string name="lab_event_sms_reply">Имитация SMS-ответа; ничего не отправлено</string>
     <string name="lab_event_near">Имитация приближения к уху</string>
     <string name="lab_event_far">Имитация отдаления от уха</string>
+    <string name="lab_test_badge">ТЕСТ</string>
+    <string name="lab_sound">Тестовый звук</string>
+    <string name="lab_sound_help">Короткий местный сигнал: учитывает режим звука, громкость медиа и «Не беспокоить». Без реального вызова.</string>
+    <string name="lab_vibration">Тестовая вибрация</string>
+    <string name="lab_remote_end">ТЕСТ: абонент завершил вызов</string>
+    <string name="lab_remote_end_line">ТЕСТ: удалённый отбой · линия %1$d</string>
+    <string name="lab_event_remote_ended">Тестовый вызов завершён абонентом</string>
+    <string name="lab_alert_idle">Тестовый сигнал не включён.</string>
+    <string name="lab_alert_quiet">Сигнал заглушён, входящий вызов остаётся.</string>
+    <string name="lab_alert_disabled">Звук и вибрация отключены в лаборатории.</string>
+    <string name="lab_alert_silent">Режим звука устройства подавляет тестовый сигнал.</string>
+    <string name="lab_alert_dnd">Режим «Не беспокоить» подавляет тестовый сигнал.</string>
+    <string name="lab_alert_unavailable">Сигнал недоступен: проверьте режим экрана, состояние телефона, громкость медиа или вибратор.</string>
+    <string name="lab_alert_sound">Локальный звук запущен; слышимость не измеряется.</string>
+    <string name="lab_alert_vibration">Вибрация запущена; физическая отдача не измеряется.</string>
+    <string name="lab_alert_both">Звук и вибрация запущены; физическая отдача не измеряется.</string>
+    <string name="lab_alert_sound_failed">Не удалось запустить тестовый звук. Повторите тест.</string>
+    <string name="lab_alert_vibration_failed">Не удалось запустить тестовую вибрацию. Повторите тест.</string>
+    <string name="lab_alert_failed">Не удалось запустить звук и вибрацию. Повторите тест.</string>
 </resources>

@@ -126,4 +126,49 @@ class DebugLabAndroidTest {
         }
     }
 
+
+    @Test fun quietRemoteOutcomeAndRepeatUseTheSharedCallSurface() {
+        disposableOnly()
+        val before = Session.stream.value.calls
+        assertTrue("Disposable test must start without a call", before.isEmpty())
+        ActivityScenario.launch<MainActivity>(dialIntent("1")).use {
+            compose.waitUntil(10_000L) { compose.onAllNodesWithTag("dialpad_digit_2").fetchSemanticsNodes().isNotEmpty() }
+            for (digit in '2'..'9') compose.onNodeWithTag("dialpad_digit_$digit").performClick()
+            compose.waitUntil(10_000L) { compose.onAllNodesWithTag("debug_lab_root").fetchSemanticsNodes().isNotEmpty() }
+            // Disable local outputs on the emulator; pure controller tests independently exercise
+            // every gate and output failure, physical audibility remains device acceptance.
+            compose.onNodeWithTag("debug_lab_sound").performScrollTo().performClick()
+            compose.onNodeWithTag("debug_lab_vibration").performScrollTo().performClick()
+            compose.onNodeWithText(context.getString(R.string.lab_seconds_short, 0)).performScrollTo().performClick()
+            compose.onNodeWithTag("debug_lab_start").performScrollTo().performClick()
+            compose.waitUntil(8_000L) { compose.onAllNodesWithTag("call_answer").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(text(R.string.lab_title), useUnmergedTree = true).assertDoesNotExist()
+            compose.onNodeWithTag("debug_lab_commands").assertIsDisplayed().performClick()
+            compose.onNodeWithTag("debug_lab_signal_status").assertIsDisplayed()
+            compose.onNodeWithText(text(R.string.lab_alert_disabled)).assertIsDisplayed()
+            compose.onNodeWithText(text(R.string.lab_close)).performClick()
+            compose.onNodeWithTag("call_quiet").performClick()
+            compose.onNodeWithTag("call_answer").assertIsDisplayed()
+            compose.onNodeWithTag("debug_lab_commands").performClick()
+            compose.onNodeWithText(text(R.string.lab_alert_quiet)).assertIsDisplayed()
+            compose.onNodeWithText(text(R.string.lab_close)).performClick()
+            compose.onNodeWithTag("call_answer").performClick()
+            compose.onNodeWithTag("debug_lab_commands").performClick()
+            compose.onNodeWithTag("debug_lab_remote_end_0").performScrollTo().performClick()
+            compose.onNodeWithTag("debug_lab_outcome").assertIsDisplayed()
+            compose.onNodeWithText(text(R.string.lab_event_remote_ended)).assertIsDisplayed()
+            compose.onNodeWithTag("debug_lab_reset").assertIsDisplayed()
+            compose.onNodeWithText(text(R.string.lab_title), useUnmergedTree = true).assertDoesNotExist()
+            compose.onNodeWithTag("debug_lab_repeat").assertIsDisplayed().performClick()
+            compose.onNodeWithTag("call_answer").assertIsDisplayed()
+            compose.onNodeWithTag("debug_lab_commands").performClick()
+            compose.onNodeWithTag("debug_lab_missed").performScrollTo().performClick()
+            compose.onNodeWithTag("debug_lab_outcome").assertIsDisplayed()
+            compose.onNodeWithText(text(R.string.lab_event_missed)).assertIsDisplayed()
+            compose.onNodeWithTag("debug_lab_reset").performClick()
+            compose.onNodeWithTag("debug_lab_start").performScrollTo().assertIsDisplayed()
+            assertEquals(before, Session.stream.value.calls)
+        }
+        assertEquals(before, Session.stream.value.calls)
+    }
 }

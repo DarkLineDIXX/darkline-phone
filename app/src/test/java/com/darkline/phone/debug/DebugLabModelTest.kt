@@ -141,4 +141,70 @@ class DebugLabModelTest {
         assertTrue(start(DebugScenario.ACTIVE_VIDEO).snapshot.calls.single().videoSession)
     }
 
+
+    @Test fun quietNeverExtendsTheRingingDeadlineAndTimeoutIsMissed() {
+        val initial = DebugLabEngine.start(DebugScenario.INCOMING, contact, now, ports, 500L, generation = 7)
+        val id = initial.snapshot.calls.single().id
+        val deadline = 500L + DebugLabEngine.RING_LIMIT_MS
+        assertEquals(id, DebugLabEngine.signalRingingId(initial))
+        assertEquals(deadline, initial.ringingDeadlines[id])
+        val quiet = DebugLabEngine.action(initial, id, "quiet", now + 1L, 501L)
+        assertEquals(Call.STATE_RINGING, quiet.snapshot.calls.single().state)
+        assertNull(DebugLabEngine.signalRingingId(quiet))
+        assertEquals(quiet, DebugLabEngine.expireRinging(quiet, deadline - 1L))
+        val missed = DebugLabEngine.expireRinging(quiet, deadline)
+        assertTrue(missed.snapshot.calls.isEmpty())
+        assertEquals(DebugEvent.MISSED, missed.latest)
+        assertNull(missed.endedDurationSeconds)
+        assertTrue(missed.ringingDeadlines.isEmpty())
+        assertEquals(missed, DebugLabEngine.expireRinging(missed, deadline + 1L))
+    }
+
+    @Test fun repeatAndNewSecondCallerRejectStaleIdentities() {
+        val initial = DebugLabEngine.start(DebugScenario.INCOMING, contact, now, ports, 100L, generation = 1)
+        val old = initial.snapshot.calls.single().id
+        val repeat = DebugLabEngine.start(DebugScenario.INCOMING, contact, now + 20L, ports, 120L, generation = 2)
+        val id = repeat.snapshot.calls.single().id
+        assertNotEquals(old, id)
+        assertEquals(repeat, DebugLabEngine.action(repeat, old, "answer", now, 130L))
+        val connected = DebugLabEngine.action(repeat, id, "answer", now, 140L)
+        val waiting = DebugLabEngine.add(connected, contact, true, now, 200L)
+        val other = waiting.snapshot.calls.single { it.state == Call.STATE_RINGING }.id
+        assertEquals(other, DebugLabEngine.signalRingingId(waiting))
+        val missed = DebugLabEngine.expireRinging(waiting, 200L + DebugLabEngine.RING_LIMIT_MS)
+        assertEquals(listOf(id), missed.snapshot.calls.map { it.id })
+        assertNull(missed.endedDurationSeconds)
+        val next = DebugLabEngine.add(missed, contact, true, now, 100_000L)
+        assertNotEquals(other, DebugLabEngine.signalRingingId(next))
+        assertEquals(next, DebugLabEngine.action(next, other, "remote-end", now, 100_001L))
+    }
+
+    @Test fun remoteEndReportsDurationFromMonotonicConnectionNotWallClock() {
+        val incoming = DebugLabEngine.start(DebugScenario.INCOMING, contact, now, ports, 100L)
+        val id = incoming.snapshot.calls.single().id
+        assertEquals(DebugEvent.MISSED, DebugLabEngine.action(incoming, id, "remote-end", now, 200L).latest)
+        val active = DebugLabEngine.action(incoming, id, "answer", now, 500L)
+        val held = DebugLabEngine.action(active, id, "hold", now - 50L, 800L)
+        val resumed = DebugLabEngine.action(held, id, "resume", now + 90_000L, 900L)
+        assertEquals(500L, resumed.snapshot.calls.single().connectedElapsed)
+        val ended = DebugLabEngine.action(resumed, id, "remote-end", now - 800L, 3_500L)
+        assertEquals(DebugEvent.REMOTE_ENDED, ended.latest)
+        assertEquals(3L, ended.endedDurationSeconds)
+        assertTrue(ended.snapshot.calls.isEmpty())
+    }
+
+    @Test fun explicitMergeRequiresCurrentCapabilityAndPair() {
+        val initial = start(DebugScenario.TWO_CALLS)
+        val first = initial.snapshot.calls.first()
+        val other = initial.snapshot.calls.last()
+        assertEquals(listOf(other.id), first.mergeTargets)
+        assertEquals(initial, DebugLabEngine.action(initial, first.id, "merge:missing", now))
+        assertEquals(initial, DebugLabEngine.action(initial, first.id, "merge:" + first.id, now))
+        val closed = DebugLabEngine.action(initial, other.id, "remote-end", now)
+        assertEquals(closed, DebugLabEngine.action(closed, first.id, "merge:" + other.id, now))
+        assertTrue(DebugLabEngine.action(initial, first.id, "merge:" + other.id, now).snapshot.calls.single().conference)
+        val disabled = start(DebugScenario.TWO_CALLS_NO_MERGE)
+        assertEquals(disabled, DebugLabEngine.action(disabled, disabled.snapshot.calls.first().id,
+            "merge:" + disabled.snapshot.calls.last().id, now))
+    }
 }

@@ -4,7 +4,7 @@
     <string name="lab_simulation_badge">SIMULATION • NO REAL CALL</string>
     <string name="lab_close">Close lab</string>
     <string name="lab_back_to_config">Back to lab</string>
-    <string name="lab_explanation">Choose a scenario and edit fictional contact details. Every call action below is an in-memory UI simulation. Nothing is dialed, saved, uploaded or sent. These previews do not prove carrier or device behavior. Countdown works only while the lab is foregrounded; leaving the app cancels it. A real incoming call always takes priority.</string>
+    <string name="lab_explanation">Choose a scenario and fictional contact details. All calls are simulated in memory; nothing is dialed, saved or sent. Test sound and vibration are local. Leaving the foreground lab cancels its timer; the separate TEST notification offers background mode. A real call always takes priority. This is not proof of carrier or device behavior.</string>
     <string name="lab_countdown">Simulation begins in</string>
     <string name="lab_cancel_countdown">Cancel countdown</string>
     <string name="lab_scenario">Scenario</string>
@@ -18,7 +18,7 @@
     <string name="lab_company">Company / detail</string>
     <string name="lab_label">Local label</string>
     <string name="lab_region">Country / region</string>
-    <string name="lab_initials">Avatar initials</string>
+    <string name="lab_initials">Initials (optional, 2 letters)</string>
     <string name="lab_sim">SIM label</string>
     <string name="lab_secondary">Second synthetic caller</string>
     <string name="lab_reset_contact">Restore example contact</string>
@@ -88,7 +88,7 @@
     <string name="lab_delay_exact">Exact delay (seconds)</string>
     <string name="lab_delay_range">Enter 0–300 seconds.</string>
     <string name="lab_background_title">Background test notification</string>
-    <string name="lab_background_help">Explicitly arm a one-time TEST notification in this app process. It does not simulate a real incoming call, ring, wake the screen, or bypass Android. Deep sleep may delay it; process death cancels it.</string>
+    <string name="lab_background_help">If the lab stays open, the scenario starts on the timer. In the background a one-time silent TEST notification appears; tap it after unlocking. It does not wake the screen or bypass Android. Deep sleep may delay the timer; process death cancels it.</string>
     <string name="lab_background_armed">The test stays armed when you leave this screen, as long as Android keeps the process alive. A real call cancels it.</string>
     <string name="lab_background_ready">Test ready for up to one minute. Open here or tap the TEST notification.</string>
     <string name="lab_background_open">Open test simulation</string>
@@ -119,4 +119,23 @@
     <string name="lab_event_sms_reply">Simulated SMS reply; nothing sent</string>
     <string name="lab_event_near">Synthetic proximity: near</string>
     <string name="lab_event_far">Synthetic proximity: far</string>
+    <string name="lab_test_badge">TEST</string>
+    <string name="lab_sound">Test sound</string>
+    <string name="lab_sound_help">Short local signal; respects device sound, media volume and Do Not Disturb. No real call.</string>
+    <string name="lab_vibration">Test vibration</string>
+    <string name="lab_remote_end">TEST: simulate remote hang-up</string>
+    <string name="lab_remote_end_line">TEST: remote hang-up · line %1$d</string>
+    <string name="lab_event_remote_ended">Simulated remote hang-up</string>
+    <string name="lab_alert_idle">Test signal is not running.</string>
+    <string name="lab_alert_quiet">Test signal silenced; incoming call remains.</string>
+    <string name="lab_alert_disabled">Sound and vibration disabled in the lab.</string>
+    <string name="lab_alert_silent">Device sound mode suppresses the test signal.</string>
+    <string name="lab_alert_dnd">Do Not Disturb suppresses the test signal.</string>
+    <string name="lab_alert_unavailable">Signal unavailable: check foreground, phone state, media volume or vibrator.</string>
+    <string name="lab_alert_sound">Local sound requested; physical audibility is not measured.</string>
+    <string name="lab_alert_vibration">Local vibration requested; physical output is not measured.</string>
+    <string name="lab_alert_both">Sound and vibration requested; physical output is not measured.</string>
+    <string name="lab_alert_sound_failed">Test sound could not start. Repeat the test to retry.</string>
+    <string name="lab_alert_vibration_failed">Test vibration could not start. Repeat the test to retry.</string>
+    <string name="lab_alert_failed">Test sound and vibration could not start. Repeat the test to retry.</string>
 </resources>

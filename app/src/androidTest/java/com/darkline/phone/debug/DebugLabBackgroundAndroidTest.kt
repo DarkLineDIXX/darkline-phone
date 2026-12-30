@@ -130,4 +130,24 @@ class DebugLabBackgroundAndroidTest {
             }
         } finally { instrumentation.runOnMainSync { DebugLabBackground.cancel() } }
     }
+
+    @Test fun armedWhileForegroundStartsAutomaticallyWithoutActualCall() {
+        disposableOnly()
+        val before = Session.stream.value.calls
+        try {
+            ActivityScenario.launch<MainActivity>(labIntent()).use {
+                openLab()
+                compose.onNodeWithTag("debug_lab_sound").performScrollTo().performClick()
+                compose.onNodeWithTag("debug_lab_vibration").performScrollTo().performClick()
+                arm()
+                compose.waitUntil(12_000) { compose.onAllNodesWithTag("call_answer").fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithTag("call_answer").assertIsDisplayed()
+                assertTrue(notices().isEmpty())
+                assertNull(DebugLabBackground.status.value)
+                compose.onNodeWithTag("call_decline").performClick()
+                compose.onNodeWithTag("debug_lab_outcome").assertIsDisplayed()
+                assertEquals(before, Session.stream.value.calls)
+            }
+        } finally { instrumentation.runOnMainSync { DebugLabBackground.cancel() } }
+    }
 }
