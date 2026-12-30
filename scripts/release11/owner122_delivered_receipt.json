@@ -1,0 +1,33 @@
+{
+  "apk_signing_certificate_sha256": "4efe1b4a1265d792664bbd7309352b8ed590c1bca12cf08cc5a59e39c687d415",
+  "application_id": "com.darkline.phone",
+  "encrypted_cms": {
+    "sha256": "b1ca37b1ac245abcea89db04c3d0d12cfab8d662e6a3197a13afa065509bb159",
+    "size": 32103910
+  },
+  "engineering_artifact_sha256": "466160de2d86ae09695104a34a71a388cc4df84dda3ae2ff0853677ef7a01d70",
+  "engineering_run_id": "52730606818",
+  "engineering_scope": "actual middle, pause/lock, superseding wake/archive; full native sequence and physical acceptance OPEN",
+  "full_native_sequence_verified": false,
+  "ordinary_owner_signature_verified": true,
+  "physical_device_verified": false,
+  "plaintext_apk_uploaded": false,
+  "play_protect_cleared": false,
+  "public_release_approved": false,
+  "recipient_certificate_sha256": "e9714b60ae0b3acf9c9614fa986ec54867ff913d2291dde3bd550c396ec4824a",
+  "reviewed_parent_commit": "393435d9d6af71fba2a05e432e06cd8be35cd573",
+  "schema": "darkline-private-owner-test-envelope-v1",
+  "signed_apk": {
+    "sha256": "5fd733961f469604ba7a3d76492c5b3a40a13af0507f98c129b97f8cb40c0bc9",
+    "size": 32103309
+  },
+  "signed_payload_unchanged": true,
+  "signed_upgrade_status": "pending",
+  "signed_upgrade_verified": false,
+  "source_commit": "66955fe2023ab80d59015feb57480b2cb45259da",
+  "v2_verified": true,
+  "v3_verified": true,
+  "version_code": 7,
+  "version_name": "1.2.2",
+  "zipalign_16k_verified": true
+}
