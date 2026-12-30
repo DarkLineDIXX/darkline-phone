@@ -745,29 +745,48 @@ class PrismNativeTimerAndroidTest {
             error("Exact enabled Start not reached on native lab configuration")
         }
         fun captureMotionFrame(name: String, suffix: String, anchor: Long, requestedOffset: Long?): JSONObject {
-            assertTrue("No actual call during motion capture",Session.stream.value.calls.isEmpty())
-            val root = automation.rootInActiveWindow ?: error("No native app window during motion")
-            assertEquals("Native motion may capture only app window",context.packageName,root.packageName?.toString())
             val known = listOf(title,testBadge,firstName,secondName,commandTitle,resultReason,
                 tr("Conference","Конференция")).filter(String::isNotBlank)
-            assertTrue("Motion capture outside known synthetic UI",known.any { expected -> visible { matches(it,expected) }!=null })
-            val begin=now()
-            val screenshot=automation.takeScreenshot() ?: error("Native screenshot unavailable")
-            val end=now()
-            val area=bounds(root)
-            try {
-                assertTrue("Synthetic window screenshot bounds",area.intersect(0,0,screenshot.width,screenshot.height) && !area.isEmpty)
-                val cropped=android.graphics.Bitmap.createBitmap(screenshot,area.left,area.top,area.width(),area.height())
+            val deadline=now()+6_000L
+            var rootWaits=0
+            fun ownedSyntheticRoot(): AccessibilityNodeInfo? {
+                if(!Session.stream.value.calls.isEmpty())return null
+                val root=automation.rootInActiveWindow ?: return null
+                if(root.packageName?.toString()!=context.packageName)return null
+                if(!known.any { expected -> visible { matches(it,expected) }!=null })return null
+                return root
+            }
+            // Dialog-to-call transitions may briefly detach the active Android window.
+            // Wait only for the actual owned synthetic UI; never inject an action,
+            // fake a frame, or call it a requested-time capture if delayed.
+            while(now()<deadline) {
+                val root=ownedSyntheticRoot()
+                if(root==null){rootWaits++;SystemClock.sleep(40L);continue}
+                val begin=now()
+                val screenshot=automation.takeScreenshot()
+                val end=now()
+                if(screenshot==null){rootWaits++;SystemClock.sleep(40L);continue}
                 try {
-                    File(motionFolder,"$name-$suffix.png").outputStream().use {
-                        assertTrue("Native frame write",cropped.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it))
-                    }
-                } finally { if (cropped!==screenshot) cropped.recycle() }
-            } finally { screenshot.recycle() }
-            return JSONObject().put("file","$name-$suffix.png")
-                .put("requested_offset_ms",requestedOffset ?: JSONObject.NULL)
-                .put("capture_started_elapsed_ms",begin).put("capture_finished_elapsed_ms",end)
-                .put("capture_started_offset_ms",begin-anchor).put("capture_finished_offset_ms",end-anchor)
+                    val after=ownedSyntheticRoot()
+                    if(after==null){rootWaits++;SystemClock.sleep(40L);continue}
+                    val area=bounds(root)
+                    assertTrue("Synthetic window screenshot bounds",area.intersect(0,0,screenshot.width,screenshot.height) && !area.isEmpty)
+                    val cropped=android.graphics.Bitmap.createBitmap(screenshot,area.left,area.top,area.width(),area.height())
+                    try {
+                        File(motionFolder,"$name-$suffix.png").outputStream().use {
+                            assertTrue("Native frame write",cropped.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it))
+                        }
+                    } finally { if (cropped!==screenshot) cropped.recycle() }
+                    return JSONObject().put("file","$name-$suffix.png")
+                        .put("requested_offset_ms",requestedOffset ?: JSONObject.NULL)
+                        .put("capture_root_wait_rechecks",rootWaits)
+                        .put("capture_started_elapsed_ms",begin).put("capture_finished_elapsed_ms",end)
+                        .put("capture_started_offset_ms",begin-anchor).put("capture_finished_offset_ms",end-anchor)
+                } finally { screenshot.recycle() }
+            }
+            report.put("capture_root_timeout_frame","$name-$suffix.png")
+                .put("capture_root_timeout_rechecks",rootWaits)
+            error("No verified owned synthetic window before bounded native capture deadline")
         }
         fun transition(name: String, action: () -> Unit) {
             // Actual Android frames and timestamps only. Requested offsets are targets
@@ -876,41 +895,62 @@ class PrismNativeTimerAndroidTest {
                         labels(node).any { normalized(it)==normalized(resumeLabel) }
                     fun enabledClick(node: AccessibilityNodeInfo) =
                         node.isVisibleToUser && node.isEnabled && !node.isEditable &&
-                            node.actionList.any { action -> action.id==AccessibilityNodeInfo.ACTION_CLICK }
-                    fun labelOnlyResumeAncestor(node: AccessibilityNodeInfo): Boolean {
-                        if(!enabledClick(node)) return false
-                        val queue=ArrayDeque<AccessibilityNodeInfo>()
-                        queue.add(node)
-                        var found=false
-                        var count=0
-                        while(queue.isNotEmpty() && count<24) {
-                            val child=queue.removeFirst()
-                            count++
-                            if(child.isEditable || child.className.toString().contains("EditText",ignoreCase=true)) return false
-                            if(labels(child).any { normalized(it)!=normalized(resumeLabel) }) return false
-                            if(exactResume(child)) found=true
-                            for(n in 0 until child.childCount) child.getChild(n)?.let(queue::addLast)
-                        }
-                        return queue.isEmpty() && found
+                            node.packageName?.toString()==context.packageName &&
+                            (node.isClickable || node.actionList.any { action -> action.id==AccessibilityNodeInfo.ACTION_CLICK })
+                    data class ResumeTarget(val action: AccessibilityNodeInfo,val label: AccessibilityNodeInfo,val path:String,val depth:Int)
+                    fun validOwnerForLeaf(owner: AccessibilityNodeInfo,leaf:AccessibilityNodeInfo):Boolean {
+                        if(!enabledClick(owner))return false
+                        val appRoot=automation.rootInActiveWindow ?: return false
+                        if(appRoot.packageName?.toString()!=context.packageName)return false
+                        val ownerBox=bounds(owner);val leafBox=bounds(leaf);val appBox=bounds(appRoot)
+                        if(ownerBox.isEmpty||leafBox.isEmpty||appBox.isEmpty)return false
+                        val ownerArea=ownerBox.width().toLong()*ownerBox.height().toLong()
+                        val appArea=appBox.width().toLong()*appBox.height().toLong()
+                        // Nearest actual Android clickable owner of the unique exact
+                        // label; reject oversized ancestor/container and clipped/other target.
+                        return ownerBox.contains(leafBox.centerX(),leafBox.centerY()) &&
+                            appBox.contains(ownerBox.centerX(),ownerBox.centerY()) &&
+                            ownerArea>0L && ownerArea*3L<appArea
                     }
-                    data class ResumeTarget(val action: AccessibilityNodeInfo,val label: AccessibilityNodeInfo,val path:String)
                     fun resumeTargets(): List<ResumeTarget> {
                         val matches=nodes().filter { it.isVisibleToUser && exactResume(it) }
                         return matches.mapNotNull { leaf ->
-                            if(enabledClick(leaf)) ResumeTarget(leaf,leaf,"exact_direct_action")
-                            else {
-                                var parent=leaf.parent
-                                repeat(5) {
-                                    val candidate=parent
-                                    if(candidate!=null && labelOnlyResumeAncestor(candidate))
-                                        return@mapNotNull ResumeTarget(candidate,leaf,"exact_label_only_ancestor")
-                                    parent=candidate?.parent
+                            var current:AccessibilityNodeInfo?=leaf
+                            for(depth in 0..7){
+                                val candidate=current ?: break
+                                if(enabledClick(candidate)){
+                                    // The same first actionable ancestor as the proven
+                                    // native helper. Do not walk past a rejected owner.
+                                    return@mapNotNull if(validOwnerForLeaf(candidate,leaf))
+                                        ResumeTarget(candidate,leaf,if(depth==0)"exact_direct_action" else "exact_nearest_click_ancestor",depth)
+                                    else null
                                 }
-                                null
+                                current=candidate.parent
                             }
+                            null
                         }.distinctBy { target -> bounds(target.action).flattenToString()+":"+
                             target.action.className.toString() }
                     }
+                    // Bounded diagnostic: only the unique exact localized label and its
+                    // own ancestor chain; no arbitrary accessibility tree or foreign text.
+                    val resumeChain=JSONArray()
+                    for(leaf in nodes().filter{it.isVisibleToUser && exactResume(it)}.take(2)){
+                        var current:AccessibilityNodeInfo?=leaf
+                        for(depth in 0..7){
+                            val candidate=current?:break
+                            val box=bounds(candidate)
+                            resumeChain.put(JSONObject().put("depth",depth).put("class",candidate.className?.toString())
+                                .put("own_package",candidate.packageName?.toString()==context.packageName)
+                                .put("visible",candidate.isVisibleToUser).put("enabled",candidate.isEnabled)
+                                .put("clickable",candidate.isClickable)
+                                .put("action_click_listed",candidate.actionList.any{it.id==AccessibilityNodeInfo.ACTION_CLICK})
+                                .put("exact_title",exactResume(candidate)).put("editable",candidate.isEditable)
+                                .put("bounds",JSONArray(listOf(box.left,box.top,box.right,box.bottom))))
+                            if(enabledClick(candidate))break
+                            current=candidate.parent
+                        }
+                    }
+                    report.put("resume_exact_owner_chain",resumeChain)
                     val selectedResume=resumeTargets()
                     val visibleTitleNodes=nodes().count { node -> node.isVisibleToUser && exactResume(node) }
                     report.put("resume_actionable_nodes",selectedResume.size)
@@ -925,7 +965,10 @@ class PrismNativeTimerAndroidTest {
                     val actualDescription=leaf.contentDescription?.toString()?.takeIf { normalized(it)==normalized(resumeLabel) }
                     report.put("resume_exact_label_text",actualText?:JSONObject.NULL)
                         .put("resume_exact_label_content_description",actualDescription?:JSONObject.NULL)
-                        .put("resume_action_path",resume.path).put("resume_label_class",leaf.className?.toString())
+                        .put("resume_action_path",resume.path).put("resume_owner_depth",resume.depth).put("resume_label_class",leaf.className?.toString())
+                        .put("resume_owner_enabled",resumeNode.isEnabled).put("resume_owner_clickable",resumeNode.isClickable)
+                        .put("resume_action_click_listed",resumeNode.actionList.any{it.id==AccessibilityNodeInfo.ACTION_CLICK})
+                        .put("resume_owner_contains_exact_label",validOwnerForLeaf(resumeNode,leaf))
                         .put("resume_class",resumeNode.className?.toString())
                         .put("resume_state_description",if(Build.VERSION.SDK_INT>=30) resumeNode.stateDescription?.toString() else JSONObject.NULL)
                         .put("resume_bounds",JSONObject().put("left",resumeBounds.left).put("top",resumeBounds.top)
@@ -973,7 +1016,30 @@ class PrismNativeTimerAndroidTest {
                     mark("conference_confirmed")
                     observeLines("conference_connected",listOf(joined),5,marker)
                     mark("participants_open_requested")
-                    click(tr("Participants","Участники"))
+                    val participantTitle=tr("Participants","Участники")
+                    val exactParticipantLabels=nodes().filter { node -> node.isVisibleToUser &&
+                        labels(node).any { normalized(it)==normalized(participantTitle) } }
+                    val staleMerge=nodes().count { node ->node.isVisibleToUser &&
+                        matches(node,tr("Merge","Объединить")) }
+                    report.put("participant_exact_visible_titles",exactParticipantLabels.size)
+                        .put("participant_stale_merge_titles",staleMerge)
+                    assertEquals("Exactly one current participant title",1,exactParticipantLabels.size)
+                    assertEquals("Old Merge command must not remain in Android accessibility",0,staleMerge)
+                    val participantLeaf=exactParticipantLabels.single()
+                    val participantOwner=clickable(participantLeaf)
+                    assertNotNull("Actual participant clickable owner",participantOwner)
+                    val actualParticipantOwner=requireNotNull(participantOwner)
+                    assertTrue("Participant owner is enabled, app-owned and geometrically contains visible exact label",
+                        validOwnerForLeaf(actualParticipantOwner,participantLeaf))
+                    val participantBounds=bounds(actualParticipantOwner)
+                    report.put("participant_action_owner_bounds",JSONObject().put("left",participantBounds.left)
+                        .put("top",participantBounds.top).put("right",participantBounds.right).put("bottom",participantBounds.bottom))
+                        .put("participant_action_owner_class",actualParticipantOwner.className?.toString())
+                        .put("participant_action_enabled",actualParticipantOwner.isEnabled)
+                        .put("participant_action_clickable",actualParticipantOwner.isClickable)
+                    val participantAccepted=actualParticipantOwner.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                    report.put("participant_action_accepted",participantAccepted)
+                    assertTrue("Native participant ACTION_CLICK accepted",participantAccepted)
                     awaitLabel(tr("Participants: 2","Участников: 2"))
                     awaitLabel(firstName)
                     awaitLabel(secondName)

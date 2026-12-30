@@ -667,9 +667,10 @@ private data class PrismTile(val icon: PhoneGlyph, val title: String, val on: Bo
             cells.chunked(columns).forEach { entries ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.Top) {
-                    entries.forEach { tile ->
+                    entries.forEachIndexed { slot, tile ->
                         if (tile == null) Spacer(Modifier.weight(1f).height(cellHeight))
-                        else {
+                        else key(slot, if (tile.tag == "call_merge" || tile.tag == "call_more") tile.tag else "stable") {
+                            val replacesCommand = tile.tag == "call_merge" || tile.tag == "call_more"
                             // Press optics affect only the material, not the click target,
                             // slot bounds, or dispatch timing. A disabled action cannot fire.
                             val interaction = remember { MutableInteractionSource() }
@@ -725,6 +726,12 @@ private data class PrismTile(val icon: PhoneGlyph, val title: String, val on: Bo
                                             else -> c.tr("Enabled", "Включено")
                                         }
                                     }
+                                    // Only the Merge/Participants slot replaces its command identity.
+                                    // Preserve every other checked accessibility transition unchanged.
+                                    if (replacesCommand) {
+                                        contentDescription = tile.title
+                                        role = Role.Button
+                                    }
                                     if (!tile.enabled && tile.subtitle != null) stateDescription = tile.subtitle
                                 }, enabled = tile.enabled, color = Color.Transparent, contentColor = colors.onSurface,
                                 interactionSource = interaction, shape = RoundedCornerShape(19.dp)) {
@@ -746,12 +753,12 @@ private data class PrismTile(val icon: PhoneGlyph, val title: String, val on: Bo
                                         }
                                     }
                                     Text(tile.title, Modifier.testTag(tile.tag + "_label")
-                                        .then(if(tile.on)Modifier.semantics{hideFromAccessibility()} else Modifier), style = MaterialTheme.typography.labelMedium.copy(fontSize = 14.sp),
+                                        .then(if(tile.on || replacesCommand)Modifier.semantics{hideFromAccessibility()} else Modifier), style = MaterialTheme.typography.labelMedium.copy(fontSize = 14.sp),
                                         fontWeight = if (tile.on) FontWeight.SemiBold else FontWeight.Medium,
                                         textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
                                         color = if (tile.enabled) colors.onSurface else colors.onSurfaceVariant)
                                     if (!tile.subtitle.isNullOrBlank()) Text(tile.subtitle, Modifier.testTag(tile.tag + "_subtitle")
-                                        .then(if(tile.on)Modifier.semantics{hideFromAccessibility()} else Modifier), color = colors.onSurface,
+                                        .then(if(tile.on || replacesCommand)Modifier.semantics{hideFromAccessibility()} else Modifier), color = colors.onSurface,
                                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 13.sp), textAlign = TextAlign.Center,
                                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
