@@ -82,7 +82,7 @@ class PrismCallTypographyAndroidTest {
                     ui.waitUntil(10_000L){has("dialpad_digit_2")}
                     for(digit in '2'..'9')ui.onNodeWithTag("dialpad_digit_$digit").performClick()
                     ui.onNodeWithText(context.getString(R.string.lab_seconds_short,3)).performScrollTo().performClick()
-                    ui.onNodeWithTag("debug_lab_start").performScrollTo().performClick()
+                    ui.onNodeWithTag("debug_lab_start").assertIsDisplayed().performClick()
                     ui.waitUntil(12_000L){has("call_answer")}
                     scenario.onActivity{assertEquals(0,it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE)}
                     fun label(tag:String,target:SemanticsNodeInteraction=node(tag)){

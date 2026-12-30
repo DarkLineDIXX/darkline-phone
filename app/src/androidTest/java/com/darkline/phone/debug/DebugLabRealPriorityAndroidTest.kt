@@ -51,7 +51,7 @@ class DebugLabRealPriorityAndroidTest {
                 compose.onNodeWithTag("debug_lab_sound").performScrollTo().performClick()
                 compose.onNodeWithTag("debug_lab_vibration").performScrollTo().performClick()
                 compose.onNodeWithText(context.getString(R.string.lab_seconds_short, 0)).performScrollTo().performClick()
-                compose.onNodeWithTag("debug_lab_start").performScrollTo().performClick()
+                compose.onNodeWithTag("debug_lab_start").assertIsDisplayed().performClick()
                 compose.waitUntil(10_000L) { compose.onAllNodesWithTag("call_answer").fetchSemanticsNodes().isNotEmpty() }
                 compose.onNodeWithTag("debug_lab_commands").assertIsDisplayed()
                 marker.writeText("lab-running\n")

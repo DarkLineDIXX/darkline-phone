@@ -178,6 +178,9 @@ class DebugLabAndroidTest {
 
     @Test fun compactConfigurationKeepsStartReachable() {
         disposableOnly()
+        val output=java.io.File(context.cacheDir,"prism-pinned-start-proof").apply{mkdirs()}
+        val proof=org.json.JSONObject().put("synthetic_only",true).put("font_scale",context.resources.configuration.fontScale)
+            .put("width_dp",context.resources.configuration.screenWidthDp).put("height_dp",context.resources.configuration.screenHeightDp)
         val before = Session.stream.value.calls
         assertTrue(before.isEmpty())
         ActivityScenario.launch<MainActivity>(dialIntent("1")).use {
@@ -195,20 +198,39 @@ class DebugLabAndroidTest {
             val pinned = button.getUnclippedBoundsInRoot()
             assertTrue("Single primary action",compose.onAllNodesWithTag("debug_lab_start").fetchSemanticsNodes().size==1)
             assertTrue("Primary action at least 48dp",pinned.bottom-pinned.top>=48.dp)
+            fun rect(r:androidx.compose.ui.unit.DpRect)=org.json.JSONArray(listOf(r.left.value,r.top.value,r.right.value,r.bottom.value))
+            fun capture(name:String){
+                compose.waitForIdle()
+                val inst=InstrumentationRegistry.getInstrumentation()
+                inst.waitForIdleSync();android.os.SystemClock.sleep(350)
+                assertEquals(context.packageName,inst.uiAutomation.rootInActiveWindow?.packageName?.toString())
+                val image=requireNotNull(inst.uiAutomation.takeScreenshot())
+                try{java.io.File(output,name).outputStream().use{assertTrue(image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it))}}
+                finally{image.recycle()}
+            }
             val form = compose.onNodeWithTag("debug_lab_configuration_form").getUnclippedBoundsInRoot()
             val footer = compose.onNodeWithTag("debug_lab_config_footer").getUnclippedBoundsInRoot()
             assertTrue("Form must not overlap footer", form.bottom<=footer.top+1.dp)
             assertTrue("Footer remains compact",footer.bottom-footer.top<=128.dp)
+            proof.put("start_bounds_dp",rect(pinned)).put("form_bounds_dp",rect(form)).put("footer_bounds_dp",rect(footer))
+            capture("initial.png")
             // The lower contact input and upper timer control are independently reachable.
             // Scrolling both directions must never change the primary action's own bounds.
             compose.onNodeWithTag("debug_lab_number").performScrollTo().assertIsDisplayed()
-            assertEquals("Start pinned below scrolled contact",pinned,button.assertIsDisplayed().getUnclippedBoundsInRoot())
+            val afterContact=button.assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertEquals("Start pinned below scrolled contact",pinned,afterContact)
+            proof.put("after_contact_dp",rect(afterContact));capture("contact-scroll.png")
             compose.onNodeWithText(context.getString(R.string.lab_seconds_short, 30)).performScrollTo().performClick()
-            assertEquals("Start pinned below timer section",pinned,button.assertIsDisplayed().getUnclippedBoundsInRoot())
+            val afterTimer=button.assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertEquals("Start pinned below timer section",pinned,afterTimer)
+            proof.put("after_timer_dp",rect(afterTimer));capture("timer-scroll.png")
             compose.onNodeWithTag("debug_lab_start").assertIsDisplayed().performClick()
             compose.onNodeWithTag("debug_lab_close").assertIsDisplayed().performClick()
             compose.onNodeWithTag("debug_lab_start").assertIsDisplayed().assertIsEnabled()
             assertEquals(before, Session.stream.value.calls)
+            proof.put("restored_start_enabled",true).put("passed",true)
+            capture("restored.png")
+            java.io.File(output,"proof.json").writeText(proof.toString(2))
         }
     }
 

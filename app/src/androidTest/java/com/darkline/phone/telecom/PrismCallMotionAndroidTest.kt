@@ -93,7 +93,7 @@ class PrismCallMotionAndroidTest {
                 ready("debug_lab_root")
                 tag("debug_lab_sound").performScrollTo().assertIsOn().performClick()
                 tag("debug_lab_vibration").performScrollTo().assertIsOn().performClick()
-                tag("debug_lab_start").performScrollTo().performClick()
+                tag("debug_lab_start").assertIsDisplayed().performClick()
                 ready("call_answer");ui.waitForIdle()
                 File(dir,"video.ready").writeText("synthetic stepped compositor evidence\n")
                 SystemClock.sleep(700)
