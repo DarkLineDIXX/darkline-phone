@@ -43,6 +43,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -699,7 +702,22 @@ private data class PrismTile(val icon: PhoneGlyph, val title: String, val on: Bo
                                 .onSizeChanged { tileWidth = it.width.coerceAtLeast(1) }
                                 .prismPointerVisualFeedback(optical && tile.enabled) { pointerX = it }
                                 .testTag(tile.tag).semantics {
-                                    if (tile.on) stateDescription = c.tr("Enabled", "Включено")
+                                    if (tile.on) {
+                                        // Selected Material tiles otherwise expose the state
+                                        // without their current command title on some Android
+                                        // accessibility bridges (e.g. Hold -> Resume).
+                                        // One explicit action name; the visual child below
+                                        // remains testable but is redundant to accessibility.
+                                        contentDescription = if (tile.enabled && !tile.subtitle.isNullOrBlank())
+                                            tile.title + ", " + tile.subtitle else tile.title
+                                        role = Role.Button
+                                        stateDescription = when(tile.tag) {
+                                            "call_hold" -> c.tr("On hold", "На удержании")
+                                            "call_mute" -> c.tr("Microphone muted", "Микрофон выключен")
+                                            "call_keypad" -> c.tr("Keypad open", "Клавиатура открыта")
+                                            else -> c.tr("Enabled", "Включено")
+                                        }
+                                    }
                                     if (!tile.enabled && tile.subtitle != null) stateDescription = tile.subtitle
                                 }, enabled = tile.enabled, color = Color.Transparent, contentColor = colors.onSurface,
                                 interactionSource = interaction, shape = RoundedCornerShape(19.dp)) {
@@ -720,11 +738,13 @@ private data class PrismTile(val icon: PhoneGlyph, val title: String, val on: Bo
                                              })
                                         }
                                     }
-                                    Text(tile.title, Modifier.testTag(tile.tag + "_label"), style = MaterialTheme.typography.labelMedium.copy(fontSize = 14.sp),
+                                    Text(tile.title, Modifier.testTag(tile.tag + "_label")
+                                        .then(if(tile.on)Modifier.semantics{hideFromAccessibility()} else Modifier), style = MaterialTheme.typography.labelMedium.copy(fontSize = 14.sp),
                                         fontWeight = if (tile.on) FontWeight.SemiBold else FontWeight.Medium,
                                         textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
                                         color = if (tile.enabled) colors.onSurface else colors.onSurfaceVariant)
-                                    if (!tile.subtitle.isNullOrBlank()) Text(tile.subtitle, Modifier.testTag(tile.tag + "_subtitle"), color = colors.onSurface,
+                                    if (!tile.subtitle.isNullOrBlank()) Text(tile.subtitle, Modifier.testTag(tile.tag + "_subtitle")
+                                        .then(if(tile.on)Modifier.semantics{hideFromAccessibility()} else Modifier), color = colors.onSurface,
                                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 13.sp), textAlign = TextAlign.Center,
                                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }

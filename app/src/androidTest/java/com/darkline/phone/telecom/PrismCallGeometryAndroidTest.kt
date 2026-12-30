@@ -76,7 +76,7 @@ class PrismCallGeometryAndroidTest {
             for (n in '2'..'9') compose.onNodeWithTag("dialpad_digit_$n").performClick()
             compose.waitUntil(10_000L) { present("debug_lab_root") }
             compose.onNodeWithText(context.getString(R.string.lab_seconds_short, 3)).performScrollTo().performClick()
-            compose.onNodeWithTag("debug_lab_start").performScrollTo().performClick()
+            compose.onNodeWithTag("debug_lab_start").assertIsDisplayed().performClick()
             compose.waitUntil(12_000L) { present("call_answer") }
             fallback(incoming = true)
             primary("call_decline")

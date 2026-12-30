@@ -328,7 +328,7 @@ internal fun DebugLabScreen(
     val configurationScroll = rememberScrollState()
     Surface(Modifier.fillMaxSize().testTag("debug_lab_root"), color = MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onBackground) {
-    Column(Modifier.fillMaxSize().then(if (running == null) Modifier.safeDrawingPadding() else Modifier)) {
+    Column(Modifier.fillMaxSize().then(if (running == null) Modifier.safeDrawingPadding().imePadding() else Modifier)) {
         if (running == null) Surface(color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth().testTag("debug_lab_config_toolbar")) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -454,8 +454,12 @@ internal fun DebugLabScreen(
                     }
                 }
             }
-            else -> Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(configurationScroll).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            else -> Column(Modifier.weight(1f).fillMaxWidth().testTag("debug_lab_configuration")) {
+                // The complete setup scrolls independently; the one primary Start/Arm
+                // action stays in its own safe, IME-aware footer at every scroll position.
+                Column(Modifier.weight(1f).fillMaxWidth().testTag("debug_lab_configuration_form")
+                    .verticalScroll(configurationScroll).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.lab_explanation), style = MaterialTheme.typography.bodyMedium)
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -514,10 +518,6 @@ internal fun DebugLabScreen(
                         if (realCallSignal == null || startUnavailable) Text(stringResource(R.string.lab_phone_state_unknown), color = MaterialTheme.colorScheme.error)
                         if (backgroundStatus == BackgroundLabStatus.Unavailable)
                             Text(stringResource(R.string.lab_background_unavailable), color = MaterialTheme.colorScheme.error)
-                        Button(onClick = { start() }, enabled = !realCallInProgress && validDelay != null &&
-                            (!backgroundMode || backgroundAvailable), modifier = Modifier.fillMaxWidth().testTag("debug_lab_start")) {
-                            Text(stringResource(if (backgroundMode) R.string.lab_background_arm else R.string.lab_start))
-                        }
                     }
                 }
                 Card(Modifier.fillMaxWidth()) {
@@ -554,7 +554,30 @@ internal fun DebugLabScreen(
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(8.dp))
+                }
+                Surface(Modifier.fillMaxWidth().testTag("debug_lab_config_footer"),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    contentColor = MaterialTheme.colorScheme.onSurface) {
+                    Column(Modifier.fillMaxWidth()) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        val disabledReason = when {
+                            realCallInProgress -> stringResource(R.string.lab_phone_state_unknown)
+                            validDelay == null -> stringResource(R.string.lab_delay_range)
+                            backgroundMode && !backgroundAvailable -> stringResource(R.string.lab_background_permission)
+                            else -> null
+                        }
+                        Button(onClick = { start() }, enabled = !realCallInProgress && validDelay != null &&
+                            (!backgroundMode || backgroundAvailable),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                                .heightIn(min = 48.dp).testTag("debug_lab_start").semantics {
+                                    disabledReason?.let { stateDescription = it }
+                                }) {
+                            Text(stringResource(if (backgroundMode) R.string.lab_background_arm else R.string.lab_start),
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        }
+                    }
+                }
             }
         }
     }

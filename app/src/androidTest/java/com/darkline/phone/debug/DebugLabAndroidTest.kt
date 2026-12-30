@@ -74,16 +74,16 @@ class DebugLabAndroidTest {
             }
             compose.waitUntil(10_000L) { compose.onAllNodesWithTag("debug_lab_root").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText(context.getString(R.string.lab_seconds_short, 30)).performScrollTo().performClick()
-            compose.onNodeWithTag("debug_lab_start").performScrollTo().performClick()
+            compose.onNodeWithTag("debug_lab_start").assertIsDisplayed().performClick()
             compose.onNodeWithTag("debug_lab_countdown").assertIsDisplayed()
             compose.onNodeWithTag("debug_lab_cancel").performClick()
             compose.onNodeWithTag("debug_lab_countdown").assertDoesNotExist()
             compose.onNodeWithTag("debug_lab_preview").assertDoesNotExist()
             // The restored configuration is scrollable; the action must be available,
             // including on shorter displays or with larger runtime font scales.
-            compose.onNodeWithTag("debug_lab_start").performScrollTo().assertIsDisplayed().assertIsEnabled()
+            compose.onNodeWithTag("debug_lab_start").assertIsDisplayed().assertIsEnabled()
             compose.onNodeWithText(context.getString(R.string.lab_seconds_short, 3)).performScrollTo().performClick()
-            compose.onNodeWithTag("debug_lab_start").performScrollTo().performClick()
+            compose.onNodeWithTag("debug_lab_start").assertIsDisplayed().performClick()
             compose.waitUntil(12_000L) { compose.onAllNodesWithTag("debug_lab_preview").fetchSemanticsNodes().isNotEmpty() }
             val russian = context.resources.configuration.locales[0].language == "ru"
             compose.onNodeWithText(if (russian) "Входящий вызов" else "Incoming call").assertIsDisplayed()
@@ -105,7 +105,7 @@ class DebugLabAndroidTest {
             for (digit in '2'..'9') compose.onNodeWithTag("dialpad_digit_$digit").performClick()
             compose.waitUntil(10_000L) { compose.onAllNodesWithTag("debug_lab_root").fetchSemanticsNodes().isNotEmpty() }
             fun start() {
-                compose.onNodeWithTag("debug_lab_start").performScrollTo().performClick()
+                compose.onNodeWithTag("debug_lab_start").assertIsDisplayed().performClick()
                 compose.waitUntil(12_000L) { compose.onAllNodesWithTag("debug_lab_preview").fetchSemanticsNodes().isNotEmpty() }
             }
             start()
@@ -144,7 +144,7 @@ class DebugLabAndroidTest {
             compose.onNodeWithTag("debug_lab_sound").performScrollTo().performClick()
             compose.onNodeWithTag("debug_lab_vibration").performScrollTo().performClick()
             compose.onNodeWithText(context.getString(R.string.lab_seconds_short, 0)).performScrollTo().performClick()
-            compose.onNodeWithTag("debug_lab_start").performScrollTo().performClick()
+            compose.onNodeWithTag("debug_lab_start").assertIsDisplayed().performClick()
             compose.waitUntil(8_000L) { compose.onAllNodesWithTag("call_answer").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText(text(R.string.lab_title), useUnmergedTree = true).assertDoesNotExist()
             compose.onNodeWithTag("debug_lab_commands").assertIsDisplayed().performClick()
@@ -170,7 +170,7 @@ class DebugLabAndroidTest {
             compose.onNodeWithTag("debug_lab_outcome").assertIsDisplayed()
             compose.onNodeWithText(text(R.string.lab_event_missed)).assertIsDisplayed()
             compose.onNodeWithTag("debug_lab_reset").performClick()
-            compose.onNodeWithTag("debug_lab_start").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithTag("debug_lab_start").assertIsDisplayed()
             assertEquals(before, Session.stream.value.calls)
         }
         assertEquals(before, Session.stream.value.calls)
@@ -190,11 +190,24 @@ class DebugLabAndroidTest {
             val close = compose.onNodeWithTag("debug_lab_close").assertIsDisplayed().getUnclippedBoundsInRoot()
             assertTrue(close.right-close.left >= 48.dp && close.bottom-close.top >= 48.dp)
             compose.onNodeWithTag("debug_lab_config_title").assertIsDisplayed()
-            compose.onNodeWithTag("debug_lab_start").performScrollTo().assertIsDisplayed().assertIsEnabled()
+            compose.onNodeWithTag("debug_lab_config_footer").assertIsDisplayed()
+            val button = compose.onNodeWithTag("debug_lab_start").assertIsDisplayed().assertIsEnabled()
+            val pinned = button.getUnclippedBoundsInRoot()
+            assertTrue("Single primary action",compose.onAllNodesWithTag("debug_lab_start").fetchSemanticsNodes().size==1)
+            assertTrue("Primary action at least 48dp",pinned.bottom-pinned.top>=48.dp)
+            val form = compose.onNodeWithTag("debug_lab_configuration_form").getUnclippedBoundsInRoot()
+            val footer = compose.onNodeWithTag("debug_lab_config_footer").getUnclippedBoundsInRoot()
+            assertTrue("Form must not overlap footer", form.bottom<=footer.top+1.dp)
+            assertTrue("Footer remains compact",footer.bottom-footer.top<=128.dp)
+            // The lower contact input and upper timer control are independently reachable.
+            // Scrolling both directions must never change the primary action's own bounds.
+            compose.onNodeWithTag("debug_lab_number").performScrollTo().assertIsDisplayed()
+            assertEquals("Start pinned below scrolled contact",pinned,button.assertIsDisplayed().getUnclippedBoundsInRoot())
             compose.onNodeWithText(context.getString(R.string.lab_seconds_short, 30)).performScrollTo().performClick()
-            compose.onNodeWithTag("debug_lab_start").performScrollTo().performClick()
+            assertEquals("Start pinned below timer section",pinned,button.assertIsDisplayed().getUnclippedBoundsInRoot())
+            compose.onNodeWithTag("debug_lab_start").assertIsDisplayed().performClick()
             compose.onNodeWithTag("debug_lab_close").assertIsDisplayed().performClick()
-            compose.onNodeWithTag("debug_lab_start").performScrollTo().assertIsDisplayed().assertIsEnabled()
+            compose.onNodeWithTag("debug_lab_start").assertIsDisplayed().assertIsEnabled()
             assertEquals(before, Session.stream.value.calls)
         }
     }
@@ -209,7 +222,7 @@ class DebugLabAndroidTest {
             compose.onNodeWithTag("debug_lab_sound").performScrollTo().performClick()
             compose.onNodeWithTag("debug_lab_vibration").performScrollTo().performClick()
             compose.onNodeWithText(context.getString(R.string.lab_seconds_short, 0)).performScrollTo().performClick()
-            compose.onNodeWithTag("debug_lab_start").performScrollTo().performClick()
+            compose.onNodeWithTag("debug_lab_start").assertIsDisplayed().performClick()
             compose.onNodeWithTag("call_answer").performClick()
             val first = text(R.string.lab_default_name)
             val second = text(R.string.lab_default_secondary)
