@@ -29,6 +29,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -286,13 +287,24 @@ internal fun ContactPortraitImage(name:String,bitmap:Bitmap?,modifier:Modifier=M
                     }
                 }
                 if(bitmap==null)Box(Modifier.align(Alignment.CenterHorizontally)){ContactPortraitImage(snapshot.name,null,Modifier.size(72.dp))}
-                else {
-                    Spacer(Modifier.fillMaxWidth().height(108.dp).testTag("portrait_photo_clear_zone"))
-                    Spacer(Modifier.fillMaxWidth().height(22.dp).background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(alpha=scrim)))))
-                }
+                else Spacer(Modifier.fillMaxWidth().height(108.dp).testTag("portrait_photo_clear_zone"))
+                // One continuous local gradient, rather than a short separate
+                // fade rectangle meeting a flat scrim. Preserve the old
+                // 22dp + 10dp = 32dp distance before white text starts.
                 Column(Modifier.fillMaxWidth().testTag(if(scrimResult.second)"portrait_identity_ready" else "portrait_identity_loading")
-                    .then(if(bitmap!=null)Modifier.background(Color.Black.copy(alpha=scrim))else Modifier)
-                    .padding(horizontal=22.dp,vertical=if(bitmap!=null)10.dp else 14.dp)){
+                    .then(if(bitmap!=null)Modifier.drawWithCache {
+                        val end=32.dp.toPx().coerceAtMost(size.height).coerceAtLeast(1f)
+                        val stops=(0..12).map{step->
+                            val x=step/12f
+                            // Smoothstep keeps both endpoints' slopes zero,
+                            // avoiding a visible horizontal tone boundary.
+                            val eased=x*x*(3f-2f*x)
+                            x to Color.Black.copy(alpha=scrim*eased)
+                        }.toTypedArray()
+                        val brush=Brush.verticalGradient(*stops,startY=0f,endY=end)
+                        onDrawBehind{drawRect(brush)}
+                    }else Modifier)
+                    .padding(start=22.dp,end=22.dp,top=if(bitmap!=null)32.dp else 14.dp,bottom=if(bitmap!=null)10.dp else 14.dp)){
                     Text(snapshot.name,Modifier.testTag("portrait_identity_name"),style=MaterialTheme.typography.displaySmall,fontWeight=FontWeight.SemiBold,color=heroText,
                         maxLines=2,overflow=TextOverflow.Ellipsis)
                     val selectedSource=snapshot.raws.firstOrNull{it.id==snapshot.selectedRawId}?.source
