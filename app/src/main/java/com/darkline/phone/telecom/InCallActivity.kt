@@ -221,6 +221,7 @@ internal class CallScreenBindings(
     val unlockedNow: () -> Boolean = { true },
     val simulated: Boolean = false,
     val mediaPresent: (LiveCall) -> Boolean = { false },
+    val initialsOverride: (LiveCall) -> String? = { null },
 )
 
 @Composable

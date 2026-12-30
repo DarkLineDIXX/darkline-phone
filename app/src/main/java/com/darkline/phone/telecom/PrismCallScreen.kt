@@ -285,10 +285,15 @@ internal fun CallScreen(snapshot: LiveSnapshot, keypad: Boolean, locked: Boolean
                                 if (privateNow()) latestBindings.minimize?.invoke()
                             }
                     }
-                    "merge" -> snapshot.calls.filter { it.id in call.mergeTargets }.forEachIndexed { index, other ->
+                    "merge" -> {
+                        val targets = snapshot.calls.filter { it.id in call.mergeTargets && it.state !in setOf(Call.STATE_DISCONNECTED, Call.STATE_DISCONNECTING) }
+                        if (targets.isEmpty()) Text(c.tr("Merging is unavailable now", "Объединение сейчас недоступно"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                        targets.forEachIndexed { index, other ->
                         val otherName = if (locked || other.presentation != CallerPresentation.Allowed)
                             c.tr("Call", "Вызов") + " " + (index + 1) else other.title(c)
                         PrismOption(otherName, enabled = allowed, modifier = Modifier.testTag("call_merge_target_" + index)) { merge(other.id) }
+                        }
                     }
                     else -> {
                         if (call.state == Call.STATE_SELECT_PHONE_ACCOUNT) bindings.chooseLine(call)
@@ -410,7 +415,8 @@ private fun PrismHero(modifier: Modifier, title: String, subtitle: String?, acco
                         border = BorderStroke(1.dp, white.copy(alpha = .25f))) {
                         Box(contentAlignment = Alignment.Center) {
                             val initials = if (privateIdentity || title.firstOrNull()?.isLetter() != true) ""
-                                else title.split(' ').filter(String::isNotBlank).take(2)
+                                else bindings.initialsOverride(call)?.filter(Char::isLetter)?.take(2)?.takeIf { it.isNotBlank() }
+                                    ?.uppercase(locale) ?: title.split(' ').filter(String::isNotBlank).take(2)
                                     .joinToString("") { it.take(1) }.uppercase(locale)
                             if (initials.isNotEmpty()) Text(initials, fontSize = 28.sp,
                                 maxLines = 1, fontWeight = FontWeight.SemiBold)
@@ -711,8 +717,8 @@ private data class PrismTile(val icon: PhoneGlyph, val title: String, val on: Bo
                 Text(message, textAlign = TextAlign.Center, color = colors.onSurface,
                     style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.testTag("debug_lab_outcome").semantics { liveRegion = LiveRegionMode.Polite })
-                testResult?.durationSeconds?.let {
-                    Text(durationLabel(it), color = colors.onSurfaceVariant,
+                (testResult?.durationSeconds ?: ended?.durationSeconds?.takeUnless { recovering })?.let {
+                    Text(durationLabel(it), Modifier.testTag("prism_ended_duration"), color = colors.onSurfaceVariant,
                         style = MaterialTheme.typography.titleMedium, fontFamily = FontFamily.Monospace)
                 }
             }
