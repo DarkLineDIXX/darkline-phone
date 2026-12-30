@@ -141,7 +141,7 @@ class PrismNativeCallMotionAndroidTest {
         return swipe(forward)
     }
 
-    private fun click(label: String, mayScroll: Boolean = false) {
+    private fun click(label: String, mayScroll: Boolean = false): String {
         val deadline = now() + if (mayScroll) 22_000L else 10_000L
         var attempt = 0
         while (now() < deadline) {
@@ -149,8 +149,10 @@ class PrismNativeCallMotionAndroidTest {
                 .sortedBy { bounds(it).let { a -> a.width().toLong() * a.height() } }
             for (candidate in candidates) {
                 val target = clickable(candidate)
-                if (target != null && tap(target)) return
-                if (target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return
+                // Same proven native accessibility path as the successful
+                // 64-second real-time fixture. Touch fallback only if needed.
+                if (target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return "accessibility_action"
+                if (tap(candidate)) return "native_touch"
             }
             if (mayScroll) {
                 // Search from current position through the whole form in both directions.
@@ -163,6 +165,7 @@ class PrismNativeCallMotionAndroidTest {
         val offscreenMatches = nodes().count { !it.isVisibleToUser && matches(it, label) }
         fail("Native action not accessible: " + label.take(40) + "; visible matches=" + visibleMatches +
             "; offscreen matches=" + offscreenMatches + "; real swipes=" + attempt)
+        error("Native action unavailable")
     }
 
     private fun clickDigit(digit: Char) {
@@ -205,6 +208,8 @@ class PrismNativeCallMotionAndroidTest {
         val transitions=JSONArray()
         val proof=JSONObject().put("virtual_compose_clock",false).put("synthetic_only",true)
             .put("transitions",transitions)
+            .put("system_animators_enabled",android.animation.ValueAnimator.areAnimatorsEnabled())
+            .put("system_animator_duration_scale",android.provider.Settings.Global.getFloat(context.contentResolver,android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,1f).toDouble())
         var started=false
         try{
             prefs.glassMode=InstrumentationRegistry.getArguments().getString("prism_motion_mode")?:"auto"
@@ -212,10 +217,16 @@ class PrismNativeCallMotionAndroidTest {
             ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java)
                 .setAction(Intent.ACTION_DIAL).setData(Uri.fromParts("tel","1",null))).use{s->
                 s.onActivity{russian=it.resources.configuration.locales[0].language=="ru"}
+                proof.put("setup_stage","dialpad")
                 for(d in '2'..'9')clickDigit(d)
                 awaitLabel(context.getString(R.string.lab_title))
-                click(context.getString(R.string.lab_start),mayScroll=true)
-                awaitLabel(tr("Answer","Ответить"));awaitLabel(context.getString(R.string.lab_test_badge))
+                proof.put("setup_stage","lab_title")
+                val startMethod=click(context.getString(R.string.lab_start),mayScroll=true)
+                proof.put("setup_start_method",startMethod).put("setup_stage","start_dispatched")
+                awaitLabel(tr("Answer","Ответить"),12_000L)
+                proof.put("setup_stage","incoming_action")
+                awaitLabel(context.getString(R.string.lab_test_badge))
+                proof.put("setup_stage","synthetic_incoming_verified")
                 val ready=now();started=true
                 File(folder,"video.ready").writeText(JSONObject().put("elapsed_realtime_ms",ready).put("synthetic_only",true).toString())
                 SystemClock.sleep(1_000)
@@ -223,16 +234,21 @@ class PrismNativeCallMotionAndroidTest {
                     val details=JSONObject().put("name",name);transitions.put(details)
                     frame(s,"$name-before.png")
                     val begin=now()
-                    click(action,mayScroll)
+                    val method=click(action,mayScroll)
                     val release=now();details.put("dispatch_completed_elapsed_ms",release-begin)
+                        .put("dispatch_method",method)
                     val timestamps=JSONArray();details.put("frame_ms_after_dispatch",timestamps)
+                    var observed:Long?=null
                     for(t in listOf(0L,70L,150L,300L)){
                         sleepUntil(release+t)
                         val stamp=frame(s,"$name-${t}ms.png")
-                        timestamps.put(stamp-release)
+                        val visibleNow=visible{matches(it,expected)}!=null
+                        if(visibleNow&&observed==null)observed=now()-release
+                        timestamps.put(JSONObject().put("captured_elapsed_ms",stamp-release)
+                            .put("current_state_visible_when_sampled",visibleNow))
                     }
                     awaitLabel(expected)
-                    details.put("current_visible_elapsed_ms",now()-release).put("passed",true)
+                    details.put("current_visible_elapsed_ms",observed?:now()-release).put("passed",true)
                     SystemClock.sleep(280)
                 }
                 step("incoming-active",tr("Answer","Ответить"),tr("Connected","Разговор"))
