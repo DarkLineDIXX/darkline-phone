@@ -8,6 +8,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.SystemClock
+import android.os.ParcelFileDescriptor
+import android.view.accessibility.AccessibilityNodeInfo
+import android.app.KeyguardManager
+import android.telecom.TelecomManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -60,13 +64,15 @@ class DebugLabBackgroundAndroidTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("debug_lab_root").fetchSemanticsNodes().isNotEmpty() }
     }
 
-    private fun arm() {
-        compose.onNodeWithText(context.getString(R.string.lab_seconds_short, 3)).performScrollTo().performClick()
+    private fun arm(delaySeconds: Int = 3) {
+        compose.onNodeWithText(context.getString(R.string.lab_seconds_short, delaySeconds)).performScrollTo().performClick()
         compose.onNodeWithTag("debug_lab_background_switch").performScrollTo().performClick()
         compose.onNodeWithTag("debug_lab_start").performScrollTo().performClick()
         compose.onNodeWithTag("debug_lab_background_countdown").assertIsDisplayed()
     }
 
+    // Keep the historical exact selector used by earlier engineering workflows; current
+    // behavior intentionally requests ordinary high-importance test notification delivery.
     @Test fun backgroundTimeoutProducesSilentTestNotificationAndOneTimeSyntheticOpen() {
         disposableOnly()
         val before = Session.stream.value.calls
@@ -76,7 +82,7 @@ class DebugLabBackgroundAndroidTest {
                 scenario.moveToState(Lifecycle.State.CREATED) // actual Activity ON_STOP
                 assertTrue("Test must survive Activity stop in the same process",
                     DebugLabBackground.status.value is BackgroundLabStatus.Counting ||
-                        DebugLabBackground.status.value == BackgroundLabStatus.Ready)
+                        DebugLabBackground.status.value is BackgroundLabStatus.Ready)
                 val deadline = SystemClock.elapsedRealtime() + 12_000L
                 while (notices().isEmpty() && SystemClock.elapsedRealtime() < deadline) Thread.sleep(100)
                 val notification = notices().single().notification
@@ -91,7 +97,7 @@ class DebugLabBackgroundAndroidTest {
                 assertTrue(notification.timeoutAfter in 1L..60_000L)
                 assertNotNull(notification.contentIntent)
                 assertEquals(context.packageName, requireNotNull(notification.contentIntent).creatorPackage)
-                assertEquals(NotificationManager.IMPORTANCE_LOW,
+                assertEquals(NotificationManager.IMPORTANCE_HIGH,
                     requireNotNull(manager.getNotificationChannel(DebugLabBackground.CHANNEL_ID)).importance)
                 assertEquals(before, Session.stream.value.calls)
 
@@ -112,6 +118,76 @@ class DebugLabBackgroundAndroidTest {
             }
         } finally { instrumentation.runOnMainSync { DebugLabBackground.cancel() } }
         assertEquals(before, Session.stream.value.calls)
+    }
+
+    private fun shell(command: String) {
+        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use {
+            it.readBytes()
+        }
+    }
+
+    /** Real Home, real notification shade, explicit SystemUI click. No pending-intent
+     * direct-send shortcut, Telecom ingress, fake Session, or hardware visibility claim. */
+    @android.annotation.SuppressLint("MissingPermission") // disposableOnly verifies READ_PHONE_STATE.
+    @Test fun backgroundHomePostsHighPriorityTestNotificationAndTapOpensSyntheticScreen() {
+        disposableOnly()
+        assertFalse(requireNotNull(context.getSystemService(KeyguardManager::class.java)).isKeyguardLocked)
+        assertFalse(requireNotNull(context.getSystemService(TelecomManager::class.java)).isInCall)
+        val title = context.getString(R.string.lab_test_notification_title)
+        val before = Session.stream.value.calls
+        try {
+            ActivityScenario.launch<MainActivity>(labIntent()).use { scenario ->
+                openLab(); arm(delaySeconds = 10)
+                shell("input keyevent KEYCODE_HOME")
+                val homeDeadline = SystemClock.elapsedRealtime() + 12_000L
+                while (scenario.state == Lifecycle.State.RESUMED && SystemClock.elapsedRealtime() < homeDeadline)
+                    Thread.sleep(100L)
+                assertNotEquals("Real Home must leave the app", Lifecycle.State.RESUMED, scenario.state)
+                val postDeadline = SystemClock.elapsedRealtime() + 12_000L
+                while (notices().isEmpty() && SystemClock.elapsedRealtime() < postDeadline) Thread.sleep(100L)
+                val notification = notices().single().notification
+                assertEquals(title, notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+                assertEquals(Notification.CATEGORY_STATUS, notification.category)
+                assertNull(notification.fullScreenIntent)
+                val channel = requireNotNull(manager.getNotificationChannel(notification.channelId))
+                assertEquals(NotificationManager.IMPORTANCE_HIGH, channel.importance)
+                assertNotNull(channel.sound)
+                assertTrue(channel.shouldVibrate())
+                assertFalse(channel.canBypassDnd())
+                assertEquals(DebugLabBackground.CHANNEL_ID, notification.channelId)
+                assertTrue("Expected TEST notification request readiness only",
+                    (DebugLabBackground.status.value as? BackgroundLabStatus.Ready)?.posted == true)
+                assertEquals(before, Session.stream.value.calls)
+                assertFalse(requireNotNull(context.getSystemService(TelecomManager::class.java)).isInCall)
+
+                shell("cmd statusbar expand-notifications")
+                val shadeDeadline = SystemClock.elapsedRealtime() + 12_000L
+                var clicked = false
+                while (!clicked && SystemClock.elapsedRealtime() < shadeDeadline) {
+                    val root = instrumentation.uiAutomation.rootInActiveWindow
+                    val match = root?.findAccessibilityNodeInfosByText(title)?.firstOrNull { it.text?.toString() == title }
+                    var node: AccessibilityNodeInfo? = match
+                    while (node != null && !clicked) {
+                        if (node.isClickable) clicked = node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                        node = node.parent
+                    }
+                    if (!clicked) Thread.sleep(200L)
+                }
+                assertTrue("Explicit SystemUI tap on TEST notification failed", clicked)
+                compose.waitUntil(12_000L) { compose.onAllNodesWithTag("call_answer").fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithTag("debug_lab_preview").assertIsDisplayed()
+                compose.onNodeWithTag("call_answer").assertIsDisplayed().performClick()
+                compose.onNodeWithTag("call_end").assertIsDisplayed().performClick()
+                compose.onNodeWithTag("debug_lab_outcome").assertIsDisplayed()
+                assertEquals(before, Session.stream.value.calls)
+                assertFalse(requireNotNull(context.getSystemService(TelecomManager::class.java)).isInCall)
+                instrumentation.runOnMainSync { assertNull(DebugLabBackground.takeReady()) }
+            }
+        } finally {
+            shell("cmd statusbar collapse")
+            shell("input keyevent KEYCODE_HOME") // notification Activity finishes on stop
+            instrumentation.runOnMainSync { DebugLabBackground.cancel() }
+        }
     }
 
     @Test fun cancelledBackgroundTimerNeverPostsNotification() {

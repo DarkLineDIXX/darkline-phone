@@ -106,7 +106,7 @@ internal fun DebugLabScreen(
     var foregroundDue by remember { mutableLongStateOf(0L) }
     var backgroundMode by remember { mutableStateOf(false) }
     val backgroundStatus by DebugLabBackground.status.collectAsState()
-    val backgroundPending = backgroundStatus is BackgroundLabStatus.Counting || backgroundStatus == BackgroundLabStatus.Ready
+    val backgroundPending = backgroundStatus is BackgroundLabStatus.Counting || backgroundStatus is BackgroundLabStatus.Ready
     var backgroundRemaining by remember { mutableIntStateOf(0) }
     var backgroundAvailable by remember { mutableStateOf(DebugLabBackground.available(context)) }
     var initialConsumed by remember(initialFixture) { mutableStateOf(false) }
@@ -213,14 +213,17 @@ internal fun DebugLabScreen(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE) {
                 foreground = false
-                if (DebugLabBackground.status.value != null) backgroundLeft = true
+                if (DebugLabBackground.status.value != null) {
+                    backgroundLeft = true
+                    DebugLabBackground.markBackgrounded()
+                }
                 alert.stop()
             }
             if (event == Lifecycle.Event.ON_STOP) resetRun()
             if (event == Lifecycle.Event.ON_RESUME) {
                 foreground = true
                 Session.refreshIfBound(context)
-                backgroundAvailable = DebugLabBackground.available(context)
+                backgroundAvailable = DebugLabBackground.available(context, soundEnabled, vibrationEnabled)
             }
         }
         activity?.lifecycle?.addObserver(observer)
@@ -255,6 +258,9 @@ internal fun DebugLabScreen(
             else if (counting) resetRun()
         }
     }
+    LaunchedEffect(soundEnabled, vibrationEnabled, foreground) {
+        backgroundAvailable = DebugLabBackground.available(context, soundEnabled, vibrationEnabled)
+    }
     LaunchedEffect(backgroundStatus) {
         val pending = backgroundStatus as? BackgroundLabStatus.Counting ?: return@LaunchedEffect
         while (backgroundStatus is BackgroundLabStatus.Counting) {
@@ -266,7 +272,7 @@ internal fun DebugLabScreen(
     // synthetic scenario automatically. After actual backgrounding, an explicit notification
     // tap (after unlock) or Open button is required, never a background Activity/FSI override.
     LaunchedEffect(backgroundStatus, foreground, backgroundLeft) {
-        if (backgroundStatus == BackgroundLabStatus.Ready && foreground && !backgroundLeft &&
+        if (backgroundStatus is BackgroundLabStatus.Ready && foreground && !backgroundLeft &&
             DebugAlertPolicy.foregroundUnlocked(context)) openBackground()
     }
     val currentRing = state?.snapshot?.calls?.firstOrNull { it.state == Call.STATE_RINGING }
@@ -367,7 +373,14 @@ internal fun DebugLabScreen(
                         modifier = Modifier.testTag("debug_lab_background_countdown"))
                     Text(stringResource(R.string.lab_background_armed), style = MaterialTheme.typography.bodyMedium)
                 } else {
+                    val ready = backgroundStatus as? BackgroundLabStatus.Ready
                     Text(stringResource(R.string.lab_background_ready), style = MaterialTheme.typography.bodyMedium)
+                    if (ready?.posted == true) {
+                        Text(stringResource(if (ready.highImportance) R.string.lab_background_posted
+                            else R.string.lab_background_low_importance), style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.testTag("debug_lab_background_delivery"))
+                        if (ready.dndActive == true) Text(stringResource(R.string.lab_background_dnd), style = MaterialTheme.typography.bodySmall)
+                    }
                     Button(onClick = ::openBackground, modifier = Modifier.fillMaxWidth().testTag("debug_lab_background_open")) {
                         Text(stringResource(R.string.lab_background_open))
                     }
@@ -507,9 +520,9 @@ internal fun DebugLabScreen(
                                 Switch(checked = backgroundMode, onCheckedChange = { backgroundMode = it },
                                     modifier = Modifier.testTag("debug_lab_background_switch"))
                             }
-                            if (backgroundMode && !backgroundAvailable) {
-                                Text(stringResource(R.string.lab_background_permission), color = MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.bodySmall)
+                            if (backgroundMode) {
+                                if (!backgroundAvailable) Text(stringResource(R.string.lab_background_permission),
+                                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                                 TextButton(onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                                     .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) } }) {
                                     Text(stringResource(R.string.lab_background_open_settings))
@@ -530,8 +543,16 @@ internal fun DebugLabScreen(
                                 modifier = Modifier.testTag("debug_lab_vibration"))
                         }
                         if (realCallSignal == null || startUnavailable) Text(stringResource(R.string.lab_phone_state_unknown), color = MaterialTheme.colorScheme.error)
-                        if (backgroundStatus == BackgroundLabStatus.Unavailable)
-                            Text(stringResource(R.string.lab_background_unavailable), color = MaterialTheme.colorScheme.error)
+                        (backgroundStatus as? BackgroundLabStatus.Unavailable)?.let { failure ->
+                            Text(stringResource(when (failure.reason) {
+                                BackgroundLabFailure.PHONE_UNAVAILABLE -> R.string.lab_phone_state_unknown
+                                BackgroundLabFailure.NOTIFICATIONS_DISABLED -> R.string.lab_background_permission
+                                BackgroundLabFailure.POST_FAILED -> R.string.lab_background_post_failed
+                                BackgroundLabFailure.EXPIRED -> R.string.lab_background_expired
+                                BackgroundLabFailure.INVALID_DELAY -> R.string.lab_delay_range
+                            }), color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.testTag("debug_lab_background_failure"))
+                        }
                     }
                 }
                 Card(Modifier.fillMaxWidth()) {

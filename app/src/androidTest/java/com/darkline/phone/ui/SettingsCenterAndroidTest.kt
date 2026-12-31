@@ -24,6 +24,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
@@ -304,6 +305,45 @@ class SettingsCenterAndroidTest {
         }
     }
 
+
+    /** Actual Appearance page labels, system and Prism palette, including true black. */
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun appearanceChoiceLabelsHaveRenderedContrastInAllThemes() {
+        assumeTrue("Disposable emulator only", Build.HARDWARE in setOf("ranchu", "goldfish"))
+        val legal = context.getSharedPreferences(LegalAcknowledgement.PREFS, Context.MODE_PRIVATE)
+        val hadLegal = legal.contains(LegalAcknowledgement.KEY)
+        val previousLegal = LegalAcknowledgement.currentRevision(context)
+        val media = context.getSharedPreferences("darkline_media", Context.MODE_PRIVATE)
+        val keys = listOf("theme_mode", "palette_mode", "glass_mode")
+        val previous = keys.associateWith { media.getString(it, null) }
+        val ru = context.resources.configuration.locales[0].language == "ru"
+        val labels = if (ru) listOf("Тема", "Системная", "Светлая", "Тёмная", "AMOLED", "Цветовая палитра", "Цвета системы (Android 12+)", "DarkLine Prism", "Эффекты стекла", "Адаптивные", "Упрощённые", "Выкл.") else listOf("Theme", "System", "Light", "Dark", "AMOLED", "Color palette", "System colors (Android 12+)", "DarkLine Prism", "Glass effects", "Adaptive", "Reduced", "Off")
+        try {
+            assertTrue(LegalAcknowledgement.acknowledge(context))
+            for (theme in listOf("light", "dark", "amoled")) for (palette in listOf("system", "prism")) {
+                assertTrue(media.edit().putString("theme_mode",theme).putString("palette_mode",palette).putString("glass_mode","auto").commit())
+                ActivityScenario.launch(MainActivity::class.java).use {
+                    openCatalog(); openCategory(R.string.sc121_appearance)
+                    for (label in labels) {
+                        val node = compose.onNodeWithText(label, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+                        val bitmap = node.captureToImage(); val pixels = bitmap.toPixelMap()
+                        val counts = mutableMapOf<Int,Int>()
+                        for (y in 0 until bitmap.height) for (x in 0 until bitmap.width) {
+                            val argb = pixels[x,y].toArgb(); counts[argb] = (counts[argb] ?: 0) + 1
+                        }
+                        val bg = Color(requireNotNull(counts.maxByOrNull { it.value }).key).luminance()
+                        val ink = counts.entries.filter { (argb, _) ->
+                            val fg = Color(argb).luminance(); (maxOf(fg,bg)+.05f)/(minOf(fg,bg)+.05f) >= 4.5f
+                        }.sumOf { it.value }
+                        assertTrue("$theme/$palette/$label must have actually rendered 4.5:1 text ink",ink >= maxOf(8,minOf(64,bitmap.width*bitmap.height/500)))
+                    }
+                }
+            }
+        } finally {
+            val restore = media.edit(); previous.forEach { (k,v) -> if(v==null)restore.remove(k)else restore.putString(k,v) }; assertTrue(restore.commit())
+            val restoreLegal = legal.edit(); if(hadLegal)restoreLegal.putInt(LegalAcknowledgement.KEY,previousLegal)else restoreLegal.remove(LegalAcknowledgement.KEY); assertTrue(restoreLegal.commit())
+        }
+    }
 
     @Test fun ordinarySettingsDoNotExposeDebugInformation() {
         assumeTrue("Disposable emulator only", Build.HARDWARE in setOf("ranchu", "goldfish"))

@@ -1,0 +1,162 @@
+{
+  "common": [
+    {
+      "name": "notification-runtime",
+      "methods": [
+        "com.darkline.phone.telecom.CallRuntimeNotificationAndroidTest#incomingIntentIsBoundToPrivateUiAndNoIdentityLeaks",
+        "com.darkline.phone.telecom.CallRuntimeNotificationAndroidTest#activeCannotRequestFullScreenAndActionsAreScoped",
+        "com.darkline.phone.telecom.CallRuntimeNotificationAndroidTest#blockedChannelIsNotReportedAsInterrupting",
+        "com.darkline.phone.telecom.CallRuntimeNotificationAndroidTest#dndSuppressedIncomingNeverRequestsFullScreen",
+        "com.darkline.phone.telecom.CallRuntimeNotificationAndroidTest#compactActivePreferenceDoesNotGrantOrAttachFullScreenAndRetainsScopedActions",
+        "com.darkline.phone.telecom.CallRuntimeNotificationAndroidTest#unlockedPresentationAllowedUsesNumberFallbackAndRedactedPublicVersion",
+        "com.darkline.phone.telecom.CallRuntimeNotificationAndroidTest#normalIncomingRetainsCallStyleAndFullScreen"
+      ]
+    },
+    {
+      "name": "notification-privacy",
+      "methods": [
+        "com.darkline.phone.telecom.CallNoticePrivacyAndroidTest#publicAndLockedNotificationsNeverCarrySyntheticCallerIdentifiers"
+      ]
+    },
+    {
+      "name": "proximity",
+      "methods": [
+        "com.darkline.phone.telecom.CallProximityControllerAndroidTest#unavailableSensorDoesNotCreatePersistentProtection",
+        "com.darkline.phone.telecom.CallProximityControllerAndroidTest#controllerReleasesAndCancelsPendingFarCallback"
+      ]
+    },
+    {
+      "name": "call-geometry",
+      "methods": [
+        "com.darkline.phone.telecom.PrismCallGeometryAndroidTest#actualLabGeometryAndSingleEndedReturn",
+        "com.darkline.phone.telecom.PrismCallGeometryAndroidTest#conferenceTargetsDisappearAndUnknownDurationStaysUnknown"
+      ]
+    },
+    {
+      "name": "call-ui",
+      "methods": [
+        "com.darkline.phone.telecom.PrismCallUiAndroidTest#incomingActionsStayVisibleOnSmallDisplay",
+        "com.darkline.phone.telecom.PrismCallUiAndroidTest#privateLockHasNoCallerMetadata",
+        "com.darkline.phone.telecom.PrismCallUiAndroidTest#activeShowsOnlyCapabilitiesAndCanEnd",
+        "com.darkline.phone.telecom.PrismCallUiAndroidTest#selectingToneDoesNotExposeDigits",
+        "com.darkline.phone.telecom.PrismCallUiAndroidTest#quickReplyShowsExactTextAndOnlySendsOnConfirmedTap",
+        "com.darkline.phone.telecom.PrismCallUiAndroidTest#quickReplyUnavailableWhenUnsupported",
+        "com.darkline.phone.telecom.PrismCallUiAndroidTest#quickReplyInvalidatesWhenCallChangesOrLocks",
+        "com.darkline.phone.telecom.PrismCallUiAndroidTest#notificationReplyRequestOnlyOpensMatchingReadyRingingCallAndNeverSubmits",
+        "com.darkline.phone.telecom.PrismCallUiAndroidTest#protectedCallControlsRejectTouches",
+        "com.darkline.phone.telecom.PrismCallUiAndroidTest#audioChooserUsesActualPort",
+        "com.darkline.phone.telecom.PrismCallUiAndroidTest#dynamicPaletteAndAmoledAreIndependent",
+        "com.darkline.phone.telecom.PrismCallUiAndroidTest#audioTwoConfirmedLocalPortsToggleBothDirectionsOnlyAfterConfirmation",
+        "com.darkline.phone.telecom.PrismCallUiAndroidTest#audioUnconfirmedLocalPortOpensChooserWithoutImplicitDispatch"
+      ]
+    },
+    {
+      "name": "quick-reply-settings",
+      "methods": [
+        "com.darkline.phone.quickreply.QuickReplyAndroidTest#localEncryptedStoreAndCardSubstitution",
+        "com.darkline.phone.quickreply.QuickReplyAndroidTest#settingsEditorOpensAndSaves",
+        "com.darkline.phone.quickreply.QuickReplyAndroidTest#personalCardSelectionPersistsWithoutUnselectedFields"
+      ]
+    },
+    {
+      "name": "contacts-provider",
+      "methods": [
+        "com.darkline.phone.contactdetail.ContactProviderAndroidTest#createsDepartmentOnlyAndSocialProfileAndEditsBoth",
+        "com.darkline.phone.contactdetail.ContactProviderAndroidTest#optionalProviderRejectionPreservesCoreAndOtherGroupWithoutDuplicate",
+        "com.darkline.phone.contactdetail.ContactProviderAndroidTest#ambiguousOptionalResultDoesNotRetryEvenAfterProviderCommitted",
+        "com.darkline.phone.contactdetail.ContactProviderAndroidTest#createsEditsSelectedRawAndPreservesUnknownRows",
+        "com.darkline.phone.contactdetail.ContactProviderAndroidTest#staleVersionRejectsWithoutPartialWrite",
+        "com.darkline.phone.contactdetail.ContactProviderAndroidTest#aggregateSourcesRemainSeparateAndSystemStarExplicit"
+      ]
+    },
+    {
+      "name": "contacts-editor",
+      "methods": [
+        "com.darkline.phone.contactdetail.ContactEditorAndroidTest#nativeEditorCreatesLocalContact",
+        "com.darkline.phone.contactdetail.ContactEditorAndroidTest#nativeEditorSavesDepartmentAndNormalizedSocialLink",
+        "com.darkline.phone.contactdetail.ContactEditorAndroidTest#compactPhoneTypePickerWritesSelectedType"
+      ]
+    },
+    {
+      "name": "contact-second-number",
+      "methods": [
+        "com.darkline.phone.contactdetail.PrismSecondNumberAndroidTest#workRowCarriesExactNumberIntoCallSimAndEditor",
+        "com.darkline.phone.contactdetail.PrismSecondNumberAndroidTest#portraitLoadsSyntheticPhotoAndKeepsEditAccessible"
+      ]
+    },
+    {
+      "name": "incoming-mode-settings",
+      "methods": [
+        "com.darkline.phone.ui.SettingsCenterAndroidTest#incomingDisplayModeCanBeSelectedAndPersistsAcrossReopen"
+      ]
+    },
+    {
+      "name": "lab-isolation",
+      "methods": [
+        "com.darkline.phone.debug.DebugLabAndroidTest#exactCodeOpensLabAndNeverCalls",
+        "com.darkline.phone.debug.DebugLabAndroidTest#syntheticQuickReplyAndProtectionAreLocal"
+      ]
+    },
+    {
+      "name": "screening",
+      "methods": [
+        "com.darkline.phone.screening.ScreeningAndroidTest#realTelecomResponseKeepsBlockedCallLogAndDistinguishesSilence"
+      ]
+    },
+    {
+      "name": "background-test-notification",
+      "methods": [
+        "com.darkline.phone.debug.DebugLabBackgroundAndroidTest#backgroundTimeoutProducesSilentTestNotificationAndOneTimeSyntheticOpen",
+        "com.darkline.phone.debug.DebugLabBackgroundAndroidTest#backgroundHomePostsHighPriorityTestNotificationAndTapOpensSyntheticScreen",
+        "com.darkline.phone.debug.DebugLabBackgroundAndroidTest#cancelledBackgroundTimerNeverPostsNotification",
+        "com.darkline.phone.debug.DebugLabBackgroundAndroidTest#armedWhileForegroundStartsAutomaticallyWithoutActualCall"
+      ]
+    },
+    {
+      "name": "appearance-contrast",
+      "methods": [
+        "com.darkline.phone.ui.SettingsCenterAndroidTest#appearanceChoiceLabelsHaveRenderedContrastInAllThemes"
+      ]
+    }
+  ],
+  "api29": [
+    {
+      "name": "reply-responsive",
+      "methods": [
+        "com.darkline.phone.telecom.PrismCallUiAndroidTest#quickReplySheetIsWideAndConfirmationPinnedAtReferenceAndLargeFont"
+      ]
+    }
+  ],
+  "api36": [
+    {
+      "name": "reply-responsive",
+      "methods": [
+        "com.darkline.phone.telecom.PrismCallUiAndroidTest#quickReplySheetIsWideAndConfirmationPinnedAtReferenceAndLargeFont"
+      ],
+      "arguments": {
+        "darkline_prism_visual": 1
+      },
+      "screenshots": [
+        "cache/prism-ux-evidence/reply-selector-393x886-font1.png",
+        "cache/prism-ux-evidence/reply-selector-320x640-font2.png",
+        "cache/prism-ux-evidence/reply-preview-393x886-font1.png",
+        "cache/prism-ux-evidence/reply-preview-320x640-font2.png"
+      ]
+    },
+    {
+      "name": "prism-visual",
+      "methods": [
+        "com.darkline.phone.telecom.PrismCallUiAndroidTest#syntheticRendererVisualEvidence"
+      ],
+      "arguments": {
+        "darkline_prism_visual": 1
+      },
+      "screenshots": [
+        "cache/prism-ux-evidence/incoming-393.png",
+        "cache/prism-ux-evidence/incoming-320-enlarged.png",
+        "cache/prism-ux-evidence/active-393.png",
+        "cache/prism-ux-evidence/locked-amoled-393.png"
+      ]
+    }
+  ]
+}

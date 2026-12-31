@@ -12,6 +12,14 @@ class DebugLabModelTest {
     private val now = 1000L
     private fun start(scenario: DebugScenario) = DebugLabEngine.start(scenario, contact, now, ports)
 
+    @Test fun backgroundTestAlertChoicesUseFourSeparateChannelsNotLegacySilentChannel() {
+        val variants = listOf(true to true, true to false, false to true, false to false)
+            .map { (sound, vibration) -> BackgroundLabChannelPolicy.id(sound, vibration) }
+        assertEquals(4, variants.toSet().size)
+        assertTrue(variants.none { it == "darkline_debug_test_v1" })
+        assertTrue(variants.all { it.startsWith("darkline_debug_test_v2_") })
+    }
+
     @Test fun secretCodeIsExactAndDoesNotNormalize() {
         assertTrue(DebugLabCode.matches("123456789"))
         for (raw in listOf("", "12345678", "1234567890", "+123456789", " 123456789", "123456789 ",

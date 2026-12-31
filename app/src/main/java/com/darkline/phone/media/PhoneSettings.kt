@@ -1036,6 +1036,7 @@ private fun SettingsExplanation(detail: String) {
 private fun PhoneSettingsGroup(body: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = .92f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .80f))) {
         Column(Modifier.fillMaxWidth(), content = body)
     }
@@ -1081,7 +1082,8 @@ private fun Info(label: String) {
 @Composable
 private fun <T> ChoiceRows(title: String, choices: List<Pair<T,String>>, value: T, choose: (T) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(title, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.titleMedium)
+        Text(title, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface)
         PhoneSettingsGroup {
             choices.forEachIndexed { index, (key, label) ->
                 if (index > 0) SettingsRule()
@@ -1090,7 +1092,8 @@ private fun <T> ChoiceRows(title: String, choices: List<Pair<T,String>>, value: 
                     .padding(horizontal = 14.dp, vertical = 5.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.material3.RadioButton(selected = value == key, onClick = null)
-                    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface)
                 }
             }
         }
