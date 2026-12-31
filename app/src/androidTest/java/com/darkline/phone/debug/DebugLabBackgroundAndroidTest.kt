@@ -67,7 +67,7 @@ class DebugLabBackgroundAndroidTest {
     private fun arm(delaySeconds: Int = 3) {
         compose.onNodeWithText(context.getString(R.string.lab_seconds_short, delaySeconds)).performScrollTo().performClick()
         compose.onNodeWithTag("debug_lab_background_switch").performScrollTo().performClick()
-        compose.onNodeWithTag("debug_lab_start").performScrollTo().performClick()
+        compose.onNodeWithTag("debug_lab_start").assertIsDisplayed().performClick()
         compose.onNodeWithTag("debug_lab_background_countdown").assertIsDisplayed()
     }
 
