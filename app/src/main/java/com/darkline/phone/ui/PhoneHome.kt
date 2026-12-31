@@ -754,9 +754,11 @@ internal fun PhoneHome(activity: MainActivity) {
     }
 
     if(editingContact){
-        InternalContactEditor(activity,editorContact,editorNumber,onClose={editingContact=false},onSaved={editingContact=false;openContact=null;loadRetry++;simRevision++},
-            lineNames=accounts.associate{it.handle to lineLabel(it)},region=region,
-            onCheckContacts={editingContact=false;openContact=null;loadRetry++})
+        HomeContactEditor(activity,editorContact,editorNumber,accounts,accountLabels,region,
+            onClose={editingContact=false},onRefresh={saved->
+                editingContact=false;openContact=null;loadRetry++
+                if(saved)simRevision++
+            })
         return
     }
     val detail = openHistory != null || openContact != null
@@ -1515,6 +1517,31 @@ internal fun PhoneHome(activity: MainActivity) {
             },
         )
     }
+}
+
+/**
+ * Keep contact editor adapter and its independent callbacks out of the large
+ * PhoneHome composable. On an unconfirmed write refresh the directory but
+ * do not claim a save or advance the SIM revision.
+ */
+@Composable
+private fun HomeContactEditor(
+    activity: MainActivity,
+    contact: ContactNumber?,
+    number: String?,
+    accounts: List<DialAccount>,
+    accountLabels: Map<String, String>,
+    region: String?,
+    onClose: () -> Unit,
+    onRefresh: (Boolean) -> Unit,
+) {
+    val lineNames = accounts.associate { account ->
+        account.handle to accountLabels[account.handle.id].orEmpty()
+            .ifBlank { activity.getString(R.string.ui_default_line) }
+    }
+    InternalContactEditor(activity, contact, number, onClose=onClose,
+        onSaved={onRefresh(true)}, lineNames=lineNames, region=region,
+        onCheckContacts={onRefresh(false)})
 }
 
 @Composable
