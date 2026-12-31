@@ -22,6 +22,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -211,15 +213,16 @@ private fun fieldTypeLabel(c:android.content.Context,field:ContactDraftField):St
                 }
             }
             ContactFieldKind.WEBSITE->{
+                val focus=LocalFocusManager.current;val keyboard=LocalSoftwareKeyboardController.current
                 var expanded by remember{mutableStateOf(false)}
                 Box{
-                    OutlinedButton({expanded=true},enabled=writable){Text(field.value(Data.DATA3).ifBlank{c.tr("Website","Сайт")})}
+                    OutlinedButton({focus.clearFocus();keyboard?.hide();expanded=true},enabled=writable,modifier=Modifier.testTag("contact_website_service_picker")){Text(field.value(Data.DATA3).ifBlank{c.tr("Website","Сайт")})}
                     DropdownMenu(expanded,{expanded=false}){
                         DropdownMenuItem(text={Text(c.tr("Website / custom link","Сайт / другая ссылка"))},onClick={
                             expanded=false;onChange(field.with(Data.DATA2,Website.TYPE_OTHER.toString()).with(Data.DATA3,null))
                         })
                         SocialService.entries.filter{serviceLabel(it).isNotBlank()}.forEach{service->
-                            DropdownMenuItem(text={Text(serviceLabel(service))},onClick={
+                            DropdownMenuItem(text={Text(serviceLabel(service))},modifier=Modifier.testTag("contact_website_service_${service.name}"),onClick={
                                 expanded=false;onChange(field.with(Data.DATA2,Website.TYPE_CUSTOM.toString()).with(Data.DATA3,serviceLabel(service)))
                             })
                         }
@@ -253,6 +256,7 @@ private fun fieldTypeLabel(c:android.content.Context,field:ContactDraftField):St
 @Composable internal fun InternalContactEditor(activity:MainActivity,contact:ContactNumber?,initialNumber:String?,
     onClose:()->Unit,onSaved:()->Unit,lineNames:Map<android.telecom.PhoneAccountHandle,String> = emptyMap(),region:String?=null) {
     val c=LocalContext.current;val cs=MaterialTheme.colorScheme
+    val focus=LocalFocusManager.current;val keyboard=LocalSoftwareKeyboardController.current
     val repo=remember(activity){ContactRepository(activity.applicationContext)}
     val scope=rememberCoroutineScope()
     val creating=contact==null
@@ -504,7 +508,7 @@ private fun fieldTypeLabel(c:android.content.Context,field:ContactDraftField):St
                     }
                 } }
                 Box(Modifier.fillMaxWidth()){
-                    OutlinedButton({fieldMenu=true},enabled=enabled&&draft.fields.size<ContactDraftPolicy.MAX_FIELDS,
+                    OutlinedButton({focus.clearFocus();keyboard?.hide();fieldMenu=true},enabled=enabled&&draft.fields.size<ContactDraftPolicy.MAX_FIELDS,
                         modifier=Modifier.fillMaxWidth().heightIn(min=56.dp).testTag("contact_add_field"),shape=RoundedCornerShape(19.dp)){
                         Glyph(PhoneGlyph.Add,Modifier.size(20.dp));Spacer(Modifier.width(8.dp));Text(c.tr("Add field","Добавить поле"))
                     }

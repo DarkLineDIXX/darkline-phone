@@ -10,6 +10,8 @@ import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.ContactsContract.CommonDataKinds.Organization
 import android.provider.ContactsContract.CommonDataKinds.Website
 import androidx.activity.compose.setContent
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
@@ -32,6 +34,17 @@ class ContactEditorAndroidTest {
         Data.MIMETYPE+"=? AND "+Data.DATA1+"=?",arrayOf(Phone.CONTENT_ITEM_TYPE,number),null)!!.use{c->
         buildSet{while(c.moveToNext())add(c.getLong(0))}
     }
+    /** Exercise the real dismissal used by the owner on compact screens before pressing
+     * the visible Save button; do not bypass the editor or its save action. */
+    private fun dismissIme(frame:ActivityScenario<MainActivity>){
+        frame.onActivity{a->WindowCompat.getInsetsController(a.window,a.window.decorView).hide(WindowInsetsCompat.Type.ime())}
+        ui.waitForIdle()
+    }
+    private fun clickSave(frame:ActivityScenario<MainActivity>){
+        dismissIme(frame)
+        ui.waitUntil(10000L){runCatching{ui.onNodeWithTag("contact_save").assertIsDisplayed();true}.getOrDefault(false)}
+        ui.onNodeWithTag("contact_save").assertIsDisplayed().assertHasClickAction().performTouchInput{click()}
+    }
     @Test fun nativeEditorCreatesLocalContact(){
         assertTrue(Build.HARDWARE in setOf("ranchu","goldfish"))
         val repo=ContactRepository(context)
@@ -45,7 +58,7 @@ class ContactEditorAndroidTest {
                 ui.waitUntil(10_000L){ui.onAllNodesWithTag("contact_first_name").fetchSemanticsNodes().isNotEmpty()}
                 ui.onNodeWithTag("contact_first_name").performScrollTo().performTextInput("DarkLineSynthetic121Editor")
                 ui.onNodeWithTag("contact_phone_field").performScrollTo().performTextInput(number)
-                ui.onNodeWithTag("contact_save").assertIsDisplayed().performClick()
+                clickSave(frame)
                 ui.waitUntil(15_000L){saved.get()}
                 assertEquals(1,matchingRaws(number).size)
             }
@@ -64,15 +77,18 @@ class ContactEditorAndroidTest {
                 ui.waitUntil(10000L){ui.onAllNodesWithTag("contact_first_name").fetchSemanticsNodes().isNotEmpty()}
                 ui.onNodeWithTag("contact_first_name").performScrollTo().performTextInput("Synthetic department/social")
                 ui.onNodeWithTag("contact_phone_field").performScrollTo().performTextInput(number)
-                ui.onNodeWithTag("contact_add_field").performScrollTo().performClick()
+                dismissIme(frame)
+                ui.onNodeWithTag("contact_add_field").performScrollTo().assertIsDisplayed().performTouchInput{click()}
                 ui.onNodeWithText(if(ru) "Организация" else "Organization").performClick()
                 ui.onNodeWithTag("contact_department_field").performScrollTo().performTextInput("Synthetic department")
-                ui.onNodeWithTag("contact_add_field").performScrollTo().performClick()
+                dismissIme(frame)
+                ui.onNodeWithTag("contact_add_field").performScrollTo().assertIsDisplayed().performTouchInput{click()}
                 ui.onNodeWithText(if(ru) "Сайт / соцсеть" else "Website / social profile").performClick()
-                ui.onNodeWithText(if(ru) "Сайт" else "Website").performScrollTo().performClick()
-                ui.onNodeWithText("Telegram").performClick()
+                ui.onNodeWithTag("contact_website_service_picker").performScrollTo().assertIsDisplayed().performTouchInput{click()}
+                ui.waitUntil(10000L){ui.onAllNodesWithTag("contact_website_service_TELEGRAM").fetchSemanticsNodes().isNotEmpty()}
+                ui.onNodeWithTag("contact_website_service_TELEGRAM").assertIsDisplayed().performTouchInput{click()}
                 ui.onNodeWithTag("contact_website_field").performScrollTo().performTextInput("@synthetic_fixture")
-                ui.onNodeWithTag("contact_save").assertIsDisplayed().performClick()
+                clickSave(frame)
                 ui.waitUntil(20000L){saved.get()}
                 val raw=matchingRaws(number).single()
                 val stored=resolver.query(Data.CONTENT_URI,arrayOf(Data.MIMETYPE,Data.DATA1,Data.DATA3,Data.DATA5),
@@ -97,7 +113,7 @@ class ContactEditorAndroidTest {
                 picker.performScrollTo().assertIsDisplayed().assertHasClickAction().performTouchInput{click()}
                 val label=if(context.resources.configuration.locales[0].language=="ru")"Рабочий" else "Work"
                 ui.onNodeWithText(label).assertIsDisplayed().performClick()
-                ui.onNodeWithTag("contact_save").assertIsDisplayed().performClick()
+                clickSave(frame)
                 ui.waitUntil(15000L){saved.get()}
                 val types=resolver.query(Data.CONTENT_URI,arrayOf(Data.DATA2),Data.MIMETYPE+"=? AND "+Data.DATA1+"=?",
                     arrayOf(Phone.CONTENT_ITEM_TYPE,number),null)!!.use{cursor->buildList{while(cursor.moveToNext())add(cursor.getInt(0))}}

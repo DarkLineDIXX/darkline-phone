@@ -12,6 +12,7 @@ ADB=(adb -s "$serial")
 "${ADB[@]}" shell pm grant com.darkline.phone android.permission.READ_CONTACTS
 "${ADB[@]}" shell pm grant com.darkline.phone android.permission.WRITE_CONTACTS
 "${ADB[@]}" shell am instrument -w -r -e class com.darkline.phone.contactdetail.ContactProviderAndroidTest,com.darkline.phone.contactdetail.ContactEditorAndroidTest,com.darkline.phone.contactdetail.PrismSecondNumberAndroidTest com.darkline.phone.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/contact123-instrumentation.txt" 2>&1
+cat "$RUNNER_TEMP/contact123-instrumentation.txt"
 python3 -B - "$RUNNER_TEMP" <<'PY'
 import json,os,re,sys
 from pathlib import Path
