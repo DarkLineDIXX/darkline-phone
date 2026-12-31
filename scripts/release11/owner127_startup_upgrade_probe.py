@@ -86,26 +86,76 @@ class UpgradeDevice(common.Device):
         self.press("appearance_group",True)
         self.visible("amoled",True)
 
+    def press_choice(self,key):
+        # PhoneSettings.ChoiceRows paints the text inside the selectable Row.
+        # Some Android Compose accessibility trees expose that label as a
+        # non-clickable text node rather than its selectable ancestor. The
+        # actual touch on the exact visible label still hits that same Row.
+        try:
+            target=self.query(lambda root: common.find(root,common.LABELS[key]),True)
+            self.tap(common.center(target))
+        except ProbeError as exc:
+            raise ProbeError("tap appearance choice "+key+": "+str(exc)) from exc
+
     def selected(self,key):
         def check(root):
-            target = common.find(root,common.LABELS[key])
-            node = common.ancestor_clickable(root,target)
-            require(any(candidate.get("checked")=="true" or candidate.get("selected")=="true"
-                        for candidate in node.iter("node")),
-                    "appearance selection not retained: "+key)
+            target=common.find(root,common.LABELS[key])
+            if not selected_choice(root,target):
+                raise common.Absent("exact appearance selection not confirmed")
             return True
-        return self.query(check,True)
+        try:
+            return self.query(check,True)
+        except ProbeError as exc:
+            raise ProbeError("verify appearance choice "+key+": "+str(exc)) from exc
 
     def seed_appearance(self):
         self.appearance()
         for key in ("amoled","system_palette","adaptive_glass"):
-            self.press(key,True)
+            self.press_choice(key)
             self.selected(key)
 
     def verify_appearance(self):
         self.appearance()
         for key in ("amoled","system_palette","adaptive_glass"):
             self.selected(key)
+
+def selected_choice(root,target):
+    """Only accept the exact label's RadioButton row, not another selected row."""
+    def positive(node):
+        return node.get("checked")=="true" or node.get("selected")=="true"
+    def radio(node):
+        return (node.get("class")=="android.widget.RadioButton" or
+                node.get("checkable")=="true")
+    if positive(target):
+        return True
+    parents={child:parent for parent in root.iter() for child in parent}
+    tx,ty,tr,tb=common.box(target)
+    center_y=(ty+tb)//2
+    node=target
+    while node in parents:
+        node=parents[node]
+        if node.tag!="node" or node.get("package")!=PKG or node.get("enabled")!="true":
+            break
+        nx,ny,nr,nb=common.box(node)
+        # The selected semantics belong to a single row, not the whole card
+        # or list. A radio ancestor is identifiable independently of clicks.
+        if radio(node) and nx<=tx and nr>=tr and ny<=center_y<nb:
+            return positive(node)
+    # When the accessibility tree exposes the radio separately, source
+    # ChoiceRows places exactly one RadioButton immediately LEFT of the
+    # text in the same Row (Alignment.CenterVertically). Strict vertical
+    # centre containment excludes the radio in an adjacent row.
+    candidates=[]
+    for node in common.app_nodes(root):
+        if node is target or not radio(node):
+            continue
+        nx,ny,nr,nb=common.box(node)
+        if nr<=tx and ty<=(ny+nb)//2<tb and ny<=center_y<nb:
+            candidates.append(node)
+    if not candidates:
+        return False
+    return positive(common.select_one(candidates,"same-row appearance radio"))
+
 
 def verify_release(tools, apk, version, code):
     require(apk.is_file() and not apk.is_symlink(),"missing APK")
