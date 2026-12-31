@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 26735)
-Total output lines: 1667
-
 // SPDX-License-Identifier: GPL-3.0-only
 package com.darkline.phone.ui
 
@@ -873,7 +870,42 @@ internal fun PhoneHome(activity: MainActivity) {
                 if (pasted != null) { labTypedCount = -1; number = pasted } else notify(R.string.ui_paste_invalid)
             },
             onCopyNumber = { if (number.isNotEmpty()) onCopy(number) },
-            onSuggested = { it.suggestedDialString()?.let { target -> labTypedCount = …735 tokens truncated…                         Box { GlyphButton(PhoneGlyph.Settings,stringResource(R.string.ui_settings),{navigate(Panel.Settings)},enabled=!dialpadVisible);if(nfcReady)Box(Modifier.align(Alignment.TopEnd).size(12.dp).background(colors.primary,CircleShape).semantics{contentDescription=activity.tr("NFC business card ready","Визитка NFC готова")}) }
+            onSuggested = { it.suggestedDialString()?.let { target -> labTypedCount = -1; number = target } },
+            onDial = { account -> dial(number, account) },
+            providerKinds=providerKinds,
+            onProvider = { provider -> openProvider(provider, number) },
+            onContact = { dialString(number)?.let { onCreateContact(it) } },
+            onClose = ::closeDialpad,
+            expanded = padExpanded,
+            onResize = { expand -> if(!expand && !padExpanded) closeDialpad() else padExpanded=expand },
+        )
+    }
+
+    androidx.compose.runtime.CompositionLocalProvider(LocalCallCalendar provides clock) {
+      Box(Modifier.fillMaxSize()) {
+       Scaffold(
+        modifier=Modifier.fillMaxSize().then(if(fullOverlay)Modifier.clearAndSetSemantics{hideFromAccessibility()} else Modifier),
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentWindowInsets=WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal+WindowInsetsSides.Top),
+        topBar = {
+            // Large, quiet title and separate utility capsule on browsing pages.
+            // A compact header when dialing leaves the full 3×4 keypad reachable.
+            Column(Modifier.fillMaxWidth().animateContentSize(tween(160))) {
+                callReturnBanner()
+                if (panel==Panel.Settings && canEditProtected) { /* SettingsCenter owns the header. */ }
+                else if(openContact!=null){Spacer(Modifier.statusBarsPadding())} else if (footerPanel != null && !searchOpen) {
+                    val colors=MaterialTheme.colorScheme
+                    Column(Modifier.fillMaxWidth().statusBarsPadding().padding(start=16.dp,end=16.dp,top=5.dp,bottom=4.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            val searchLabel=if(panel==Panel.Contacts)activity.tr("Search contacts","Поиск контактов") else activity.tr("Search call history","Поиск по журналу")
+                            Surface(onClick={searchOpen=true},enabled=!dialpadVisible,modifier=Modifier.weight(1f).heightIn(min=48.dp),shape=CircleShape,
+                                color=colors.surfaceContainerHigh.copy(alpha=.72f),border=BorderStroke(1.dp,colors.outlineVariant)) {
+                                Row(Modifier.prismShell().padding(horizontal=14.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
+                                    Glyph(PhoneGlyph.Search,Modifier.size(22.dp),colors.primary);Text(searchLabel,style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant,maxLines=1)
+                                }
+                            }
+                            Surface(shape=CircleShape,color=colors.surfaceContainerHigh.copy(alpha=.72f),border=BorderStroke(1.dp,colors.outlineVariant)) {
+                                Box { GlyphButton(PhoneGlyph.Settings,stringResource(R.string.ui_settings),{navigate(Panel.Settings)},enabled=!dialpadVisible);if(nfcReady)Box(Modifier.align(Alignment.TopEnd).size(12.dp).background(colors.primary,CircleShape).semantics{contentDescription=activity.tr("NFC business card ready","Визитка NFC готова")}) }
                             }
                         }
                         val blockedHeader=panel==Panel.Recent && filter==CallKind.Blocked
