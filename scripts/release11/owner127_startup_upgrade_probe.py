@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Cold-launch 1.2.5 -> 1.2.7 retained-state release-build probe, disposable AVD only.
+
+Inputs must be same-test-signer release builds from exact reviewed source commits.
+No user device; no owner signing key; no installation on real hardware or data clear,
+no app-private files, actual calls, outgoing SMS, external lookup or APK upload.
+Uses production launcher and settings UI. Results contain no raw logcat or UI dumps.
+"""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import time
+import xml.etree.ElementTree as ET
+
+import owner122_signed_upgrade as common
+
+PKG = common.PKG
+OLD_SOURCE = "c5a6ebf91ee69d53f378b66ad5398771c0180d38"
+NEW_SOURCE = "1e0e2d63f58971995d8492d15e7ccf406c9b1433"
+OWNER_CERT = common.CERT
+require = common.require
+ProbeError = common.ProbeError
+common.LABELS.update({
+    "appearance_group": ("Appearance", "Внешний вид"),
+    "theme_title": ("Theme and display", "Тема и отображение"),
+    "amoled": ("AMOLED",),
+    "system_palette": ("System colors (Android 12+)", "Цвета системы (Android 12+)"),
+    "adaptive_glass": ("Adaptive", "Адаптивные"),
+})
+
+class UpgradeDevice(common.Device):
+    def __init__(self, serial):
+        require(os.environ.get("DARKLINE_DISPOSABLE_UPGRADE_AVD") == "1",
+                "explicit disposable upgrade AVD authorization required")
+        devices = common.command(["adb", "devices"]).stdout.splitlines()
+        rows = [line.split() for line in devices if line.strip() and line.strip() != "List of devices attached"]
+        require(re.fullmatch(r"emulator-[0-9]+", serial) is not None and rows == [[serial, "device"]],
+                "exact single emulator required")
+        self.serial = serial
+        self.api = "36"
+        require(self.prop("ro.kernel.qemu") == "1" or self.prop("ro.boot.qemu") == "1", "non-emulator")
+        require(self.prop("ro.product.cpu.abi") == "x86_64" and
+                self.prop("ro.hardware") in ("ranchu", "goldfish"), "not disposable hardware")
+        require(self.prop("ro.build.version.sdk") == "36", "wrong Android API")
+        require(self.shell("am", "get-current-user").stdout.strip() == "0", "wrong disposable user")
+        self.role_help = self.shell("cmd", "role", "help", ok=False).stdout
+        self.remote = "/sdcard/darkline-127-upgrade-synthetic.xml"
+        size = re.findall(r"size:\s*(\d+)x(\d+)", self.shell("wm","size").stdout)
+        require(bool(size), "unknown display size")
+        self.width, self.height = map(int,size[-1])
+
+    def launch(self,force_stop=True):
+        baseline = common.crash_events(self)
+        if force_stop:self.shell("am", "force-stop", PKG)
+        start = self.shell("am", "start", "-W", "-a", "android.intent.action.MAIN",
+                           "-c", "android.intent.category.LAUNCHER", "-n", PKG + "/.ui.MainActivity")
+        require(re.findall(r"(?m)^Status:\s*([^\r\n]+)\s*$",start.stdout)==["ok"] and
+                not re.search(r"(?mi)^\s*(?:Error|Exception)(?:\b|:)",start.stdout+start.stderr),
+                "launcher am start failed")
+        deadline = time.monotonic() + 25.0
+        stable = None
+        pid = None
+        while time.monotonic() < deadline:
+            require(not (common.crash_events(self)-baseline), "new app crash/ANR after launcher start")
+            state = self.shell("dumpsys","activity","activities", timeout=6).stdout
+            process = self.shell("pidof",PKG,ok=False,timeout=5).stdout.strip()
+            if common.MAIN_RESUMED.search(state) and re.fullmatch(r"[0-9]+",process):
+                if stable is None or pid != process:
+                    stable = time.monotonic()
+                    pid = process
+                elif time.monotonic() - stable >= 8:
+                    return
+            else:
+                stable = None
+                pid = None
+            time.sleep(.5)
+        raise ProbeError("MainActivity not sustained resumed for eight seconds")
+
+    def appearance(self):
+        self.launch()
+        self.press("settings")
+        self.press("appearance_group",True)
+        self.press("theme_title",True)
+
+    def selected(self,key):
+        def check(root):
+            target = common.find(root,common.LABELS[key])
+            node = common.ancestor_clickable(root,target)
+            require(any(candidate.get("checked")=="true" or candidate.get("selected")=="true"
+                        for candidate in node.iter("node")),
+                    "appearance selection not retained: "+key)
+            return True
+        return self.query(check,True)
+
+    def seed_appearance(self):
+        self.appearance()
+        for key in ("amoled","system_palette","adaptive_glass"):
+            self.press(key,True)
+            self.selected(key)
+
+    def verify_appearance(self):
+        self.appearance()
+        for key in ("amoled","system_palette","adaptive_glass"):
+            self.selected(key)
+
+def verify_release(tools, apk, version, code):
+    require(apk.is_file() and not apk.is_symlink(),"missing APK")
+    checked=common.command([tools/"aapt2","dump","badging",apk]).stdout
+    common.parse_badging(checked,version,code,standalone=True)
+    require(not re.search(r"(?m)^application-debuggable\s*$",checked),"must use release APK, not debug")
+    cert=common.signer(common.command([tools/"apksigner","verify","--verbose","--print-certs",apk],timeout=120).stdout,True)
+    require(cert!=OWNER_CERT,"owner signer not allowed in disposable engineering test")
+    return {"sha256":common.sha(apk),"version":version,"code":code},cert
+
+def check_source(path, expected):
+    require(common.command(["git","rev-parse","HEAD"],cwd=path).stdout.strip()==expected,"wrong source checkout")
+    require(not common.command(["git","diff","--name-only","HEAD","--","app/src/main","app/build.gradle.kts"],cwd=path).stdout.strip(),
+            "production source checkout differs")
+
+def run(args):
+    check_source(args.old_source,OLD_SOURCE)
+    check_source(args.new_source,NEW_SOURCE)
+    old,old_cert=verify_release(args.tools,args.old_apk,"1.2.5",10)
+    new,new_cert=verify_release(args.tools,args.new_apk,"1.2.7",12)
+    require(old_cert==new_cert and old["sha256"]!=new["sha256"],"not same disposable tester signer")
+    require(not args.output.exists(),"fresh report path required")
+    device=UpgradeDevice(args.serial)
+    require(device.path() is None,"not a fresh AVD")
+    previous_events=common.crash_events(device)
+    stage="old_release_install"
+    report={"schema":"darkline-127-retained-release-startup-v1","old_source":OLD_SOURCE,"new_source":NEW_SOURCE,
+            "old":old,"new":new,"same_test_signer":True,"owner_signer":False,"api":36,
+            "physical_device_verified":False,"synthetic_only":True,"passed":False}
+    try:
+        device.install(args.old_apk,False); device.installed(old["sha256"]); uid=device.uid()
+        device.grant_initial_roles()
+        for permission in ("READ_CALL_LOG","READ_CONTACTS","WRITE_CONTACTS","READ_PHONE_STATE","POST_NOTIFICATIONS"):
+            device.shell("pm","grant",PKG,"android.permission."+permission)
+        stage="old_launcher_with_legal"
+        device.launch()
+        device.visible("legal_welcome");device.press("legal_reviewed");device.visible("settings")
+        device.require_no_legal_prompt()
+        stage="old_seed_retained_appearance"
+        device.seed_appearance()
+        device.vibration(True)
+        device.require_no_legal_prompt()
+        require(not (common.crash_events(device)-previous_events),"old app crash/ANR during fixture")
+        # Leave an actual stopped old Activity/task for Android's normal replacement path.
+        # A package update may retain or remove that task depending on the OS. Do not clear
+        # its state yourself before checking the installer-style first launch.
+        device.appearance()
+        device.shell("input","keyevent","KEYCODE_HOME")
+        stage="replace_without_clear"
+        device.install(args.new_apk,True);device.installed(new["sha256"])
+        require(device.uid()==uid,"package uid changed")
+        device.assert_roles()
+        stage="new_first_launcher_without_force_stop"
+        device.launch(force_stop=False)
+        stage="new_sustained_cold_launcher"
+        device.require_no_legal_prompt()
+        device.require_no_legal_prompt()
+        stage="verify_retained_appearance"
+        device.verify_appearance()
+        require(device.vibration()==True,"retained vibration marker changed")
+        device.require_no_legal_prompt()
+        require(not (common.crash_events(device)-previous_events),"app crash/ANR during upgrade")
+        report.update({"passed":True,"uid_retained":True,"roles_retained":True,"legal_retained":True,
+                       "appearance_retained":True,"vibration_retained":True,"first_launch_without_force_stop":True,
+                       "sustained_cold_launch":True})
+    except (ProbeError, OSError, subprocess.TimeoutExpired, ET.ParseError) as exc:
+        report.update({"failed_stage":stage,"failure_class":type(exc).__name__})
+        raise
+    finally:
+        device.cleanup_dump()
+        args.output.write_text(json.dumps(report,indent=2)+"\n")
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--serial",required=True)
+    for name in ("old-source","new-source","old-apk","new-apk","tools","output"):
+        parser.add_argument("--"+name,type=Path,required=True)
+    try:
+        run(parser.parse_args())
+    except (ProbeError,OSError,subprocess.TimeoutExpired,ET.ParseError) as exc:
+        # Never emit unbounded subprocess or UI hierarchy content.
+        print("Disposable retained-release startup probe failed:",str(exc) if isinstance(exc,ProbeError) else type(exc).__name__)
+        return 1
+    print("Disposable retained-release startup probe passed")
+    return 0
+
+if __name__=="__main__":
+    raise SystemExit(main())
