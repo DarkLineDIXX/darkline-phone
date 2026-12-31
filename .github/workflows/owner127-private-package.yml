@@ -1,0 +1,230 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Owner-authorized private call hotfix. No release or plaintext artifact publication.
+name: Owner 1.2.7 exact verified private packaging
+on:
+  push:
+    branches: ['verify/1.2.7-owner-package']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: darkline-owner127-prism-hotfix
+  cancel-in-progress: false
+jobs:
+  verify-and-package:
+    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.event_name == 'push' && github.ref == 'refs/heads/verify/1.2.7-owner-package' && github.event.sender.id == 204783000 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      SOURCE_SHA: 1e0e2d63f58971995d8492d15e7ccf406c9b1433
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 1e0e2d63f58971995d8492d15e7ccf406c9b1433
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact source and both immutable Android emulator test reports
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          git merge-base --is-ancestor 28b460fec8067e72a8d1cd4d5ca26f900ca1c4bd HEAD
+          p="$RUNNER_TEMP/prism127-proof"; mkdir -m 700 "$p"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/53000202145" > "$p/runtime-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/53000202145/jobs" > "$p/runtime-jobs.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/53000202132" > "$p/general-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18345850209" > "$p/art29.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18345850209/zip" > "$p/proof29.zip"
+          echo "75209b68d4489f58fb2c1cfc51ed27e958e09d720b6e9232ef923110be5a4cc8  $p/proof29.zip" | sha256sum -c -
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18343669505" > "$p/art36.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18343669505/zip" > "$p/proof36.zip"
+          echo "9478fc31833c54b47c7be5f9c9bec218596b633e497795c838a44742ce3194be  $p/proof36.zip" | sha256sum -c -
+          python3 -B - "$p" "$SOURCE_SHA" "$RUNNER_TEMP" <<'PYFILE'
+          import json,sys,zipfile
+          from pathlib import Path
+          p,source,temp=Path(sys.argv[1]),sys.argv[2],Path(sys.argv[3]);read=lambda n:json.loads((p/n).read_bytes())
+          run=read('runtime-run.json');general=read('general-run.json');jobs=read('runtime-jobs.json')['jobs']
+          assert run['id']==53000202145 and run['head_sha']==source and run['event']=='push' and run['head_branch']=='verify/1.2.7-prism-candidate' and run['status']=='completed' and run['conclusion']=='success'
+          assert general['id']==53000202132 and general['head_sha']==source and general['status']=='completed' and general['conclusion']=='success'
+          assert sorted((j['name'],j['conclusion']) for j in jobs)==[('call-verification (29)','success'),('call-verification (36)','success')]
+          cases=json.loads(Path('scripts/release11/owner127_prism_cases.json').read_bytes())
+          runtimes={}
+          for api,aid,digest,count in [(29,18345850209,'75209b68d4489f58fb2c1cfc51ed27e958e09d720b6e9232ef923110be5a4cc8',57),(36,18343669505,'9478fc31833c54b47c7be5f9c9bec218596b633e497795c838a44742ce3194be',59)]:
+              art=read(f'art{api}.json')
+              assert art['id']==aid and art['digest']=='sha256:'+digest and not art['expired'] and art['workflow_run']['head_sha']==source and art['workflow_run']['id']==run['id']
+              with zipfile.ZipFile(p/f'proof{api}.zip') as z:
+                  names=[n for n in z.namelist() if n.endswith(f'/api{api}.json')]
+                  assert len(names)==1 and z.getinfo(names[0]).file_size<50000
+                  data=json.loads(z.read(names[0]))
+              assert data['schema']=='darkline-127-runtime-v1' and data['source_commit']==source and data['api']==api and data['methods_passed']==count and data['actual_emulator_modem'] is True and data['physical_device_verified'] is False and data['public_release_approved'] is False
+              expected={g['name']:set(g['methods']) for g in cases['common']+cases[f'api{api}']}
+              expected['real-modem']={'com.darkline.phone.telecom.CallRuntimeRealEmulatorTest#emulatorIncomingBindsAndRemoteCancelClearsNotification'}
+              if api==36: expected['real-active-lock-wake-end']={'com.darkline.phone.telecom.CallRuntimeActiveWakeEmulatorTest#syntheticIncomingAnswerSleepWakeAndEnd'}
+              assert len(data['results'])==len(expected)
+              assert {r['suite']:set(r['methods']) for r in data['results']}==expected
+              assert all(r['passed']==len(r['methods'])==len(set(r['methods'])) for r in data['results'])
+              assert sum(r['passed'] for r in data['results'])==count
+              assert next(r for r in data['results'] if r['suite']=='real-modem')['emulator_gsm'] is True
+              if api==36: assert next(r for r in data['results'] if r['suite']=='real-active-lock-wake-end')['actual_emulator_modem'] is True
+              runtimes[str(api)]={'source_commit':source,'api':api,'tests':count,'passed':True,'artifact_id':aid,'artifact_sha256':digest}
+          (temp/'prism127-runtime.json').write_text(json.dumps(runtimes,indent=2))
+          print('Immutable evidence: exact source, 57 Android 10 and 59 Android 16 actual tests, general CI passed.')
+          PYFILE
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/wrapper-validation@v4
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-disabled: true
+      - name: Install reviewed release SDK only
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          if [ ! -f "$ANDROID_HOME/platforms/android-37.2/android.jar" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/platform-37.2_r02.zip -o "$RUNNER_TEMP/platform37.zip"
+            echo "d52b3062af96f7c4dfdca5a479cd1db33ae83762  $RUNNER_TEMP/platform37.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/platform37.zip" -d "$ANDROID_HOME/platforms"
+          fi
+          if [ ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/build-tools_r36_linux.zip -o "$RUNNER_TEMP/buildtools36.zip"
+            echo "b0b6376977657e8ad9b969bacf4093601da2c6fb  $RUNNER_TEMP/buildtools36.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/buildtools36.zip" -d "$ANDROID_HOME/build-tools"
+            mv "$ANDROID_HOME/build-tools/android-16" "$ANDROID_HOME/build-tools/36.0.0"
+          fi
+          test -s "$ANDROID_HOME/platforms/android-37.2/android.jar"
+      - name: Rebuild exact tested release and lint
+        run: ./gradlew --no-daemon :app:assembleRelease :app:lintRelease
+      - name: Verify release metadata and signed-payload boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s "$RUNNER_TEMP/prism127-runtime.json"
+          mkdir -m 700 "$RUNNER_TEMP/prism127-envelope"
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$apk" > "$RUNNER_TEMP/prism127-badging.txt"
+          python3 -B - "$apk" "$RUNNER_TEMP" <<'PYFILE'
+          import json,re,sys,hashlib
+          from pathlib import Path
+          sys.path.insert(0,"scripts/release11")
+          from lean_apk import payload,require_no_generated_vcs
+          apk,w=map(Path,sys.argv[1:]);m=json.loads((apk.parent/"output-metadata.json").read_bytes());e=m['elements']
+          assert m['applicationId']=='com.darkline.phone' and m['variantName']=='release' and len(e)==1
+          assert e[0]['versionName']=='1.2.7' and e[0]['versionCode']==12 and e[0]['filters']==[] and e[0]['outputFile']==apk.name
+          lines=(w/'prism127-badging.txt').read_text().splitlines();pkg=[x for x in lines if x.startswith('package:')]
+          assert len(pkg)==1
+          f=dict(re.findall(r"([A-Za-z][A-Za-z0-9]*)='([^']*)'",pkg[0]))
+          assert f['name']=='com.darkline.phone' and f['versionCode']=='12' and f['versionName']=='1.2.7' and not f.get('split')
+          assert ("sdkVersion:'29'" in lines or "minSdkVersion:'29'" in lines) and "targetSdkVersion:'37'" in lines and not any(x.startswith('application-debuggable') for x in lines)
+          permissions={m[1] for l in lines if (m:=re.match(r"^\s*uses-permission(?:-sdk-\d+)?:\s+name=['\"]([^'\"]+)['\"]",l))}
+          assert {'android.permission.READ_CONTACTS','android.permission.WRITE_CONTACTS'}<=permissions
+          assert not {'android.permission.CAPTURE_AUDIO_OUTPUT','android.permission.SEND_SMS','android.permission.READ_SMS','android.permission.QUERY_ALL_PACKAGES'}&permissions
+          u,rows,native=payload(apk);require_no_generated_vcs(rows)
+          (w/'prism127-unsigned-proof.json').write_text(json.dumps({'unsigned':u,'rows':rows,'native':native},sort_keys=True))
+          PYFILE
+      - name: Ordinary owner signature and encrypted private transfer (only after actual tests)
+        shell: bash
+        env:
+          RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          set +x
+          umask 077
+          w="$RUNNER_TEMP/prism127-sign"; mkdir -m 700 "$w"
+          trap 'rm -rf -- "$w"' EXIT
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          test -s "$RUNNER_TEMP/prism127-runtime.json"
+          python3 -B - "$apk" "$RUNNER_TEMP/prism127-unsigned-proof.json" <<'PYFILE'
+          import json,sys
+          from pathlib import Path
+          sys.path.insert(0,'scripts/release11')
+          from lean_apk import payload
+          apk,proof=map(Path,sys.argv[1:]); u,rows,native=payload(apk)
+          assert json.loads(proof.read_bytes())=={'unsigned':u,'rows':rows,'native':native}
+          PYFILE
+          : "${RELEASE_KEYSTORE_B64:?Owner key not available}" "${RELEASE_KEYSTORE_PASSWORD:?Owner password not available}"
+          printf '%s' "$RELEASE_KEYSTORE_B64" | base64 --decode > "$w/key.p12"
+          unset RELEASE_KEYSTORE_B64
+          "$tools/zipalign" -P 16 -f 4 "$apk" "$w/aligned.apk" > "$w/sign.log" 2>&1
+          "$tools/apksigner" sign --ks "$w/key.p12" --ks-key-alias darkline-phone --ks-pass env:RELEASE_KEYSTORE_PASSWORD --key-pass env:RELEASE_KEYSTORE_PASSWORD --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false --out "$w/signed.apk" "$w/aligned.apk" >> "$w/sign.log" 2>&1
+          unset RELEASE_KEYSTORE_PASSWORD
+          rm -f "$w/key.p12" "$w/aligned.apk" "$w/sign.log"
+          "$tools/apksigner" verify --verbose --print-certs "$w/signed.apk" > "$w/cert.txt"
+          grep -F 'Signer #1 certificate SHA-256 digest: 4efe1b4a1265d792664bbd7309352b8ed590c1bca12cf08cc5a59e39c687d415' "$w/cert.txt"
+          grep -F 'Verified using v3 scheme (APK Signature Scheme v3): true' "$w/cert.txt"
+          grep -F 'Number of signers: 1' "$w/cert.txt"
+          "$tools/apksigner" verify --min-sdk-version 24 --max-sdk-version 27 --verbose --print-certs "$w/signed.apk" > "$w/v2.txt"
+          grep -F 'Verified using v2 scheme (APK Signature Scheme v2): true' "$w/v2.txt"
+          grep -F 'Signer #1 certificate SHA-256 digest: 4efe1b4a1265d792664bbd7309352b8ed590c1bca12cf08cc5a59e39c687d415' "$w/v2.txt"
+          "$tools/zipalign" -c -P 16 4 "$w/signed.apk"
+          cat > "$w/recipient.pem" <<'CERTIFICATE'
+          -----BEGIN CERTIFICATE-----
+          MIIENTCCAp2gAwIBAgIURVH5srHzLWQLCypmbbbFIT/g8/8wDQYJKoZIhvcNAQEL
+          BQAwKjEoMCYGA1UEAwwfRGFya0xpbmUgMS4yLjcgcHJpdmF0ZSBkZWxpdmVyeTAe
+          Fw0yNjEyMzExNjI3NTNaFw0yNzAxMDIxNjI3NTNaMCoxKDAmBgNVBAMMH0RhcmtM
+          aW5lIDEuMi43IHByaXZhdGUgZGVsaXZlcnkwggGiMA0GCSqGSIb3DQEBAQUAA4IB
+          jwAwggGKAoIBgQDBaEWWJwa41qsxAJl72Z5eB21uYZWmCPXCePDG0juiEtTbLu1M
+          DwH2A75QUa2bMXTvsbHTOvJqZ+OZH2q9iMcsu3sZrz1cKTD6zRHUgrHtixv/3CWq
+          QmL7//asVadrZKlVyWxgg8Nmd01bX6kRrsAc0RWlYZDdcjiTF4x8HQieXmvunyix
+          2xj/5N/sQ2eEuQS1nZ+LsKDBwkENSRazmES+cXhKjsuNo6GZhJOrb+DciXVTdpGW
+          lFYbgFwgj8C0wUGiDPkRP+IY8EE19kEIN2Rg0iFAqGmB06QxJ1Kri0KkXqTl5FlI
+          9fQOhTSCZJZlWaPj6zRx0/E0xdEtrgC23wuqOkZ6wgTbbZqYSyrU1Wa2V0jJBu7T
+          awqQ2Y2vcMih5P9PX1XWx4opa2q89XsQKhzHuzVL4le4oGHeLHoB+//OlX7YERTa
+          jATUXqV2CWr25DKNoip6iLZnqAk37RLLgktVbMfWmDJCMV8NeCDp2PoBLwL9+OXs
+          63i72WhB7XTlw/cCAwEAAaNTMFEwHQYDVR0OBBYEFBe9f5VZfpXsN815VBGVdnjt
+          7LIfMB8GA1UdIwQYMBaAFBe9f5VZfpXsN815VBGVdnjt7LIfMA8GA1UdEwEB/wQF
+          MAMBAf8wDQYJKoZIhvcNAQELBQADggGBACU4vmX7/7cZlg02B4ueyl3O1HST3mFB
+          Wdodm+S2Zd1KMzpPVrEwXGs5F9QhcCYD2OY6hhW2j4aONtIgaIOZbxcb+hRwFgX5
+          PP5U3JYu4uLE2nYq3P6UCRXoPoqLb/zrf94FtPvTiUkYEHAcIhvw7FBauOZHjJOx
+          wf2617eR02QWISsp78A4iWJEEI2zRO7ZEmyN7yUwcBEL5UveM0kXQZr0BLveQL3X
+          0qb2TYBAZwsCRlvO00yKLPDdfK/itz+08rCj5F3+84B51Xr4Da37jNcNQZLgJ7lW
+          hfHi3l4mGZ2FrD0IbnuAhBUEgRRmx5d9MNa3Rxzsb8ZnVNKRaurXfHegG/0LQjKA
+          KRMiu5L4P1PDPO5zdoaIBiXW7xQcqjsu+BeQg/qNwvI3yWkjFdtTXyycKrzKKuKy
+          b7ClnTnOX5+6ioxmIVPMQfJdPYrwAl+84NAX133iOzvpnqoTgHaGRMFI90KOiIBs
+          TVGzVvH5Mws5secm3aPQJoAorT9zt1KJbA==
+          -----END CERTIFICATE-----
+          CERTIFICATE
+          openssl x509 -in "$w/recipient.pem" -checkend 3600 -noout
+          out="$RUNNER_TEMP/prism127-envelope"
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$w/signed.apk" -out "$out/DarkLine-Phone-1.2.7.cms" "$w/recipient.pem"
+          python3 -B - "$w/signed.apk" "$out" "$RUNNER_TEMP" <<'PYFILE'
+          import hashlib,json,os,sys
+          from pathlib import Path
+          sys.path.insert(0,'scripts/release11')
+          from lean_apk import payload
+          signed,out,temp=map(Path,sys.argv[1:]);u,rows,native=payload(signed);base=json.loads((temp/'prism127-unsigned-proof.json').read_bytes())
+          assert rows==base['rows'] and native==base['native']
+          row=lambda p:{'size':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()}
+          runtime=json.loads((temp/'prism127-runtime.json').read_bytes())
+          assert set(runtime)=={'29','36'} and all(runtime[str(a)]['source_commit']==os.environ['SOURCE_SHA'] and runtime[str(a)]['tests']==n and runtime[str(a)]['passed'] is True for a,n in [(29,57),(36,59)])
+          (out/'owner-test-receipt.json').write_text(json.dumps({'schema':'darkline-private-owner-call-hotfix-v1','source_commit':os.environ['SOURCE_SHA'],'packaging_control_commit':os.environ['GITHUB_SHA'],'version_name':'1.2.7','version_code':12,'application_id':'com.darkline.phone','signed_apk':row(signed),'envelope':row(out/'DarkLine-Phone-1.2.7.cms'),'apk_signing_certificate_sha256':'4efe1b4a1265d792664bbd7309352b8ed590c1bca12cf08cc5a59e39c687d415','runtime':runtime,'public_release_approved':False},indent=2))
+          PYFILE
+      - name: Retain only encrypted owner test APK and receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: owner127-prism-private-envelope
+          path: |
+            ${{ runner.temp }}/prism127-envelope/DarkLine-Phone-1.2.7.cms
+            ${{ runner.temp }}/prism127-envelope/owner-test-receipt.json
+          if-no-files-found: error
+          retention-days: 1
+      - name: Retain bounded test reports; synthetic contacts only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: owner127-prism-regression
+          path: |
+            ${{ runner.temp }}/prism127-runtime.json
+          if-no-files-found: warn
+          retention-days: 2
+      - name: Remove private build scratch
+        if: always()
+        shell: bash
+        run: rm -rf -- "$RUNNER_TEMP/prism127-sign" "$RUNNER_TEMP/prism127-envelope" app/build
+
