@@ -115,6 +115,49 @@ class PrismCallGeometryAndroidTest {
         }
     }
 
+    /** Actual hidden laboratory entry, same outgoing renderer as the real call surface. */
+    @Test fun actualLabOutgoingCompactsCapabilitiesAndKeepsIdentityCentered() {
+        disposableOnly()
+        val before=Session.stream.value.calls
+        assertTrue(before.isEmpty())
+        ActivityScenario.launch<MainActivity>(dial()).use {
+            compose.waitUntil(10_000L){present("dialpad_digit_2")}
+            for(n in '1'..'9')compose.onNodeWithTag("dialpad_digit_$n").performClick()
+            compose.waitUntil(10_000L){present("debug_lab_root")}
+            compose.onNodeWithText(context.getString(R.string.lab_scenario_incoming)).performScrollTo().performClick()
+            compose.onNodeWithText(context.getString(R.string.lab_scenario_outgoing)).performScrollTo().performClick()
+            compose.onNodeWithText(context.getString(R.string.lab_seconds_short, 0)).performScrollTo().performClick()
+            compose.onNodeWithTag("debug_lab_sound").performScrollTo().performClick()
+            compose.onNodeWithTag("debug_lab_vibration").performScrollTo().performClick()
+            compose.onNodeWithTag("debug_lab_start").assertIsDisplayed().performClick()
+            compose.waitUntil(10_000L){present("call_end")}
+            fallback(incoming=false)
+            primary("call_end")
+            if(present("prism_avatar"))assertTrue("Avatar and name must share a center",
+                abs(bounds("prism_avatar").center.x-bounds("prism_name").center.x)<=density+0.5f)
+            compose.onNodeWithTag("call_keypad").performScrollTo().assertIsNotEnabled()
+            compose.onNodeWithTag("call_keypad_subtitle").assertDoesNotExist()
+            compose.onNodeWithTag("call_hold").assertDoesNotExist()
+            compose.onNodeWithTag("call_add").assertDoesNotExist()
+            val end=bounds("call_end")
+            val cfg=context.resources.configuration
+            if(cfg.screenWidthDp>=375&&cfg.screenHeightDp>=800&&cfg.fontScale<=1.3f) {
+                assertEquals("Three actual lab tools must be one packed row",bounds("call_mute").center.y,bounds("call_keypad").center.y,density)
+                assertEquals(bounds("call_keypad").center.y,bounds("call_audio").center.y,density)
+                assertTrue("Sparse outgoing panel must not occupy nearly half the screen",
+                    bounds("prism_console").height < bounds("prism_safe_area").height*.40f)
+            }
+            compose.onNodeWithTag("call_audio").performScrollTo().performClick()
+            compose.waitUntil(5_000L){present("call_sheet_close")}
+            equalCenter(end,"call_end")
+            compose.onNodeWithTag("call_sheet_close").performClick()
+            equalCenter(end,"call_end")
+            compose.onNodeWithTag("call_end").performClick()
+            compose.waitUntil(5_000L){present("debug_lab_outcome")}
+            assertEquals(before,Session.stream.value.calls)
+        }
+    }
+
     private fun fixture(id: String, state: Int = Call.STATE_ACTIVE, targets: List<String> = emptyList(),
                         direct: Boolean = false) = LiveCall(id, state, null, "Example", "SIM 1",
         hold = true, merge = direct, swap = false, mute = true, conference = false, since = 0,

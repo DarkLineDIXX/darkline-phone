@@ -36,8 +36,9 @@ internal fun PrismCallBackdrop(modifier: Modifier, panelInRoot: Rect?, call: Liv
     onEffectReady: (Boolean) -> Unit = {}) {
     val colors = MaterialTheme.colorScheme
     val amoled = colors.surface == Color.Black
-    val deep = if (amoled) Color.Black else Color(0xFF151721)
-    val glow = if (amoled) Color.Black else lerp(deep, colors.primary, .22f)
+    val plainLight = colors.surface.luminance() > .5f && (privateIdentity || !bindings.mediaPresent(call))
+    val deep = if (plainLight || amoled) colors.surface else Color(0xFF151721)
+    val glow = if (amoled) Color.Black else lerp(deep, colors.primary, if(plainLight) .07f else .22f)
     var layerBounds by remember { mutableStateOf<Rect?>(null) }
     val scale = LocalDensity.current.density
     val optical = LocalCallGlass.current

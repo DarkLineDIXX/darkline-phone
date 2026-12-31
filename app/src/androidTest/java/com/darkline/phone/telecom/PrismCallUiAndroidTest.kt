@@ -380,6 +380,48 @@ class PrismCallUiAndroidTest {
         }
     }
 
+    @Test fun fourActualOutgoingToolsPackAsTwoBalancedRows() {
+        val calls=mutableStateOf(call(Call.STATE_DIALING))
+        val ports=listOf(AudioPort("phone","Phone",AudioPortKind.EARPIECE),AudioPort("speaker","Speakerphone",AudioPortKind.SPEAKER))
+        val actions=mutableListOf<String>()
+        scenario().use { frame ->
+            frame.onActivity { activity ->
+                activity.setContent { DarkLinePhoneTheme {
+                    BoxWithConstraints(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) {
+                        val real=LocalDensity.current.density
+                        val fit=minOf(maxWidth.value*real/393f,maxHeight.value*real/886f)
+                        CompositionLocalProvider(LocalDensity provides Density(fit,1f)) {
+                            Box(Modifier.size(393.dp,886.dp)) {
+                                CallScreen(LiveSnapshot(listOf(calls.value),ports=ports,selectedPort="phone"),
+                                    false,false,{},CallScreenBindings(action={_,verb->actions+=verb},digit={_,_->},
+                                        route={}, addCall={}, callerCard={},carrierVideo={},incomingBackdrop={},
+                                        chooseLine={},minimize={actions+="minimize"}))
+                            }
+                        }
+                    }
+                } }
+            }
+            fun bounds(tag:String)=ui.onNodeWithTag(tag,useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+            ui.onNodeWithTag("call_keypad").assertIsNotEnabled()
+            ui.onNodeWithTag("call_keypad_subtitle").assertDoesNotExist()
+            val mute=bounds("call_mute");val keys=bounds("call_keypad")
+            val audio=bounds("call_audio");val minimize=bounds("call_more")
+            assertEquals(mute.center.y,keys.center.y,1f)
+            assertEquals(audio.center.y,minimize.center.y,1f)
+            assertTrue(audio.center.y>mute.center.y)
+            assertEquals(mute.center.x,audio.center.x,1f)
+            assertEquals(keys.center.x,minimize.center.x,1f)
+            assertEquals(bounds("prism_avatar").center.x,bounds("prism_name").center.x,1f)
+            val end=bounds("call_end")
+            assertTrue("Outgoing console must be compact",bounds("prism_console").height < bounds("prism_safe_area").height*.43f)
+            ui.onNodeWithTag("call_more").assertIsDisplayed().performClick()
+            ui.runOnIdle { assertEquals(listOf("minimize"),actions) }
+            ui.onNodeWithTag("call_end").assertIsDisplayed().performClick()
+            ui.runOnIdle { assertEquals(listOf("minimize","end"),actions) }
+            assertEquals(end.center.y,bounds("call_end").center.y,1f)
+        }
+    }
+
     /**
      * Optional visual gate. Only the synthetic, tagged Compose node is captured, never the
      * notification shade, another app, a live call, lockscreen, contacts or system providers.
@@ -394,37 +436,50 @@ class PrismCallUiAndroidTest {
             Triple("incoming-393",393 to 886,1f),
             Triple("incoming-320-enlarged",320 to 568,2f),
             Triple("active-393",393 to 886,1f),
-            Triple("locked-amoled-393",393 to 886,1f)
+            Triple("locked-amoled-393",393 to 886,1f),
+            Triple("outgoing-amoled-393",393 to 886,1f),
+            Triple("outgoing-light-393",393 to 886,1f),
+            Triple("outgoing-unknown-393",393 to 886,1f),
+            Triple("outgoing-320-enlarged",320 to 640,2f),
+            Triple("incoming-unknown-393",393 to 886,1f),
+            Triple("active-unknown-393",393 to 886,1f),
+            Triple("active-320-enlarged",320 to 640,2f)
         )
         val prefs=MediaPreferences(context);val oldTheme=prefs.themeMode;val oldPalette=prefs.paletteMode
         val folder=File(context.cacheDir,"prism-ux-evidence").apply{if(!exists())assertTrue(mkdir())}
         try {scenario().use { frame -> for((label,dimensions,scale) in cases) {
             val locked=label.startsWith("locked");val active=label.startsWith("active")
+            val outgoing=label.startsWith("outgoing");val connectedOrOutgoing=active||outgoing
+            val unknown=label.contains("unknown")
             frame.onActivity { activity ->
                 WindowCompat.getInsetsController(activity.window,activity.window.decorView).hide(WindowInsetsCompat.Type.systemBars())
-                prefs.themeMode=if(locked)"amoled" else "dark";prefs.paletteMode="system"
+                prefs.themeMode=when{locked||label.contains("amoled")->"amoled";label.contains("light")->"light";else->"dark"}
+                prefs.paletteMode="system"
                 activity.setContent {DarkLinePhoneTheme {
                     BoxWithConstraints(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) {
                         val real=LocalDensity.current.density; val (w,h)=dimensions
                         val fit=minOf(maxWidth.value*real/w,maxHeight.value*real/h)
                         CompositionLocalProvider(LocalDensity provides Density(fit,scale)) {
                             Box(Modifier.size(w.dp,h.dp).testTag("evidence-"+label)){
-                                val incoming=call(if(active)Call.STATE_ACTIVE else Call.STATE_RINGING).copy(hold=active,mute=true)
+                                val incoming=call(when{active->Call.STATE_ACTIVE;outgoing->Call.STATE_DIALING;else->Call.STATE_RINGING})
+                                    .copy(hold=active,mute=true,name=if(unknown)null else "Example Person")
                                 CallScreen(LiveSnapshot(calls=listOf(incoming),canAdd=active,
-                                    ports=if(active)listOf(AudioPort("local","Test speaker")) else emptyList(),selectedPort=if(active)"local" else null),
+                                    ports=if(connectedOrOutgoing)listOf(AudioPort("local",context.tr("Phone","Телефон"),AudioPortKind.EARPIECE),
+                                        AudioPort("speaker",context.tr("Speakerphone","Громкая связь"),AudioPortKind.SPEAKER)) else emptyList(),
+                                    selectedPort=if(connectedOrOutgoing)"local" else null),
                                     keypad=false,locked=locked,showKeypad={},
                                     bindings=CallScreenBindings(action={_,_->},digit={_,_->},route={},addCall={},callerCard={},
-                                        carrierVideo={},incomingBackdrop={},chooseLine={}),
+                                        carrierVideo={},incomingBackdrop={},chooseLine={},minimize=if(connectedOrOutgoing)({}) else null),
                                     banner={Text("TEST",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)})
                             }
                         }
                     }
                 } }
             }
-            ui.onNodeWithTag(if(active)"call_end" else "call_answer").assertIsDisplayed()
-            if(locked)ui.onNodeWithText("Example Person").assertDoesNotExist()
+            ui.onNodeWithTag(if(connectedOrOutgoing)"call_end" else "call_answer").assertIsDisplayed()
+            if(locked||unknown)ui.onNodeWithText("Example Person").assertDoesNotExist()
             else ui.onNodeWithText("Example Person",useUnmergedTree=true).assertIsDisplayed()
-            if(!active)ui.onNodeWithTag("call_decline").assertIsDisplayed()
+            if(!connectedOrOutgoing)ui.onNodeWithTag("call_decline").assertIsDisplayed()
             val capture=ui.onNodeWithTag("evidence-"+label).captureToImage().asAndroidBitmap()
             val bitmap=if(capture.config==Bitmap.Config.HARDWARE)
                 requireNotNull(capture.copy(Bitmap.Config.ARGB_8888,false)) else capture

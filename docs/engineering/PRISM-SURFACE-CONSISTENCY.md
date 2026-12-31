@@ -1,0 +1,9 @@
+# Prism surface consistency — follow-up audit
+
+This is the component/token inventory for a separate main-screen/contacts visual audit, not a redesign or approval of untested changes.
+
+- **Theme tokens:** use `DarkLinePhoneTheme` / MaterialTheme.colorScheme (surface, surfaceContainerLow/High/Highest, onSurface, onSurfaceVariant, primaryContainer, onPrimaryContainer, outlineVariant) as the single light/dark/AMOLED/dynamic-palette source. Keep AMOLED background black; preserve the current system-bar policy. Avoid forcing a light card over a fixed dark plain backdrop.
+- **Material:** shared `prismMaterialFace` and `LocalPrismRenderPolicy` keep eligible local optical rendering and a coherent opaque fallback; never fake external content or enable costly effects for every scrolling row. Use identical shape/edge/tint conventions for search, nav, cards and sheets, including the plain fallback.
+- **Geometry:** theme shapes (small 16, medium 20, large 26, extraLarge 32dp), predictable inner spacing (8/12/16dp), 48dp minimum accessible targets, consistent icon sizes, compact card density. Selected/highlighted and disabled states should not reflow adjacent controls; live actual capabilities pack without empty slots.
+- **Inventory to audit next:** PhoneHome floating navigation, search field, contacts list/section card, favorites pill, add-contact FAB, ContactGlass and editors, filter/selection chips, call console, action buttons, sheets. Compare actual dark/light/AMOLED screenshots first; do not broadly replace working components. A destructive action has its own semantic color/contrast role, not a generic accent FAB.
+- **Evidence:** record before/after actual entry screenshots at 320/393dp, font scale 1/2 and light/dark/AMOLED; assert touch targets, text contrast, safe insets and selection/disabled semantics. Keep PII, real caller data and real contacts out of visual evidence. Independent physical/OEM acceptance remains separate.

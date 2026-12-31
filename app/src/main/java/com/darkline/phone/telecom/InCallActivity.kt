@@ -311,7 +311,7 @@ private fun LiveCallScreen(snapshot: LiveSnapshot, keypad: Boolean, locked: Bool
                 diagnostic.mark(DS.DISPATCH, DO.OK)
             } else diagnostic.mark(DS.SAFETY, DO.BLOCKED, reason = DR.DENIED)
         },
-        callerCard = { call -> CallerCard(call.number, call.knownContactName ?: call.name, color = androidx.compose.ui.graphics.Color(0xFFD6DAE7)) },
+        callerCard = { call -> CallerCard(call.number, call.knownContactName ?: call.name, color = androidx.compose.material3.LocalContentColor.current) },
         portrait = { call -> CallPortrait(call.number, Modifier.fillMaxSize()) { ready ->
             portraitReady = call.id.takeIf { ready }
         } },
