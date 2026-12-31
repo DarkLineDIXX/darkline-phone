@@ -114,13 +114,15 @@ class PrismCallUiAndroidTest {
                             ports: List<AudioPort> = emptyList(),
                             dimensions: Pair<Int, Int>? = null, fontScale: Float = 1f,
                             unlockedTemplates: List<ReplyChoice> = listOf(ReplyChoice("test-links", exactMessage)),
-                            initialReply: State<String?>? = null, consumeReply: (String) -> Unit = {}) {
+                            initialReply: State<String?>? = null, consumeReply: (String) -> Unit = {},
+                            audioSelection: State<String?>? = null, audioPending: State<String?>? = null) {
         frame.setContent { DarkLinePhoneTheme {
             val screen: @Composable () -> Unit = {
                 var keypad by remember { mutableStateOf(false) }
                 val fixture = incoming.value
                 CallScreen(LiveSnapshot(calls = listOf(fixture), ports = ports,
-                    selectedPort = ports.firstOrNull()?.key), keypad, locked.value, { keypad = it },
+                    selectedPort = if (audioSelection != null) audioSelection.value else ports.firstOrNull()?.key,
+                    routePending = audioPending?.value), keypad, locked.value, { keypad = it },
                     CallScreenBindings(action = { _, a -> actions += a }, digit = { _, d -> actions += "tone:" + d },
                         route = { routes += it }, addCall = {}, callerCard = {}, carrierVideo = {},
                         incomingBackdrop = {}, chooseLine = {},
@@ -320,10 +322,61 @@ class PrismCallUiAndroidTest {
         scenario().use { frame ->
             frame.onActivity { interactive(it, mutableStateOf(call(Call.STATE_ACTIVE)), mutableStateOf(false),
                 mutableStateOf(false), mutableListOf(), mutableListOf(), routes,
-                listOf(AudioPort("local", "Test earpiece"), AudioPort("bt-id", "Test headset"))) }
+                listOf(AudioPort("local", "Test earpiece", AudioPortKind.EARPIECE),
+                    AudioPort("speaker-id", "Test speaker", AudioPortKind.SPEAKER),
+                    AudioPort("bt-id", "Test Bluetooth", AudioPortKind.BLUETOOTH))) }
             ui.onNodeWithTag("call_audio").performScrollTo().performClick()
-            ui.onNodeWithTag("call_port_1").performScrollTo().performClick()
+            ui.onNodeWithTag("call_port_0").performScrollTo().assertIsSelected()
+            ui.onNodeWithTag("call_port_2").performScrollTo().assertIsNotSelected().performClick()
             ui.runOnIdle { assertEquals(listOf("bt-id"), routes) }
+        }
+    }
+
+    @Test fun audioTwoConfirmedLocalPortsToggleBothDirectionsOnlyAfterConfirmation() {
+        val selection = mutableStateOf<String?>("phone-id")
+        val pending = mutableStateOf<String?>(null)
+        val routes = mutableListOf<String>()
+        val protected = mutableStateOf(false)
+        scenario().use { frame ->
+            frame.onActivity { interactive(it, mutableStateOf(call(Call.STATE_ACTIVE)), mutableStateOf(false),
+                protected, mutableListOf(), mutableListOf(), routes,
+                listOf(AudioPort("phone-id", "Phone", AudioPortKind.EARPIECE),
+                    AudioPort("speaker-id", "Speakerphone", AudioPortKind.SPEAKER)),
+                audioSelection = selection, audioPending = pending) }
+            ui.onNodeWithTag("call_audio").performScrollTo().performClick()
+            ui.onNodeWithTag("call_port_0").assertDoesNotExist()
+            ui.runOnIdle {
+                assertEquals(listOf("speaker-id"), routes)
+                pending.value = "speaker-id"
+            }
+            ui.onNodeWithTag("call_audio").assertIsNotEnabled().performTouchInput { click(center) }
+            ui.runOnIdle {
+                assertEquals(listOf("speaker-id"), routes)
+                selection.value = "speaker-id"; pending.value = null
+            }
+            ui.onNodeWithTag("call_audio").assertIsEnabled().performClick()
+            ui.onNodeWithTag("call_port_0").assertDoesNotExist()
+            ui.runOnIdle {
+                assertEquals(listOf("speaker-id", "phone-id"), routes)
+                protected.value = true
+            }
+            ui.onNodeWithTag("call_audio").assertIsNotEnabled().performTouchInput { click(center) }
+            ui.runOnIdle { assertEquals(listOf("speaker-id", "phone-id"), routes) }
+        }
+    }
+
+    @Test fun audioUnconfirmedLocalPortOpensChooserWithoutImplicitDispatch() {
+        val selection = mutableStateOf<String?>(null)
+        val routes = mutableListOf<String>()
+        scenario().use { frame ->
+            frame.onActivity { interactive(it, mutableStateOf(call(Call.STATE_ACTIVE)), mutableStateOf(false),
+                mutableStateOf(false), mutableListOf(), mutableListOf(), routes,
+                listOf(AudioPort("phone-id", "Phone", AudioPortKind.EARPIECE),
+                    AudioPort("speaker-id", "Speakerphone", AudioPortKind.SPEAKER)), audioSelection = selection) }
+            ui.onNodeWithTag("call_audio").performScrollTo().performClick()
+            ui.onNodeWithTag("call_port_0").performScrollTo().assertIsNotSelected()
+            ui.onNodeWithTag("call_port_1").performScrollTo().assertIsNotSelected()
+            ui.runOnIdle { assertTrue(routes.isEmpty()) }
         }
     }
 

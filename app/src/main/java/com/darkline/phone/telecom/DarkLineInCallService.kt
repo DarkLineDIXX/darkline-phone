@@ -65,7 +65,7 @@ internal data class LiveCall(
     val canRespondViaText: Boolean = false,
     val participants: List<ConferenceParticipant> = emptyList(),
 )
-internal data class AudioPort(val key: String, val label: String)
+internal data class AudioPort(val key: String, val label: String, val kind: AudioPortKind = AudioPortKind.UNKNOWN)
 internal data class LiveSnapshot(
     val calls: List<LiveCall> = emptyList(), val muted: Boolean = false,
     val ports: List<AudioPort> = emptyList(), val selectedPort: String? = null,
@@ -684,7 +684,8 @@ class DarkLineInCallService : InCallService() {
         }
         val pendingKeys = pending.map { (id, p) -> "$id:${p.command.wire}" }.toMutableSet()
         if (pending.values.any { it.command == CallCommand.Mute }) list.forEach { pendingKeys += "${it.id}:mute" }
-        Session.stream.value = LiveSnapshot(list, muted, ports, currentPort, routeError,
+        Session.stream.value = LiveSnapshot(list, muted, ports, ports.firstOrNull { it.key == currentPort &&
+            it.kind.diagnosticRoute == actualRoute }?.key, routeError,
             runCatching { canAddCall() }.getOrDefault(false),
             availability = if (receivedAuthoritativeState) CallAvailability.Ready else CallAvailability.Recovering,
             pendingActions = pendingKeys, routePending = routePending,
@@ -772,6 +773,7 @@ class DarkLineInCallService : InCallService() {
     override fun onCallAudioStateChanged(state: CallAudioState) {
         if (ownsSession() && Build.VERSION.SDK_INT < 34) { legacyAudio(state); refresh() }
     }
+    @SuppressLint("MissingPermission") // Optional device name; do not request additional Bluetooth permissions.
     private fun legacyAudio(a: CallAudioState) {
         muted = a.isMuted
         currentPort = a.route.toString()
@@ -784,12 +786,16 @@ class DarkLineInCallService : InCallService() {
         }
         earpieceConfirmed = a.route == CallAudioState.ROUTE_EARPIECE && (a.supportedRouteMask and CallAudioState.ROUTE_EARPIECE) != 0
         ports = listOf(
-            CallAudioState.ROUTE_EARPIECE to tr("Phone", "Телефон"),
-            CallAudioState.ROUTE_SPEAKER to tr("Speaker", "Динамик"),
-            CallAudioState.ROUTE_WIRED_HEADSET to tr("Headset", "Гарнитура"),
-            CallAudioState.ROUTE_BLUETOOTH to "Bluetooth",
+            CallAudioState.ROUTE_EARPIECE to AudioPortKind.EARPIECE,
+            CallAudioState.ROUTE_SPEAKER to AudioPortKind.SPEAKER,
+            CallAudioState.ROUTE_WIRED_HEADSET to AudioPortKind.WIRED,
+            CallAudioState.ROUTE_BLUETOOTH to AudioPortKind.BLUETOOTH,
         ).filter { (route, _) -> (a.supportedRouteMask and route) != 0 }
-            .map { AudioPort(it.first.toString(), it.second) }
+            .map { (route, kind) ->
+                val bluetoothName = if (kind == AudioPortKind.BLUETOOTH && a.route == route)
+                    runCatching { a.activeBluetoothDevice?.name }.getOrNull() else null
+                AudioPort(route.toString(), audioPortLabel(kind, bluetoothName), kind)
+            }
         reconcileRoute()
     }
 
@@ -797,8 +803,8 @@ class DarkLineInCallService : InCallService() {
     override fun onAvailableCallEndpointsChanged(availableEndpoints: List<CallEndpoint>) {
         if (!ownsSession()) return
         ports = availableEndpoints.map { endpoint ->
-            AudioPort(endpoint.identifier.toString(),
-                CallerText.clean(endpoint.endpointName?.toString(), 80) ?: tr("Audio output","Выход звука"))
+            val kind = AudioPortKind.fromEndpointType(endpoint.endpointType)
+            AudioPort(endpoint.identifier.toString(), audioPortLabel(kind, endpoint.endpointName?.toString()), kind)
         }.distinctBy { it.key }
         if (currentPort != null && ports.none { it.key == currentPort }) earpieceConfirmed = false
         modernRoute = { key, token ->
@@ -818,6 +824,9 @@ class DarkLineInCallService : InCallService() {
         reconcileRoute()
         refresh()
     }
+    private fun audioPortLabel(kind: AudioPortKind, endpointName: String? = null): String =
+        AudioPortPolicy.label(kind, resources.configuration.locales[0].language == "ru", endpointName)
+
     @RequiresApi(34) override fun onCallEndpointChanged(callEndpoint: CallEndpoint) {
         if (!ownsSession()) return
         currentPort = callEndpoint.identifier.toString()
@@ -861,12 +870,15 @@ class DarkLineInCallService : InCallService() {
         if (Session.stream.value.availability != CallAvailability.Ready || Session.stream.value.calls.isEmpty()) {
             diagnostic.mark(DS.SAFETY, DO.BLOCKED, reason = DR.NOT_AVAILABLE); return
         }
-        if (key == currentPort) {
+        if (Session.proximityProtected.value || routePending != null) {
+            diagnostic.mark(DS.SAFETY, DO.BLOCKED, reason = DR.BUSY); return
+        }
+        val target = ports.firstOrNull { it.key == key }
+        if (target == null) { diagnostic.mark(DS.SAFETY, DO.BLOCKED, reason = DR.NOT_AVAILABLE); failRoute(); return }
+        if (key == currentPort && target.kind.diagnosticRoute == actualRoute) {
             diagnostic.mark(DS.RESULT, DO.OK, route = actualRoute)
             clearRoutePending(); routeError = false; refresh(); return
         }
-        if (ports.none { it.key == key }) { diagnostic.mark(DS.SAFETY, DO.BLOCKED, reason = DR.NOT_AVAILABLE); failRoute(); return }
-        if (routePending == key) { diagnostic.mark(DS.SAFETY, DO.BLOCKED, reason = DR.BUSY); return }
         clearRoutePending()
         routeDiagnostic = diagnostic
         diagnostic.mark(DS.SAFETY, DO.OK, capability = true, count = ports.size)

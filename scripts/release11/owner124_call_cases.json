@@ -45,7 +45,9 @@
         "com.darkline.phone.telecom.PrismCallUiAndroidTest#notificationReplyRequestOnlyOpensMatchingReadyRingingCallAndNeverSubmits",
         "com.darkline.phone.telecom.PrismCallUiAndroidTest#protectedCallControlsRejectTouches",
         "com.darkline.phone.telecom.PrismCallUiAndroidTest#audioChooserUsesActualPort",
-        "com.darkline.phone.telecom.PrismCallUiAndroidTest#dynamicPaletteAndAmoledAreIndependent"
+        "com.darkline.phone.telecom.PrismCallUiAndroidTest#dynamicPaletteAndAmoledAreIndependent",
+        "com.darkline.phone.telecom.PrismCallUiAndroidTest#audioTwoConfirmedLocalPortsToggleBothDirectionsOnlyAfterConfirmation",
+        "com.darkline.phone.telecom.PrismCallUiAndroidTest#audioUnconfirmedLocalPortOpensChooserWithoutImplicitDispatch"
       ]
     },
     {

@@ -13,6 +13,8 @@ Private engineering candidate only. Base: verified 1.2.3 production source `e9b3
 
 - **Reject with SMS:** make template selector wide, reachable and scrollable on 393×886 dp, compact 320×640 dp and enlarged fonts. All original templates, preview content, social links, cancel and action guards remain. Only explicit confirmation of the exact visible message may invoke existing scoped reject-with-text, never real transmission in tests. Stale/locked/proximity invalidation remains.
 
+- **Audio output:** use typed platform endpoints, label earpiece «Телефон», speaker «Громкая связь», wired «Гарнитура» and Bluetooth by available device name. Toggle directly only with exactly two confirmed local routes, no pending/proximity protection. With any extra or unknown route show the actual chooser, using Prism selected tint/border and accessible selection instead of checkmarks. Confirm both directions and no implicit dispatch on unconfirmed state.
+
 ## Verification order
 
 1. Review actual changes and permission/manifest diff against 1.2.3. No modifications to prior signed build or release controls.

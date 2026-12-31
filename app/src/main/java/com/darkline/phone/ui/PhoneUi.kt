@@ -49,7 +49,7 @@ import java.util.concurrent.TimeUnit
 internal enum class PhoneGlyph {
     Call, History, Person, Keypad, AnswerMachine, Settings, Search, Back, More,
     Add, In, Out, Missed, Block, Delete, Close, Copy, Paste, Video, Chevron, Shield, Link, Tune,
-    Microphone, Speaker, Hold, Play, Swap, Merge, Silent,
+    Microphone, Speaker, Headset, Bluetooth, Hold, Play, Swap, Merge, Silent,
 }
 
 @Composable
@@ -114,6 +114,14 @@ internal fun Glyph(
             PhoneGlyph.Speaker -> {
                 path(3 to 9, 7 to 9, 12 to 5, 12 to 19, 7 to 15, 3 to 15, close=true)
                 path(15 to 9, 17 to 12, 15 to 15); path(18 to 6, 21 to 12, 18 to 18)
+            }
+            PhoneGlyph.Headset -> {
+                path(4 to 15, 4 to 10, 5 to 7, 8 to 4, 12 to 3, 16 to 4, 19 to 7, 20 to 10, 20 to 15)
+                drawRoundRect(tint, o(3, 12), Size(5 * sx, 8 * sy), CornerRadius(1.5f * sx), style = Stroke(stroke))
+                drawRoundRect(tint, o(16, 12), Size(5 * sx, 8 * sy), CornerRadius(1.5f * sx), style = Stroke(stroke))
+            }
+            PhoneGlyph.Bluetooth -> {
+                path(6 to 6, 18 to 17, 12 to 22, 12 to 2, 18 to 7, 6 to 18)
             }
             PhoneGlyph.Hold -> { line(8,5,8,19); line(16,5,16,19) }
             PhoneGlyph.Play -> path(7 to 5, 18 to 12, 7 to 19, close=true)

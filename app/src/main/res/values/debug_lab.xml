@@ -28,7 +28,7 @@
     <string name="lab_default_region">Test region</string>
     <string name="lab_default_secondary">Sam Example</string>
     <string name="lab_port_earpiece">Phone</string>
-    <string name="lab_port_speaker">Speaker</string>
+    <string name="lab_port_speaker">Speakerphone</string>
     <string name="lab_port_headset">Headset</string>
     <string name="lab_video_mock">Video preview placeholder — camera is off</string>
     <string name="lab_outcome_help">This is a simulated outcome, not a real call result.</string>

@@ -28,7 +28,7 @@
     <string name="lab_default_region">Тестовый регион</string>
     <string name="lab_default_secondary">Саша Примеров</string>
     <string name="lab_port_earpiece">Телефон</string>
-    <string name="lab_port_speaker">Динамик</string>
+    <string name="lab_port_speaker">Громкая связь</string>
     <string name="lab_port_headset">Гарнитура</string>
     <string name="lab_video_mock">Макет видеопотока — камера выключена</string>
     <string name="lab_outcome_help">Это результат симуляции, а не реального звонка.</string>

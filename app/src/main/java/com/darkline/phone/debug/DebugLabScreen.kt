@@ -42,6 +42,7 @@ import com.darkline.phone.ui.Glyph
 import com.darkline.phone.ui.PhoneGlyph
 import com.darkline.phone.R
 import com.darkline.phone.telecom.AudioPort
+import com.darkline.phone.telecom.AudioPortKind
 import com.darkline.phone.telecom.CallAvailability
 import com.darkline.phone.telecom.CallScreen
 import com.darkline.phone.telecom.CallScreenBindings
@@ -124,10 +125,10 @@ internal fun DebugLabScreen(
     var showCapabilities by remember { mutableStateOf(false) }
     var startUnavailable by remember { mutableStateOf(false) }
     val ports = listOf(
-        AudioPort("debug-earpiece", stringResource(R.string.lab_port_earpiece)),
-        AudioPort("debug-speaker", stringResource(R.string.lab_port_speaker)),
-        AudioPort("debug-headset", stringResource(R.string.lab_port_headset)),
-        AudioPort("debug-bluetooth", "Bluetooth"),
+        AudioPort("debug-earpiece", stringResource(R.string.lab_port_earpiece), AudioPortKind.EARPIECE),
+        AudioPort("debug-speaker", stringResource(R.string.lab_port_speaker), AudioPortKind.SPEAKER),
+        AudioPort("debug-headset", stringResource(R.string.lab_port_headset), AudioPortKind.WIRED),
+        AudioPort("debug-bluetooth", "Bluetooth", AudioPortKind.BLUETOOTH),
     )
     fun trace(event: DiagnosticEvent, stage: DiagnosticStage, outcome: DiagnosticOutcome, reason: DiagnosticReason? = null) =
         DiagnosticRuntime.operation(event, com.darkline.phone.diagnostics.DiagnosticSource.SYNTHETIC).mark(stage, outcome, reason)

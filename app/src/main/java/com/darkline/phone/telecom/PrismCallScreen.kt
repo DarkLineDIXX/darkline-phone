@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
@@ -196,7 +197,14 @@ internal fun CallScreen(snapshot: LiveSnapshot, keypad: Boolean, locked: Boolean
     val elapsed = durations[call.id]?.let(::durationLabel)
 
     val active = live || held || connecting
-    val routeLabel = if (locked) null else snapshot.ports.firstOrNull { it.key == snapshot.selectedPort }?.label
+    val selectedAudio = snapshot.ports.firstOrNull { it.key == snapshot.selectedPort }
+    val routeLabel = if (locked) null else selectedAudio?.label
+    fun audioTap() {
+        val latest = latestSnapshot
+        if (!now() || latest.routePending != null || latest.ports.isEmpty()) return
+        val target = AudioPortPolicy.toggleTarget(latest)
+        if (target != null) latestBindings.route(target) else sheet = "route"
+    }
     val canMerge = (live || held) && (call.merge || call.mergeTargets.isNotEmpty())
     val hasOtherLines = otherLines.isNotEmpty() || call.swap || call.conference
     val switchable = otherLines.filter { allowed && PrismCallPresentation.mayResumeOther(snapshot, call, it) }
@@ -216,8 +224,9 @@ internal fun CallScreen(snapshot: LiveSnapshot, keypad: Boolean, locked: Boolean
             live && allowed, "call_keypad", if (!live) c.tr("Unavailable", "Недоступно") else null) {
             chooseKeypad(!keypad)
         } else null,
-        if (snapshot.ports.isNotEmpty()) PrismTile(PhoneGlyph.Speaker, c.tr("Audio", "Звук"), false,
-            allowed && snapshot.routePending == null, "call_audio", routeLabel) { if (now()) sheet = "route" } else null,
+        if (snapshot.ports.isNotEmpty()) PrismTile(PhoneGlyph.Speaker, c.tr("Audio", "Звук"),
+            selectedAudio?.kind == AudioPortKind.SPEAKER,
+            allowed && snapshot.routePending == null, "call_audio", routeLabel) { audioTap() } else null,
         if (call.hold && (live || held)) PrismTile(if (held) PhoneGlyph.Play else PhoneGlyph.Hold,
             if (held) c.tr("Resume", "Возобновить") else c.tr("Hold", "Удержать"),
             held, allowed, "call_hold") { act(if (held) "resume" else "hold") } else null,
@@ -307,8 +316,12 @@ internal fun CallScreen(snapshot: LiveSnapshot, keypad: Boolean, locked: Boolean
                         val label = if (locked) c.tr("Audio device", "Аудиоустройство") + " " + (index + 1) else port.label
                         PrismOption(label, selected = snapshot.selectedPort == port.key,
                             enabled = allowed && snapshot.routePending == null,
-                            modifier = Modifier.testTag("call_port_" + index)) {
-                            if (now()) { latestBindings.route(port.key); closeSheet() }
+                            modifier = Modifier.testTag("call_port_" + index),
+                            routeKind = if (locked) AudioPortKind.UNKNOWN else port.kind) {
+                            val actual = latestSnapshot
+                            if (now() && actual.routePending == null && actual.ports.any { it.key == port.key }) {
+                                latestBindings.route(port.key); closeSheet()
+                            }
                         }
                     }
                     "more" -> {
@@ -855,7 +868,8 @@ private data class PrismTile(val icon: PhoneGlyph, val title: String, val on: Bo
 }
 
 @Composable private fun PrismOption(title: String, selected: Boolean = false, enabled: Boolean,
-                                    modifier: Modifier = Modifier, action: () -> Unit) {
+                                    modifier: Modifier = Modifier, routeKind: AudioPortKind? = null,
+                                    action: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val optical = LocalCallGlass.current && LocalCallOpticsReady.current
     val bright=colors.surface.luminance()>.5f
@@ -873,16 +887,28 @@ private data class PrismTile(val icon: PhoneGlyph, val title: String, val on: Bo
     val shape=RoundedCornerShape(16.dp)
     Surface(onClick = action, enabled = enabled, shape = shape, interactionSource=interaction,
         modifier = modifier.fillMaxWidth().heightIn(min = 52.dp)
-            .prismPointerVisualFeedback(optical&&enabled){pointerX=it},
+            .prismPointerVisualFeedback(optical&&enabled){pointerX=it}
+            .then(if (routeKind != null) Modifier.semantics { this.selected = selected } else Modifier),
         color = if(optical)Color.Transparent else optionColor,
         contentColor = if(enabled)colors.onSurface else colors.onSurfaceVariant,
-        border = if (selected) BorderStroke(1.dp, colors.outline) else null) {
+        border = if (selected) BorderStroke(1.dp, if (routeKind != null) colors.primary else colors.outline) else null) {
         Row(Modifier.then(if(optical)Modifier.clip(shape).prismMaterialFace(optionColor,colors.primary,true,
             cornerDp=16f,bright=bright,interaction=light,lightX=x,selected=selected,depth=true) else Modifier)
             .padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (routeKind != null) {
+                Glyph(when (routeKind) {
+                    AudioPortKind.EARPIECE -> PhoneGlyph.Call
+                    AudioPortKind.WIRED -> PhoneGlyph.Headset
+                    AudioPortKind.BLUETOOTH -> PhoneGlyph.Bluetooth
+                    else -> PhoneGlyph.Speaker
+                }, Modifier.size(20.dp), tint = if (selected) colors.primary else LocalContentColor.current)
+                Spacer(Modifier.width(12.dp))
+            }
             Text(title, Modifier.weight(1f).testTag("prism_option_label"), style = MaterialTheme.typography.bodyMedium)
-            if (selected) Text("✓", style = MaterialTheme.typography.titleMedium)
-            else Glyph(PhoneGlyph.Chevron, Modifier.size(18.dp))
+            if (routeKind == null) {
+                if (selected) Text("✓", style = MaterialTheme.typography.titleMedium)
+                else Glyph(PhoneGlyph.Chevron, Modifier.size(18.dp))
+            }
         }
     }
 }
