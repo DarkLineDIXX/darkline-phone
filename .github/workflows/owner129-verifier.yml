@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Engineering verification only, no owner key, signing, publishing or APK artifacts.
+name: DarkLine 1.2.9 Verifier candidate verification
+on:
+  push:
+    branches: ['verify/1.2.9-verifier-candidate']
+permissions:
+  contents: read
+concurrency:
+  group: darkline-129-prism-candidate
+  cancel-in-progress: true
+jobs:
+  call-verification:
+    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.event_name == 'push' && github.ref == 'refs/heads/verify/1.2.9-verifier-candidate' && github.event.sender.id == 204783000 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ['29', '36']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Pin production base and fail-closed checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor 68fe6c6edd3382a782e4e58a00d5f3ae44b1651e HEAD
+          python3 -B scripts/release11/test_lean_release.py
+          python3 -B scripts/release11/test_emulator_failure11.py
+          python3 -B scripts/test_emulator_acceptance.py
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/wrapper-validation@v4
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install reviewed release SDK only
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          if [ ! -f "$ANDROID_HOME/platforms/android-37.2/android.jar" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/platform-37.2_r02.zip -o "$RUNNER_TEMP/platform37.zip"
+            echo "d52b3062af96f7c4dfdca5a479cd1db33ae83762  $RUNNER_TEMP/platform37.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/platform37.zip" -d "$ANDROID_HOME/platforms"
+          fi
+          if [ ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/build-tools_r36_linux.zip -o "$RUNNER_TEMP/buildtools36.zip"
+            echo "b0b6376977657e8ad9b969bacf4093601da2c6fb  $RUNNER_TEMP/buildtools36.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/buildtools36.zip" -d "$ANDROID_HOME/build-tools"
+            mv "$ANDROID_HOME/build-tools/android-16" "$ANDROID_HOME/build-tools/36.0.0"
+          fi
+          test -s "$ANDROID_HOME/platforms/android-37.2/android.jar"
+      - name: Prepare one disposable KVM emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Compile, all JVM policies and lint
+        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug
+      - name: Verify exact version and unchanged permission surface
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$apk" > "$RUNNER_TEMP/owner129-badging.txt"
+          python3 -B - "$RUNNER_TEMP/owner129-badging.txt" <<'PYFILE'
+          from pathlib import Path
+          import re,sys
+          lines=Path(sys.argv[1]).read_text().splitlines();pkg=[l for l in lines if l.startswith('package:')];assert len(pkg)==1
+          f=dict(re.findall(r"([A-Za-z][A-Za-z0-9]*)='([^']*)'",pkg[0]));assert f['name']=='com.darkline.phone' and f['versionName']=='1.2.9' and f['versionCode']=='14' and not f.get('split')
+          assert ("sdkVersion:'29'" in lines or "minSdkVersion:'29'" in lines) and "targetSdkVersion:'37'" in lines
+          permissions={m[1] for l in lines if (m:=re.match(r"^\s*uses-permission(?:-sdk-\d+)?:\s+name=['\"]([^'\"]+)['\"]",l))}
+          forbidden={'SEND_SMS','READ_SMS','WRITE_SMS','RECEIVE_SMS','SYSTEM_ALERT_WINDOW','CAPTURE_AUDIO_OUTPUT','QUERY_ALL_PACKAGES','ACCESS_NOTIFICATION_POLICY','FOREGROUND_SERVICE_MICROPHONE'}
+          assert not {'android.permission.'+x for x in forbidden}&permissions
+          assert {'android.permission.USE_FULL_SCREEN_INTENT','android.permission.WAKE_LOCK','android.permission.READ_CONTACTS','android.permission.WRITE_CONTACTS'}<=permissions
+          PYFILE
+      - name: Actual Android native controls and synthetic emulator modem
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: '37.2'
+          system-image-api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          avd-name: darkline-129-prism-${{ matrix.api }}
+          force-avd-creation: true
+          disable-animations: true
+          emulator-boot-timeout: 900
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: python3 -B scripts/release11/owner129_verifier_runtime.py --api ${{ matrix.api }} --source "$GITHUB_SHA"
+      - name: Retain bounded checks only, never APKs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: owner129-prism-evidence-api-${{ matrix.api }}
+          path: |
+            verification-129/
+            app/build/test-results/testDebugUnitTest/
+            ${{ runner.temp }}/owner129-badging.txt
+          if-no-files-found: warn
+          retention-days: 3
