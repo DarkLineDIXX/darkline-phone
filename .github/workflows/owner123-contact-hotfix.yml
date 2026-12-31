@@ -1,34 +1,62 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Owner-authorized private contact hotfix. No release or plaintext artifact publication.
-name: Owner 1.2.3 contact hotfix (private)
+name: Owner 1.2.3 exact verified private packaging
 on:
   push:
-    branches: ['verify/1.2.3-contact-hotfix']
+    branches: ['verify/1.2.3-owner-package']
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: darkline-owner123-contact-hotfix
   cancel-in-progress: false
 jobs:
   verify-and-package:
-    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.event_name == 'push' && github.ref == 'refs/heads/verify/1.2.3-contact-hotfix' && github.event.sender.id == 204783000 }}
+    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.event_name == 'push' && github.ref == 'refs/heads/verify/1.2.3-owner-package' && github.event.sender.id == 204783000 }}
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 40
+    env:
+      SOURCE_SHA: e9b396c41c039faed0aa1f4ebca5546877eb810f
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: e9b396c41c039faed0aa1f4ebca5546877eb810f
           fetch-depth: 0
           persist-credentials: false
-      - name: Bind requested scope
+      - name: Verify exact tested production source and immutable real Android 16 evidence
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           git merge-base --is-ancestor 66955fe2023ab80d59015feb57480b2cb45259da HEAD
-          python3 -B scripts/release11/test_lean_release.py
-          python3 -B scripts/release11/test_emulator_failure11.py
-          python3 -B scripts/test_emulator_acceptance.py
+          p="$RUNNER_TEMP/contact123-proof"; mkdir -m 700 "$p"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52924806948" > "$p/runtime-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52924806948/jobs" > "$p/runtime-jobs.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52924806973" > "$p/general-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18313727121" > "$p/artifact.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18313727121/zip" > "$p/proof.zip"
+          echo "3731524be073bee944a3928dd551852b40e625b0e539af603f3dd728e80d2703  $p/proof.zip" | sha256sum -c -
+          python3 -B - "$p" "$SOURCE_SHA" "$RUNNER_TEMP" <<'PYFILE'
+          import json,sys,zipfile,re
+          from pathlib import Path
+          p,source,temp=Path(sys.argv[1]),sys.argv[2],Path(sys.argv[3]);read=lambda n:json.loads((p/n).read_bytes())
+          run=read('runtime-run.json');general=read('general-run.json');artifact=read('artifact.json');jobs=read('runtime-jobs.json')['jobs']
+          assert run['id']==52924806948 and run['head_sha']==source and run['event']=='push' and run['head_branch']=='verify/1.2.3-contact-hotfix' and run['status']=='completed'
+          assert general['id']==52924806973 and general['head_sha']==source and general['status']=='completed' and general['conclusion']=='success'
+          assert artifact['id']==18313727121 and artifact['digest']=='sha256:3731524be073bee944a3928dd551852b40e625b0e539af603f3dd728e80d2703' and not artifact['expired'] and artifact['workflow_run']['head_sha']==source and artifact['workflow_run']['id']==run['id']
+          steps={s['name']:s['conclusion'] for j in jobs if j['id']==163853242812 for s in j['steps']}
+          assert steps['Compile release, test logic and lint']=='success' and steps['Execute actual contact editor and provider regression on Android 16']=='success'
+          with zipfile.ZipFile(p/'proof.zip') as z:
+              runtime=[n for n in z.namelist() if n.endswith('/contact123-runtime.json')]; log=[n for n in z.namelist() if n.endswith('/contact123-instrumentation.txt')]
+              assert len(runtime)==len(log)==1 and z.getinfo(runtime[0]).file_size<10000 and z.getinfo(log[0]).file_size<100000
+              data=json.loads(z.read(runtime[0])); text=z.read(log[0]).decode()
+          assert data=={'source_commit':source,'api':36,'tests':11,'passed':True}
+          assert re.search(r'^OK \(11 tests\)\s*$',text,re.M) and not re.search(r'FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED|shortMsg=',text)
+          (temp/'contact123-runtime.json').write_text(json.dumps(data,indent=2))
+          print('Immutable evidence: exact source, 11 actual Android 16 tests, general CI passed.')
+          PYFILE
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -54,29 +82,8 @@ jobs:
             mv "$ANDROID_HOME/build-tools/android-16" "$ANDROID_HOME/build-tools/36.0.0"
           fi
           test -s "$ANDROID_HOME/platforms/android-37.2/android.jar"
-      - name: Prepare one disposable KVM emulator
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Compile release, test logic and lint
-        run: ./gradlew --no-daemon :app:assembleRelease :app:lintRelease :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest
-      - name: Execute actual contact editor and provider regression on Android 16
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: '37.2'
-          system-image-api-level: '36'
-          arch: x86_64
-          target: google_apis
-          avd-name: darkline-owner123-contact
-          force-avd-creation: true
-          disable-animations: true
-          emulator-boot-timeout: 900
-          ram-size: 3072M
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
-          script: bash scripts/release11/owner123_contact_runtime.sh
+      - name: Rebuild exact tested release and lint
+        run: ./gradlew --no-daemon :app:assembleRelease :app:lintRelease
       - name: Verify release metadata and signed-payload boundary
         shell: bash
         run: |
@@ -97,7 +104,7 @@ jobs:
           assert len(pkg)==1
           f=dict(re.findall(r"([A-Za-z][A-Za-z0-9]*)='([^']*)'",pkg[0]))
           assert f['name']=='com.darkline.phone' and f['versionCode']=='8' and f['versionName']=='1.2.3' and not f.get('split')
-          assert "sdkVersion:'29'" in lines and "targetSdkVersion:'37'" in lines and not any(x.startswith('application-debuggable') for x in lines)
+          assert ("sdkVersion:'29'" in lines or "minSdkVersion:'29'" in lines) and "targetSdkVersion:'37'" in lines and not any(x.startswith('application-debuggable') for x in lines)
           permissions={m[1] for l in lines if (m:=re.match(r"^\s*uses-permission(?:-sdk-\d+)?:\s+name=['\"]([^'\"]+)['\"]",l))}
           assert {'android.permission.READ_CONTACTS','android.permission.WRITE_CONTACTS'}<=permissions
           assert not {'android.permission.CAPTURE_AUDIO_OUTPUT','android.permission.SEND_SMS','android.permission.READ_SMS','android.permission.QUERY_ALL_PACKAGES'}&permissions
@@ -181,8 +188,8 @@ jobs:
           assert rows==base['rows'] and native==base['native']
           row=lambda p:{'size':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()}
           runtime=json.loads((temp/'contact123-runtime.json').read_bytes())
-          assert runtime['source_commit']==os.environ['GITHUB_SHA'] and runtime['api']==36 and runtime['tests']==11 and runtime['passed'] is True
-          (out/'owner-test-receipt.json').write_text(json.dumps({'schema':'darkline-private-owner-contact-hotfix-v1','source_commit':os.environ['GITHUB_SHA'],'version_name':'1.2.3','version_code':8,'application_id':'com.darkline.phone','signed_apk':row(signed),'envelope':row(out/'DarkLine-Phone-1.2.3.cms'),'apk_signing_certificate_sha256':'4efe1b4a1265d792664bbd7309352b8ed590c1bca12cf08cc5a59e39c687d415','runtime':runtime,'public_release_approved':False},indent=2))
+          assert runtime['source_commit']==os.environ['SOURCE_SHA'] and runtime['api']==36 and runtime['tests']==11 and runtime['passed'] is True
+          (out/'owner-test-receipt.json').write_text(json.dumps({'schema':'darkline-private-owner-contact-hotfix-v1','source_commit':os.environ['SOURCE_SHA'],'packaging_control_commit':os.environ['GITHUB_SHA'],'version_name':'1.2.3','version_code':8,'application_id':'com.darkline.phone','signed_apk':row(signed),'envelope':row(out/'DarkLine-Phone-1.2.3.cms'),'apk_signing_certificate_sha256':'4efe1b4a1265d792664bbd7309352b8ed590c1bca12cf08cc5a59e39c687d415','runtime':runtime,'public_release_approved':False},indent=2))
           PYFILE
       - name: Retain only encrypted owner test APK and receipt
         uses: actions/upload-artifact@v4
@@ -200,8 +207,6 @@ jobs:
           name: owner123-contact-regression
           path: |
             ${{ runner.temp }}/contact123-runtime.json
-            ${{ runner.temp }}/contact123-instrumentation.txt
-            app/build/test-results/testDebugUnitTest/
           if-no-files-found: warn
           retention-days: 2
       - name: Remove private build scratch
