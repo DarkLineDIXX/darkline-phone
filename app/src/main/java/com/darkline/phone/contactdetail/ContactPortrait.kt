@@ -107,6 +107,10 @@ internal fun Context.contactSaveText(result:ContactSave):String=when(result){
     ContactSave.Permission->tr("Contacts permission is required.","Нужно разрешение на контакты.")
     ContactSave.Invalid->tr("Check the changed fields and keep a valid phone number.","Проверьте изменённые поля и оставьте корректный номер.")
     ContactSave.Conflict->tr("Contact changed or provider rejected the edit. Reopen it before saving again.","Контакт изменился или система отклонила правку. Откройте заново перед сохранением.")
+    is ContactSave.Partial->{
+        val groups=result.unconfirmed.map{if(it==ContactFieldKind.ORGANIZATION)tr("organization / department","организация / отдел")else tr("website / social profile","сайт / соцсеть")}.joinToString(", ")
+        tr("The contact was created, but these fields were not confirmed: ","Контакт создан, но не подтверждены поля: ")+groups+tr(". Your draft remains on screen. Do not create a duplicate; reopen the saved contact to check the details.",". Черновик остаётся на экране. Не создавайте дубликат: откройте сохранённый контакт, чтобы проверить поля.")
+    }
     ContactSave.Uncertain->tr("Save result is not confirmed. Reopen contacts to check it; don't repeat blindly.","Сохранение не подтверждено. Проверьте контакт заново; не повторяйте вслепую.")
     else->""
 }

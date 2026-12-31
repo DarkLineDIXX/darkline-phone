@@ -7,6 +7,8 @@ import android.os.Build
 import android.provider.ContactsContract.RawContacts
 import android.provider.ContactsContract.Data
 import android.provider.ContactsContract.CommonDataKinds.Phone
+import android.provider.ContactsContract.CommonDataKinds.Organization
+import android.provider.ContactsContract.CommonDataKinds.Website
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -51,6 +53,34 @@ class ContactEditorAndroidTest {
             // Only the exact new synthetic number, verified absent before the test.
             matchingRaws(number).forEach{raw->resolver.delete(ContentUris.withAppendedId(RawContacts.CONTENT_URI,raw),null,null)}
         }
+    }
+    @Test fun nativeEditorSavesDepartmentAndNormalizedSocialLink(){
+        assertTrue(Build.HARDWARE in setOf("ranchu","goldfish"))
+        val number="+12025550174";assertTrue(matchingRaws(number).isEmpty())
+        val saved=AtomicBoolean(false);val ru=context.resources.configuration.locales[0].language=="ru"
+        try{
+            ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java).setAction(Intent.ACTION_DIAL)).use{frame->
+                frame.onActivity{a->a.setContent{DarkLinePhoneTheme{InternalContactEditor(a,null,null,{},{saved.set(true)})}}}
+                ui.waitUntil(10000L){ui.onAllNodesWithTag("contact_first_name").fetchSemanticsNodes().isNotEmpty()}
+                ui.onNodeWithTag("contact_first_name").performScrollTo().performTextInput("Synthetic department/social")
+                ui.onNodeWithTag("contact_phone_field").performScrollTo().performTextInput(number)
+                ui.onNodeWithTag("contact_add_field").performScrollTo().performClick()
+                ui.onNodeWithText(if(ru)"Организация"else "Organization").performClick()
+                ui.onNodeWithTag("contact_department_field").performScrollTo().performTextInput("Synthetic department")
+                ui.onNodeWithTag("contact_add_field").performScrollTo().performClick()
+                ui.onNodeWithText(if(ru)"Сайт / соцсеть"else "Website / social profile").performClick()
+                ui.onNodeWithText(if(ru)"Сайт"else "Website").performScrollTo().performClick()
+                ui.onNodeWithText("Telegram").performClick()
+                ui.onNodeWithTag("contact_website_field").performScrollTo().performTextInput("@synthetic_fixture")
+                ui.onNodeWithTag("contact_save").assertIsDisplayed().performClick()
+                ui.waitUntil(20000L){saved.get()}
+                val raw=matchingRaws(number).single()
+                val stored=resolver.query(Data.CONTENT_URI,arrayOf(Data.MIMETYPE,Data.DATA1,Data.DATA3,Data.DATA5),
+                    Data.RAW_CONTACT_ID+"=?",arrayOf(raw.toString()),null)!!.use{c->buildList{while(c.moveToNext())add(List(4){c.getString(it)})}}
+                assertTrue(stored.any{it[0]==Organization.CONTENT_ITEM_TYPE&&it[3]=="Synthetic department"})
+                assertTrue(stored.any{it[0]==Website.CONTENT_ITEM_TYPE&&it[1]=="https://t.me/synthetic_fixture"&&it[2]=="Telegram"})
+            }
+        }finally{matchingRaws(number).forEach{resolver.delete(ContentUris.withAppendedId(RawContacts.CONTENT_URI,it),null,null)}}
     }
     @Test fun compactPhoneTypePickerWritesSelectedType(){
         assertTrue(Build.HARDWARE in setOf("ranchu","goldfish"))

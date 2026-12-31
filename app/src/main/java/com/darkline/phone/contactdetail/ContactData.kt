@@ -5,6 +5,7 @@ import android.Manifest
 import android.accounts.AccountManager
 import android.annotation.SuppressLint
 import android.content.ContentProviderOperation
+import android.content.ContentProviderResult
 import android.content.ContentUris
 import android.content.Context
 import android.content.OperationApplicationException
@@ -12,12 +13,18 @@ import android.content.pm.PackageManager
 import android.database.Cursor
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.*
 import android.provider.ContactsContract.Contacts
 import android.provider.ContactsContract.Data
 import android.provider.ContactsContract.RawContacts
 import com.darkline.phone.ui.ContactNumber
+import com.darkline.phone.diagnostics.DiagnosticRuntime
+import com.darkline.phone.diagnostics.DiagnosticEvent
+import com.darkline.phone.diagnostics.DiagnosticStage
+import com.darkline.phone.diagnostics.DiagnosticOutcome
+import com.darkline.phone.diagnostics.DiagnosticReason
 import com.darkline.phone.ui.dialString
 import java.net.URI
 import java.time.LocalDate
@@ -36,7 +43,7 @@ internal enum class ContactFieldKind(val mime:String,val columns:Set<String>) {
     EMAIL(Email.CONTENT_ITEM_TYPE,setOf(Data.DATA1,Data.DATA2,Data.DATA3)),
     WEBSITE(Website.CONTENT_ITEM_TYPE,setOf(Data.DATA1,Data.DATA2,Data.DATA3)),
     NOTE(Note.CONTENT_ITEM_TYPE,setOf(Data.DATA1)),
-    ORGANIZATION(Organization.CONTENT_ITEM_TYPE,setOf(Data.DATA1,Data.DATA4,Data.DATA5)),
+    ORGANIZATION(Organization.CONTENT_ITEM_TYPE,setOf(Data.DATA1,Data.DATA2,Data.DATA4,Data.DATA5)),
     ADDRESS(StructuredPostal.CONTENT_ITEM_TYPE,setOf(Data.DATA1,Data.DATA2,Data.DATA3)),
     BIRTHDAY(Event.CONTENT_ITEM_TYPE,setOf(Data.DATA1,Data.DATA2)),
     PHOTO(Photo.CONTENT_ITEM_TYPE,emptySet())
@@ -119,7 +126,7 @@ internal object ContactDraftPolicy {
             else->Unit
         }
         if(f.kind==ContactFieldKind.BIRTHDAY) require(f.value(Data.DATA2).toIntOrNull()==Event.TYPE_BIRTHDAY)
-        if(Data.DATA2 in patch && f.kind in setOf(ContactFieldKind.PHONE,ContactFieldKind.EMAIL,ContactFieldKind.WEBSITE,ContactFieldKind.ADDRESS))
+        if(Data.DATA2 in patch && f.kind in setOf(ContactFieldKind.PHONE,ContactFieldKind.EMAIL,ContactFieldKind.WEBSITE,ContactFieldKind.ADDRESS,ContactFieldKind.ORGANIZATION))
             require(f.value(Data.DATA2).toIntOrNull()?.let{it in 0..99}==true)
     }
     /** Absence is not deletion. Require explicit IDs and patch only changed known columns.
@@ -171,6 +178,8 @@ internal sealed interface ContactRead {
 }
 internal sealed interface ContactSave {
     data class Stored(val rawId:Long):ContactSave
+    /** Core contact exists; these optional groups were not fully verified. Never recreate it. */
+    data class Partial(val rawId:Long,val unconfirmed:Set<ContactFieldKind>):ContactSave
     data object Unchanged:ContactSave
     data object Permission:ContactSave
     data object Invalid:ContactSave
@@ -178,7 +187,8 @@ internal sealed interface ContactSave {
     /** A provider/Binder exception after submission may not prove rollback. Don't retry blindly. */
     data object Uncertain:ContactSave
 }
-internal class ContactRepository(private val context:Context) {
+internal class ContactRepository(private val context:Context,
+    private val testCreateBatch:((ArrayList<ContentProviderOperation>)->Array<ContentProviderResult>)?=null) {
     private val resolver get()=context.contentResolver
     fun canRead()=context.checkSelfPermission(Manifest.permission.READ_CONTACTS)==PackageManager.PERMISSION_GRANTED
     fun canWrite()=context.checkSelfPermission(Manifest.permission.WRITE_CONTACTS)==PackageManager.PERMISSION_GRANTED
@@ -278,11 +288,23 @@ internal class ContactRepository(private val context:Context) {
     private fun rowSelection(row:ContactRow):Pair<String,Array<String>> =
         (Data._ID+"=? AND "+Data.RAW_CONTACT_ID+"=? AND "+Data.DATA_VERSION+"=? AND "+Data.MIMETYPE+"=? AND "+Data.IS_READ_ONLY+"=0") to
             arrayOf(row.id.toString(),row.rawId.toString(),row.version.toString(),row.kind.mime)
-    private fun ContentProviderOperation.Builder.values(map:Map<String,String?>):ContentProviderOperation.Builder {
-        map.forEach{(column,value)->withValue(column,value)};return this
+    /** Android type columns are integer-valued, not provider-coerced text. New organization
+     * / website rows have explicit documented types; never change a legacy type on update. */
+    private fun insertValues(kind:ContactFieldKind,values:Map<String,String?>):Map<String,String?> = when(kind) {
+        ContactFieldKind.ORGANIZATION->if(values[Data.DATA2]==null)values+(Data.DATA2 to Organization.TYPE_WORK.toString())else values
+        ContactFieldKind.WEBSITE->if(values[Data.DATA2]==null)values+(Data.DATA2 to Website.TYPE_OTHER.toString())else values
+        else->values
+    }
+    private fun ContentProviderOperation.Builder.values(kind:ContactFieldKind,map:Map<String,String?>):ContentProviderOperation.Builder {
+        map.forEach{(column,value)->
+            if(column==Data.DATA2&&kind in setOf(ContactFieldKind.PHONE,ContactFieldKind.EMAIL,ContactFieldKind.WEBSITE,
+                    ContactFieldKind.ORGANIZATION,ContactFieldKind.ADDRESS,ContactFieldKind.BIRTHDAY))
+                withValue(column,value?.toInt())
+            else withValue(column,value)
+        };return this
     }
     private fun addRow(ops:MutableList<ContentProviderOperation>,rawId:Long?,kind:ContactFieldKind,values:Map<String,String?>,jpeg:ByteArray?=null) {
-        val op=ContentProviderOperation.newInsert(Data.CONTENT_URI).withValue(Data.MIMETYPE,kind.mime).values(values)
+        val op=ContentProviderOperation.newInsert(Data.CONTENT_URI).withValue(Data.MIMETYPE,kind.mime).values(kind,insertValues(kind,values))
         if(rawId==null)op.withValueBackReference(Data.RAW_CONTACT_ID,0)else op.withValue(Data.RAW_CONTACT_ID,rawId)
         if(jpeg!=null)op.withValue(Photo.PHOTO,jpeg)
         ops+=op.build()
@@ -291,7 +313,7 @@ internal class ContactRepository(private val context:Context) {
         when(patch){
             is ContactPatch.Add->addRow(ops,rawId,patch.kind,patch.values)
             is ContactPatch.Remove->{val(s,a)=rowSelection(patch.row);ops+=ContentProviderOperation.newDelete(Data.CONTENT_URI).withSelection(s,a).withExpectedCount(1).build()}
-            is ContactPatch.Change->{val(s,a)=rowSelection(patch.row);ops+=ContentProviderOperation.newUpdate(Data.CONTENT_URI).withSelection(s,a).values(patch.values).withExpectedCount(1).build()}
+            is ContactPatch.Change->{val(s,a)=rowSelection(patch.row);ops+=ContentProviderOperation.newUpdate(Data.CONTENT_URI).withSelection(s,a).values(patch.row.kind,patch.values).withExpectedCount(1).build()}
         }
     }
     private fun patchPhoto(ops:MutableList<ContentProviderOperation>,baseline:List<ContactRow>,draft:ContactDraft,rawId:Long?) {
@@ -304,27 +326,95 @@ internal class ContactRepository(private val context:Context) {
                     .withValue(Photo.PHOTO,change.jpeg).withExpectedCount(1).build()}
         }
     }
+    private fun createBatch(ops:List<ContentProviderOperation>):Array<ContentProviderResult> =
+        testCreateBatch?.invoke(ArrayList(ops))?:resolver.applyBatch(ContactsContract.AUTHORITY,ArrayList(ops))
+    private fun sourceOf(rawId:Long):ContactSource? = resolver.query(ContentUris.withAppendedId(RawContacts.CONTENT_URI,rawId),
+        arrayOf(RawContacts.ACCOUNT_NAME,RawContacts.ACCOUNT_TYPE,RawContacts.DATA_SET,RawContacts.DELETED),null,null,null)?.use{c->
+        if(!c.moveToFirst()||c.b(RawContacts.DELETED))null else ContactSource(c.s(RawContacts.ACCOUNT_NAME),c.s(RawContacts.ACCOUNT_TYPE),c.s(RawContacts.DATA_SET))}
+    private fun <T:Any> confirm(read:()->T?):T? {
+        // OEM providers can publish their rows slightly after the batch returns. Read only;
+        // never resubmit an uncertain insert. Permission failures propagate to the caller.
+        repeat(5){attempt->read()?.let{return it};if(attempt<4)SystemClock.sleep(80)}
+        return null
+    }
+    private fun verifyExtra(rawId:Long,uri:Uri?,patch:ContactPatch.Add):Boolean {
+        val id=ContentUris.parseId(requireNotNull(uri));require(id>0)
+        val expected=insertValues(patch.kind,patch.values)
+        val columns=(listOf(Data.RAW_CONTACT_ID,Data.MIMETYPE)+expected.keys).distinct().toTypedArray()
+        val verified=confirm{
+            resolver.query(ContentUris.withAppendedId(Data.CONTENT_URI,id),columns,null,null,null)?.use{c->
+                if(c.moveToFirst()&&c.l(Data.RAW_CONTACT_ID)==rawId&&c.s(Data.MIMETYPE)==patch.kind.mime&&
+                    expected.all{(column,value)->c.s(column)==value})true else null
+            }
+        }
+        return verified==true
+    }
+    private fun appendExtra(rawId:Long,source:ContactSource,kind:ContactFieldKind,fields:List<ContactPatch.Add>):Boolean {
+        val op=DiagnosticRuntime.operation(if(kind==ContactFieldKind.ORGANIZATION)DiagnosticEvent.CONTACT_ORGANIZATION else DiagnosticEvent.CONTACT_WEBSITE)
+        op.mark(DiagnosticStage.WRITE,DiagnosticOutcome.BEGIN)
+        return try {
+            // Do not write to another account or recreate the base contact, even after an OEM failure.
+            val s=mutableListOf(RawContacts._ID+"=?",RawContacts.DELETED+"=0")
+            val a=mutableListOf(rawId.toString())
+            for((column,value) in listOf(RawContacts.ACCOUNT_NAME to source.name,RawContacts.ACCOUNT_TYPE to source.type,RawContacts.DATA_SET to source.dataSet)) {
+                if(value==null)s+=column+" IS NULL" else{s+=column+"=?";a+=value}
+            }
+            val ops=mutableListOf(ContentProviderOperation.newAssertQuery(RawContacts.CONTENT_URI)
+                .withSelection(s.joinToString(" AND "),a.toTypedArray()).withExpectedCount(1).build())
+            fields.forEach{patchRow(ops,it,rawId)}
+            val results=createBatch(ops)
+            op.mark(DiagnosticStage.WRITE,DiagnosticOutcome.OK)
+            val verified=results.size==ops.size&&fields.indices.all{verifyExtra(rawId,results[it+1].uri,fields[it])}
+            op.mark(DiagnosticStage.VERIFY,if(verified)DiagnosticOutcome.OK else DiagnosticOutcome.UNKNOWN,
+                if(verified)null else DiagnosticReason.INTEGRITY_FAILED)
+            verified
+        }catch(_:SecurityException){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.BLOCKED,DiagnosticReason.PERMISSION);false}
+        catch(_:OperationApplicationException){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.FAILED,DiagnosticReason.WRITE_FAILED);false}
+        catch(_:IllegalArgumentException){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.FAILED,DiagnosticReason.INCOMPATIBLE);false}
+        catch(_:Exception){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.UNKNOWN,DiagnosticReason.IO_FAILED);false}
+    }
     fun create(source:ContactSource,draft:ContactDraft):ContactSave {
         if(!canRead()||!canWrite())return ContactSave.Permission
         val allowed=runCatching{source==localSource()||source==selectedGoogleSource(source.name,source.type)}.getOrDefault(false)
         if(!allowed)return ContactSave.Invalid
         val plan=runCatching{ContactDraftPolicy.plan(emptyList(),draft)}.getOrNull()?:return ContactSave.Invalid
+        // Local OEM providers can reject optional organization/website types. First save the
+        // base and all other fields, then add those two groups independently to the exact raw.
+        // Never report full success unless every group was verified. Google retains one batch.
+        val extras=if(source.type!="com.google")plan.filterIsInstance<ContactPatch.Add>()
+            .filter{it.kind==ContactFieldKind.ORGANIZATION||it.kind==ContactFieldKind.WEBSITE}.groupBy{it.kind} else emptyMap()
+        val deferred=extras.values.flatten().toSet()
         val ops=mutableListOf(ContentProviderOperation.newInsert(RawContacts.CONTENT_URI).withValue(RawContacts.ACCOUNT_NAME,source.name)
             .withValue(RawContacts.ACCOUNT_TYPE,source.type).withValue(RawContacts.DATA_SET,source.dataSet).build())
-        plan.forEach{patchRow(ops,it,null)};patchPhoto(ops,emptyList(),draft,null)
+        plan.filterNot{it in deferred}.forEach{patchRow(ops,it,null)};patchPhoto(ops,emptyList(),draft,null)
+        val op=DiagnosticRuntime.operation(DiagnosticEvent.CONTACT_SAVE)
+        op.mark(DiagnosticStage.WRITE,DiagnosticOutcome.BEGIN)
         var committed=false
         return try {
-            val results=resolver.applyBatch(ContactsContract.AUTHORITY,ArrayList(ops))
+            val results=createBatch(ops)
             committed=true
+            op.mark(DiagnosticStage.WRITE,DiagnosticOutcome.OK)
             val id=ContentUris.parseId(requireNotNull(results.first().uri))
-            val actual=resolver.query(ContentUris.withAppendedId(RawContacts.CONTENT_URI,id),
-                arrayOf(RawContacts.ACCOUNT_NAME,RawContacts.ACCOUNT_TYPE,RawContacts.DATA_SET),null,null,null)?.use{c->
-                if(!c.moveToFirst())null else ContactSource(c.s(RawContacts.ACCOUNT_NAME),c.s(RawContacts.ACCOUNT_TYPE),c.s(RawContacts.DATA_SET))}
-            // Never claim account was honoured unless source matches. Don't duplicate on retry.
-            if(actual==source)ContactSave.Stored(id)else ContactSave.Uncertain
-        }catch(_:SecurityException){if(committed)ContactSave.Uncertain else ContactSave.Permission}
-        catch(_:OperationApplicationException){ContactSave.Conflict}
-        catch(_:Exception){ContactSave.Uncertain}
+            val actual=confirm{sourceOf(id)?.takeIf{it==source}}
+            if(actual!=source){op.mark(DiagnosticStage.VERIFY,DiagnosticOutcome.UNKNOWN,DiagnosticReason.INTEGRITY_FAILED);return ContactSave.Uncertain}
+            val wanted=plan.filterIsInstance<ContactPatch.Add>().filter{it.kind==ContactFieldKind.PHONE}
+                .mapNotNull{it.values[Data.DATA1]?.let(::dialString)}.toSet()
+            val phoneVerified=confirm{
+                resolver.query(Data.CONTENT_URI,arrayOf(Data.DATA1),Data.RAW_CONTACT_ID+"=? AND "+Data.MIMETYPE+"=?",
+                    arrayOf(id.toString(),Phone.CONTENT_ITEM_TYPE),null)?.use{c->
+                    val visible=buildSet<String>{while(c.moveToNext())c.s(Data.DATA1)?.let(::dialString)?.let{add(it)}}
+                    if(wanted.isNotEmpty()&&visible.containsAll(wanted))true else null
+                }
+            }
+            if(phoneVerified!=true){op.mark(DiagnosticStage.VERIFY,DiagnosticOutcome.UNKNOWN,DiagnosticReason.INTEGRITY_FAILED);return ContactSave.Uncertain}
+            op.mark(DiagnosticStage.VERIFY,DiagnosticOutcome.OK)
+            val unconfirmed=extras.filterNot{(kind,fields)->appendExtra(id,source,kind,fields)}.keys.toSet()
+            if(unconfirmed.isEmpty()){op.mark(DiagnosticStage.COMPLETE,DiagnosticOutcome.OK);ContactSave.Stored(id)}
+            else{op.mark(DiagnosticStage.COMPLETE,DiagnosticOutcome.UNKNOWN,DiagnosticReason.WRITE_FAILED);ContactSave.Partial(id,unconfirmed)}
+        }catch(_:SecurityException){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.BLOCKED,DiagnosticReason.PERMISSION);if(committed)ContactSave.Uncertain else ContactSave.Permission}
+        catch(_:OperationApplicationException){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.FAILED,DiagnosticReason.WRITE_FAILED);ContactSave.Conflict}
+        catch(_:IllegalArgumentException){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.FAILED,DiagnosticReason.INCOMPATIBLE);ContactSave.Uncertain}
+        catch(_:Exception){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.UNKNOWN,DiagnosticReason.IO_FAILED);ContactSave.Uncertain}
     }
     fun update(snapshot:ContactSnapshot,raw:RawIdentity,draft:ContactDraft):ContactSave {
         if(!canRead()||!canWrite())return ContactSave.Permission

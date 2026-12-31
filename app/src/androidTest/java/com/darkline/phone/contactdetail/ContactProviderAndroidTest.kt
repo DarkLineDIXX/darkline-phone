@@ -3,6 +3,9 @@ package com.darkline.phone.contactdetail
 
 import android.content.ContentUris
 import android.content.ContentValues
+import android.content.OperationApplicationException
+import android.provider.ContactsContract.CommonDataKinds.Organization
+import android.provider.ContactsContract.CommonDataKinds.Website
 import android.os.Build
 import android.provider.ContactsContract
 import android.provider.ContactsContract.Contacts
@@ -77,6 +80,67 @@ class ContactProviderAndroidTest {
     private fun value(id:Long):String?=resolver.query(ContentUris.withAppendedId(Data.CONTENT_URI,id),arrayOf(Data.DATA1),null,null,null)
         ?.use{if(it.moveToFirst())it.getString(0)else null}
     private fun draft(snapshot:ContactSnapshot,raw:RawIdentity)=ContactDraft(snapshot.rowsFor(raw).filter{it.kind!=ContactFieldKind.PHOTO}.map{ContactDraftField.from(it)})
+
+    private fun expandedDraft(number:String)=ContactDraft(listOf(
+        ContactDraftField.fresh(ContactFieldKind.NAME,mapOf(Data.DATA2 to "Synthetic Extended")),
+        ContactDraftField.fresh(ContactFieldKind.PHONE,mapOf(Data.DATA1 to number,Data.DATA2 to Phone.TYPE_MOBILE.toString())),
+        ContactDraftField.fresh(ContactFieldKind.ORGANIZATION,mapOf(Data.DATA5 to "Synthetic department")),
+        ContactDraftField.fresh(ContactFieldKind.WEBSITE,mapOf(Data.DATA1 to "https://t.me/synthetic_fixture",Data.DATA2 to Website.TYPE_CUSTOM.toString(),Data.DATA3 to "Telegram"))))
+
+    @Test fun createsDepartmentOnlyAndSocialProfileAndEditsBoth(){
+        val number="+12025550171";attempted+=number
+        val result=repo.create(repo.localSource(),expandedDraft(number))
+        assertTrue("Every group must be confirmed",result is ContactSave.Stored)
+        val raw=(result as ContactSave.Stored).rawId;created+=raw
+        assertEquals(listOf(raw),matchingRaws(number))
+        val first=load(raw);val identity=first.raws.single{it.id==raw}
+        val org=first.rows.single{it.rawId==raw&&it.kind==ContactFieldKind.ORGANIZATION}
+        val site=first.rows.single{it.rawId==raw&&it.kind==ContactFieldKind.WEBSITE}
+        assertEquals("Synthetic department",org.value(Data.DATA5));assertEquals(Organization.TYPE_WORK.toString(),org.value(Data.DATA2))
+        assertEquals("https://t.me/synthetic_fixture",site.value());assertEquals("Telegram",site.value(Data.DATA3))
+        val before=draft(first,identity)
+        val edited=before.replace(ContactDraftField.from(org).with(Data.DATA5,"Synthetic changed"))
+            .replace(ContactDraftField.from(site).with(Data.DATA1,"https://t.me/synthetic_updated"))
+        assertTrue(repo.update(first,identity,edited) is ContactSave.Stored)
+        val after=load(raw)
+        assertEquals("Synthetic changed",after.rows.single{it.id==org.id}.value(Data.DATA5))
+        assertEquals("https://t.me/synthetic_updated",after.rows.single{it.id==site.id}.value())
+        assertEquals(listOf(raw),matchingRaws(number))
+    }
+    @Test fun optionalProviderRejectionPreservesCoreAndOtherGroupWithoutDuplicate(){
+        val number="+12025550172";attempted+=number
+        var batches=0
+        val rejecting=ContactRepository(context){ops->
+            batches++
+            if(batches==2)throw OperationApplicationException("Synthetic rejection")
+            resolver.applyBatch(ContactsContract.AUTHORITY,ops)
+        }
+        val saved=rejecting.create(rejecting.localSource(),expandedDraft(number))
+        assertTrue(saved is ContactSave.Partial)
+        val partial=saved as ContactSave.Partial;created+=partial.rawId
+        assertEquals(setOf(ContactFieldKind.ORGANIZATION),partial.unconfirmed)
+        assertEquals(3,batches);assertEquals(listOf(partial.rawId),matchingRaws(number))
+        val snapshot=load(partial.rawId)
+        assertTrue(snapshot.rows.any{it.kind==ContactFieldKind.WEBSITE&&it.value()=="https://t.me/synthetic_fixture"})
+        assertFalse(snapshot.rows.any{it.kind==ContactFieldKind.ORGANIZATION})
+    }
+    @Test fun ambiguousOptionalResultDoesNotRetryEvenAfterProviderCommitted(){
+        val number="+12025550173";attempted+=number
+        var batches=0
+        val ambiguous=ContactRepository(context){ops->
+            batches++;val result=resolver.applyBatch(ContactsContract.AUTHORITY,ops)
+            if(batches==3)throw IllegalStateException("Synthetic lost reply")
+            result
+        }
+        val result=ambiguous.create(ambiguous.localSource(),expandedDraft(number))
+        assertTrue(result is ContactSave.Partial)
+        val partial=result as ContactSave.Partial;created+=partial.rawId
+        assertEquals(setOf(ContactFieldKind.WEBSITE),partial.unconfirmed)
+        assertEquals(3,batches);assertEquals(listOf(partial.rawId),matchingRaws(number))
+        val snapshot=load(partial.rawId)
+        assertEquals(1,snapshot.rows.count{it.kind==ContactFieldKind.WEBSITE&&it.value()=="https://t.me/synthetic_fixture"})
+        assertEquals(1,snapshot.rows.count{it.kind==ContactFieldKind.ORGANIZATION})
+    }
 
     @Test fun createsEditsSelectedRawAndPreservesUnknownRows(){
         val raw=create("+12025550121","DarkLineSynthetic121A")

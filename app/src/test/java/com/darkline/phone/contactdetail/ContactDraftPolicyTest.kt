@@ -35,6 +35,15 @@ class ContactDraftPolicyTest {
         val unrelated=row(20,100,ContactFieldKind.NOTE,"Fixture note")
         assertTrue(ContactDraftPolicy.plan(listOf(unrelated),ContactDraft(listOf(ContactDraftField.from(unrelated))),otherRawHasPhone=true).isEmpty())
     }
+    @Test fun departmentOnlyAndSocialRowAreBothRetainedInPlan() {
+        val phone=phone("+12025550188")
+        val dept=ContactDraftField.fresh(ContactFieldKind.ORGANIZATION,mapOf(Data.DATA5 to "Warehouse"))
+        val social=ContactDraftField.fresh(ContactFieldKind.WEBSITE,mapOf(Data.DATA1 to "https://t.me/fixture_handle",Data.DATA2 to "0",Data.DATA3 to "Telegram"))
+        val plan=ContactDraftPolicy.plan(emptyList(),ContactDraft(listOf(phone,dept,social)))
+        assertEquals(3,plan.size)
+        assertEquals(ContactPatch.Add(ContactFieldKind.ORGANIZATION,mapOf(Data.DATA5 to "Warehouse")),plan[1])
+        assertEquals(ContactPatch.Add(ContactFieldKind.WEBSITE,social.values),plan[2])
+    }
     @Test fun validatesLinksBirthdayAndNewRowsWithoutChangingLegacyData() {
         assertEquals("https://t.me/fixture_handle",ContactDraftPolicy.safeWebLink("https://t.me/fixture_handle"))
         assertNull(ContactDraftPolicy.safeWebLink("javascript:alert(1)"))

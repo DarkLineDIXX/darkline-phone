@@ -226,7 +226,7 @@ private fun fieldTypeLabel(c:android.content.Context,field:ContactDraftField):St
                     }
                 }
                 ContactEditInput(c.tr("Link or username","Ссылка или имя пользователя"),field.value(),writable,{edit(Data.DATA1,it)},
-                    Modifier.fillMaxWidth(),keyboard=KeyboardType.Uri)
+                    Modifier.fillMaxWidth(),keyboard=KeyboardType.Uri,tag="contact_website_field")
                 serviceFor(field.value(Data.DATA3))?.let{service->
                     if(field.value().isNotBlank())Text(SocialLinkCatalog.normalize(service,field.value())?:c.tr("Check the link","Проверьте ссылку"),
                         style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -237,7 +237,7 @@ private fun fieldTypeLabel(c:android.content.Context,field:ContactDraftField):St
             ContactFieldKind.ORGANIZATION->{
                 ContactEditInput(c.tr("Company","Компания"),field.value(),writable,{edit(Data.DATA1,it)},Modifier.fillMaxWidth())
                 ContactEditInput(c.tr("Job title","Должность"),field.value(Data.DATA4),writable,{edit(Data.DATA4,it)},Modifier.fillMaxWidth())
-                ContactEditInput(c.tr("Department","Отдел"),field.value(Data.DATA5),writable,{edit(Data.DATA5,it)},Modifier.fillMaxWidth())
+                ContactEditInput(c.tr("Department","Отдел"),field.value(Data.DATA5),writable,{edit(Data.DATA5,it)},Modifier.fillMaxWidth(),tag="contact_department_field")
             }
             ContactFieldKind.NOTE->ContactEditInput(c.tr("Note","Заметка"),field.value(),writable,{edit(Data.DATA1,it)},Modifier.fillMaxWidth(),multiline=true)
             ContactFieldKind.BIRTHDAY->ContactEditInput(c.tr("YYYY-MM-DD or --MM-DD","ГГГГ-ММ-ДД или --ММ-ДД"),
@@ -271,6 +271,7 @@ private fun fieldTypeLabel(c:android.content.Context,field:ContactDraftField):St
     var pendingSave by remember{mutableStateOf<ContactDraft?>(null)}
     var fieldMenu by remember{mutableStateOf(false)};var accountMenu by remember{mutableStateOf(false)}
     var savedWithWarning by remember{mutableStateOf(false)}
+    var partialSaved by remember{mutableStateOf(false)}
     var googleChoosing by remember{mutableStateOf(false)}
     LaunchedEffect(creating){if(creating)source=withContext(Dispatchers.IO){runCatching{repo.localSource()}.getOrNull()}}
     LaunchedEffect(snapshot){
@@ -293,8 +294,8 @@ private fun fieldTypeLabel(c:android.content.Context,field:ContactDraftField):St
         if(!creating&&(selectedRaw==null||snapshot==null))return
         busy=true;scope.launch{
             val result=withContext(Dispatchers.IO){if(creating)repo.create(chosenSource,value)else repo.update(requireNotNull(snapshot),requireNotNull(selectedRaw),value)}
-            val persisted=result is ContactSave.Stored || result==ContactSave.Unchanged
-            val committedRaw=(result as? ContactSave.Stored)?.rawId?:selectedRaw?.id
+            val persisted=result is ContactSave.Stored || result is ContactSave.Partial || result==ContactSave.Unchanged
+            val committedRaw=when(result){is ContactSave.Stored->result.rawId;is ContactSave.Partial->result.rawId;else->selectedRaw?.id}
             val routeOk=if(!persisted || staged.isEmpty())true else withContext(Dispatchers.IO) {
                 committedRaw!=null && staged.all{(number, choice)->
                     // Match the saved raw and phone, not merely the display name.
@@ -310,6 +311,9 @@ private fun fieldTypeLabel(c:android.content.Context,field:ContactDraftField):St
                 is ContactSave.Stored,ContactSave.Unchanged->if(routeOk)onSaved()else {
                     savedWithWarning=true;blocked=true;message=c.tr("Contact saved. A line preference could not be applied. Check it from the contact card.",
                         "Контакт сохранён. Настройку SIM не удалось применить полностью. Проверьте её в карточке.")
+                }
+                is ContactSave.Partial->{
+                    partialSaved=true;blocked=true;message=c.contactSaveText(result)+if(routeOk)"" else "\n"+c.tr("Check the SIM preference too.","Проверьте также настройку SIM.")
                 }
                 else->{message=c.contactSaveText(result);if(result==ContactSave.Conflict||result==ContactSave.Uncertain)blocked=true}
             }
@@ -345,7 +349,7 @@ private fun fieldTypeLabel(c:android.content.Context,field:ContactDraftField):St
     }
     fun close(){
         if(busy)return
-        if(dirty&&!blocked)closeConfirm=true else onClose()
+        if(partialSaved||blocked)closeConfirm=true else if(dirty)closeConfirm=true else onClose()
     }
     BackHandler{close()}
     val ready=if(creating)source!=null else raw!=null&&snapshot!=null
@@ -369,7 +373,7 @@ private fun fieldTypeLabel(c:android.content.Context,field:ContactDraftField):St
     Surface(modifier=Modifier.fillMaxSize(),color=cs.surface,contentColor=cs.onSurface){
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding().testTag("internal_contact_editor")){
         Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
-            TextButton(::close,enabled=!busy){Text(c.tr("Cancel","Отмена"),Modifier.testTag("contact_editor_cancel"))}
+            TextButton(::close,enabled=!busy){Text(if(blocked)c.tr("Close","Закрыть")else c.tr("Cancel","Отмена"),Modifier.testTag("contact_editor_cancel"))}
             Text(if(creating)c.tr("New contact","Новый контакт")else c.tr("Edit","Редактирование"),
                 Modifier.weight(1f).testTag("contact_editor_title"),color=cs.onSurface,textAlign=androidx.compose.ui.text.style.TextAlign.Center,fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.titleMedium,
                 maxLines=2,overflow=TextOverflow.Ellipsis)
@@ -501,7 +505,7 @@ private fun fieldTypeLabel(c:android.content.Context,field:ContactDraftField):St
                 } }
                 Box(Modifier.fillMaxWidth()){
                     OutlinedButton({fieldMenu=true},enabled=enabled&&draft.fields.size<ContactDraftPolicy.MAX_FIELDS,
-                        modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=RoundedCornerShape(19.dp)){
+                        modifier=Modifier.fillMaxWidth().heightIn(min=56.dp).testTag("contact_add_field"),shape=RoundedCornerShape(19.dp)){
                         Glyph(PhoneGlyph.Add,Modifier.size(20.dp));Spacer(Modifier.width(8.dp));Text(c.tr("Add field","Добавить поле"))
                     }
                     DropdownMenu(fieldMenu,{fieldMenu=false}){
@@ -512,6 +516,7 @@ private fun fieldTypeLabel(c:android.content.Context,field:ContactDraftField):St
                             val defaults=when(kind){
                                 ContactFieldKind.EMAIL->mapOf(Data.DATA2 to Email.TYPE_HOME.toString())
                                 ContactFieldKind.WEBSITE->mapOf(Data.DATA2 to Website.TYPE_OTHER.toString())
+                                ContactFieldKind.ORGANIZATION->mapOf(Data.DATA2 to Organization.TYPE_WORK.toString())
                                 ContactFieldKind.ADDRESS->mapOf(Data.DATA2 to StructuredPostal.TYPE_HOME.toString())
                                 ContactFieldKind.BIRTHDAY->mapOf(Data.DATA2 to Event.TYPE_BIRTHDAY.toString())
                                 else->emptyMap()
@@ -525,13 +530,13 @@ private fun fieldTypeLabel(c:android.content.Context,field:ContactDraftField):St
         }
     }}
     if(closeConfirm)AlertDialog(onDismissRequest={closeConfirm=false},
-        title={Text(c.tr("Discard changes?","Отменить изменения?"))},text={Text(c.tr("Unsaved contact changes will be discarded.","Несохранённые изменения контакта будут отменены."))},
-        confirmButton={TextButton({closeConfirm=false;onClose()}){Text(c.tr("Discard","Отменить"))}},
+        title={Text(if(blocked)c.tr("Close editor?","Закрыть редактор?")else c.tr("Discard changes?","Отменить изменения?"))},text={Text(c.tr("Unconfirmed or unsaved fields may be lost from this draft. Existing saved contact data will not be deleted.","Неподтверждённые или несохранённые поля могут быть потеряны из черновика. Сохранённые данные контакта не удаляются."))},
+        confirmButton={TextButton({closeConfirm=false;if(partialSaved)onSaved()else onClose()}){Text(if(blocked)c.tr("Close","Закрыть")else c.tr("Discard","Отменить"))}},
         dismissButton={TextButton({closeConfirm=false}){Text(c.tr("Keep editing","Продолжить"))}})
     switchConfirm?.let{target->AlertDialog(onDismissRequest={switchConfirm=null},title={Text(c.tr("Change source?","Сменить источник?"))},
         text={Text(c.tr("Discard unsaved edits to this source before editing another.","Отменить несохранённые изменения текущего источника перед выбором другого."))},
         confirmButton={TextButton({switchConfirm=null;chooseRaw(target)}){Text(c.tr("Switch","Сменить"))}},
         dismissButton={TextButton({switchConfirm=null}){Text(c.tr("Cancel","Отмена"))}})}
     if(message.isNotBlank())AlertDialog(onDismissRequest={message=""},title={Text(c.tr("Contact","Контакт"))},text={Text(message)},
-        confirmButton={TextButton({message="";if(savedWithWarning)onSaved()else if(blocked)onClose()}){Text(c.tr("OK","ОК"))}})
+        confirmButton={TextButton({message="";if(savedWithWarning)onSaved()}){Text(c.tr("OK","ОК"))}})
 }

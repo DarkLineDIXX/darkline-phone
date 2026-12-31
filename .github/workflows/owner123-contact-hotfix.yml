@@ -1,0 +1,210 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Owner-authorized private contact hotfix. No release or plaintext artifact publication.
+name: Owner 1.2.3 contact hotfix (private)
+on:
+  push:
+    branches: ['verify/1.2.3-contact-hotfix']
+permissions:
+  contents: read
+concurrency:
+  group: darkline-owner123-contact-hotfix
+  cancel-in-progress: false
+jobs:
+  verify-and-package:
+    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.event_name == 'push' && github.ref == 'refs/heads/verify/1.2.3-contact-hotfix' && github.event.sender.id == 204783000 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Bind requested scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor 66955fe2023ab80d59015feb57480b2cb45259da HEAD
+          python3 -B scripts/release11/test_lean_release.py
+          python3 -B scripts/release11/test_emulator_failure11.py
+          python3 -B scripts/test_emulator_acceptance.py
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/wrapper-validation@v4
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-disabled: true
+      - name: Install reviewed release SDK only
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          if [ ! -f "$ANDROID_HOME/platforms/android-37.2/android.jar" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/platform-37.2_r02.zip -o "$RUNNER_TEMP/platform37.zip"
+            echo "d52b3062af96f7c4dfdca5a479cd1db33ae83762  $RUNNER_TEMP/platform37.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/platform37.zip" -d "$ANDROID_HOME/platforms"
+          fi
+          if [ ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/build-tools_r36_linux.zip -o "$RUNNER_TEMP/buildtools36.zip"
+            echo "b0b6376977657e8ad9b969bacf4093601da2c6fb  $RUNNER_TEMP/buildtools36.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/buildtools36.zip" -d "$ANDROID_HOME/build-tools"
+            mv "$ANDROID_HOME/build-tools/android-16" "$ANDROID_HOME/build-tools/36.0.0"
+          fi
+          test -s "$ANDROID_HOME/platforms/android-37.2/android.jar"
+      - name: Prepare one disposable KVM emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Compile release, test logic and lint
+        run: ./gradlew --no-daemon :app:assembleRelease :app:lintRelease :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest
+      - name: Execute actual contact editor and provider regression on Android 16
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: '37.2'
+          system-image-api-level: '36'
+          arch: x86_64
+          target: google_apis
+          avd-name: darkline-owner123-contact
+          force-avd-creation: true
+          disable-animations: true
+          emulator-boot-timeout: 900
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: bash scripts/release11/owner123_contact_runtime.sh
+      - name: Verify release metadata and signed-payload boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s "$RUNNER_TEMP/contact123-runtime.json"
+          mkdir -m 700 "$RUNNER_TEMP/contact123-envelope"
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$apk" > "$RUNNER_TEMP/contact123-badging.txt"
+          python3 -B - "$apk" "$RUNNER_TEMP" <<'PYFILE'
+          import json,re,sys,hashlib
+          from pathlib import Path
+          sys.path.insert(0,"scripts/release11")
+          from lean_apk import payload,require_no_generated_vcs
+          apk,w=map(Path,sys.argv[1:]);m=json.loads((apk.parent/"output-metadata.json").read_bytes());e=m['elements']
+          assert m['applicationId']=='com.darkline.phone' and m['variantName']=='release' and len(e)==1
+          assert e[0]['versionName']=='1.2.3' and e[0]['versionCode']==8 and e[0]['filters']==[] and e[0]['outputFile']==apk.name
+          lines=(w/'contact123-badging.txt').read_text().splitlines();pkg=[x for x in lines if x.startswith('package:')]
+          assert len(pkg)==1
+          f=dict(re.findall(r"([A-Za-z][A-Za-z0-9]*)='([^']*)'",pkg[0]))
+          assert f['name']=='com.darkline.phone' and f['versionCode']=='8' and f['versionName']=='1.2.3' and not f.get('split')
+          assert "sdkVersion:'29'" in lines and "targetSdkVersion:'37'" in lines and not any(x.startswith('application-debuggable') for x in lines)
+          permissions={m[1] for l in lines if (m:=re.match(r"^\s*uses-permission(?:-sdk-\d+)?:\s+name=['\"]([^'\"]+)['\"]",l))}
+          assert {'android.permission.READ_CONTACTS','android.permission.WRITE_CONTACTS'}<=permissions
+          assert not {'android.permission.CAPTURE_AUDIO_OUTPUT','android.permission.SEND_SMS','android.permission.READ_SMS','android.permission.QUERY_ALL_PACKAGES'}&permissions
+          u,rows,native=payload(apk);require_no_generated_vcs(rows)
+          (w/'contact123-unsigned-proof.json').write_text(json.dumps({'unsigned':u,'rows':rows,'native':native},sort_keys=True))
+          PYFILE
+      - name: Ordinary owner signature and encrypted private transfer (only after actual tests)
+        shell: bash
+        env:
+          RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          set +x
+          umask 077
+          w="$RUNNER_TEMP/contact123-sign"; mkdir -m 700 "$w"
+          trap 'rm -rf -- "$w"' EXIT
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          test -s "$RUNNER_TEMP/contact123-runtime.json"
+          python3 -B - "$apk" "$RUNNER_TEMP/contact123-unsigned-proof.json" <<'PYFILE'
+          import json,sys
+          from pathlib import Path
+          sys.path.insert(0,'scripts/release11')
+          from lean_apk import payload
+          apk,proof=map(Path,sys.argv[1:]); u,rows,native=payload(apk)
+          assert json.loads(proof.read_bytes())=={'unsigned':u,'rows':rows,'native':native}
+          PYFILE
+          : "${RELEASE_KEYSTORE_B64:?Owner key not available}" "${RELEASE_KEYSTORE_PASSWORD:?Owner password not available}"
+          printf '%s' "$RELEASE_KEYSTORE_B64" | base64 --decode > "$w/key.p12"
+          unset RELEASE_KEYSTORE_B64
+          "$tools/zipalign" -P 16 -f 4 "$apk" "$w/aligned.apk" > "$w/sign.log" 2>&1
+          "$tools/apksigner" sign --ks "$w/key.p12" --ks-key-alias darkline-phone --ks-pass env:RELEASE_KEYSTORE_PASSWORD --key-pass env:RELEASE_KEYSTORE_PASSWORD --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false --out "$w/signed.apk" "$w/aligned.apk" >> "$w/sign.log" 2>&1
+          unset RELEASE_KEYSTORE_PASSWORD
+          rm -f "$w/key.p12" "$w/aligned.apk" "$w/sign.log"
+          "$tools/apksigner" verify --verbose --print-certs "$w/signed.apk" > "$w/cert.txt"
+          grep -F 'Signer #1 certificate SHA-256 digest: 4efe1b4a1265d792664bbd7309352b8ed590c1bca12cf08cc5a59e39c687d415' "$w/cert.txt"
+          grep -F 'Verified using v3 scheme (APK Signature Scheme v3): true' "$w/cert.txt"
+          grep -F 'Number of signers: 1' "$w/cert.txt"
+          "$tools/apksigner" verify --min-sdk-version 24 --max-sdk-version 27 --verbose --print-certs "$w/signed.apk" > "$w/v2.txt"
+          grep -F 'Verified using v2 scheme (APK Signature Scheme v2): true' "$w/v2.txt"
+          grep -F 'Signer #1 certificate SHA-256 digest: 4efe1b4a1265d792664bbd7309352b8ed590c1bca12cf08cc5a59e39c687d415' "$w/v2.txt"
+          "$tools/zipalign" -c -P 16 4 "$w/signed.apk"
+          cat > "$w/recipient.pem" <<'CERTIFICATE'
+          -----BEGIN CERTIFICATE-----
+          MIIEVTCCAr2gAwIBAgIUNIKMrh8tHqdQrgbLasUPmCjsOaswDQYJKoZIhvcNAQEL
+          BQAwOjE4MDYGA1UEAwwvRGFya0xpbmUgb3duZXIgcHJpdmF0ZSBjb250YWN0IGhv
+          dGZpeCB0cmFuc3BvcnQwHhcNMjYxMjMxMDcxODUyWhcNMjcwMTAyMDcxODUyWjA6
+          MTgwNgYDVQQDDC9EYXJrTGluZSBvd25lciBwcml2YXRlIGNvbnRhY3QgaG90Zml4
+          IHRyYW5zcG9ydDCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBAJv45/wM
+          BBQDv3Ynav2U11m/OR+nDj2xcaJwU7SpfXc1tfTT7wr9wTJLQC/Wo2adZwwaZmzM
+          4urmQWrybxyhHFCKS/xY0PwmQ1x64PZY2/tgcvlX70IGer4/ZrfWSZRR3GXe/ugh
+          0kDzA6tTXqJ0RopqaGSECRt/hB0YcjScenbV9fkiKhu2L57YtesfQafAjPA9YFAV
+          5wxTUfhbeM7ifTnhO1Kefr/37dXIVAn2e8iCnWgGoftnobRCl57vCGzBPg/MA6OE
+          OFarhLLw0uJRzoyVgvDPhJ1c3zRlKd1BtqF9F8tSlmK9n6tW/QS3OYgqVot3U3T3
+          F5OwcpdegElCbT9S4iA2+jRrij9fecfI0CTNWoJsWZmWUD4t4VMXpdYecHjdlAOA
+          HcUUM7c7uJiVv4Vh1rsF6Y/YKiKJzk/lAERUrOsnUFFioL5hqfxtF+ODv1ED+T9M
+          gDhwY13/L3yG+N8mx9vd719PQqh82KZp9VLZ500dxBtg6hTKrufBLoquEQIDAQAB
+          o1MwUTAdBgNVHQ4EFgQUQpjdQj80MubZd5xoppnXgck0e44wHwYDVR0jBBgwFoAU
+          QpjdQj80MubZd5xoppnXgck0e44wDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0B
+          AQsFAAOCAYEAEfGn9kdMs827TSuBMItXYboIsxDwo2oYUAmO/hFIsKB/iN1WeaY4
+          jbXh0TF5Vaf3Ifyd5Gh47mKyONhBMjt0tfr2pyIxW9fLPIlmF6q8mZ6b99Q1BtKw
+          9HJTX2rbBq2SrEHvoyJ5JJRCoa80NbxPAjtsKfyLPQ/Tdui9L/vu9lFf7dzBu6jc
+          CKHWRAp2+f/MV57U2X+CVkqxMsjMjbxlp19GDT2CNiBPUmqmBnWMvizPjb0wAXM3
+          Pw3MiKC2BqRxyHpE+SAnx5Rk+HaC4BbKmhciuDfZfqNE7PViiXmSWD2w2IlA9rkV
+          0pAB4Kln6wvDOf3CUEU7Lha7NjX8JUvZRnlJJZA9byBhxvKtYdnj9xLQb9GzR7mi
+          IqSSx4h8WJDRZYFIpe47Igynb8nAJc2RRBf1qm2OffBx/+8B0Gc/4NHfkha5s5Es
+          57iutUQTry4WfM+vLWsofMNTC2NtEQVsT0rEGBvJTaUDV30hLJSiMqeFkLoGNFth
+          Rw7nX/7Pgc+R
+          -----END CERTIFICATE-----
+          CERTIFICATE
+          openssl x509 -in "$w/recipient.pem" -checkend 3600 -noout
+          out="$RUNNER_TEMP/contact123-envelope"
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$w/signed.apk" -out "$out/DarkLine-Phone-1.2.3.cms" "$w/recipient.pem"
+          python3 -B - "$w/signed.apk" "$out" "$RUNNER_TEMP" <<'PYFILE'
+          import hashlib,json,os,sys
+          from pathlib import Path
+          sys.path.insert(0,'scripts/release11')
+          from lean_apk import payload
+          signed,out,temp=map(Path,sys.argv[1:]);u,rows,native=payload(signed);base=json.loads((temp/'contact123-unsigned-proof.json').read_bytes())
+          assert rows==base['rows'] and native==base['native']
+          row=lambda p:{'size':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()}
+          runtime=json.loads((temp/'contact123-runtime.json').read_bytes())
+          assert runtime['source_commit']==os.environ['GITHUB_SHA'] and runtime['api']==36 and runtime['tests']==11 and runtime['passed'] is True
+          (out/'owner-test-receipt.json').write_text(json.dumps({'schema':'darkline-private-owner-contact-hotfix-v1','source_commit':os.environ['GITHUB_SHA'],'version_name':'1.2.3','version_code':8,'application_id':'com.darkline.phone','signed_apk':row(signed),'envelope':row(out/'DarkLine-Phone-1.2.3.cms'),'apk_signing_certificate_sha256':'4efe1b4a1265d792664bbd7309352b8ed590c1bca12cf08cc5a59e39c687d415','runtime':runtime,'public_release_approved':False},indent=2))
+          PYFILE
+      - name: Retain only encrypted owner test APK and receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: owner123-contact-private-envelope
+          path: |
+            ${{ runner.temp }}/contact123-envelope/DarkLine-Phone-1.2.3.cms
+            ${{ runner.temp }}/contact123-envelope/owner-test-receipt.json
+          if-no-files-found: error
+          retention-days: 1
+      - name: Retain bounded test reports; synthetic contacts only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: owner123-contact-regression
+          path: |
+            ${{ runner.temp }}/contact123-runtime.json
+            ${{ runner.temp }}/contact123-instrumentation.txt
+            app/build/test-results/testDebugUnitTest/
+          if-no-files-found: warn
+          retention-days: 2
+      - name: Remove private build scratch
+        if: always()
+        shell: bash
+        run: rm -rf -- "$RUNNER_TEMP/contact123-sign" "$RUNNER_TEMP/contact123-envelope" app/build
