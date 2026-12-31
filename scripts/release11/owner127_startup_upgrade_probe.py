@@ -165,6 +165,38 @@ EXCEPTION_LINE=re.compile(r"^(?:Caused by: |Suppressed: )?((?:[A-Za-z_$][A-Za-z0
 FRAME_LINE=re.compile(r"^\s*at ((?:com\.darkline\.phone|androidx\.compose)\.[A-Za-z0-9_$.-]{1,220})\((?:[A-Za-z0-9_$. -]{1,100})(?::([0-9]{1,6}))?\)\s*$")
 
 
+def verify_error_detail(line):
+    """ART-generated VerifyError only; output fixed vocabulary and app symbols."""
+    message=line[:12000]
+    allowed_symbol=r"com\.darkline\.phone\.[A-Za-z0-9_$.]{1,180}"
+    rejected=re.search(r"Verifier rejected class ("+allowed_symbol+r")(?=[:\s])",message)
+    methods=re.findall(r"("+allowed_symbol+r")\(",message)
+    # Capture only fixed verifier reasons, app method symbols, bounded
+    # integer/offset and fixed verifier type names. No raw error text.
+    reasons={
+        "register_type_conflict":r"register v[0-9]+ has type .*?but expected",
+        "uninitialized_reference":r"[Uu]ninitialized (?:Reference|reference)",
+        "bad_register_index":r"register.*?(?:out of range|invalid register)",
+        "bad_invoke":r"(?:invoke|Invocation).*?(?:invalid|cannot|not compatible|wrong)",
+        "bad_branch":r"(?:branch|jump).*?(?:invalid|out of range)",
+        "return_type_conflict":r"return.*?(?:type|expected).*?(?:invalid|mismatch|not compatible)",
+        "rejected_class":r"Verifier rejected class",
+    }
+    detail={"reason_codes":[key for key,pattern in reasons.items() if re.search(pattern,message,re.I)][:6]}
+    if rejected:
+        detail["rejected_class"]=rejected.group(1)
+    detail["app_methods"]=list(dict.fromkeys(methods))[:8]
+    detail["dex_offsets"]=[int(value,16) for value in re.findall(r"\[0x([0-9a-fA-F]{1,8})\]",message)[:8]]
+    detail["registers"]=[int(value) for value in re.findall(r"\bregister v([0-9]{1,5})\b",message)[:8]]
+    types=("Conflict","Reference","Uninitialized Reference","UninitializedReference","Undefined","Zero","Integer","Boolean","Byte","Short","Char","Long","Double","Float","Precise Reference")
+    type_pattern="|".join(re.escape(x) for x in sorted(types,key=len,reverse=True))
+    match=re.search(r"has type ("+type_pattern+r")\b.*?but expected ("+type_pattern+r")\b",message)
+    if match:
+        detail["actual_type"]=match.group(1)
+        detail["expected_type"]=match.group(2)
+    return detail
+
+
 def bounded_fatal(raw):
     blocks=[]
     current=None
@@ -186,7 +218,10 @@ def bounded_fatal(raw):
             if match:
                 if len(chain)>=8:
                     break
-                chain.append({"exception_class":match.group(1)[:200],"frames":[]})
+                entry={"exception_class":match.group(1)[:200],"frames":[]}
+                if match.group(1)=="java.lang.VerifyError":
+                    entry["verifier_detail"]=verify_error_detail(line)
+                chain.append(entry)
                 continue
             frame=FRAME_LINE.fullmatch(line)
             if chain and frame and len(chain[-1]["frames"])<24:
