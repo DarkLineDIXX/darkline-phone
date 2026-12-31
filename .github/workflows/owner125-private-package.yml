@@ -1,0 +1,230 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Owner-authorized private call hotfix. No release or plaintext artifact publication.
+name: Owner 1.2.5 exact verified private packaging
+on:
+  push:
+    branches: ['verify/1.2.5-owner-package']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: darkline-owner125-call-hotfix
+  cancel-in-progress: false
+jobs:
+  verify-and-package:
+    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.event_name == 'push' && github.ref == 'refs/heads/verify/1.2.5-owner-package' && github.event.sender.id == 204783000 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      SOURCE_SHA: c5a6ebf91ee69d53f378b66ad5398771c0180d38
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c5a6ebf91ee69d53f378b66ad5398771c0180d38
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact source and both immutable Android emulator test reports
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          git merge-base --is-ancestor f897e5aaab8e67a4664370b1ef406c0e2518f6c6 HEAD
+          p="$RUNNER_TEMP/call125-proof"; mkdir -m 700 "$p"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52982417663" > "$p/runtime-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52982417663/jobs" > "$p/runtime-jobs.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52982417691" > "$p/general-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18336374052" > "$p/art29.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18336374052/zip" > "$p/proof29.zip"
+          echo "8f55a827e9d999c3f9173b14741ed46389eee1f52fd72d1247b30dcbb0f88bb7  $p/proof29.zip" | sha256sum -c -
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18338160433" > "$p/art36.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18338160433/zip" > "$p/proof36.zip"
+          echo "485c425724bd78b15580762b2bdaecf20b7a22264e46a384891207926b442331  $p/proof36.zip" | sha256sum -c -
+          python3 -B - "$p" "$SOURCE_SHA" "$RUNNER_TEMP" <<'PYFILE'
+          import json,sys,zipfile
+          from pathlib import Path
+          p,source,temp=Path(sys.argv[1]),sys.argv[2],Path(sys.argv[3]);read=lambda n:json.loads((p/n).read_bytes())
+          run=read('runtime-run.json');general=read('general-run.json');jobs=read('runtime-jobs.json')['jobs']
+          assert run['id']==52982417663 and run['head_sha']==source and run['event']=='push' and run['head_branch']=='verify/1.2.5-lab-candidate' and run['status']=='completed' and run['conclusion']=='success'
+          assert general['id']==52982417691 and general['head_sha']==source and general['status']=='completed' and general['conclusion']=='success'
+          assert sorted((j['name'],j['conclusion']) for j in jobs)==[('call-verification (29)','success'),('call-verification (36)','success')]
+          cases=json.loads(Path('scripts/release11/owner125_call_cases.json').read_bytes())
+          runtimes={}
+          for api,aid,digest,count in [(29,18336374052,'8f55a827e9d999c3f9173b14741ed46389eee1f52fd72d1247b30dcbb0f88bb7',50),(36,18338160433,'485c425724bd78b15580762b2bdaecf20b7a22264e46a384891207926b442331',52)]:
+              art=read(f'art{api}.json')
+              assert art['id']==aid and art['digest']=='sha256:'+digest and not art['expired'] and art['workflow_run']['head_sha']==source and art['workflow_run']['id']==run['id']
+              with zipfile.ZipFile(p/f'proof{api}.zip') as z:
+                  names=[n for n in z.namelist() if n.endswith(f'/api{api}.json')]
+                  assert len(names)==1 and z.getinfo(names[0]).file_size<50000
+                  data=json.loads(z.read(names[0]))
+              assert data['schema']=='darkline-125-runtime-v1' and data['source_commit']==source and data['api']==api and data['methods_passed']==count and data['actual_emulator_modem'] is True and data['physical_device_verified'] is False and data['public_release_approved'] is False
+              expected={g['name']:set(g['methods']) for g in cases['common']+cases[f'api{api}']}
+              expected['real-modem']={'com.darkline.phone.telecom.CallRuntimeRealEmulatorTest#emulatorIncomingBindsAndRemoteCancelClearsNotification'}
+              if api==36: expected['real-active-lock-wake-end']={'com.darkline.phone.telecom.CallRuntimeActiveWakeEmulatorTest#syntheticIncomingAnswerSleepWakeAndEnd'}
+              assert len(data['results'])==len(expected)
+              assert {r['suite']:set(r['methods']) for r in data['results']}==expected
+              assert all(r['passed']==len(r['methods'])==len(set(r['methods'])) for r in data['results'])
+              assert sum(r['passed'] for r in data['results'])==count
+              assert next(r for r in data['results'] if r['suite']=='real-modem')['emulator_gsm'] is True
+              if api==36: assert next(r for r in data['results'] if r['suite']=='real-active-lock-wake-end')['actual_emulator_modem'] is True
+              runtimes[str(api)]={'source_commit':source,'api':api,'tests':count,'passed':True,'artifact_id':aid,'artifact_sha256':digest}
+          (temp/'call125-runtime.json').write_text(json.dumps(runtimes,indent=2))
+          print('Immutable evidence: exact source, 50 Android 10 and 52 Android 16 actual tests, general CI passed.')
+          PYFILE
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/wrapper-validation@v4
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-disabled: true
+      - name: Install reviewed release SDK only
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          if [ ! -f "$ANDROID_HOME/platforms/android-37.2/android.jar" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/platform-37.2_r02.zip -o "$RUNNER_TEMP/platform37.zip"
+            echo "d52b3062af96f7c4dfdca5a479cd1db33ae83762  $RUNNER_TEMP/platform37.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/platform37.zip" -d "$ANDROID_HOME/platforms"
+          fi
+          if [ ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/build-tools_r36_linux.zip -o "$RUNNER_TEMP/buildtools36.zip"
+            echo "b0b6376977657e8ad9b969bacf4093601da2c6fb  $RUNNER_TEMP/buildtools36.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/buildtools36.zip" -d "$ANDROID_HOME/build-tools"
+            mv "$ANDROID_HOME/build-tools/android-16" "$ANDROID_HOME/build-tools/36.0.0"
+          fi
+          test -s "$ANDROID_HOME/platforms/android-37.2/android.jar"
+      - name: Rebuild exact tested release and lint
+        run: ./gradlew --no-daemon :app:assembleRelease :app:lintRelease
+      - name: Verify release metadata and signed-payload boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s "$RUNNER_TEMP/call125-runtime.json"
+          mkdir -m 700 "$RUNNER_TEMP/call125-envelope"
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$apk" > "$RUNNER_TEMP/call125-badging.txt"
+          python3 -B - "$apk" "$RUNNER_TEMP" <<'PYFILE'
+          import json,re,sys,hashlib
+          from pathlib import Path
+          sys.path.insert(0,"scripts/release11")
+          from lean_apk import payload,require_no_generated_vcs
+          apk,w=map(Path,sys.argv[1:]);m=json.loads((apk.parent/"output-metadata.json").read_bytes());e=m['elements']
+          assert m['applicationId']=='com.darkline.phone' and m['variantName']=='release' and len(e)==1
+          assert e[0]['versionName']=='1.2.5' and e[0]['versionCode']==10 and e[0]['filters']==[] and e[0]['outputFile']==apk.name
+          lines=(w/'call125-badging.txt').read_text().splitlines();pkg=[x for x in lines if x.startswith('package:')]
+          assert len(pkg)==1
+          f=dict(re.findall(r"([A-Za-z][A-Za-z0-9]*)='([^']*)'",pkg[0]))
+          assert f['name']=='com.darkline.phone' and f['versionCode']=='10' and f['versionName']=='1.2.5' and not f.get('split')
+          assert ("sdkVersion:'29'" in lines or "minSdkVersion:'29'" in lines) and "targetSdkVersion:'37'" in lines and not any(x.startswith('application-debuggable') for x in lines)
+          permissions={m[1] for l in lines if (m:=re.match(r"^\s*uses-permission(?:-sdk-\d+)?:\s+name=['\"]([^'\"]+)['\"]",l))}
+          assert {'android.permission.READ_CONTACTS','android.permission.WRITE_CONTACTS'}<=permissions
+          assert not {'android.permission.CAPTURE_AUDIO_OUTPUT','android.permission.SEND_SMS','android.permission.READ_SMS','android.permission.QUERY_ALL_PACKAGES'}&permissions
+          u,rows,native=payload(apk);require_no_generated_vcs(rows)
+          (w/'call125-unsigned-proof.json').write_text(json.dumps({'unsigned':u,'rows':rows,'native':native},sort_keys=True))
+          PYFILE
+      - name: Ordinary owner signature and encrypted private transfer (only after actual tests)
+        shell: bash
+        env:
+          RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          set +x
+          umask 077
+          w="$RUNNER_TEMP/call125-sign"; mkdir -m 700 "$w"
+          trap 'rm -rf -- "$w"' EXIT
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          test -s "$RUNNER_TEMP/call125-runtime.json"
+          python3 -B - "$apk" "$RUNNER_TEMP/call125-unsigned-proof.json" <<'PYFILE'
+          import json,sys
+          from pathlib import Path
+          sys.path.insert(0,'scripts/release11')
+          from lean_apk import payload
+          apk,proof=map(Path,sys.argv[1:]); u,rows,native=payload(apk)
+          assert json.loads(proof.read_bytes())=={'unsigned':u,'rows':rows,'native':native}
+          PYFILE
+          : "${RELEASE_KEYSTORE_B64:?Owner key not available}" "${RELEASE_KEYSTORE_PASSWORD:?Owner password not available}"
+          printf '%s' "$RELEASE_KEYSTORE_B64" | base64 --decode > "$w/key.p12"
+          unset RELEASE_KEYSTORE_B64
+          "$tools/zipalign" -P 16 -f 4 "$apk" "$w/aligned.apk" > "$w/sign.log" 2>&1
+          "$tools/apksigner" sign --ks "$w/key.p12" --ks-key-alias darkline-phone --ks-pass env:RELEASE_KEYSTORE_PASSWORD --key-pass env:RELEASE_KEYSTORE_PASSWORD --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false --out "$w/signed.apk" "$w/aligned.apk" >> "$w/sign.log" 2>&1
+          unset RELEASE_KEYSTORE_PASSWORD
+          rm -f "$w/key.p12" "$w/aligned.apk" "$w/sign.log"
+          "$tools/apksigner" verify --verbose --print-certs "$w/signed.apk" > "$w/cert.txt"
+          grep -F 'Signer #1 certificate SHA-256 digest: 4efe1b4a1265d792664bbd7309352b8ed590c1bca12cf08cc5a59e39c687d415' "$w/cert.txt"
+          grep -F 'Verified using v3 scheme (APK Signature Scheme v3): true' "$w/cert.txt"
+          grep -F 'Number of signers: 1' "$w/cert.txt"
+          "$tools/apksigner" verify --min-sdk-version 24 --max-sdk-version 27 --verbose --print-certs "$w/signed.apk" > "$w/v2.txt"
+          grep -F 'Verified using v2 scheme (APK Signature Scheme v2): true' "$w/v2.txt"
+          grep -F 'Signer #1 certificate SHA-256 digest: 4efe1b4a1265d792664bbd7309352b8ed590c1bca12cf08cc5a59e39c687d415' "$w/v2.txt"
+          "$tools/zipalign" -c -P 16 4 "$w/signed.apk"
+          cat > "$w/recipient.pem" <<'CERTIFICATE'
+          -----BEGIN CERTIFICATE-----
+          MIIENTCCAp2gAwIBAgIUUX3K52GQPA6hh4rxqpJpv3Iz7powDQYJKoZIhvcNAQEL
+          BQAwKjEoMCYGA1UEAwwfRGFya0xpbmUgMS4yLjUgcHJpdmF0ZSBkZWxpdmVyeTAe
+          Fw0yNjEyMzExNDA2NTdaFw0yNzAxMDIxNDA2NTdaMCoxKDAmBgNVBAMMH0RhcmtM
+          aW5lIDEuMi41IHByaXZhdGUgZGVsaXZlcnkwggGiMA0GCSqGSIb3DQEBAQUAA4IB
+          jwAwggGKAoIBgQDWIY+PRn1Nebrq0rPdP4RXMeuEF+t8DoKgA9Z/PJv7Ltz78SYe
+          WuVPwpT6USx1jRFu724ScranDu036GmUYpkw34WdpCPJmNzvH3nUpRxcumLeI7K5
+          2Phs5Ye1+YTadoRxLd4Ux2TEcL2Xd1gtQAwyeNsc5F06Uwp1MLuy8bBDWAViYTUf
+          qAQ33B3fAoKI0vKidkP9Dk5/+euAFQv4F2pEzqQ+eh04vY5ZsUWTU1GwkCJd4zTJ
+          F1kj8HXd0T3FP7G122J5lXmDL3p9BKQqJJe9lo0cQ8QLhqy4TstB/9vBGdjI74CA
+          ucjz4kIvisqQyZ7Y/HiMXtWGJxgikfjodivoeK2cR7rh46T/nNflDNWDC9CbHD0b
+          luIxfhYxzcIIQ52CCbdBoFE8pQzv9y4N6EgVuhKfOj8QGbsnRuM312Vj7Yl9aof8
+          /W92BWDLVISxK6tqFuF5JM3v0Z9ZCd+an30i6zH+vxgEB0mjxHSxpjgM6zsNlJ0m
+          +1DHbuSptOlQVhsCAwEAAaNTMFEwHQYDVR0OBBYEFOHXfsEH3qJZDjE09A/tuLxe
+          n5NOMB8GA1UdIwQYMBaAFOHXfsEH3qJZDjE09A/tuLxen5NOMA8GA1UdEwEB/wQF
+          MAMBAf8wDQYJKoZIhvcNAQELBQADggGBAKGikmQLkG9lvEYBJUFA+Y8ew9BgTq7e
+          Em+QkbPQ0VTcaPVZBkjYTYkwV86WxxZ1WTNtOfg8W5j9hxFhuNrA9MxP9S6HC+i/
+          ucRDgBQ30DP+SR+QTLlBOTfuZlvSH185kUBqMWljzIYhOtbxe+qtBTrJE9F8Aiog
+          wy2oShiNyRshOW8+FqsPs066EUspI70KeoC2/dwIj0Mai2joPV3P/Va9PqLnBgfv
+          tqdzun/HfcJoulntgsr3soZYvPwNbe7s7sf9Q1jtfYKjypq8f0WEfKVhhXItLAGb
+          1VkFIoAS7aszX4cNQFPfHVshNcAqQc783MOm7jFHOSG+8mVFj4Sywiv5Yk02aQ1/
+          Psw+tZSpeW8nf8bJ4TYUVVA9ertaholSjobF5nLt2EjuYnBXT+MFopPjm9MjNweK
+          MJJGzOlHgPyTDACgfKdCX23EihqIflkNAvZQkVCF8px4H/ThRfFewOGkVOZlkURD
+          4X0HIbccGixV6qt7owBfuCUfHnHaIhUDcQ==
+          -----END CERTIFICATE-----
+          CERTIFICATE
+          openssl x509 -in "$w/recipient.pem" -checkend 3600 -noout
+          out="$RUNNER_TEMP/call125-envelope"
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$w/signed.apk" -out "$out/DarkLine-Phone-1.2.5.cms" "$w/recipient.pem"
+          python3 -B - "$w/signed.apk" "$out" "$RUNNER_TEMP" <<'PYFILE'
+          import hashlib,json,os,sys
+          from pathlib import Path
+          sys.path.insert(0,'scripts/release11')
+          from lean_apk import payload
+          signed,out,temp=map(Path,sys.argv[1:]);u,rows,native=payload(signed);base=json.loads((temp/'call125-unsigned-proof.json').read_bytes())
+          assert rows==base['rows'] and native==base['native']
+          row=lambda p:{'size':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()}
+          runtime=json.loads((temp/'call125-runtime.json').read_bytes())
+          assert set(runtime)=={'29','36'} and all(runtime[str(a)]['source_commit']==os.environ['SOURCE_SHA'] and runtime[str(a)]['tests']==n and runtime[str(a)]['passed'] is True for a,n in [(29,50),(36,52)])
+          (out/'owner-test-receipt.json').write_text(json.dumps({'schema':'darkline-private-owner-call-hotfix-v1','source_commit':os.environ['SOURCE_SHA'],'packaging_control_commit':os.environ['GITHUB_SHA'],'version_name':'1.2.5','version_code':10,'application_id':'com.darkline.phone','signed_apk':row(signed),'envelope':row(out/'DarkLine-Phone-1.2.5.cms'),'apk_signing_certificate_sha256':'4efe1b4a1265d792664bbd7309352b8ed590c1bca12cf08cc5a59e39c687d415','runtime':runtime,'public_release_approved':False},indent=2))
+          PYFILE
+      - name: Retain only encrypted owner test APK and receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: owner125-call-private-envelope
+          path: |
+            ${{ runner.temp }}/call125-envelope/DarkLine-Phone-1.2.5.cms
+            ${{ runner.temp }}/call125-envelope/owner-test-receipt.json
+          if-no-files-found: error
+          retention-days: 1
+      - name: Retain bounded test reports; synthetic contacts only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: owner125-call-regression
+          path: |
+            ${{ runner.temp }}/call125-runtime.json
+          if-no-files-found: warn
+          retention-days: 2
+      - name: Remove private build scratch
+        if: always()
+        shell: bash
+        run: rm -rf -- "$RUNNER_TEMP/call125-sign" "$RUNNER_TEMP/call125-envelope" app/build
+
