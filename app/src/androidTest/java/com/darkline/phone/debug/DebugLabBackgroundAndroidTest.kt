@@ -10,6 +10,11 @@ import android.os.Build
 import android.os.SystemClock
 import android.os.ParcelFileDescriptor
 import android.view.accessibility.AccessibilityNodeInfo
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.graphics.Rect
+import android.hardware.display.DisplayManager
+import android.view.Display
 import android.app.KeyguardManager
 import android.telecom.TelecomManager
 import androidx.compose.ui.test.assertIsDisplayed
@@ -126,6 +131,93 @@ class DebugLabBackgroundAndroidTest {
         }
     }
 
+    /** Tap visible synthetic notification text only inside the real SystemUI window.
+     * Never choose a generic notification row, a fixed coordinate, or a PendingIntent. */
+    private fun tapTestNotification(title: String, body: String) {
+        val automation = instrumentation.uiAutomation
+        val info = automation.serviceInfo
+        val originalFlags = info.flags
+        info.flags = originalFlags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
+            AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS
+        automation.serviceInfo = info
+        try {
+            val opened = automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
+            if (!opened) shell("cmd statusbar expand-notifications")
+            @Suppress("DEPRECATION")
+            val display = android.util.DisplayMetrics().also {
+                requireNotNull(requireNotNull(context.getSystemService(DisplayManager::class.java))
+                    .getDisplay(Display.DEFAULT_DISPLAY)).getRealMetrics(it)
+            }
+            val screen = Rect(0, 0, display.widthPixels, display.heightPixels)
+            val deadline = SystemClock.elapsedRealtime() + 16_000L
+            var maximumWindows = 0
+            var maximumSystemUiRoots = 0
+            var maximumVisited = 0
+            var maximumMatches = 0
+            var retriedOpen = false
+            val start = SystemClock.elapsedRealtime()
+            while (SystemClock.elapsedRealtime() < deadline) {
+                val roots = (automation.windows.mapNotNull { it.root } +
+                    listOfNotNull(automation.rootInActiveWindow)).distinctBy { it.windowId }
+                maximumWindows = maxOf(maximumWindows, roots.size)
+                val systemRoots = roots.filter { it.packageName?.toString() == "com.android.systemui" }
+                maximumSystemUiRoots = maxOf(maximumSystemUiRoots, systemRoots.size)
+                val queue = java.util.ArrayDeque<AccessibilityNodeInfo>()
+                systemRoots.forEach { queue.add(it) }
+                val targets = mutableListOf<Pair<Int, Rect>>()
+                var visited = 0
+                while (queue.isNotEmpty() && visited < 700) {
+                    val node = queue.removeFirst()
+                    visited++
+                    // A title or body may be merged into a content description on either OS.
+                    // Exact full synthetic strings are required, not generic app labels.
+                    val text = node.text?.toString().orEmpty()
+                    val description = node.contentDescription?.toString().orEmpty()
+                    val rank = when {
+                        text == title -> 0
+                        text == body -> 1
+                        description.contains(title) && description.contains(body) -> 2
+                        description.contains(title) || description.contains(body) ||
+                            text.contains(title) || text.contains(body) -> 3
+                        else -> -1
+                    }
+                    if (rank >= 0 && node.isVisibleToUser) {
+                        val bounds = Rect().also(node::getBoundsInScreen)
+                        if (bounds.intersect(screen) && bounds.width() > 0 && bounds.height() > 0 &&
+                            bounds.height() <= screen.height() / 2) targets += rank to bounds
+                    }
+                    for (index in 0 until node.childCount) node.getChild(index)?.let { queue.add(it) }
+                }
+                maximumVisited = maxOf(maximumVisited, visited)
+                maximumMatches = maxOf(maximumMatches, targets.size)
+                val target = targets.minWithOrNull(compareBy<Pair<Int, Rect>> { it.first }
+                    .thenBy { it.second.width().toLong() * it.second.height() })
+                if (target != null) {
+                    val bounds = target.second
+                    // Real touch against the observed text bounds, not an ACTION_CLICK on an
+                    // arbitrary parent that may not expose a clickable accessibility action.
+                    shell("input tap ${bounds.centerX()} ${bounds.centerY()}")
+                    android.util.Log.i("DarkLineLabTest", "Tapped exact TEST identity in SystemUI (rank=${target.first})")
+                    return
+                }
+                // One explicit shade-reopen if the initial accessibility request showed no
+                // target. Do not repeatedly tap/scroll random SystemUI controls.
+                if (!retriedOpen && SystemClock.elapsedRealtime() - start >= 4_000L) {
+                    retriedOpen = true
+                    shell("cmd statusbar expand-notifications")
+                    if (systemRoots.none { root -> Rect().also(root::getBoundsInScreen).height() > screen.height() / 2 })
+                        shell("input swipe ${screen.centerX()} 1 ${screen.centerX()} ${screen.height() * 3 / 4} 450")
+                }
+                Thread.sleep(200L)
+            }
+            fail("No visible exact TEST identity in SystemUI; globalOpen=$opened, windows=$maximumWindows, " +
+                "systemRoots=$maximumSystemUiRoots, visited=$maximumVisited, matches=$maximumMatches")
+        } finally {
+            info.flags = originalFlags
+            automation.serviceInfo = info
+        }
+    }
+
     /** Real Home, real notification shade, explicit SystemUI click. No pending-intent
      * direct-send shortcut, Telecom ingress, fake Session, or hardware visibility claim. */
     @android.annotation.SuppressLint("MissingPermission") // disposableOnly verifies READ_PHONE_STATE.
@@ -160,20 +252,7 @@ class DebugLabBackgroundAndroidTest {
                 assertEquals(before, Session.stream.value.calls)
                 assertFalse(requireNotNull(context.getSystemService(TelecomManager::class.java)).isInCall)
 
-                shell("cmd statusbar expand-notifications")
-                val shadeDeadline = SystemClock.elapsedRealtime() + 12_000L
-                var clicked = false
-                while (!clicked && SystemClock.elapsedRealtime() < shadeDeadline) {
-                    val root = instrumentation.uiAutomation.rootInActiveWindow
-                    val match = root?.findAccessibilityNodeInfosByText(title)?.firstOrNull { it.text?.toString() == title }
-                    var node: AccessibilityNodeInfo? = match
-                    while (node != null && !clicked) {
-                        if (node.isClickable) clicked = node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                        node = node.parent
-                    }
-                    if (!clicked) Thread.sleep(200L)
-                }
-                assertTrue("Explicit SystemUI tap on TEST notification failed", clicked)
+                tapTestNotification(title, context.getString(R.string.lab_test_notification_text))
                 compose.waitUntil(12_000L) { compose.onAllNodesWithTag("call_answer").fetchSemanticsNodes().isNotEmpty() }
                 compose.onNodeWithTag("debug_lab_preview").assertIsDisplayed()
                 compose.onNodeWithTag("call_answer").assertIsDisplayed().performClick()
