@@ -86,26 +86,140 @@ class UpgradeDevice(common.Device):
         self.press("appearance_group",True)
         self.visible("amoled",True)
 
+    def press_choice(self,key):
+        # PhoneSettings.ChoiceRows paints the text inside the selectable Row.
+        # Some Android Compose accessibility trees expose that label as a
+        # non-clickable text node rather than its selectable ancestor. The
+        # actual touch on the exact visible label still hits that same Row.
+        try:
+            target=self.query(lambda root: common.find(root,common.LABELS[key]),True)
+            self.tap(common.center(target))
+        except ProbeError as exc:
+            raise ProbeError("tap appearance choice "+key+": "+str(exc)) from exc
+
     def selected(self,key):
         def check(root):
-            target = common.find(root,common.LABELS[key])
-            node = common.ancestor_clickable(root,target)
-            require(any(candidate.get("checked")=="true" or candidate.get("selected")=="true"
-                        for candidate in node.iter("node")),
-                    "appearance selection not retained: "+key)
+            target=common.find(root,common.LABELS[key])
+            if not selected_choice(root,target):
+                raise common.Absent("exact appearance selection not confirmed")
             return True
-        return self.query(check,True)
+        try:
+            return self.query(check,True)
+        except ProbeError as exc:
+            raise ProbeError("verify appearance choice "+key+": "+str(exc)) from exc
 
     def seed_appearance(self):
         self.appearance()
         for key in ("amoled","system_palette","adaptive_glass"):
-            self.press(key,True)
+            self.press_choice(key)
             self.selected(key)
 
     def verify_appearance(self):
         self.appearance()
         for key in ("amoled","system_palette","adaptive_glass"):
             self.selected(key)
+
+def selected_choice(root,target):
+    """Only accept the exact label's RadioButton row, not another selected row."""
+    def positive(node):
+        return node.get("checked")=="true" or node.get("selected")=="true"
+    def radio(node):
+        return (node.get("class")=="android.widget.RadioButton" or
+                node.get("checkable")=="true")
+    if positive(target):
+        return True
+    parents={child:parent for parent in root.iter() for child in parent}
+    tx,ty,tr,tb=common.box(target)
+    center_y=(ty+tb)//2
+    node=target
+    while node in parents:
+        node=parents[node]
+        if node.tag!="node" or node.get("package")!=PKG or node.get("enabled")!="true":
+            break
+        nx,ny,nr,nb=common.box(node)
+        # The selected semantics belong to a single row, not the whole card
+        # or list. A radio ancestor is identifiable independently of clicks.
+        if radio(node) and nx<=tx and nr>=tr and ny<=center_y<nb:
+            return positive(node)
+    # When the accessibility tree exposes the radio separately, source
+    # ChoiceRows places exactly one RadioButton immediately LEFT of the
+    # text in the same Row (Alignment.CenterVertically). Strict vertical
+    # centre containment excludes the radio in an adjacent row.
+    candidates=[]
+    for node in common.app_nodes(root):
+        if node is target or not radio(node):
+            continue
+        nx,ny,nr,nb=common.box(node)
+        if nr<=tx and ty<=(ny+nb)//2<tb and ny<=center_y<nb:
+            candidates.append(node)
+    if not candidates:
+        return False
+    return positive(common.select_one(candidates,"same-row appearance radio"))
+
+
+# Crash-buffer parser for this disposable fixture only. Never copy throwable
+# messages, thread names, raw log lines, pid values or unrelated frames.
+PROCESS_LINE=re.compile(r"^Process:\s*com\.darkline\.phone,\s*PID:\s*[0-9]+\s*$")
+FATAL_LINE=re.compile(r"^FATAL EXCEPTION(?::|$)")
+EXCEPTION_LINE=re.compile(r"^(?:Caused by: |Suppressed: )?((?:[A-Za-z_$][A-Za-z0-9_$]*\.){1,12}[A-Za-z_$][A-Za-z0-9_$]{0,100})(?::|$)")
+FRAME_LINE=re.compile(r"^\s*at ((?:com\.darkline\.phone|androidx\.compose)\.[A-Za-z0-9_$.-]{1,220})\((?:[A-Za-z0-9_$. -]{1,100})(?::([0-9]{1,6}))?\)\s*$")
+
+
+def bounded_fatal(raw):
+    blocks=[]
+    current=None
+    for line in raw.splitlines():
+        if FATAL_LINE.match(line):
+            current=[]
+            blocks.append(current)
+        elif current is not None:
+            current.append(line)
+    for block in reversed(blocks):
+        # The exact process must be the first nonempty line after FATAL,
+        # never accept a similarly named process or an unrelated throwable.
+        nonempty=[line for line in block if line.strip()]
+        if not nonempty or not PROCESS_LINE.fullmatch(nonempty[0]):
+            continue
+        chain=[]
+        for line in nonempty[1:]:
+            match=EXCEPTION_LINE.match(line)
+            if match:
+                if len(chain)>=8:
+                    break
+                chain.append({"exception_class":match.group(1)[:200],"frames":[]})
+                continue
+            frame=FRAME_LINE.fullmatch(line)
+            if chain and frame and len(chain[-1]["frames"])<24:
+                entry={"symbol":frame.group(1)}
+                if frame.group(2):
+                    entry["line"]=int(frame.group(2))
+                chain[-1]["frames"].append(entry)
+        if chain:
+            return chain
+    return []
+
+
+def collect_synthetic_failure(device, before):
+    detail={"app_crash_event":False,"app_anr_event":False,"fatal_chain":[]}
+    for attempt in range(3):
+        try:
+            recent=common.crash_events(device)-before
+            detail["app_crash_event"] |= any(re.search(r"\bam_crash\b",x) for x in recent)
+            detail["app_anr_event"] |= any(re.search(r"\bam_anr\b",x) for x in recent)
+            # Reading only the emulator's AndroidRuntime crash buffer. Optical
+            # and other application data are not included in the result.
+            result=device.adb("logcat","-b","crash","-d","-t","400","-v","raw",
+                              "AndroidRuntime:E","*:S",timeout=8,ok=False)
+            if result.returncode==0:
+                detail["fatal_chain"]=bounded_fatal(result.stdout)
+            if detail["fatal_chain"]:
+                break
+        except (ProbeError,OSError,subprocess.TimeoutExpired):
+            detail["collection_incomplete"]=True
+        if attempt<2:
+            time.sleep(.5)
+    return detail
+
 
 def verify_release(tools, apk, version, code):
     require(apk.is_file() and not apk.is_symlink(),"missing APK")
@@ -173,6 +287,10 @@ def run(args):
                        "sustained_cold_launch":True})
     except (ProbeError, OSError, subprocess.TimeoutExpired, ET.ParseError) as exc:
         report.update({"failed_stage":stage,"failure_class":type(exc).__name__})
+        # A retained fixture launch crash remains an actual failed test;
+        # this bounded synthetic artifact explains it, not suppresses it.
+        if stage in ("new_first_launcher_without_force_stop","new_sustained_cold_launcher","verify_retained_appearance"):
+            report["synthetic_failure"]=collect_synthetic_failure(device,previous_events)
         raise
     finally:
         device.cleanup_dump()
