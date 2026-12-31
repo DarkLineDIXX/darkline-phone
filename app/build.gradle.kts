@@ -15,8 +15,8 @@ android {
         applicationId = "com.darkline.phone"
         minSdk = 29
         targetSdk = 37
-        versionCode = 8
-        versionName = "1.2.3"
+        versionCode = 9
+        versionName = "1.2.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // Release source revision is bound in the signed external provenance and source archive.

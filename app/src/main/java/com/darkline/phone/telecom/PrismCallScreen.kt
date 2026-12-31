@@ -82,7 +82,8 @@ import java.util.Locale
 @Composable
 internal fun CallScreen(snapshot: LiveSnapshot, keypad: Boolean, locked: Boolean,
                         showKeypad: (Boolean) -> Unit, bindings: CallScreenBindings,
-                        banner: (@Composable () -> Unit)? = null, proximityProtected: Boolean = false) {
+                        banner: (@Composable () -> Unit)? = null, proximityProtected: Boolean = false,
+                        initialReplyCallId: String? = null, onInitialReplyConsumed: (String) -> Unit = {}) {
     val c = LocalContext.current
     val call = PrismCallPresentation.primary(snapshot.calls) ?: return
     val otherLines = snapshot.calls.filter { it.id != call.id }
@@ -113,6 +114,7 @@ internal fun CallScreen(snapshot: LiveSnapshot, keypad: Boolean, locked: Boolean
     val canReply = incoming && call.presentation == CallerPresentation.Allowed && call.canRespondViaText &&
         bindings.quickReplies != null && bindings.reply != null
     val latestCanReply by rememberUpdatedState(canReply)
+    val latestReplyConsumed by rememberUpdatedState(onInitialReplyConsumed)
     fun now() = latestAllowed && latestCall.id == call.id && latestBindings.canActNow(call.id)
     fun privateNow() = now() && !latestLocked && latestBindings.unlockedNow()
     // A lock transition invalidates the preview. Core independently recomputes the actual permitted choice.
@@ -167,6 +169,15 @@ internal fun CallScreen(snapshot: LiveSnapshot, keypad: Boolean, locked: Boolean
         if (!pending && snapshot.operationError != null) localReplySubmitted = false
     }
     LaunchedEffect(canReply) { if (!canReply && sheet == "reply") closeSheet() }
+    // A notification can request only the selector, not a Telecom command. The Activity
+    // independently validates the request; wait for the exact current call and lock state.
+    LaunchedEffect(initialReplyCallId, call.id, canReply, allowed, locked) {
+        val requested = initialReplyCallId
+        if (requested != null && requested == call.id && canReply && !localReplySubmitted && replyNow()) {
+            sheet = "reply"
+            latestReplyConsumed(requested)
+        }
+    }
     DisposableEffect(call.id, keypad, live) { onDispose { latestBindings.endTone(call.id) } }
     LaunchedEffect(call.id, live, locked, proximityProtected) {
         if (!live || locked || proximityProtected) {
@@ -236,6 +247,14 @@ internal fun CallScreen(snapshot: LiveSnapshot, keypad: Boolean, locked: Boolean
             bindings = bindings, lineAction = if (hasOtherLines && !incoming) ({ if (now()) sheet = "more" }) else null,
             lineEnabled = allowed, secondaryContent = secondaryContent, motionEnabled = motionEnabled)
     }
+    val callErrorMessage = if (snapshot.routeError) c.tr("Couldn't switch audio output", "Не удалось переключить звук")
+        else when (snapshot.operationError) {
+            CallOperationError.Timeout -> c.tr("No confirmation from the phone network.", "Телефонная сеть не подтвердила действие.")
+            CallOperationError.Rejected -> c.tr("This action was declined.", "Действие отклонено.")
+            CallOperationError.Unavailable -> c.tr("Action unavailable for this call.", "Действие недоступно для этого вызова.")
+            null -> null
+        }
+    val pendingMessage = if (pending) c.tr("Awaiting phone service…", "Ожидание ответа службы телефона…") else null
     val panel: @Composable (Modifier, Dp) -> Unit = { modifier, maxHeight ->
         PrismConsole(modifier, maxHeight, onBounds = { glassPanelBounds = it },
             sceneKey = sceneKey, motionEnabled = motionEnabled,
@@ -250,16 +269,10 @@ internal fun CallScreen(snapshot: LiveSnapshot, keypad: Boolean, locked: Boolean
             showClose = sheet != null || (keypad && live),
             close = { if (sheet != null) closeSheet() else chooseKeypad(false) },
             body = {
-                if (snapshot.operationError != null || snapshot.routeError) {
-                    Text(if (snapshot.routeError) c.tr("Couldn't switch audio output", "Не удалось переключить звук")
-                    else when (snapshot.operationError) {
-                        CallOperationError.Timeout -> c.tr("No confirmation from the phone network.", "Телефонная сеть не подтвердила действие.")
-                        CallOperationError.Rejected -> c.tr("This action was declined.", "Действие отклонено.")
-                        else -> c.tr("Action unavailable for this call.", "Действие недоступно для этого вызова.")
-                    }, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
-                }
-                if (pending) Text(c.tr("Awaiting phone service…", "Ожидание ответа службы телефона…"),
+                if (callErrorMessage != null) Text(callErrorMessage,
+                    Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
+                if (pendingMessage != null) Text(pendingMessage,
                     Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (proximityProtected) {
@@ -268,40 +281,27 @@ internal fun CallScreen(snapshot: LiveSnapshot, keypad: Boolean, locked: Boolean
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (incoming) {
-                    if (sheet == "reply" && canReply) {
-                        PrismQuickReply(call.id, if (privateIdentity) null else subtitle ?: call.number, locked, allowed && !localReplySubmitted, latestBindings.quickReplies!!,
-                            simulated = bindings.simulated,
-                            onDismiss = { closeSheet() },
-                            onReply = { choice ->
-                                if (!localReplySubmitted && latestCanReply && replyNow()) {
-                                    localReplySubmitted = true
-                                    closeSheet()
-                                    latestBindings.reply?.invoke(call.id, choice.id, choice.text)
-                                }
-                            })
-                    } else {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                            PrismQuiet(allowed) { act("quiet") }
-                        }
-                        if (canReply) {
-                            TextButton(onClick = { if (replyNow()) sheet = "reply" },
-                                enabled = allowed && !localReplySubmitted, modifier = Modifier.fillMaxWidth()
-                                    .heightIn(min = 48.dp).testTag("call_quick_reply")) {
-                                Text(c.tr("Reply with a message", "Ответить сообщением"))
-                            }
-                        }
-                        if (!locked && call.videoSession && VideoProfile.isVideo(call.videoState)) {
-                            TextButton({ if (privateNow()) act("answer-video") }, enabled = allowed,
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                                Glyph(PhoneGlyph.Video, Modifier.size(20.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text(c.tr("Answer video", "Принять видео"))
-                            }
-                        }
-                        if (snapshot.calls.size > 1) Text(c.tr("Another call is in progress",
-                            "Есть другой активный вызов"), style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        PrismQuiet(allowed) { act("quiet") }
                     }
+                    if (canReply) {
+                        TextButton(onClick = { if (replyNow()) sheet = "reply" },
+                            enabled = allowed && !localReplySubmitted, modifier = Modifier.fillMaxWidth()
+                                .heightIn(min = 48.dp).testTag("call_quick_reply")) {
+                            Text(c.tr("Reply with a message", "Ответить сообщением"))
+                        }
+                    }
+                    if (!locked && call.videoSession && VideoProfile.isVideo(call.videoState)) {
+                        TextButton({ if (privateNow()) act("answer-video") }, enabled = allowed,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                            Glyph(PhoneGlyph.Video, Modifier.size(20.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(c.tr("Answer video", "Принять видео"))
+                        }
+                    }
+                    if (snapshot.calls.size > 1) Text(c.tr("Another call is in progress",
+                        "Есть другой активный вызов"), style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else when (sheet) {
                     "route" -> snapshot.ports.forEachIndexed { index, port ->
                         val label = if (locked) c.tr("Audio device", "Аудиоустройство") + " " + (index + 1) else port.label
@@ -430,7 +430,31 @@ internal fun CallScreen(snapshot: LiveSnapshot, keypad: Boolean, locked: Boolean
             // call is held. The body scrolls, not the primary call actions.
             val panelMax = minOf(fullPanel, (maxHeight - heroReserved).coerceAtLeast(if (incoming) incomingDock + 36.dp else 112.dp))
                 .coerceAtMost(maxHeight)
-            if (landscape) {
+            if (incoming && sheet == "reply" && canReply) {
+                // This sheet owns the safe viewport, rather than inheriting the small scrollable
+                // region of the incoming console above its answer/decline dock. Underlying
+                // call controls are not composed while selecting a reply; Cancel restores them.
+                val compactReply = maxHeight < 700.dp || density.fontScale >= 1.5f || landscape
+                val pinReplyActions = maxHeight >= 380.dp &&
+                    (density.fontScale < 1.5f || maxHeight >= 440.dp)
+                PrismQuickReply(
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 8.dp)
+                        .widthIn(max = 640.dp).fillMaxWidth().fillMaxHeight(if (compactReply) 1f else .94f)
+                        .padding(bottom = 8.dp),
+                    callId = call.id, recipient = if (privateIdentity) null else subtitle ?: call.number,
+                    locked = locked, enabled = allowed && !localReplySubmitted,
+                    provider = latestBindings.quickReplies!!, simulated = bindings.simulated,
+                    pinActions = pinReplyActions, errorMessage = callErrorMessage, pendingMessage = pendingMessage,
+                    onBounds = { glassPanelBounds = it },
+                    onDismiss = { closeSheet() },
+                    onReply = { choice ->
+                        if (!localReplySubmitted && latestCanReply && replyNow()) {
+                            localReplySubmitted = true
+                            closeSheet()
+                            latestBindings.reply?.invoke(call.id, choice.id, choice.text)
+                        }
+                    })
+            } else if (landscape) {
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                     hero(Modifier.weight(1f).fillMaxHeight())
                     Box(Modifier.weight(1f).fillMaxHeight().padding(8.dp), contentAlignment = Alignment.BottomCenter) {
@@ -863,58 +887,138 @@ private data class PrismTile(val icon: PhoneGlyph, val title: String, val on: Bo
     }
 }
 
-@Composable private fun PrismQuickReply(callId: String, recipient: String?, locked: Boolean, enabled: Boolean,
-                                        provider: suspend (Boolean) -> List<ReplyChoice>, simulated: Boolean,
-                                        onDismiss: () -> Unit, onReply: (ReplyChoice) -> Unit) {
+/**
+ * Full-width, in-Activity reply sheet. It inherits the call window's lock privacy, safe
+ * drawing area and proximity protection; no second window, new permission or SMS path.
+ * Selection only previews; a separate deliberate action submits the exact resolved text.
+ */
+@Composable private fun PrismQuickReply(
+    modifier: Modifier, callId: String, recipient: String?, locked: Boolean, enabled: Boolean,
+    provider: suspend (Boolean) -> List<ReplyChoice>, simulated: Boolean, pinActions: Boolean,
+    errorMessage: String?, pendingMessage: String?, onBounds: (Rect) -> Unit, onDismiss: () -> Unit, onReply: (ReplyChoice) -> Unit
+) {
     val c = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    val optical = LocalCallGlass.current && LocalCallOpticsReady.current
+    val bright = colors.surface.luminance() > .5f
     val loader by rememberUpdatedState(provider)
     val templates by produceState<List<ReplyChoice>?>(null, callId, locked) {
         value = withContext(Dispatchers.IO) { runCatching { loader(locked) }.getOrDefault(emptyList()) }
     }
     var selected by remember(callId, locked) { mutableStateOf<ReplyChoice?>(null) }
-    Text(c.tr("Reply with a message", "Ответить сообщением"), fontWeight = FontWeight.SemiBold,
-        style = MaterialTheme.typography.titleLarge)
-    Text(if (simulated) c.tr("TEST only. No SMS is sent and no actual call is affected.", "ТЕСТ. SMS не отправляется, реальный вызов не затрагивается.")
-        else c.tr("Choose the exact text, then confirm. The call will be declined and Android will request an SMS. Delivery is not guaranteed. Your carrier may charge for SMS segments.",
-        "Выберите текст и подтвердите. Вызов будет отклонён, Android запросит отправку SMS. Доставка не гарантируется; оператор может списать плату за части SMS."),
-        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-    if (locked) Text(c.tr("Only templates permitted on the lock screen are shown.", "На экране блокировки показаны только разрешённые шаблоны."),
-        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
     val chosen = selected
-    when {
-        templates == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-        templates!!.isEmpty() -> Text(c.tr("No available templates. Set them in Settings.",
-            "Нет доступных шаблонов. Настройте их в настройках."))
-        chosen == null -> templates!!.forEachIndexed { i, template ->
-            // A link is plain preview text, never an outbound browser/network request.
-            PrismOption(template.text, enabled = enabled, modifier = Modifier.testTag("call_reply_template_" + i)) {
-                selected = template
-            }
-        }
-        else -> {
-            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text(c.tr("Recipient: ", "Получатель: ") + (recipient ?: c.tr("Current caller", "Текущий абонент")),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                    Text(chosen.text, Modifier.testTag("call_reply_exact_preview"), style = MaterialTheme.typography.bodyMedium)
-                    Text(c.tr("Characters: ", "Символов: ") + chosen.text.length,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+    // The list and preview have different content and independent scroll origins. In
+    // particular selecting the last long template must not open its preview halfway down.
+    val bodyScroll = key(chosen?.id) { rememberScrollState() }
+    val shape = RoundedCornerShape(32.dp)
+    val header: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 10.dp, top = 8.dp, bottom = 8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(c.tr("Reply with a message", "Ответить сообщением"), Modifier.weight(1f),
+                    fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge)
+                IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)
+                    .testTag("call_reply_close")
+                    .semantics { contentDescription = c.tr("Cancel", "Отмена") }) {
+                    Glyph(PhoneGlyph.Close, Modifier.size(24.dp))
                 }
             }
-            TextButton({ selected = null }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text(c.tr("Choose another template", "Выбрать другой шаблон"))
+            Text(c.tr("Recipient: ", "Получатель: ") + (recipient ?: c.tr("Current caller", "Текущий абонент")),
+                color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+    val body: @Composable () -> Unit = {
+        if (errorMessage != null) Text(errorMessage,
+            Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+            style = MaterialTheme.typography.labelMedium, color = colors.error)
+        if (pendingMessage != null) Text(pendingMessage,
+            Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+            style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+        Text(if (simulated) c.tr("TEST only. No SMS is sent and no actual call is affected.", "ТЕСТ. SMS не отправляется, реальный вызов не затрагивается.")
+            else c.tr("Choose the exact text, then confirm. The call will be declined and Android will request an SMS. Delivery is not guaranteed. Your carrier may charge for SMS segments.",
+                "Выберите текст и подтвердите. Вызов будет отклонён, Android запросит отправку SMS. Доставка не гарантируется; оператор может списать плату за части SMS."),
+            color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        if (locked) Text(c.tr("Only templates permitted on the lock screen are shown.", "На экране блокировки показаны только разрешённые шаблоны."),
+            color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+        when {
+            templates == null -> LinearProgressIndicator(Modifier.fillMaxWidth().testTag("call_reply_loading"))
+            templates!!.isEmpty() -> Text(c.tr("No available templates. Set them in Settings.",
+                "Нет доступных шаблонов. Настройте их в настройках."))
+            chosen == null -> {
+                Text(c.tr("Templates", "Шаблоны") + " · " + templates!!.size,
+                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+                    color = colors.onSurfaceVariant)
+                templates!!.forEachIndexed { i, template ->
+                    // Links remain ordinary plaintext SMS, never clickable network requests.
+                    PrismOption(template.text, enabled = enabled,
+                        modifier = Modifier.testTag("call_reply_template_" + i)) {
+                        selected = template
+                    }
+                }
+            }
+            else -> {
+                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+                    color = colors.surfaceContainerHighest,
+                    contentColor = colors.onSurface,
+                    border = BorderStroke(1.dp, colors.outlineVariant)) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(c.tr("Exact message", "Точный текст сообщения"),
+                            color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+                        Text(chosen.text, Modifier.fillMaxWidth().testTag("call_reply_exact_preview"),
+                            style = MaterialTheme.typography.bodyLarge)
+                        Text(c.tr("Characters: ", "Символов: ") + chosen.text.length,
+                            color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                OutlinedButton({ selected = null }, Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .testTag("call_reply_choose_another")) {
+                    Text(c.tr("Choose another template", "Выбрать другой шаблон"), textAlign = TextAlign.Center)
+                }
             }
         }
     }
-    Button(onClick = { chosen?.takeIf { templates?.contains(it) == true }?.let(onReply) },
-        enabled = enabled && chosen != null && templates?.contains(chosen) == true,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("call_reply_confirm"),
-        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFECC0C5), contentColor = Color(0xFF54212B))) {
-        Text(if (simulated) c.tr("TEST: decline and SMS", "ТЕСТ: отклонить и SMS")
-            else c.tr("Decline and request SMS", "Отклонить и отправить SMS"), textAlign = TextAlign.Center)
+    val actions: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 8.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Button(onClick = { chosen?.takeIf { templates?.contains(it) == true }?.let(onReply) },
+                enabled = enabled && chosen != null && templates?.contains(chosen) == true,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("call_reply_confirm"),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFECC0C5), contentColor = Color(0xFF54212B))) {
+                Text(if (simulated) c.tr("TEST: decline and SMS", "ТЕСТ: отклонить и SMS")
+                    else c.tr("Decline and request SMS", "Отклонить и отправить SMS"), textAlign = TextAlign.Center)
+            }
+            TextButton(onDismiss, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("call_reply_cancel")) {
+                Text(c.tr("Cancel", "Отмена"))
+            }
+        }
     }
-    TextButton(onDismiss, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(c.tr("Cancel", "Отмена")) }
+    Surface(modifier.testTag("call_reply_sheet").onGloballyPositioned { onBounds(it.boundsInRoot()) },
+        shape = shape, color = Color.Transparent, contentColor = colors.onSurface,
+        border = if (optical) null else BorderStroke(1.dp, colors.outlineVariant)) {
+        Column(Modifier.fillMaxSize().clip(shape)
+            .prismMaterialFace(colors.surfaceContainerHigh, colors.primary, optical, bright = bright, depth = true)) {
+            if (pinActions) {
+                header()
+                HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = colors.outlineVariant)
+                Column(Modifier.weight(1f).fillMaxWidth().testTag("call_reply_scroll")
+                    .verticalScroll(bodyScroll).padding(horizontal = 12.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)) { body() }
+                HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = colors.outlineVariant)
+                actions()
+            } else {
+                // In extreme landscape/small-height or very large-text mode, never let fixed
+                // header/footer consume the entire viewport: every control remains reachable.
+                Column(Modifier.fillMaxSize().testTag("call_reply_scroll").verticalScroll(bodyScroll)) {
+                    header()
+                    HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = colors.outlineVariant)
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)) { body() }
+                    HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = colors.outlineVariant)
+                    actions()
+                }
+            }
+        }
+    }
 }
 
 @Composable private fun PrismDecision(label: String, positive: Boolean, enabled: Boolean,

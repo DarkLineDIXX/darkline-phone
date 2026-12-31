@@ -110,7 +110,7 @@
     <string name="sc_lab_title">Developer laboratory</string>
     <string name="sc_lab_detail">Synthetic call scenarios; no call or SIM traffic.</string>
     <string name="sc_lock_name">Show known contact name on lock screen</string>
-    <string name="sc_lock_name_detail">Off by default. A known name may be visible to people near your locked phone. Notifications never contain identity.</string>
+    <string name="sc_lock_name_detail">Off by default. A known name may be visible to people near your locked phone on the call screen. Locked and public notifications remain generic. Unlocked private notifications may show a permitted caller name or number.</string>
     <string name="sc_lock_confirm">Allow showing a known contact name on a locked incoming-call screen? Photos, numbers and sensitive notes remain hidden.</string>
     <string name="sc_lock_enable">Allow name</string>
     <string name="sc_cancel">Cancel</string>
@@ -163,4 +163,10 @@
     <string name="sc_call_screenshots">Allow screenshots during unlocked calls</string>
     <string name="sc_call_screenshots_detail">Off by default. When enabled, only the real call screen while your device is unlocked may be captured. Locked calls and protected report/archive screens remain protected.</string>
     <string name="sc_call_screenshots_confirm">A call screenshot may contain another person’s name, number or other private details. Only capture or share this information if you have a lawful reason and permission where required. DarkLine Phone does not automatically take or upload screenshots when you enable this option.</string>
+    <string name="sc_incoming_mode">Incoming call display</string>
+    <string name="sc_incoming_mode_full">Full-screen request</string>
+    <string name="sc_incoming_mode_full_detail">Request a full-screen call when Android permits. On an unlocked phone Android may still show a compact alert.</string>
+    <string name="sc_incoming_mode_compact">Compact notification</string>
+    <string name="sc_incoming_mode_compact_detail">Do not request a full-screen window. Android decides whether to show a floating alert and which actions fit. Silence requests that Android quiet the ringer without declining the call; open the call for all available controls.</string>
+    <string name="sc_incoming_mode_compact_capability">Not needed for the selected compact notification mode.</string>
 </resources>

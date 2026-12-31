@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Bundle
 import android.os.PowerManager
+import android.os.SystemClock
 import android.telecom.Call
 import android.view.MotionEvent
 import android.view.WindowManager
@@ -41,12 +42,17 @@ class InCallActivity : ComponentActivity() {
     private var locked by mutableStateOf(true)
     private var observedLock: Boolean? = null
     private var requestedCallId by mutableStateOf<String?>(null)
+    private var quickReplyRequest by mutableStateOf<String?>(null)
+    private val surfaceToken = Any()
+    private var resumed = false
     private var registered = false
     private val touchGate = ProximityTouchGate()
     private var lastAcceptedTouch: MotionEvent? = null
     private val lockEvents = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             refreshWindowPrivacy(intent.action == Intent.ACTION_SCREEN_OFF)
+            syncCallWindow(Session.stream.value)
+            if (intent.action != Intent.ACTION_SCREEN_OFF) Session.refreshIfBound(this@InCallActivity)
         }
     }
 
@@ -68,6 +74,22 @@ class InCallActivity : ComponentActivity() {
             DiagnosticRuntime.operation(DE.CARRIER_CALL_UI).mark(DS.SNAPSHOT, DO.OK,
                 reason = if (privateScreen) DR.LOCKED else null, capability = !privateScreen)
         }
+    }
+
+    /** Keep framework window state synchronized even while Compose is paused by sleep/keyguard.
+     * Stale or recovering intents cannot claim a different live call. Active calls may occlude
+     * keyguard but never force wake or dismiss it. */
+    private fun syncCallWindow(snapshot: LiveSnapshot) {
+        val show = CallSurfacePolicy.mayShow(snapshot,requestedCallId)
+        setShowWhenLocked(show)
+        setTurnScreenOn(show && snapshot.calls.any { it.state == Call.STATE_RINGING })
+        if (resumed && show && runCatching {
+                getSystemService(PowerManager::class.java)?.isInteractive == true
+            }.getOrDefault(false)) {
+            Session.surfaceRestore.foreground(surfaceToken,snapshot.calls.map { it.id }.toSet())
+        }
+        if (snapshot.availability == CallAvailability.Ready && quickReplyRequest != null &&
+            CallSurfacePolicy.requestedReply(snapshot,quickReplyRequest) == null) quickReplyRequest = null
     }
 
     private fun clearTouch() { lastAcceptedTouch?.recycle(); lastAcceptedTouch = null }
@@ -101,6 +123,7 @@ class InCallActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         refreshWindowPrivacy()
+        syncCallWindow(Session.stream.value)
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
@@ -115,10 +138,21 @@ class InCallActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         DiagnosticRuntime.operation(DE.CARRIER_CALL_UI).mark(DS.RESUME, DO.OK)
+        resumed = true
         refreshWindowPrivacy()
         Session.refreshIfBound(this)
+        syncCallWindow(Session.stream.value)
+    }
+    override fun onUserLeaveHint() {
+        // A subsequent snapshot during the onPause race must not re-arm the minimized surface.
+        resumed = false
+        Session.surfaceRestore.leave(surfaceToken)
+        super.onUserLeaveHint()
     }
     override fun onPause() {
+        resumed = false
+        if (isFinishing) Session.surfaceRestore.leave(surfaceToken)
+        else Session.surfaceRestore.paused(surfaceToken,SystemClock.elapsedRealtime())
         cancelTouchStream()
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         Session.stream.value.calls.forEach { Session.service?.endToneFor(it.id) }
@@ -127,6 +161,7 @@ class InCallActivity : ComponentActivity() {
     }
     override fun onStop() {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (isFinishing) Session.surfaceRestore.leave(surfaceToken)
         if (registered) { unregisterReceiver(lockEvents); registered = false }
         locked = true
         observedLock = null
@@ -135,13 +170,15 @@ class InCallActivity : ComponentActivity() {
 
     private fun updateLaunch(intent: Intent) {
         requestedCallId = intent.getStringExtra("expectedCallId")
+        quickReplyRequest = requestedCallId?.takeIf { intent.getBooleanExtra("openQuickReply",false) }
+        // One-shot request only for the exact call ID; recreation/relaunch cannot implicitly retry.
+        intent.removeExtra("openQuickReply")
         keypad = intent.getBooleanExtra("keypad", false)
         val snapshot = Session.stream.value
         val valid = requestedCallId == null || snapshot.calls.any { it.id == requestedCallId }
         DiagnosticRuntime.operation(DE.CARRIER_CALL_UI).mark(DS.SAFETY, if (valid) DO.OK else DO.BLOCKED,
             reason = if (valid) null else DR.STALE_TARGET, capability = valid)
-        setShowWhenLocked(valid && snapshot.calls.isNotEmpty())
-        setTurnScreenOn(valid && snapshot.calls.any { it.state == Call.STATE_RINGING })
+        syncCallWindow(snapshot)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -149,6 +186,9 @@ class InCallActivity : ComponentActivity() {
         // No user input can actuate a hidden or unrelated call while a stale launch reconciles.
         updateLaunch(intent)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        lifecycleScope.launch {
+            Session.stream.collect { syncCallWindow(it) }
+        }
         lifecycleScope.launch {
             Session.proximityProtected.collect { near ->
                 if (near) {
@@ -163,15 +203,10 @@ class InCallActivity : ComponentActivity() {
                 val protection by Session.proximityProtected.collectAsState()
                 val expected = requestedCallId
                 val matched = expected == null || session.calls.any { it.id == expected }
-                val show = matched && session.calls.isNotEmpty()
+                val show = CallSurfacePolicy.mayShow(session,expected)
                 LaunchedEffect(show, locked) {
                     if (show) DiagnosticRuntime.operation(DE.CARRIER_CALL_UI).mark(DS.SNAPSHOT, DO.OK,
                         reason = if (locked) DR.LOCKED else null, capability = true)
-                }
-                val mayWake = show && session.calls.any { it.state == Call.STATE_RINGING }
-                SideEffect {
-                    setShowWhenLocked(show)
-                    setTurnScreenOn(mayWake)
                 }
                 LaunchedEffect(expected, session.availability, matched, session.calls.isEmpty()) {
                     if (expected != null) {
@@ -196,7 +231,10 @@ class InCallActivity : ComponentActivity() {
                             val request = requestedCallId
                             !Session.proximityProtected.value && (request == null || request == id) &&
                                 now.availability == CallAvailability.Ready && now.calls.any { it.id == id }
-                        }, unlockedNow = { !secureScreen() }, minimize = { finish() })
+                        }, unlockedNow = { !secureScreen() },
+                        minimize = { Session.surfaceRestore.leave(surfaceToken); finish() },
+                        initialReplyCallId = CallSurfacePolicy.requestedReply(session,quickReplyRequest),
+                        onInitialReplyConsumed = { id -> if (quickReplyRequest == id) quickReplyRequest = null })
                     else PrismEndedScreen(if (matched) ended else null,
                         recovering = !matched || session.availability != CallAvailability.Ready,
                         onClose = { finish() })
@@ -212,6 +250,15 @@ class InCallActivity : ComponentActivity() {
         updateLaunch(intent)
         refreshWindowPrivacy()
         Session.refreshIfBound(this)
+        syncCallWindow(Session.stream.value)
+    }
+
+    override fun onWindowFocusChanged(hasFocus:Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            refreshWindowPrivacy()
+            syncCallWindow(Session.stream.value)
+        }
     }
 
     companion object {
@@ -247,7 +294,8 @@ internal class CallScreenBindings(
 @Composable
 private fun LiveCallScreen(snapshot: LiveSnapshot, keypad: Boolean, locked: Boolean, protected: Boolean,
                            showKeypad: (Boolean) -> Unit, validTarget: (String) -> Boolean,
-                           unlockedNow: () -> Boolean, minimize: () -> Unit) {
+                           unlockedNow: () -> Boolean, minimize: () -> Unit,
+                           initialReplyCallId: String? = null, onInitialReplyConsumed: (String)->Unit = {}) {
     val c = LocalContext.current
     var portraitReady by remember { mutableStateOf<String?>(null) }
     var backdropReady by remember { mutableStateOf<String?>(null) }
@@ -298,5 +346,6 @@ private fun LiveCallScreen(snapshot: LiveSnapshot, keypad: Boolean, locked: Bool
         canActNow = validTarget,
         unlockedNow = unlockedNow,
     )
-    CallScreen(snapshot, keypad, locked, showKeypad, bindings, proximityProtected = protected)
+    CallScreen(snapshot, keypad, locked, showKeypad, bindings, proximityProtected = protected,
+        initialReplyCallId = initialReplyCallId, onInitialReplyConsumed = onInitialReplyConsumed)
 }

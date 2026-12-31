@@ -65,7 +65,7 @@
             <meta-data android:name="android.telecom.IN_CALL_SERVICE_UI" android:value="true"/>
             <intent-filter><action android:name="android.telecom.InCallService"/></intent-filter>
         </service>
-        <activity android:name=".telecom.InCallActivity" android:exported="false" android:launchMode="singleTop" android:excludeFromRecents="true" android:showWhenLocked="true" android:turnScreenOn="true"/>
+        <activity android:name=".telecom.InCallActivity" android:exported="false" android:launchMode="singleTop" android:excludeFromRecents="true" android:showWhenLocked="true" android:turnScreenOn="false"/>
         <receiver android:name=".telecom.CallActionReceiver" android:exported="false"/>
         <service android:name=".screening.DarkLineScreeningService" android:exported="true" android:permission="android.permission.BIND_SCREENING_SERVICE">
             <intent-filter><action android:name="android.telecom.CallScreeningService"/></intent-filter>

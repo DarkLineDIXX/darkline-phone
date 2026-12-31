@@ -111,20 +111,35 @@ class PrismCallUiAndroidTest {
     private fun interactive(frame: MainActivity, incoming: State<LiveCall>, locked: State<Boolean>,
                             protected: State<Boolean>, replies: MutableList<Pair<String,String>>,
                             actions: MutableList<String>, routes: MutableList<String> = mutableListOf(),
-                            ports: List<AudioPort> = emptyList()) {
+                            ports: List<AudioPort> = emptyList(),
+                            dimensions: Pair<Int, Int>? = null, fontScale: Float = 1f,
+                            unlockedTemplates: List<ReplyChoice> = listOf(ReplyChoice("test-links", exactMessage)),
+                            initialReply: State<String?>? = null, consumeReply: (String) -> Unit = {}) {
         frame.setContent { DarkLinePhoneTheme {
-            var keypad by remember { mutableStateOf(false) }
-            val fixture = incoming.value
-            CallScreen(LiveSnapshot(calls = listOf(fixture), ports = ports,
-                selectedPort = ports.firstOrNull()?.key), keypad, locked.value, { keypad = it },
-                CallScreenBindings(action = { _, a -> actions += a }, digit = { _, d -> actions += "tone:" + d },
-                    route = { routes += it }, addCall = {}, callerCard = {}, carrierVideo = {},
-                    incomingBackdrop = {}, chooseLine = {},
-                    quickReplies = { isLocked -> if (isLocked) listOf(ReplyChoice("generic", "TEST generic"))
-                        else listOf(ReplyChoice("test-links", exactMessage)) },
-                    reply = { _, id, text -> replies += id to text },
-                    unlockedNow = { !locked.value }, simulated = true),
-                proximityProtected = protected.value)
+            val screen: @Composable () -> Unit = {
+                var keypad by remember { mutableStateOf(false) }
+                val fixture = incoming.value
+                CallScreen(LiveSnapshot(calls = listOf(fixture), ports = ports,
+                    selectedPort = ports.firstOrNull()?.key), keypad, locked.value, { keypad = it },
+                    CallScreenBindings(action = { _, a -> actions += a }, digit = { _, d -> actions += "tone:" + d },
+                        route = { routes += it }, addCall = {}, callerCard = {}, carrierVideo = {},
+                        incomingBackdrop = {}, chooseLine = {},
+                        quickReplies = { isLocked -> if (isLocked) listOf(ReplyChoice("generic", "TEST generic"))
+                            else unlockedTemplates },
+                        reply = { _, id, text -> replies += id to text },
+                        unlockedNow = { !locked.value }, simulated = true),
+                    proximityProtected = protected.value, initialReplyCallId = initialReply?.value,
+                    onInitialReplyConsumed = consumeReply)
+            }
+            if (dimensions == null) screen() else BoxWithConstraints(Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center) {
+                val real = LocalDensity.current.density
+                val (w, h) = dimensions
+                val fit = minOf(maxWidth.value * real / w, maxHeight.value * real / h)
+                CompositionLocalProvider(LocalDensity provides Density(fit, fontScale)) {
+                    Box(Modifier.size(w.dp, h.dp).testTag("reply_fixture")) { screen() }
+                }
+            }
         } }
     }
 
@@ -147,7 +162,7 @@ class PrismCallUiAndroidTest {
             ui.onNodeWithTag("call_reply_template_0").performScrollTo().performClick()
             ui.onNodeWithTag("call_reply_exact_preview").assertTextEquals(exactMessage)
             ui.runOnIdle { assertTrue(sent.isEmpty()); assertTrue(actions.isEmpty()) }
-            ui.onNodeWithTag("call_reply_confirm").performScrollTo().performClick()
+            ui.onNodeWithTag("call_reply_confirm").assertIsDisplayed().performClick()
             ui.runOnIdle { assertEquals(listOf("test-links" to exactMessage), sent); assertTrue(actions.isEmpty()) }
         }
     }
@@ -184,6 +199,105 @@ class PrismCallUiAndroidTest {
             ui.runOnIdle { fixture.value = fixture.value.copy(id = "another-synthetic") }
             ui.onNodeWithTag("call_reply_exact_preview").assertDoesNotExist()
             ui.runOnIdle { assertTrue(sent.isEmpty()) }
+        }
+    }
+
+    @Test fun quickReplySheetIsWideAndConfirmationPinnedAtReferenceAndLargeFont() {
+        val choices = List(7) { i -> ReplyChoice("fixture-$i", "TEST message " + (i + 1) +
+            ". A longer synthetic text for wrapping on the compact phone.") } + ReplyChoice("last", exactMessage)
+        val cases = listOf(Triple(393, 886, 1f), Triple(320, 640, 2f))
+        for ((w, h, scale) in cases) {
+            val incoming = mutableStateOf(call(Call.STATE_RINGING).copy(canRespondViaText = true))
+            val sent = mutableListOf<Pair<String, String>>()
+            val actions = mutableListOf<String>()
+            scenario().use { frame ->
+                frame.onActivity {
+                    WindowCompat.getInsetsController(it.window, it.window.decorView).hide(WindowInsetsCompat.Type.systemBars())
+                    interactive(it, incoming, mutableStateOf(false), mutableStateOf(false), sent, actions,
+                        dimensions = w to h, fontScale = scale, unlockedTemplates = choices)
+                }
+                ui.onNodeWithTag("call_quick_reply").performScrollTo().performClick()
+                awaitReplyTemplate()
+                val sheet = ui.onNodeWithTag("call_reply_sheet").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                val safe = ui.onNodeWithTag("prism_safe_area").fetchSemanticsNode().boundsInRoot
+                val confirm = ui.onNodeWithTag("call_reply_confirm").assertIsDisplayed().assertIsNotEnabled()
+                val confirmBefore = confirm.fetchSemanticsNode().boundsInRoot
+                val scroll = ui.onNodeWithTag("call_reply_scroll").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                val firstOption = ui.onNodeWithTag("call_reply_template_0").performScrollTo().assertIsDisplayed()
+                    .fetchSemanticsNode().boundsInRoot
+                assertTrue("Sheet spans safe width ($w dp)", sheet.width >= safe.width * .94f)
+                assertTrue("Template uses sheet width ($w dp)", firstOption.width >= sheet.width * .90f)
+                assertTrue("Template touch target ($w dp)", firstOption.height >= safe.width / w * 48f - 2f)
+                assertTrue("Scroll area separate from fixed confirmation", scroll.bottom <= confirmBefore.top + 1f)
+                assertTrue("Confirmation and cancellation in safe area", confirmBefore.bottom <= safe.bottom + 1f)
+                ui.onNodeWithTag("call_reply_cancel").assertIsDisplayed()
+                ui.onNodeWithTag("call_answer").assertDoesNotExist()
+                captureReplyIfRequested("selector-${w}x${h}-font${scale.toInt()}")
+
+                ui.onNodeWithTag("call_reply_template_7").performScrollTo().assertIsDisplayed().performClick()
+                ui.onNodeWithTag("call_reply_exact_preview").performScrollTo().assertTextEquals(exactMessage)
+                val confirmAfter = ui.onNodeWithTag("call_reply_confirm").assertIsDisplayed().assertIsEnabled()
+                    .fetchSemanticsNode().boundsInRoot
+                assertEquals(confirmBefore.top, confirmAfter.top, 2f)
+                assertEquals(confirmBefore.bottom, confirmAfter.bottom, 2f)
+                captureReplyIfRequested("preview-${w}x${h}-font${scale.toInt()}")
+                ui.runOnIdle { assertTrue(sent.isEmpty()); assertTrue(actions.isEmpty()) }
+                ui.onNodeWithTag("call_reply_choose_another").performScrollTo().assertIsDisplayed().performClick()
+                awaitReplyTemplate()
+                ui.onNodeWithTag("call_reply_confirm").assertIsDisplayed().assertIsNotEnabled()
+                ui.onNodeWithTag("call_reply_template_7").performScrollTo().performClick()
+                ui.onNodeWithTag("call_reply_cancel").assertIsDisplayed().performClick()
+                ui.onNodeWithTag("call_reply_sheet").assertDoesNotExist()
+                ui.onNodeWithTag("call_answer").assertIsDisplayed()
+                ui.runOnIdle { assertTrue(sent.isEmpty()); assertTrue(actions.isEmpty()) }
+
+                ui.onNodeWithTag("call_quick_reply").performScrollTo().performClick()
+                awaitReplyTemplate()
+                ui.onNodeWithTag("call_reply_confirm").assertIsDisplayed().assertIsNotEnabled()
+                ui.onNodeWithTag("call_reply_template_7").performScrollTo().performClick()
+                ui.onNodeWithTag("call_reply_confirm").assertIsDisplayed().performClick()
+                ui.onNodeWithTag("call_reply_sheet").assertDoesNotExist()
+                ui.runOnIdle { assertEquals(listOf("last" to exactMessage), sent); assertTrue(actions.isEmpty()) }
+            }
+        }
+    }
+
+    private fun captureReplyIfRequested(label: String) {
+        if (InstrumentationRegistry.getArguments().getString("darkline_prism_visual") != "1") return
+        assertTrue("Disposable emulator required", Build.HARDWARE in setOf("ranchu", "goldfish"))
+        assertTrue("No real call", Session.stream.value.calls.isEmpty())
+        val folder = File(context.cacheDir, "prism-ux-evidence").apply { if (!exists()) assertTrue(mkdir()) }
+        val bmp = ui.onNodeWithTag("reply_fixture").captureToImage().asAndroidBitmap()
+        File(folder, "reply-$label.png").outputStream().use {
+            assertTrue(bmp.compress(Bitmap.CompressFormat.PNG, 100, it))
+        }
+    }
+
+    @Test fun notificationReplyRequestOnlyOpensMatchingReadyRingingCallAndNeverSubmits() {
+        val fixture = mutableStateOf(call(Call.STATE_RINGING).copy(canRespondViaText = false))
+        val request = mutableStateOf<String?>("another-synthetic")
+        val consumed = mutableListOf<String>()
+        val sent = mutableListOf<Pair<String, String>>()
+        val actions = mutableListOf<String>()
+        scenario().use { frame ->
+            frame.onActivity {
+                interactive(it, fixture, mutableStateOf(false), mutableStateOf(false), sent, actions,
+                    initialReply = request, consumeReply = { id -> consumed += id; request.value = null })
+            }
+            ui.onNodeWithTag("call_reply_sheet").assertDoesNotExist()
+            ui.runOnIdle { request.value = fixture.value.id }
+            ui.onNodeWithTag("call_reply_sheet").assertDoesNotExist()
+            ui.runOnIdle {
+                assertTrue(consumed.isEmpty())
+                fixture.value = fixture.value.copy(canRespondViaText = true)
+            }
+            awaitReplyTemplate()
+            ui.onNodeWithTag("call_reply_confirm").assertIsDisplayed().assertIsNotEnabled()
+            ui.runOnIdle { assertEquals(listOf("synthetic"), consumed); assertTrue(sent.isEmpty()); assertTrue(actions.isEmpty()) }
+            ui.onNodeWithTag("call_reply_close").performClick()
+            ui.onNodeWithTag("call_reply_sheet").assertDoesNotExist()
+            ui.onNodeWithTag("call_answer").assertIsDisplayed()
+            ui.runOnIdle { assertTrue(sent.isEmpty()); assertTrue(actions.isEmpty()) }
         }
     }
 

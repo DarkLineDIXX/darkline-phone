@@ -27,6 +27,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
@@ -52,6 +53,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -74,6 +76,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.sp
@@ -85,6 +88,8 @@ import com.darkline.phone.telecom.CallAlertCapabilities
 import com.darkline.phone.telecom.CallPrivacy
 import com.darkline.phone.telecom.DialerTelecom
 import com.darkline.phone.telecom.IncomingNoticeStatus
+import com.darkline.phone.telecom.IncomingDisplayMode
+import com.darkline.phone.telecom.IncomingDisplayPreferences
 import com.darkline.phone.telecom.Session
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -135,7 +140,8 @@ private fun publicCapabilityDetail(row: CapabilityRow): Int = when (row.title) {
     R.string.sc_notifications -> R.string.sc_public_notifications_detail
     R.string.sc_incoming_channel -> R.string.sc_public_incoming_detail
     R.string.sc_active_channel -> R.string.sc_public_active_detail
-    R.string.sc_fullscreen -> if (row.action == null) R.string.sc_public_fullscreen_legacy else R.string.sc_public_fullscreen_detail
+    R.string.sc_fullscreen -> if (row.detail == R.string.sc_incoming_mode_compact_capability) row.detail
+        else if (row.action == null) R.string.sc_public_fullscreen_legacy else R.string.sc_public_fullscreen_detail
     R.string.sc_proximity -> R.string.sc_public_proximity_detail
     else -> row.detail
 }
@@ -205,6 +211,7 @@ private fun collectCapabilities(context: Context, includeTechnical: Boolean = tr
     }.getOrNull() else null
 
     val notificationsEnabled = alerts?.notificationsEnabled
+    val fullScreenOptional = !includeTechnical && IncomingDisplayPreferences.mode(context) == IncomingDisplayMode.COMPACT
     val incomingState = if (notificationsEnabled == false && incoming != null) CapabilityState.ACTION else
         policy.channel(incoming, NotificationManager.IMPORTANCE_HIGH)
     val activeState = if (notificationsEnabled == false && active != null) CapabilityState.ACTION else
@@ -224,9 +231,10 @@ private fun collectCapabilities(context: Context, includeTechnical: Boolean = tr
             if (active == null) CapabilityAction.NOTIFICATIONS else CapabilityAction.ACTIVE,
             extra = channelDetail(active, NotificationManager.IMPORTANCE_LOW)),
         CapabilityRow(R.string.sc_fullscreen,
-            if (Build.VERSION.SDK_INT >= 34) R.string.sc_fullscreen_detail else R.string.sc_fullscreen_legacy,
-            if (Build.VERSION.SDK_INT >= 34) policy.gate(alerts?.fullScreenAllowed) else CapabilityState.INFO,
-            if (Build.VERSION.SDK_INT >= 34) CapabilityAction.FULL_SCREEN else null),
+            if (fullScreenOptional) R.string.sc_incoming_mode_compact_capability else
+                if (Build.VERSION.SDK_INT >= 34) R.string.sc_fullscreen_detail else R.string.sc_fullscreen_legacy,
+            if (!fullScreenOptional && Build.VERSION.SDK_INT >= 34) policy.gate(alerts?.fullScreenAllowed) else CapabilityState.INFO,
+            if (!fullScreenOptional && Build.VERSION.SDK_INT >= 34) CapabilityAction.FULL_SCREEN else null),
         CapabilityRow(R.string.sc_dnd, when(interruption) {
             NotificationManager.INTERRUPTION_FILTER_ALL -> R.string.sc_dnd_all
             NotificationManager.INTERRUPTION_FILTER_PRIORITY -> R.string.sc_dnd_priority
@@ -366,6 +374,9 @@ internal fun SettingsCenter(
     var allowScreenshots by remember(activity, activity.changes) {
         mutableStateOf(CallPrivacy.allowUnlockedCallScreenshots(activity.applicationContext))
     }
+    var incomingMode by remember(activity, activity.changes) {
+        mutableStateOf(IncomingDisplayPreferences.mode(activity.applicationContext))
+    }
     val revision = activity.changes
     val simModeSnapshot by produceState<SimModeSnapshot?>(null, activity, revision, simRevision, selectedCategory) {
         if (selectedCategory != R.string.sc_calls_group || onSim == null) {
@@ -467,6 +478,10 @@ internal fun SettingsCenter(
     val lockText = stringResource(R.string.sc_lock_name) + " " + stringResource(R.string.sc_lock_name_detail) + " " + stringResource(R.string.sc_calls_key)
     val showLock = policy.matches(query, lockText)
     val showScreenshots = policy.matches(query, stringResource(R.string.sc_call_screenshots) + " " + stringResource(R.string.sc_call_screenshots_detail) + " " + stringResource(R.string.sc_calls_key))
+    val incomingModeText = stringResource(R.string.sc_incoming_mode) + " " +
+        stringResource(R.string.sc_incoming_mode_full) + " " + stringResource(R.string.sc_incoming_mode_compact) + " " +
+        stringResource(R.string.sc_incoming_mode_full_detail) + " " + stringResource(R.string.sc_incoming_mode_compact_detail)
+    val showIncomingMode = policy.matches(query, incomingModeText + " " + stringResource(R.string.sc_calls_key))
     val catalog = selectedCategory == null && query.isBlank()
     val visibleGroups = settingsCategories.filter { selectedCategory == null || it.title == selectedCategory }.mapNotNull { category ->
         val key = stringResource(category.title) + " " + stringResource(category.keys)
@@ -474,7 +489,8 @@ internal fun SettingsCenter(
             available(link.destination) && (policy.matches(query, key) ||
                 policy.matches(query, stringResource(link.title) + " " + (link.detail?.let { stringResource(it) } ?: "")))
         }
-        if (links.isEmpty() && !(category.title == R.string.sc121_privacy && (showLock || showScreenshots))) null
+        if (links.isEmpty() && !(category.title == R.string.sc121_privacy && (showLock || showScreenshots)) &&
+            !(category.title == R.string.sc_calls_group && showIncomingMode)) null
         else category.copy(links = links)
     }
     // Each level has one fixed header. PhoneHome consumes its own inset before this
@@ -517,6 +533,31 @@ internal fun SettingsCenter(
                     actionFailure = allowScreenshots
                 }
             }
+        }
+    }
+    @Composable
+    fun RenderIncomingDisplayMode() {
+        if (!showIncomingMode) return
+        Text(stringResource(R.string.sc_incoming_mode), Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp),
+            style = settingsRowText(), fontWeight = FontWeight.SemiBold)
+        SettingsCenterModeChoice(
+            stringResource(R.string.sc_incoming_mode_full), stringResource(R.string.sc_incoming_mode_full_detail),
+            incomingMode == IncomingDisplayMode.FULL_SCREEN, "settings_incoming_mode_full",
+        ) {
+            runCatching { IncomingDisplayPreferences.setMode(activity, IncomingDisplayMode.FULL_SCREEN) }
+            incomingMode = IncomingDisplayPreferences.mode(activity)
+            actionFailure = incomingMode != IncomingDisplayMode.FULL_SCREEN
+            refresh++
+        }
+        SettingsCenterRule()
+        SettingsCenterModeChoice(
+            stringResource(R.string.sc_incoming_mode_compact), stringResource(R.string.sc_incoming_mode_compact_detail),
+            incomingMode == IncomingDisplayMode.COMPACT, "settings_incoming_mode_compact",
+        ) {
+            runCatching { IncomingDisplayPreferences.setMode(activity, IncomingDisplayMode.COMPACT) }
+            incomingMode = IncomingDisplayPreferences.mode(activity)
+            actionFailure = incomingMode != IncomingDisplayMode.COMPACT
+            refresh++
         }
     }
     @Composable
@@ -664,6 +705,8 @@ internal fun SettingsCenter(
                 }
                 item("calls-incoming") {
                     SettingsSection(stringResource(R.string.sc_prism_incoming_group)) {
+                        RenderIncomingDisplayMode()
+                        if (showIncomingMode) SettingsCenterRule()
                         RenderChecks(setOf(R.string.sc_role_phone, R.string.sc_fullscreen, R.string.sc_dnd))
                     }
                 }
@@ -699,6 +742,10 @@ internal fun SettingsCenter(
                                 RenderLink(link)
                             }
                             if (category.title == R.string.sc121_privacy) RenderPrivacySwitches()
+                            if (category.title == R.string.sc_calls_group && showIncomingMode) {
+                                if (category.links.isNotEmpty()) SettingsCenterRule()
+                                RenderIncomingDisplayMode()
+                            }
                         }
                         if (selectedCategory == null) SettingsSection(stringResource(category.title), group)
                         else SettingsCenterCard(content = group)
@@ -924,6 +971,22 @@ private fun SettingsCenterRow(link: SettingsLink, onClick: () -> Unit) {
             link.detail?.let { Text(stringResource(it), color = colors.onSurfaceVariant, style = settingsHelpText()) }
         }
         Glyph(PhoneGlyph.Chevron, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+    }
+}
+
+/** An explicit two-choice preference, not a direct grant of system alert privileges. */
+@Composable
+private fun SettingsCenterModeChoice(title: String, detail: String, chosen: Boolean,
+                                     tag: String, onChoose: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(tag)
+        .selectable(selected = chosen, onClick = onChoose, role = Role.RadioButton)
+        .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, style = settingsRowText(), fontWeight = FontWeight.Medium)
+            Text(detail, style = settingsHelpText(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        RadioButton(selected = chosen, onClick = null)
     }
 }
 

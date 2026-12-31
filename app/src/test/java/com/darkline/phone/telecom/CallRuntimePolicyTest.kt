@@ -94,6 +94,10 @@ class CallRuntimePolicyTest {
         val none = NotificationManager.IMPORTANCE_NONE
         val allowed = CallAlertCapabilities(true, high, low, true)
         assertTrue(allowed.incomingFullScreen)
+        assertTrue(allowed.requestFullScreen(IncomingDisplayMode.FULL_SCREEN, ringing = true, passive = false))
+        assertFalse(allowed.requestFullScreen(IncomingDisplayMode.COMPACT, ringing = true, passive = false))
+        assertFalse(allowed.requestFullScreen(IncomingDisplayMode.FULL_SCREEN, ringing = false, passive = false))
+        assertFalse(allowed.requestFullScreen(IncomingDisplayMode.FULL_SCREEN, ringing = true, passive = true))
         assertTrue(allowed.activeUsable)
         assertFalse(CallAlertCapabilities(false, high, low, true).incomingUsable)
         assertFalse(CallAlertCapabilities(true, none, low, true).incomingCanInterrupt)
@@ -103,6 +107,7 @@ class CallRuntimePolicyTest {
         assertFalse(lowGate.incomingCanInterrupt)
         assertFalse(lowGate.activeUsable)
         assertFalse(CallAlertCapabilities(true, high, low, false).incomingFullScreen)
+        assertFalse(CallAlertCapabilities(true, high, low, false).requestFullScreen(IncomingDisplayMode.FULL_SCREEN, ringing = true, passive = false))
     }
 
     @Test fun retryCacheRecordsOnlyTheSubmissionAndIsBoundedByObservedGate() {

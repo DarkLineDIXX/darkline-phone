@@ -12,6 +12,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -30,6 +31,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.darkline.phone.R
 import com.darkline.phone.BuildConfig
+import com.darkline.phone.telecom.IncomingDisplayMode
+import com.darkline.phone.telecom.IncomingDisplayPreferences
 import java.io.File
 import com.darkline.phone.update.UpdateCoordinator
 import com.darkline.phone.update.UpdatePhase
@@ -107,6 +110,44 @@ class SettingsCenterAndroidTest {
         val density = context.resources.displayMetrics.density
         assertTrue("Back target must be at least 48dp", bounds.width / density >= 47.5f && bounds.height / density >= 47.5f)
         assertTrue("Title must not overlap back", titleNode.fetchSemanticsNode().boundsInRoot.left >= bounds.right)
+    }
+
+    @Test fun incomingDisplayModeCanBeSelectedAndPersistsAcrossReopen() {
+        assumeTrue("Disposable emulator only", Build.HARDWARE in setOf("ranchu", "goldfish"))
+        val legal = context.getSharedPreferences(LegalAcknowledgement.PREFS, Context.MODE_PRIVATE)
+        val hadLegal = legal.contains(LegalAcknowledgement.KEY)
+        val oldLegal = LegalAcknowledgement.currentRevision(context)
+        val prefs = context.getSharedPreferences("call_display_v1", Context.MODE_PRIVATE)
+        val oldMode = prefs.getString("incoming_mode", null)
+        fun select(tag: String) = compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag(tag))
+        try {
+            assertTrue(LegalAcknowledgement.acknowledge(context))
+            assertTrue(prefs.edit().remove("incoming_mode").commit())
+            assertEquals(IncomingDisplayMode.FULL_SCREEN, IncomingDisplayPreferences.mode(context))
+            ActivityScenario.launch(MainActivity::class.java).use {
+                openCatalog(); openCategory(R.string.sc_calls_group)
+                select("settings_incoming_mode_full")
+                compose.onNodeWithTag("settings_incoming_mode_full").assertIsSelected()
+                select("settings_incoming_mode_compact")
+                compose.onNodeWithTag("settings_incoming_mode_compact").assertIsDisplayed().performClick()
+                compose.waitForIdle()
+                assertEquals(IncomingDisplayMode.COMPACT, IncomingDisplayPreferences.mode(context))
+                compose.onNodeWithTag("settings_incoming_mode_compact").assertIsSelected()
+            }
+            ActivityScenario.launch(MainActivity::class.java).use {
+                openCatalog(); openCategory(R.string.sc_calls_group)
+                select("settings_incoming_mode_compact")
+                compose.onNodeWithTag("settings_incoming_mode_compact").assertIsSelected()
+                select("settings_incoming_mode_full")
+                compose.onNodeWithTag("settings_incoming_mode_full").performClick()
+                compose.waitForIdle()
+                assertEquals(IncomingDisplayMode.FULL_SCREEN, IncomingDisplayPreferences.mode(context))
+                compose.onNodeWithTag("settings_incoming_mode_full").assertIsSelected()
+            }
+        } finally {
+            assertTrue(prefs.edit().apply { if (oldMode == null) remove("incoming_mode") else putString("incoming_mode", oldMode) }.commit())
+            assertTrue(legal.edit().apply { if (hadLegal) putInt(LegalAcknowledgement.KEY, oldLegal) else remove(LegalAcknowledgement.KEY) }.commit())
+        }
     }
 
     @Test fun singleHeaderAndDirectSingletonDestinations() {

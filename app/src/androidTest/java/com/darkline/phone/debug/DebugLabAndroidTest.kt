@@ -143,7 +143,7 @@ class DebugLabAndroidTest {
             compose.onNodeWithTag("call_quick_reply").performScrollTo().performClick()
             compose.waitUntil(8_000L) { compose.onAllNodesWithTag("call_reply_template_0").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("call_reply_template_0").performScrollTo().performClick()
-            compose.onNodeWithTag("call_reply_confirm").performScrollTo().performClick()
+            compose.onNodeWithTag("call_reply_confirm").assertIsDisplayed().performClick()
             compose.onNodeWithTag("debug_lab_outcome").assertIsDisplayed()
             compose.onNodeWithText(text(R.string.lab_event_sms_reply)).assertIsDisplayed()
             assertEquals(before, Session.stream.value.calls)

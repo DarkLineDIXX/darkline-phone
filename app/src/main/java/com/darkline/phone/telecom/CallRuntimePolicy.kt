@@ -131,6 +131,11 @@ internal data class CallAlertCapabilities(
     /** A FullScreenIntent may be attached only if the channel and the Android permission permit it. */
     val incomingFullScreen get() = incomingCanInterrupt && fullScreenAllowed
 
+    /** Compact mode never attaches a full-screen request. Android always controls actual rendering;
+     * even the full-screen preference may appear as heads-up on an unlocked device. */
+    fun requestFullScreen(mode: IncomingDisplayMode, ringing: Boolean, passive: Boolean): Boolean =
+        mode == IncomingDisplayMode.FULL_SCREEN && ringing && !passive && incomingFullScreen
+
     companion object {
         const val INCOMING_CHANNEL = "incoming-calls-v1"
         const val ACTIVE_CHANNEL = "active-calls-v1"
@@ -171,6 +176,26 @@ internal data class CallAlertCapabilities(
                 android.content.pm.PackageManager.PERMISSION_GRANTED
             return CallAlertCapabilities(enabled, incoming, active, fsi)
         }
+    }
+}
+
+/** Explicit user choice; no channel rewrites, extra runtime permission or background activity launch. */
+internal enum class IncomingDisplayMode { FULL_SCREEN, COMPACT }
+
+internal object IncomingDisplayPreferences {
+    private const val PREFS = "call_display_v1"
+    private const val MODE = "incoming_mode"
+
+    fun mode(context: android.content.Context): IncomingDisplayMode = runCatching {
+        val value = context.applicationContext.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+            .getString(MODE, null)
+        IncomingDisplayMode.entries.firstOrNull { it.name == value } ?: IncomingDisplayMode.FULL_SCREEN
+    }.getOrDefault(IncomingDisplayMode.FULL_SCREEN)
+
+    fun setMode(context: android.content.Context, mode: IncomingDisplayMode) {
+        context.applicationContext.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+            .edit().putString(MODE, mode.name).apply()
+        Session.refreshIfBound(context)
     }
 }
 
