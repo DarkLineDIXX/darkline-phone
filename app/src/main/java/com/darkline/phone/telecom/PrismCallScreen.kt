@@ -1035,7 +1035,7 @@ private data class PrismToolsMetrics(val columns: Int, val cellWidth: Dp, val ce
             Button(onClick = { chosen?.takeIf { templates?.contains(it) == true }?.let(onReply) },
                 enabled = enabled && chosen != null && templates?.contains(chosen) == true,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("call_reply_confirm"),
-                colors = ButtonDefaults.buttonColors(containerColor = endFace, contentColor = Color(0xFFFFF1F3))) {
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFECC0C5), contentColor = Color(0xFF54212B))) {
                 Text(if (simulated) c.tr("TEST: decline and SMS", "ТЕСТ: отклонить и SMS")
                     else c.tr("Decline and request SMS", "Отклонить и отправить SMS"), textAlign = TextAlign.Center)
             }

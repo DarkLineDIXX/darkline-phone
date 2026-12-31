@@ -201,13 +201,14 @@ class ContactProviderAndroidTest {
         val wrong=ContactRepository(context,testCreateQuery={uri,columns,selection,args->
             if(RawContacts.ACCOUNT_NAME in columns){
                 val id=ContentUris.parseId(uri)
-                MatrixCursor(columns).apply{addRow(columns.map{column->when(column){
+                val values=Array<Any?>(columns.size){index->when(columns[index]){
                     RawContacts._ID->id
                     RawContacts.ACCOUNT_NAME->"Synthetic mismatch"
                     RawContacts.ACCOUNT_TYPE->"invalid.synthetic.account"
                     RawContacts.DELETED->0
                     else->null
-                }}.toTypedArray())}
+                }}
+                MatrixCursor(columns).apply{addRow(values)}
             }else resolver.query(uri,columns,selection,args,null)
         },testCreateBatch={ops->batches++;resolver.applyBatch(ContactsContract.AUTHORITY,ops)})
         assertEquals(ContactSave.CreationUnconfirmed(ContactCreateFailure.ACCOUNT_READBACK),
