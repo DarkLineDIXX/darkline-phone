@@ -84,7 +84,7 @@ class UpgradeDevice(common.Device):
         self.launch()
         self.press("settings")
         self.press("appearance_group",True)
-        self.press("theme_title",True)
+        self.visible("amoled",True)
 
     def selected(self,key):
         def check(root):
