@@ -254,10 +254,11 @@ private fun fieldTypeLabel(c:android.content.Context,field:ContactDraftField):St
 }
 
 @Composable internal fun InternalContactEditor(activity:MainActivity,contact:ContactNumber?,initialNumber:String?,
-    onClose:()->Unit,onSaved:()->Unit,lineNames:Map<android.telecom.PhoneAccountHandle,String> = emptyMap(),region:String?=null) {
+    onClose:()->Unit,onSaved:()->Unit,lineNames:Map<android.telecom.PhoneAccountHandle,String> = emptyMap(),region:String?=null,
+    onCheckContacts:()->Unit=onClose,testRepository:ContactRepository?=null) {
     val c=LocalContext.current;val cs=MaterialTheme.colorScheme
     val focus=LocalFocusManager.current;val keyboard=LocalSoftwareKeyboardController.current
-    val repo=remember(activity){ContactRepository(activity.applicationContext)}
+    val repo=remember(activity,testRepository){testRepository?:ContactRepository(activity.applicationContext)}
     val scope=rememberCoroutineScope()
     val creating=contact==null
     val existing by produceState<ContactRead?>(null,contact?.id,contact?.number){
@@ -276,6 +277,8 @@ private fun fieldTypeLabel(c:android.content.Context,field:ContactDraftField):St
     var fieldMenu by remember{mutableStateOf(false)};var accountMenu by remember{mutableStateOf(false)}
     var savedWithWarning by remember{mutableStateOf(false)}
     var partialSaved by remember{mutableStateOf(false)}
+    var checkAfterClose by remember{mutableStateOf(false)}
+    var reportableFailure by remember{mutableStateOf(false)}
     var googleChoosing by remember{mutableStateOf(false)}
     LaunchedEffect(creating){if(creating)source=withContext(Dispatchers.IO){runCatching{repo.localSource()}.getOrNull()}}
     LaunchedEffect(snapshot){
@@ -296,6 +299,7 @@ private fun fieldTypeLabel(c:android.content.Context,field:ContactDraftField):St
         val selectedRaw=raw
         val staged=value.fields.filter{it.kind==ContactFieldKind.PHONE}.mapNotNull{field->simEdits[field.key]?.let{field.value() to it}}
         if(!creating&&(selectedRaw==null||snapshot==null))return
+        reportableFailure=false
         busy=true;scope.launch{
             val result=withContext(Dispatchers.IO){if(creating)repo.create(chosenSource,value)else repo.update(requireNotNull(snapshot),requireNotNull(selectedRaw),value)}
             val persisted=result is ContactSave.Stored || result is ContactSave.Partial || result==ContactSave.Unchanged
@@ -317,9 +321,18 @@ private fun fieldTypeLabel(c:android.content.Context,field:ContactDraftField):St
                         "Контакт сохранён. Настройку SIM не удалось применить полностью. Проверьте её в карточке.")
                 }
                 is ContactSave.Partial->{
-                    partialSaved=true;blocked=true;message=c.contactSaveText(result)+if(routeOk)"" else "\n"+c.tr("Check the SIM preference too.","Проверьте также настройку SIM.")
+                    partialSaved=true;blocked=true;reportableFailure=true;message=c.contactSaveText(result)+if(routeOk)"" else "\n"+c.tr("Check the SIM preference too.","Проверьте также настройку SIM.")
                 }
-                else->{message=c.contactSaveText(result);if(result==ContactSave.Conflict||result==ContactSave.Uncertain)blocked=true}
+                is ContactSave.CreationUnconfirmed->{
+                    blocked=true;checkAfterClose=true;reportableFailure=true;message=c.contactSaveText(result)
+                }
+                else->{
+                    message=c.contactSaveText(result)
+                    if(result==ContactSave.Conflict||result==ContactSave.Uncertain){
+                        blocked=true;reportableFailure=true
+                        if(creating)checkAfterClose=true
+                    }
+                }
             }
         }
     }
@@ -535,12 +548,16 @@ private fun fieldTypeLabel(c:android.content.Context,field:ContactDraftField):St
     }}
     if(closeConfirm)AlertDialog(onDismissRequest={closeConfirm=false},
         title={Text(if(blocked)c.tr("Close editor?","Закрыть редактор?")else c.tr("Discard changes?","Отменить изменения?"))},text={Text(c.tr("Unconfirmed or unsaved fields may be lost from this draft. Existing saved contact data will not be deleted.","Неподтверждённые или несохранённые поля могут быть потеряны из черновика. Сохранённые данные контакта не удаляются."))},
-        confirmButton={TextButton({closeConfirm=false;if(partialSaved)onSaved()else onClose()}){Text(if(blocked)c.tr("Close","Закрыть")else c.tr("Discard","Отменить"))}},
+        confirmButton={TextButton({closeConfirm=false;if(partialSaved)onSaved()else if(checkAfterClose)onCheckContacts()else onClose()}){Text(if(blocked)c.tr("Close","Закрыть")else c.tr("Discard","Отменить"))}},
         dismissButton={TextButton({closeConfirm=false}){Text(c.tr("Keep editing","Продолжить"))}})
     switchConfirm?.let{target->AlertDialog(onDismissRequest={switchConfirm=null},title={Text(c.tr("Change source?","Сменить источник?"))},
         text={Text(c.tr("Discard unsaved edits to this source before editing another.","Отменить несохранённые изменения текущего источника перед выбором другого."))},
         confirmButton={TextButton({switchConfirm=null;chooseRaw(target)}){Text(c.tr("Switch","Сменить"))}},
         dismissButton={TextButton({switchConfirm=null}){Text(c.tr("Cancel","Отмена"))}})}
-    if(message.isNotBlank())AlertDialog(onDismissRequest={message=""},title={Text(c.tr("Contact","Контакт"))},text={Text(message)},
-        confirmButton={TextButton({message="";if(savedWithWarning)onSaved()}){Text(c.tr("OK","ОК"))}})
+    if(message.isNotBlank())AlertDialog(onDismissRequest={message="";reportableFailure=false},title={Text(c.tr("Contact","Контакт"))},text={Text(message)},
+        dismissButton=if(reportableFailure) ({
+            TextButton(onClick={com.darkline.phone.diagnostics.DiagnosticsActivity.openContactSaveError(activity)},
+                modifier=Modifier.testTag("contact_send_report")){Text(c.tr("Send report","Отправить отчёт"))}
+        }) else null,
+        confirmButton={TextButton({message="";reportableFailure=false;if(savedWithWarning)onSaved()}){Text(c.tr("OK","ОК"))}})
 }

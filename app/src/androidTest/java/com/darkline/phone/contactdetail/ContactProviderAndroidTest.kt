@@ -3,6 +3,8 @@ package com.darkline.phone.contactdetail
 
 import android.content.ContentUris
 import android.content.ContentValues
+import android.database.MatrixCursor
+import android.provider.ContactsContract.CommonDataKinds.Email
 import android.content.OperationApplicationException
 import android.provider.ContactsContract.CommonDataKinds.Organization
 import android.provider.ContactsContract.CommonDataKinds.Website
@@ -140,6 +142,80 @@ class ContactProviderAndroidTest {
         val snapshot=load(partial.rawId)
         assertEquals(1,snapshot.rows.count{it.kind==ContactFieldKind.WEBSITE&&it.value()=="https://t.me/synthetic_fixture"})
         assertEquals(1,snapshot.rows.count{it.kind==ContactFieldKind.ORGANIZATION})
+    }
+
+    @Test fun localCoreWithTwoTypedNumbersSurvivesIncompatibleOptionalEmail() {
+        val first="+1 (202) 555-0181";val second="+1 202 555 0182"
+        attempted+=first;attempted+=second
+        assertTrue(matchingRaws(first).isEmpty()&&matchingRaws(second).isEmpty())
+        val draft=expandedDraft(first).let{it.copy(fields=it.fields+listOf(
+            ContactDraftField.fresh(ContactFieldKind.PHONE,mapOf(Data.DATA1 to second,Data.DATA2 to Phone.TYPE_WORK.toString())),
+            ContactDraftField.fresh(ContactFieldKind.EMAIL,mapOf(Data.DATA1 to "synthetic@example.invalid",Data.DATA2 to Email.TYPE_WORK.toString()))))}
+        var batches=0
+        val rejecting=ContactRepository(context){ops->
+            batches++
+            if(batches==4)throw IllegalArgumentException("Synthetic optional provider rejection")
+            resolver.applyBatch(ContactsContract.AUTHORITY,ops)
+        }
+        val result=rejecting.create(rejecting.localSource(),draft)
+        assertTrue(result is ContactSave.Partial)
+        val raw=(result as ContactSave.Partial).rawId;created+=raw
+        assertEquals(setOf(ContactFieldKind.EMAIL),result.unconfirmed)
+        assertEquals(4,batches)
+        assertEquals(listOf(raw),matchingRaws(first));assertEquals(listOf(raw),matchingRaws(second))
+        val snapshot=load(raw)
+        assertEquals(setOf(Phone.TYPE_MOBILE.toString(),Phone.TYPE_WORK.toString()),
+            snapshot.rows.filter{it.rawId==raw&&it.kind==ContactFieldKind.PHONE}.map{it.value(Data.DATA2)}.toSet())
+        assertTrue(snapshot.rows.any{it.kind==ContactFieldKind.ORGANIZATION&&it.value(Data.DATA5)=="Synthetic department"})
+        assertTrue(snapshot.rows.any{it.kind==ContactFieldKind.WEBSITE&&it.value()=="https://t.me/synthetic_fixture"})
+    }
+
+    @Test fun rejectedFirstWriteIsNotRetried(){
+        val number="+12025550183";attempted+=number
+        var batches=0
+        val rejecting=ContactRepository(context){_->batches++;throw IllegalArgumentException("Synthetic incompatible core")}
+        val result=rejecting.create(rejecting.localSource(),expandedDraft(number))
+        assertEquals(ContactSave.CreationUnconfirmed(ContactCreateFailure.WRITE_REJECTED),result)
+        assertEquals(1,batches);assertTrue(matchingRaws(number).isEmpty())
+    }
+
+    @Test fun transientMissingAndUnsupportedReadbackUsesExactRawWithoutRetryingInsert(){
+        val number="+12025550184";attempted+=number
+        var batches=0;var accountReads=0
+        val recovering=ContactRepository(context,testCreateQuery={uri,columns,selection,args->
+            if(RawContacts.ACCOUNT_NAME in columns){
+                accountReads++
+                if(accountReads==1)throw IllegalArgumentException("Synthetic unsupported item query")
+                if(accountReads==2)null else resolver.query(uri,columns,selection,args,null)
+            }else resolver.query(uri,columns,selection,args,null)
+        },testCreateBatch={ops->batches++;resolver.applyBatch(ContactsContract.AUTHORITY,ops)})
+        val result=recovering.create(recovering.localSource(),expandedDraft(number))
+        assertTrue(result is ContactSave.Stored)
+        val raw=(result as ContactSave.Stored).rawId;created+=raw
+        assertTrue(accountReads>=3);assertEquals(3,batches);assertEquals(listOf(raw),matchingRaws(number))
+    }
+
+    @Test fun sourceMismatchNeverAppendsOrDuplicatesCore(){
+        val number="+12025550185";attempted+=number
+        var batches=0
+        val wrong=ContactRepository(context,testCreateQuery={uri,columns,selection,args->
+            if(RawContacts.ACCOUNT_NAME in columns){
+                val id=ContentUris.parseId(uri)
+                MatrixCursor(columns).apply{addRow(columns.map{column->when(column){
+                    RawContacts._ID->id
+                    RawContacts.ACCOUNT_NAME->"Synthetic mismatch"
+                    RawContacts.ACCOUNT_TYPE->"invalid.synthetic.account"
+                    RawContacts.DELETED->0
+                    else->null
+                }}.toTypedArray())}
+            }else resolver.query(uri,columns,selection,args,null)
+        },testCreateBatch={ops->batches++;resolver.applyBatch(ContactsContract.AUTHORITY,ops)})
+        assertEquals(ContactSave.CreationUnconfirmed(ContactCreateFailure.ACCOUNT_READBACK),
+            wrong.create(wrong.localSource(),expandedDraft(number)))
+        assertEquals(1,batches)
+        val raw=matchingRaws(number).single();created+=raw
+        val snapshot=load(raw)
+        assertTrue(snapshot.rows.none{it.kind==ContactFieldKind.ORGANIZATION||it.kind==ContactFieldKind.WEBSITE})
     }
 
     @Test fun createsEditsSelectedRawAndPreservesUnknownRows(){

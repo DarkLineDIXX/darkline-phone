@@ -5,6 +5,8 @@ import android.content.ContentUris
 import android.content.Intent
 import android.os.Build
 import android.provider.ContactsContract.RawContacts
+import com.darkline.phone.R
+import androidx.compose.ui.semantics.SemanticsProperties
 import android.provider.ContactsContract.Data
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.ContactsContract.CommonDataKinds.Organization
@@ -69,7 +71,8 @@ class ContactEditorAndroidTest {
     }
     @Test fun nativeEditorSavesDepartmentAndNormalizedSocialLink(){
         assertTrue(Build.HARDWARE in setOf("ranchu","goldfish"))
-        val number="+12025550174";assertTrue(matchingRaws(number).isEmpty())
+        val number="+12025550174";val second="+1 (202) 555-0187"
+        assertTrue(matchingRaws(number).isEmpty()&&matchingRaws(second).isEmpty())
         val saved=AtomicBoolean(false);val ru=context.resources.configuration.locales[0].language=="ru"
         try{
             ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java).setAction(Intent.ACTION_DIAL)).use{frame->
@@ -77,6 +80,12 @@ class ContactEditorAndroidTest {
                 ui.waitUntil(10000L){ui.onAllNodesWithTag("contact_first_name").fetchSemanticsNodes().isNotEmpty()}
                 ui.onNodeWithTag("contact_first_name").performScrollTo().performTextInput("Synthetic department/social")
                 ui.onNodeWithTag("contact_phone_field").performScrollTo().performTextInput(number)
+                dismissIme(frame)
+                val picker=ui.onNodeWithTag("contact_editor_type_picker",useUnmergedTree=true)
+                picker.performScrollTo().assertIsDisplayed().performTouchInput{click()}
+                ui.onNodeWithText(if(ru)"Рабочий" else "Work").assertIsDisplayed().performClick()
+                ui.onNodeWithText(if(ru)"Добавить номер" else "Add number").performScrollTo().assertIsDisplayed().performTouchInput{click()}
+                ui.onAllNodesWithTag("contact_phone_field")[1].performScrollTo().performTextInput(second)
                 dismissIme(frame)
                 ui.onNodeWithTag("contact_add_field").performScrollTo().assertIsDisplayed().performTouchInput{click()}
                 ui.onNodeWithText(if(ru) "Организация" else "Organization").performClick()
@@ -91,13 +100,57 @@ class ContactEditorAndroidTest {
                 clickSave(frame)
                 ui.waitUntil(20000L){saved.get()}
                 val raw=matchingRaws(number).single()
+                assertEquals(setOf(raw),matchingRaws(second))
+                val phoneTypes=resolver.query(Data.CONTENT_URI,arrayOf(Data.DATA2),
+                    Data.RAW_CONTACT_ID+"=? AND "+Data.MIMETYPE+"=?",arrayOf(raw.toString(),Phone.CONTENT_ITEM_TYPE),null)!!.use{
+                    buildSet{while(it.moveToNext())add(it.getInt(0))}
+                }
+                assertEquals(setOf(Phone.TYPE_WORK,Phone.TYPE_MOBILE),phoneTypes)
                 val stored=resolver.query(Data.CONTENT_URI,arrayOf(Data.MIMETYPE,Data.DATA1,Data.DATA3,Data.DATA5),
                     Data.RAW_CONTACT_ID+"=?",arrayOf(raw.toString()),null)!!.use{c->buildList{while(c.moveToNext())add(List(4){c.getString(it)})}}
                 assertTrue(stored.any{it[0]==Organization.CONTENT_ITEM_TYPE&&it[3]=="Synthetic department"})
                 assertTrue(stored.any{it[0]==Website.CONTENT_ITEM_TYPE&&it[1]=="https://t.me/synthetic_fixture"&&it[2]=="Telegram"})
             }
-        }finally{matchingRaws(number).forEach{resolver.delete(ContentUris.withAppendedId(RawContacts.CONTENT_URI,it),null,null)}}
+        }finally{(matchingRaws(number)+matchingRaws(second)).forEach{resolver.delete(ContentUris.withAppendedId(RawContacts.CONTENT_URI,it),null,null)}}
     }
+    @Test fun rejectedCreateOffersStructuredReportAndRetainsBlockedDraft(){
+        assertTrue(Build.HARDWARE in setOf("ranchu","goldfish"))
+        val number="+12025550186";val name="Synthetic Private Fixture"
+        assertTrue(matchingRaws(number).isEmpty())
+        var attempts=0
+        val rejecting=ContactRepository(context){_->attempts++;throw IllegalArgumentException("Synthetic rejected core")}
+        val saved=AtomicBoolean(false)
+        ActivityScenario.launch<MainActivity>(Intent(context,MainActivity::class.java).setAction(Intent.ACTION_DIAL)).use{frame->
+            frame.onActivity{a->a.setContent{DarkLinePhoneTheme{InternalContactEditor(a,null,null,{},{saved.set(true)},
+                testRepository=rejecting)}}}
+            ui.waitUntil(10_000L){ui.onAllNodesWithTag("contact_first_name").fetchSemanticsNodes().isNotEmpty()}
+            ui.onNodeWithTag("contact_first_name").performScrollTo().performTextInput(name)
+            ui.onNodeWithTag("contact_phone_field").performScrollTo().performTextInput(number)
+            clickSave(frame)
+            ui.waitUntil(15_000L){ui.onAllNodesWithTag("contact_send_report").fetchSemanticsNodes().isNotEmpty()}
+            ui.onNodeWithTag("contact_send_report").assertIsDisplayed().performClick()
+            ui.waitUntil(10_000L){ui.onAllNodesWithText(context.getString(R.string.diagnostics_show_preview)).fetchSemanticsNodes().isNotEmpty()}
+            ui.onNodeWithText(context.getString(R.string.diagnostics_title)).assertIsDisplayed()
+            ui.onNodeWithText(context.getString(R.string.diagnostics_add_image)).assertDoesNotExist()
+            ui.onNodeWithText(context.getString(R.string.diagnostics_description)).assertDoesNotExist()
+            ui.onNodeWithText(context.getString(R.string.diagnostics_show_preview)).performScrollTo().performClick()
+            val exact=ui.onNodeWithTag("diagnostics_exact_preview",useUnmergedTree=true)
+                .fetchSemanticsNode().config[SemanticsProperties.Text].joinToString{it.text}
+            val json=org.json.JSONObject(exact)
+            assertFalse(json.getBoolean("screenshot_attached"))
+            assertFalse(json.has("user_description"));assertFalse(json.has("crash"))
+            assertFalse(exact.contains(name));assertFalse(exact.contains(number))
+            assertTrue(exact.contains("CONTACT_SAVE"));assertTrue(exact.contains("INCOMPATIBLE"))
+            ui.onNodeWithText(context.getString(R.string.diagnostics_back)).assertIsDisplayed().performClick()
+            ui.waitUntil(10_000L){ui.onAllNodesWithTag("contact_send_report").fetchSemanticsNodes().isNotEmpty()}
+            ui.onNodeWithText(if(context.resources.configuration.locales[0].language=="ru")"ОК" else "OK").performClick()
+            ui.onNodeWithTag("contact_save").assertIsNotEnabled()
+            ui.onNodeWithTag("contact_phone_field").assertTextContains(number)
+            ui.onNodeWithTag("contact_first_name").assertTextContains(name)
+            assertFalse(saved.get());assertEquals(1,attempts);assertTrue(matchingRaws(number).isEmpty())
+        }
+    }
+
     @Test fun compactPhoneTypePickerWritesSelectedType(){
         assertTrue(Build.HARDWARE in setOf("ranchu","goldfish"))
         val number="+12025550195"

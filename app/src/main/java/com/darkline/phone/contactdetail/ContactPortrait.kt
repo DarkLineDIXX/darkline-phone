@@ -108,9 +108,27 @@ internal fun Context.contactSaveText(result:ContactSave):String=when(result){
     ContactSave.Invalid->tr("Check the changed fields and keep a valid phone number.","Проверьте изменённые поля и оставьте корректный номер.")
     ContactSave.Conflict->tr("Contact changed or provider rejected the edit. Reopen it before saving again.","Контакт изменился или система отклонила правку. Откройте заново перед сохранением.")
     is ContactSave.Partial->{
-        val groups=result.unconfirmed.map{if(it==ContactFieldKind.ORGANIZATION)tr("organization / department","организация / отдел")else tr("website / social profile","сайт / соцсеть")}.joinToString(", ")
+        val groups=result.unconfirmed.map{when(it){
+            ContactFieldKind.NAME->tr("name","имя")
+            ContactFieldKind.PHONE->tr("phone numbers","номера")
+            ContactFieldKind.EMAIL->tr("email","электронная почта")
+            ContactFieldKind.WEBSITE->tr("website / social profile","сайт / соцсеть")
+            ContactFieldKind.NOTE->tr("note","заметка")
+            ContactFieldKind.ORGANIZATION->tr("organization / department","организация / отдел")
+            ContactFieldKind.ADDRESS->tr("address","адрес")
+            ContactFieldKind.BIRTHDAY->tr("birthday","день рождения")
+            ContactFieldKind.PHOTO->tr("photo","фото")
+        }}.joinToString(", ")
         tr("The contact was created, but these fields were not confirmed: ","Контакт создан, но не подтверждены поля: ")+groups+tr(". Your draft remains on screen. Do not create a duplicate; reopen the saved contact to check the details.",". Черновик остаётся на экране. Не создавайте дубликат: откройте сохранённый контакт, чтобы проверить поля.")
     }
+    is ContactSave.CreationUnconfirmed->when(result.stage){
+        ContactCreateFailure.WRITE_REJECTED->tr("Android rejected the contact write as incompatible.","Android отклонил запись контакта как несовместимую.")
+        ContactCreateFailure.INSERT_RESULT->tr("Android did not confirm the result of creating the contact.","Android не подтвердил результат создания контакта.")
+        ContactCreateFailure.ACCOUNT_READBACK->tr("The storage account could not be confirmed after the write.","После записи не удалось подтвердить аккаунт хранения.")
+        ContactCreateFailure.NAME_READBACK->tr("The saved contact name could not be confirmed after the write.","После записи не удалось подтвердить имя контакта.")
+        ContactCreateFailure.PHONE_READBACK->tr("Not all saved phone numbers could be confirmed after the write.","После записи не удалось подтвердить все номера.")
+    }+tr(" Your draft remains open. Do not create a duplicate; check your contacts first. You can send a technical report without contact data.",
+        " Черновик остаётся на экране. Не создавайте дубликат: сначала проверьте список контактов. Можно отправить технический отчёт без данных контакта.")
     ContactSave.Uncertain->tr("Save result is not confirmed. Reopen contacts to check it; don't repeat blindly.","Сохранение не подтверждено. Проверьте контакт заново; не повторяйте вслепую.")
     else->""
 }

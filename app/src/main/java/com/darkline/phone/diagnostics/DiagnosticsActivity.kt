@@ -48,6 +48,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -76,7 +77,8 @@ class DiagnosticsActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val origin = ReportOrigin.entries.firstOrNull { it.name == intent.getStringExtra("origin") } ?: ReportOrigin.MANUAL
         val model = ViewModelProvider(this)[DiagnosticViewModel::class.java]
-        setContent { DarkLinePhoneTheme { DiagnosticsScreen(this, model, origin) } }
+        val structuredOnly = intent.getBooleanExtra("structured_only", false)
+        setContent { DarkLinePhoneTheme { DiagnosticsScreen(this, model, origin, structuredOnly) } }
     }
 
     companion object {
@@ -85,8 +87,14 @@ class DiagnosticsActivity : ComponentActivity() {
             DiagnosticRuntime.event(DiagnosticEvent.HANDLED_ERROR)
             open(context, ReportOrigin.HANDLED_ERROR)
         }
-        internal fun open(context: Context, origin: ReportOrigin): Boolean = runCatching {
-            context.startActivity(Intent(context, DiagnosticsActivity::class.java).putExtra("origin", origin.name).apply {
+        /** Explicit contact failure action; no editor data, description, image or crash is passed. */
+        @JvmStatic fun openContactSaveError(context: Context) {
+            DiagnosticRuntime.event(DiagnosticEvent.HANDLED_ERROR)
+            open(context, ReportOrigin.HANDLED_ERROR, structuredOnly = true)
+        }
+        internal fun open(context: Context, origin: ReportOrigin, structuredOnly:Boolean=false): Boolean = runCatching {
+            context.startActivity(Intent(context, DiagnosticsActivity::class.java).putExtra("origin", origin.name)
+                .putExtra("structured_only",structuredOnly).apply {
                 if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             })
             true
@@ -118,7 +126,7 @@ private data class MailRequest(val payload: ExportPayload, val recipient: String
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DiagnosticsScreen(activity: DiagnosticsActivity, model: DiagnosticViewModel, origin: ReportOrigin) {
+private fun DiagnosticsScreen(activity: DiagnosticsActivity, model: DiagnosticViewModel, origin: ReportOrigin, structuredOnly:Boolean) {
     val scope = rememberCoroutineScope()
     val prefs = remember { DiagnosticPreferences(activity) }
     val hasAccelerometer = remember { DiagnosticsCollector.hasAccelerometer(activity) }
@@ -142,7 +150,7 @@ private fun DiagnosticsScreen(activity: DiagnosticsActivity, model: DiagnosticVi
             try {
                 val result = withContext(Dispatchers.IO) {
                     runCatching { DiagnosticExports.clean(activity.applicationContext) }
-                    val crash = if (prefs.crashEnabled) runCatching { DiagnosticCrashStore.read(activity.applicationContext) }.getOrNull() else null
+                    val crash = if (prefs.crashEnabled && !structuredOnly) runCatching { DiagnosticCrashStore.read(activity.applicationContext) }.getOrNull() else null
                     val data = collectDiagnosticWithFallback(
                         { DiagnosticsCollector.collect(activity.applicationContext, origin, crash) },
                         { DiagnosticsCollector.minimal(origin, crash) })
@@ -161,12 +169,12 @@ private fun DiagnosticsScreen(activity: DiagnosticsActivity, model: DiagnosticVi
             model.initialized = true
         }
     }
-    val screenshotAttached = model.includeScreenshot && model.screenshot != null
-    val sanitized = remember(model.description) { DiagnosticPrivacy.redactDescription(model.description) }
+    val screenshotAttached = !structuredOnly && model.includeScreenshot && model.screenshot != null
+    val sanitized = remember(model.description,structuredOnly) { if(structuredOnly)"" else DiagnosticPrivacy.redactDescription(model.description) }
     val preview = remember(model.base, model.includeCrash, sanitized, screenshotAttached) {
         model.base?.let { base ->
             JSONObject(base.toString()).apply {
-                if (!model.includeCrash) remove("crash")
+                if (structuredOnly || !model.includeCrash) remove("crash")
                 if (sanitized.isNotEmpty()) put("user_description", sanitized)
                 put("screenshot_attached", screenshotAttached)
             }.toString(2)
@@ -178,10 +186,10 @@ private fun DiagnosticsScreen(activity: DiagnosticsActivity, model: DiagnosticVi
     fun payload(): ExportPayload? {
         val base = model.base ?: return null
         val id = DiagnosticPrivacy.safeId(base.optString("report_id")) ?: return null
-        val image = model.screenshot?.png?.takeIf { model.includeScreenshot }
-        val description = DiagnosticPrivacy.redactDescription(model.description)
+        val image = model.screenshot?.png?.takeIf { model.includeScreenshot && !structuredOnly }
+        val description = if(structuredOnly)"" else DiagnosticPrivacy.redactDescription(model.description)
         val exact = JSONObject(base.toString()).apply {
-            if (!model.includeCrash) remove("crash")
+            if (structuredOnly || !model.includeCrash) remove("crash")
             if (description.isNotEmpty()) put("user_description", description)
             put("screenshot_attached", image != null)
         }.toString(2)
@@ -396,7 +404,7 @@ private fun DiagnosticsScreen(activity: DiagnosticsActivity, model: DiagnosticVi
                     }
                 }
             }
-            if (model.crashId != null) {
+            if (!structuredOnly && model.crashId != null) {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -414,6 +422,7 @@ private fun DiagnosticsScreen(activity: DiagnosticsActivity, model: DiagnosticVi
                     }
                 }
             }
+            if (!structuredOnly) {
             OutlinedTextField(value = model.description, onValueChange = {
                 model.description = it.take(2000); previewVisible = false
             }, label = { Text(stringResource(R.string.diagnostics_description)) },
@@ -446,6 +455,7 @@ private fun DiagnosticsScreen(activity: DiagnosticsActivity, model: DiagnosticVi
                     }
                 }
             }
+            }
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.diagnostics_step_review), style = MaterialTheme.typography.titleMedium)
@@ -469,7 +479,7 @@ private fun DiagnosticsScreen(activity: DiagnosticsActivity, model: DiagnosticVi
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                             SelectionContainer {
-                                Text(preview, modifier = Modifier.padding(12.dp), fontFamily = FontFamily.Monospace,
+                                Text(preview, modifier = Modifier.padding(12.dp).testTag("diagnostics_exact_preview"), fontFamily = FontFamily.Monospace,
                                     style = MaterialTheme.typography.bodySmall)
                             }
                         }
