@@ -15,6 +15,8 @@ import android.provider.ContactsContract.CommonDataKinds.Website
 import android.provider.ContactsContract.Data
 import android.provider.ContactsContract.RawContacts
 import androidx.activity.compose.setContent
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -90,17 +93,17 @@ class ContactQuickActionsAndroidTest {
     }
     private fun openDirectory() {
         val label=c.getString(R.string.ui_contacts)
-        val later=c.getString(R.string.legal_later)
-        // Use the native first-open screen's "Later" action only on our synthetic AVD.
+        var button:AccessibilityNodeInfo?=null
         ui.waitUntil(12000){
-            try{ui.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty() ||
-                ui.onAllNodesWithText(later).fetchSemanticsNodes().isNotEmpty()}
-            catch(e:IllegalStateException){if(e.message?.startsWith("No compose hierarchies found in the app.")==true)false else throw e}
+            val root=instr.uiAutomation.rootInActiveWindow?:return@waitUntil false
+            val stack=java.util.ArrayDeque<AccessibilityNodeInfo>();stack.add(root)
+            while(stack.isNotEmpty()){
+                val n=stack.removeFirst()
+                if(n.packageName?.toString()==c.packageName && n.isVisibleToUser && n.isClickable && n.contentDescription?.toString()==label){button=n;break}
+                for(i in 0 until n.childCount)n.getChild(i)?.let(stack::addLast)
+            };button!=null
         }
-        if(ui.onAllNodesWithText(later).fetchSemanticsNodes().isNotEmpty()) ui.onNodeWithText(later).performClick()
-        ui.waitUntil(12000){try{ui.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty()}
-            catch(e:IllegalStateException){if(e.message?.startsWith("No compose hierarchies found in the app.")==true)false else throw e}}
-        ui.onNodeWithContentDescription(label).assertHasClickAction().performClick()
+        assertTrue(requireNotNull(button).performAction(AccessibilityNodeInfo.ACTION_CLICK))
     }
 
     @Test fun actualDirectoryPortraitHasOnlyExplicitZeroOneTwoOrSeveralButtons() {
@@ -201,7 +204,8 @@ class ContactQuickActionsAndroidTest {
                     frame.onActivity{a->a.setContent{DarkLinePhoneTheme{
                         val d=LocalDensity.current.density
                         val config=Configuration(a.resources.configuration).apply{setLocale(Locale.forLanguageTag(language))}
-                        CompositionLocalProvider(LocalDensity provides Density(d,1.15f), LocalContext provides a.createConfigurationContext(config)) {
+                        CompositionLocalProvider(LocalDensity provides Density(d,1.15f), LocalContext provides a.createConfigurationContext(config), LocalConfiguration provides config,
+                            LocalActivityResultRegistryOwner provides a) {
                             Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter){
                                 Box(Modifier.width(320.dp).fillMaxHeight()){
                                     InternalContactDetail(a,contact,listOf(contact),onDial={fail("No call")},onCopy={},onProvider={_,_->},onEdit={})
