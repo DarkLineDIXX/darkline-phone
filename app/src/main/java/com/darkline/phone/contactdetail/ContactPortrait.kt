@@ -238,6 +238,7 @@ internal fun ContactPortraitImage(name:String,bitmap:Bitmap?,modifier:Modifier=M
         return
     }
     val snapshot=result.value
+    val quickGroups=remember(snapshot.rows){ContactQuickLinkPolicy.groups(snapshot.rows)}
     val bitmap=rememberContactPhoto(snapshot.photo)
     val phones=snapshot.rows.filter{it.kind==ContactFieldKind.PHONE&&it.value().isNotBlank()}
     var selectedId by androidx.compose.runtime.saveable.rememberSaveable(snapshot.id,contact.id){mutableStateOf(contact.id)}
@@ -347,6 +348,9 @@ internal fun ContactPortraitImage(name:String,bitmap:Bitmap?,modifier:Modifier=M
                 ContactAction(c.tr("Message","Сообщение"),PhoneGlyph.Link,false,!busy,{open(Uri.fromParts("smsto",safe,null),Intent.ACTION_SENDTO)},Modifier.weight(1f))
                 ContactAction(c.tr("Video","Видео"),PhoneGlyph.Video,false,!busy,{onProvider(CallProvider.Meet,safe)},Modifier.weight(1f))
             }
+        }
+        if(quickGroups.isNotEmpty())item {
+            ContactQuickActions(quickGroups,!busy,activity::launch)
         }
         item{
             Box(Modifier.padding(horizontal=16.dp)){ContactGlass(c.tr("PHONE NUMBERS","ТЕЛЕФОНЫ")){

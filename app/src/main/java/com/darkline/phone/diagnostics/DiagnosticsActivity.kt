@@ -94,6 +94,14 @@ class DiagnosticsActivity : ComponentActivity() {
             DiagnosticRuntime.stage(DiagnosticEvent.CONTACT_SAVE, DiagnosticStage.RESULT, DiagnosticOutcome.UNKNOWN)
             open(context, ReportOrigin.HANDLED_ERROR, structuredOnly = true)
         }
+        /** Explicit failed contact handoff, no recipient/profile value enters the report. */
+        @JvmStatic fun openContactChannelError(context: Context, email: Boolean) {
+            DiagnosticRuntime.stage(
+                if(email) DiagnosticEvent.CONTACT_EMAIL_OPEN else DiagnosticEvent.CONTACT_SOCIAL_OPEN,
+                DiagnosticStage.DISPATCH, DiagnosticOutcome.FAILED)
+            DiagnosticRuntime.stage(DiagnosticEvent.HANDLED_ERROR, DiagnosticStage.DISPATCH, DiagnosticOutcome.FAILED)
+            open(context, ReportOrigin.HANDLED_ERROR, structuredOnly = true)
+        }
         internal fun open(context: Context, origin: ReportOrigin, structuredOnly:Boolean=false): Boolean = runCatching {
             context.startActivity(Intent(context, DiagnosticsActivity::class.java).putExtra("origin", origin.name)
                 .putExtra("structured_only",structuredOnly).apply {

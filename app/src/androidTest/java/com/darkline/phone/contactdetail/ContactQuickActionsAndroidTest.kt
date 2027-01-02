@@ -1,0 +1,272 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.darkline.phone.contactdetail
+
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.ContentUris
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.res.Configuration
+import android.os.Build
+import android.os.PatternMatcher
+import android.provider.ContactsContract.CommonDataKinds.Email
+import android.provider.ContactsContract.CommonDataKinds.Phone
+import android.provider.ContactsContract.CommonDataKinds.Website
+import android.provider.ContactsContract.Data
+import android.provider.ContactsContract.RawContacts
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.darkline.phone.R
+import com.darkline.phone.diagnostics.DiagnosticEvent
+import com.darkline.phone.diagnostics.DiagnosticRuntime
+import com.darkline.phone.diagnostics.DiagnosticsCollector
+import com.darkline.phone.diagnostics.ReportOrigin
+import com.darkline.phone.media.DarkLinePhoneTheme
+import com.darkline.phone.media.MediaPreferences
+import com.darkline.phone.ui.ContactNumber
+import com.darkline.phone.ui.MainActivity
+import java.io.File
+import java.util.Locale
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** All contacts/addresses are fabricated. Intent monitors block app/browser handoff. */
+@RunWith(AndroidJUnit4::class)
+class ContactQuickActionsAndroidTest {
+    @get:Rule val ui=createEmptyComposeRule()
+    private val instr get()=InstrumentationRegistry.getInstrumentation()
+    private val c get()=instr.targetContext
+    private val r get()=c.contentResolver
+    private val repo get()=ContactRepository(c)
+    private val created=mutableListOf<Long>()
+
+    private fun web(provider:String,url:String)=ContactDraftField.fresh(ContactFieldKind.WEBSITE,
+        mapOf(Data.DATA1 to url,Data.DATA2 to Website.TYPE_CUSTOM.toString(),Data.DATA3 to provider))
+    private fun mail(address:String)=ContactDraftField.fresh(ContactFieldKind.EMAIL,
+        mapOf(Data.DATA1 to address,Data.DATA2 to Email.TYPE_WORK.toString()))
+    private fun seed(name:String,number:String,extras:List<ContactDraftField>):ContactNumber {
+        assertTrue(Build.HARDWARE in setOf("ranchu","goldfish"))
+        assertEquals(0,r.query(Phone.CONTENT_URI,arrayOf(Phone._ID),Phone.NUMBER+"=?",arrayOf(number),null)!!.use{it.count})
+        val draft=ContactDraft(listOf(ContactDraftField.fresh(ContactFieldKind.NAME,mapOf(Data.DATA1 to name)),
+            ContactDraftField.fresh(ContactFieldKind.PHONE,mapOf(Data.DATA1 to number,Data.DATA2 to Phone.TYPE_MOBILE.toString())))+extras)
+        val save=repo.create(repo.localSource(),draft)
+        assertTrue("Synthetic explicit fields must save",save is ContactSave.Stored)
+        val raw=(save as ContactSave.Stored).rawId;created+=raw
+        return r.query(Phone.CONTENT_URI,arrayOf(Phone._ID,Phone.CONTACT_ID,Phone.LOOKUP_KEY),
+            Phone.RAW_CONTACT_ID+"=?",arrayOf(raw.toString()),null)!!.use{cursor->
+            assertTrue(cursor.moveToFirst());ContactNumber(cursor.getLong(0),cursor.getLong(1),cursor.getString(2),name,number,null,false)
+        }
+    }
+    private fun cleanup() { created.forEach{r.delete(ContentUris.withAppendedId(RawContacts.CONTENT_URI,it),null,null)};created.clear() }
+    private fun ready(tag:String, expected:Boolean=true) {
+        ui.waitUntil(12000) {
+            try { ui.onAllNodesWithTag(tag,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()==expected }
+            catch(e:IllegalStateException) {
+                if(e.message?.startsWith("No compose hierarchies found in the app.")==true) false else throw e
+            }
+        }
+    }
+    private fun portraitVisible(tag:String) {
+        ui.onNodeWithTag("contact_portrait").performScrollToNode(hasTestTag(tag))
+        ui.onNodeWithTag(tag).assertIsDisplayed().assertHasClickAction()
+    }
+    private fun openDirectory() {
+        val label=c.getString(R.string.ui_contacts)
+        val later=c.getString(R.string.legal_later)
+        // Use the native first-open screen's "Later" action only on our synthetic AVD.
+        ui.waitUntil(12000){
+            try{ui.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty() ||
+                ui.onAllNodesWithText(later).fetchSemanticsNodes().isNotEmpty()}
+            catch(e:IllegalStateException){if(e.message?.startsWith("No compose hierarchies found in the app.")==true)false else throw e}
+        }
+        if(ui.onAllNodesWithText(later).fetchSemanticsNodes().isNotEmpty()) ui.onNodeWithText(later).performClick()
+        ui.waitUntil(12000){try{ui.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty()}
+            catch(e:IllegalStateException){if(e.message?.startsWith("No compose hierarchies found in the app.")==true)false else throw e}}
+        ui.onNodeWithContentDescription(label).assertHasClickAction().performClick()
+    }
+
+    @Test fun actualDirectoryPortraitHasOnlyExplicitZeroOneTwoOrSeveralButtons() {
+        try {
+        val contacts=listOf(
+            seed("Synthetic quick none","+12025550161",emptyList()),
+            seed("Synthetic quick one","+12025550162",listOf(mail("single@example.test"))),
+            seed("Synthetic quick two","+12025550163",listOf(web("Telegram","https://t.me/fixture_quick"),mail("pair@example.test"))),
+            seed("Synthetic quick many","+12025550164",listOf(web("Telegram","https://t.me/fixture_many"),web("WhatsApp","https://wa.me/12025550164"),
+                web("Instagram","https://www.instagram.com/fixture_many/"),mail("many@example.test")))
+        )
+            ActivityScenario.launch<MainActivity>(Intent(c,MainActivity::class.java).setAction(Intent.ACTION_MAIN)).use{frame->
+                openDirectory()
+                for((index,contact) in contacts.withIndex()) {
+                    ui.waitUntil(12000){ui.onAllNodesWithText(contact.name).fetchSemanticsNodes().isNotEmpty()}
+                    ui.onNodeWithText(contact.name).assertIsDisplayed().performClick()
+                    ready("contact_portrait")
+                    if(index==0) {
+                        ui.onNodeWithTag("contact_portrait").performScrollToNode(hasTestTag("portrait_number_"+contact.id))
+                        ui.onNodeWithTag("portrait_quick_actions",useUnmergedTree=true).assertDoesNotExist()
+                    } else {
+                        portraitVisible("portrait_quick_EMAIL")
+                        if(index>=2)portraitVisible("portrait_quick_TELEGRAM")
+                        if(index==3){portraitVisible("portrait_quick_WHATSAPP");portraitVisible("portrait_quick_INSTAGRAM")}
+                        else {ui.onNodeWithTag("portrait_quick_WHATSAPP").assertDoesNotExist();ui.onNodeWithTag("portrait_quick_INSTAGRAM").assertDoesNotExist()}
+                    }
+                    ui.onNodeWithTag("contact_portrait").performScrollToIndex(0)
+                    frame.onActivity{it.onBackPressedDispatcher.onBackPressed()}
+                    ready("contact_portrait",false)
+                }
+            }
+        }finally{cleanup()}
+    }
+
+    @Test fun exactProfileAndMailChooserDispatchThroughActualContactCard() {
+        val contact=seed("Synthetic chooser","+12025550165",listOf(
+            web("Telegram","https://t.me/fixture_first"),
+            web("Telegram","https://t.me/fixture_second"),
+            web("Telegram","https://t.me/Fixture_First"),
+            web("WhatsApp","https://wa.me/12025550165"),
+            mail("one@example.test"),mail("two@example.test"),mail("one@EXAMPLE.TEST")
+        ))
+        // Exact intent filters only, blocking before any system/external app starts.
+        val telegram=instr.addMonitor(IntentFilter(Intent.ACTION_VIEW).apply{
+            addDataScheme("https");addDataAuthority("t.me",null);addDataPath("/fixture_second",PatternMatcher.PATTERN_LITERAL)
+        },Instrumentation.ActivityResult(Activity.RESULT_OK,null),true)
+        val email=instr.addMonitor(IntentFilter(Intent.ACTION_SENDTO).apply{
+            addDataScheme("mailto");addDataSchemeSpecificPart("two@example.test",PatternMatcher.PATTERN_LITERAL)
+        },Instrumentation.ActivityResult(Activity.RESULT_OK,null),true)
+        val whatsapp=instr.addMonitor(IntentFilter(Intent.ACTION_VIEW).apply{
+            addDataScheme("https");addDataAuthority("wa.me",null);addDataPath("/12025550165",PatternMatcher.PATTERN_LITERAL)
+        },Instrumentation.ActivityResult(Activity.RESULT_OK,null),true)
+        val unexpectedView=instr.addMonitor(IntentFilter(Intent.ACTION_VIEW).apply{
+            listOf("https","http","tg","whatsapp","intent","file","content","tel").forEach(::addDataScheme)
+        },Instrumentation.ActivityResult(Activity.RESULT_CANCELED,null),true)
+        val unexpectedSend=instr.addMonitor(IntentFilter(Intent.ACTION_SENDTO).apply{
+            listOf("mailto","sms","smsto","tel").forEach(::addDataScheme)
+        },Instrumentation.ActivityResult(Activity.RESULT_CANCELED,null),true)
+        try {
+            ActivityScenario.launch<MainActivity>(Intent(c,MainActivity::class.java).setAction(Intent.ACTION_DIAL)).use{frame->
+                frame.onActivity{a->a.setContent{DarkLinePhoneTheme{
+                    InternalContactDetail(a,contact,listOf(contact),onDial={fail("No call")},onCopy={},onProvider={_,_->fail("No invented provider call")},onEdit={})
+                }}}
+                ready("contact_portrait")
+                portraitVisible("portrait_quick_TELEGRAM")
+                ui.onNodeWithTag("portrait_quick_TELEGRAM").performClick()
+                ready("portrait_quick_chooser")
+                ui.onNodeWithTag("portrait_quick_choice_0").assertIsDisplayed()
+                ui.onNodeWithTag("portrait_quick_choice_1").assertIsDisplayed()
+                ui.onNodeWithTag("portrait_quick_choice_2").assertDoesNotExist()
+                ui.onNodeWithTag("portrait_quick_choice_1").assertTextContains("https://t.me/fixture_second").performClick()
+                ui.waitUntil(5000){telegram.hits==1}
+                portraitVisible("portrait_quick_EMAIL")
+                ui.onNodeWithTag("portrait_quick_EMAIL").performClick()
+                ready("portrait_quick_chooser")
+                ui.onNodeWithTag("portrait_quick_choice_2").assertDoesNotExist()
+                ui.onNodeWithTag("portrait_quick_choice_1").assertTextContains("two@example.test").performClick()
+                ui.waitUntil(5000){email.hits==1}
+                portraitVisible("portrait_quick_WHATSAPP")
+                ui.onNodeWithTag("portrait_quick_WHATSAPP").performClick()
+                ui.waitUntil(5000){whatsapp.hits==1}
+                assertEquals(1,telegram.hits);assertEquals(1,email.hits);assertEquals(1,whatsapp.hits)
+                assertEquals(0,unexpectedView.hits);assertEquals(0,unexpectedSend.hits)
+            }
+        }finally{instr.removeMonitor(telegram);instr.removeMonitor(email);instr.removeMonitor(whatsapp);instr.removeMonitor(unexpectedView);instr.removeMonitor(unexpectedSend);cleanup()}
+    }
+
+    @Test fun compactGridEqualHeightAndReadableLabelsAcrossThemesAtLargeFont() {
+        val contact=seed("Synthetic themes","+12025550166",listOf(
+            web("Telegram","https://t.me/fixture_theme"),web("WhatsApp","https://wa.me/12025550166"),
+            web("Instagram","https://www.instagram.com/fixture_theme/"),mail("theme@example.test")))
+        val prefs=MediaPreferences(c);val original=prefs.themeMode
+        val output=File(c.cacheDir,"quick-link-proof").apply{mkdirs()}
+        try{
+            for((theme,language) in listOf("light" to "en","dark" to "ru","amoled" to "ru")) {
+                assertTrue(prefs.prefs.edit().putString("theme_mode",theme).commit())
+                ActivityScenario.launch<MainActivity>(Intent(c,MainActivity::class.java).setAction(Intent.ACTION_DIAL)).use{frame->
+                    frame.onActivity{a->a.setContent{DarkLinePhoneTheme{
+                        val d=LocalDensity.current.density
+                        val config=Configuration(a.resources.configuration).apply{setLocale(Locale.forLanguageTag(language))}
+                        CompositionLocalProvider(LocalDensity provides Density(d,1.15f), LocalContext provides a.createConfigurationContext(config)) {
+                            Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter){
+                                Box(Modifier.width(320.dp).fillMaxHeight()){
+                                    InternalContactDetail(a,contact,listOf(contact),onDial={fail("No call")},onCopy={},onProvider={_,_->},onEdit={})
+                                }
+                            }
+                        }
+                    }}}
+                    ready("contact_portrait")
+                    portraitVisible("portrait_quick_EMAIL")
+                    val bounds=listOf("TELEGRAM","WHATSAPP","INSTAGRAM","EMAIL").map{
+                        ui.onNodeWithTag("portrait_quick_"+it).assertIsDisplayed().assertHasClickAction().fetchSemanticsNode().boundsInRoot
+                    }
+                    val scale=c.resources.displayMetrics.density
+                    assertTrue(bounds.all{it.width>=48*scale && it.height>=48*scale})
+                    assertTrue(bounds.maxOf{it.height}-bounds.minOf{it.height}<=2f)
+                    ui.onNodeWithText(if(language=="ru")"Почта" else "Email").assertIsDisplayed()
+                    val bitmap=ui.onRoot().captureToImage().asAndroidBitmap()
+                    File(output,"$theme.png").outputStream().use{assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it))}
+                }
+            }
+        }finally{prefs.prefs.edit().putString("theme_mode",original).commit();cleanup()}
+    }
+
+    @Test fun rejectedHandoffOffersStructuredPrivateReportFromActualAction() {
+        assertTrue(Build.HARDWARE in setOf("ranchu","goldfish"))
+        val privateAddress="fixture_private@example.test"
+        val target=ContactQuickTarget(ContactQuickChannel.EMAIL,privateAddress)
+        ActivityScenario.launch<MainActivity>(Intent(c,MainActivity::class.java).setAction(Intent.ACTION_DIAL)).use{frame->
+            frame.onActivity{a->a.setContent{DarkLinePhoneTheme{
+                ContactQuickActions(listOf(ContactQuickGroup(ContactQuickChannel.EMAIL,null,listOf(target))),true,{false})
+            }}}
+            ready("portrait_quick_EMAIL")
+            ui.onNodeWithTag("portrait_quick_EMAIL").performClick()
+            ready("portrait_quick_failure")
+            ui.onNodeWithTag("portrait_quick_report").assertIsDisplayed().performClick()
+            val review=c.getString(R.string.diagnostics_show_preview)
+            ui.waitUntil(12000) {
+                try{ui.onAllNodesWithText(review).fetchSemanticsNodes().isNotEmpty()}
+                catch(e:IllegalStateException){if(e.message?.startsWith("No compose hierarchies found in the app.")==true)false else throw e}
+            }
+            ui.onNodeWithText(review).performScrollTo().performClick()
+            val exact=ui.onNodeWithTag("diagnostics_exact_preview",useUnmergedTree=true).fetchSemanticsNode()
+                .config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString{it.text}
+            val json=org.json.JSONObject(exact)
+            assertTrue(exact.contains("CONTACT_EMAIL_OPEN"));assertFalse(exact.contains(privateAddress))
+            assertFalse(json.has("user_description"));assertFalse(json.has("crash"));assertFalse(json.getBoolean("screenshot_attached"))
+            ui.onNodeWithText(c.getString(R.string.diagnostics_back)).performClick()
+        }
+    }
+
+    @Test fun handoffFailuresAreTypedAndDoNotLeakRecipientOrUrl() {
+        val target=ContactQuickTarget(ContactQuickChannel.TELEGRAM,"https://t.me/fixture_sensitive")
+        var invoked=0
+        assertFalse(ContactQuickActionDispatcher.open(target){intent->
+            invoked++;assertEquals(Intent.ACTION_VIEW,intent.action);assertEquals(target.value,intent.data.toString());false
+        })
+        assertEquals(1,invoked)
+        assertFalse(ContactQuickActionDispatcher.open(ContactQuickTarget(ContactQuickChannel.EMAIL,"fixture@example.test?bcc=bad@example.test")){
+            fail("Unsafe address must never launch");true
+        })
+        val current=DiagnosticRuntime.breadcrumbs()
+        assertTrue(current.any{it.event==DiagnosticEvent.CONTACT_SOCIAL_OPEN && it.outcome==com.darkline.phone.diagnostics.DiagnosticOutcome.FAILED})
+        assertTrue(current.any{it.event==DiagnosticEvent.CONTACT_EMAIL_OPEN && it.outcome==com.darkline.phone.diagnostics.DiagnosticOutcome.BLOCKED})
+        val report=DiagnosticsCollector.collect(c,ReportOrigin.HANDLED_ERROR,null).toString()
+        assertTrue(report.contains("CONTACT_SOCIAL_OPEN"));assertTrue(report.contains("CONTACT_EMAIL_OPEN"))
+        assertFalse(report.contains("fixture_sensitive"));assertFalse(report.contains("fixture@example.test"))
+    }
+}

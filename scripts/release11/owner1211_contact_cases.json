@@ -1,0 +1,61 @@
+{
+  "common": [
+    {
+      "name": "quick-contact-actions",
+      "methods": [
+        "com.darkline.phone.contactdetail.ContactQuickActionsAndroidTest#actualDirectoryPortraitHasOnlyExplicitZeroOneTwoOrSeveralButtons",
+        "com.darkline.phone.contactdetail.ContactQuickActionsAndroidTest#exactProfileAndMailChooserDispatchThroughActualContactCard",
+        "com.darkline.phone.contactdetail.ContactQuickActionsAndroidTest#compactGridEqualHeightAndReadableLabelsAcrossThemesAtLargeFont",
+        "com.darkline.phone.contactdetail.ContactQuickActionsAndroidTest#rejectedHandoffOffersStructuredPrivateReportFromActualAction",
+        "com.darkline.phone.contactdetail.ContactQuickActionsAndroidTest#handoffFailuresAreTypedAndDoNotLeakRecipientOrUrl"
+      ],
+      "screenshots": [
+        "cache/quick-link-proof/light.png",
+        "cache/quick-link-proof/dark.png",
+        "cache/quick-link-proof/amoled.png"
+      ]
+    },
+    {
+      "name": "extended-diagnostics",
+      "methods": [
+        "com.darkline.phone.diagnostics.DiagnosticsAndroidTest#productionActivityOpensAndProtectsPreview",
+        "com.darkline.phone.diagnostics.DiagnosticsAndroidTest#actualPrivateProviderCarriesOnlyReviewedZip",
+        "com.darkline.phone.diagnostics.DiagnosticsAndroidTest#crashMarkerRoundTripAndExplicitDiscard",
+        "com.darkline.phone.diagnostics.DiagnosticsAndroidTest#collectorDoesNotExposeSensitiveIdentifiers",
+        "com.darkline.phone.diagnostics.DiagnosticsAndroidTest#durableJournalRoundTripRotationExpiryAndCorruption",
+        "com.darkline.phone.diagnostics.DiagnosticsAndroidTest#handledFailureRecordsSelectedActionAndSafeProviderError"
+      ]
+    },
+    {
+      "name": "contacts-provider",
+      "methods": [
+        "com.darkline.phone.contactdetail.ContactProviderAndroidTest#createsDepartmentOnlyAndSocialProfileAndEditsBoth",
+        "com.darkline.phone.contactdetail.ContactProviderAndroidTest#optionalProviderRejectionPreservesCoreAndOtherGroupWithoutDuplicate",
+        "com.darkline.phone.contactdetail.ContactProviderAndroidTest#ambiguousOptionalResultDoesNotRetryEvenAfterProviderCommitted",
+        "com.darkline.phone.contactdetail.ContactProviderAndroidTest#createsEditsSelectedRawAndPreservesUnknownRows",
+        "com.darkline.phone.contactdetail.ContactProviderAndroidTest#staleVersionRejectsWithoutPartialWrite",
+        "com.darkline.phone.contactdetail.ContactProviderAndroidTest#aggregateSourcesRemainSeparateAndSystemStarExplicit",
+        "com.darkline.phone.contactdetail.ContactProviderAndroidTest#localCoreWithTwoTypedNumbersSurvivesIncompatibleOptionalEmail",
+        "com.darkline.phone.contactdetail.ContactProviderAndroidTest#rejectedFirstWriteIsNotRetried",
+        "com.darkline.phone.contactdetail.ContactProviderAndroidTest#transientMissingAndUnsupportedReadbackUsesExactRawWithoutRetryingInsert",
+        "com.darkline.phone.contactdetail.ContactProviderAndroidTest#sourceMismatchNeverAppendsOrDuplicatesCore"
+      ]
+    },
+    {
+      "name": "contacts-editor",
+      "methods": [
+        "com.darkline.phone.contactdetail.ContactEditorAndroidTest#nativeEditorCreatesLocalContact",
+        "com.darkline.phone.contactdetail.ContactEditorAndroidTest#nativeEditorSavesDepartmentAndNormalizedSocialLink",
+        "com.darkline.phone.contactdetail.ContactEditorAndroidTest#compactPhoneTypePickerWritesSelectedType",
+        "com.darkline.phone.contactdetail.ContactEditorAndroidTest#rejectedCreateOffersStructuredReportAndRetainsBlockedDraft"
+      ]
+    },
+    {
+      "name": "contact-second-number",
+      "methods": [
+        "com.darkline.phone.contactdetail.PrismSecondNumberAndroidTest#workRowCarriesExactNumberIntoCallSimAndEditor",
+        "com.darkline.phone.contactdetail.PrismSecondNumberAndroidTest#portraitLoadsSyntheticPhotoAndKeepsEditAccessible"
+      ]
+    }
+  ]
+}
