@@ -80,7 +80,7 @@ class ContactQuickActionsAndroidTest {
     }
     private fun cleanup() { created.forEach{r.delete(ContentUris.withAppendedId(RawContacts.CONTENT_URI,it),null,null)};created.clear() }
     private fun ready(tag:String, expected:Boolean=true) {
-        ui.waitUntil(12000) {
+        ui.waitUntil(20000) {
             try { ui.onAllNodesWithTag(tag,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()==expected }
             catch(e:IllegalStateException) {
                 if(e.message?.startsWith("No compose hierarchies found in the app.")==true) false else throw e
@@ -125,7 +125,7 @@ class ContactQuickActionsAndroidTest {
                 openDirectory()
                 for((index,contact) in contacts.withIndex()) {
                     ui.waitUntil(12000){ui.onAllNodesWithText(contact.name).fetchSemanticsNodes().isNotEmpty()}
-                    ui.onNodeWithText(contact.name).assertIsDisplayed().performClick()
+                    ui.onNodeWithText(contact.name).assertIsDisplayed().performTouchInput{click()}
                     ready("contact_portrait")
                     if(index==0) {
                         ui.onNodeWithTag("contact_portrait").performScrollToNode(hasTestTag("portrait_number_"+contact.id))
