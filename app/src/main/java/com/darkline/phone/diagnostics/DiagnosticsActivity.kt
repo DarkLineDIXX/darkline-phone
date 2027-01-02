@@ -83,13 +83,15 @@ class DiagnosticsActivity : ComponentActivity() {
 
     companion object {
         @JvmStatic fun open(context: Context) { open(context, ReportOrigin.MANUAL) }
-        @JvmStatic fun openAfterError(context: Context) {
-            DiagnosticRuntime.event(DiagnosticEvent.HANDLED_ERROR)
+        @JvmStatic fun openAfterError(context: Context, resource: Int) {
+            DiagnosticRuntime.handledUiFailure(resource, DiagnosticStage.DISPATCH)
+            DiagnosticRuntime.stage(DiagnosticEvent.HANDLED_ERROR, DiagnosticStage.DISPATCH, DiagnosticOutcome.FAILED)
             open(context, ReportOrigin.HANDLED_ERROR)
         }
         /** Explicit contact failure action; no editor data, description, image or crash is passed. */
         @JvmStatic fun openContactSaveError(context: Context) {
-            DiagnosticRuntime.event(DiagnosticEvent.HANDLED_ERROR)
+            DiagnosticRuntime.stage(DiagnosticEvent.HANDLED_ERROR, DiagnosticStage.RESULT, DiagnosticOutcome.FAILED)
+            DiagnosticRuntime.stage(DiagnosticEvent.CONTACT_SAVE, DiagnosticStage.RESULT, DiagnosticOutcome.UNKNOWN)
             open(context, ReportOrigin.HANDLED_ERROR, structuredOnly = true)
         }
         internal fun open(context: Context, origin: ReportOrigin, structuredOnly:Boolean=false): Boolean = runCatching {
@@ -365,7 +367,10 @@ private fun DiagnosticsScreen(activity: DiagnosticsActivity, model: DiagnosticVi
                                 modifier = Modifier.semantics { contentDescription = crashLabel }, onCheckedChange = { value ->
                                 model.crashEnabled = value
                                 prefs.crashEnabled = value
-                                if (!value) { removeCrash(); previewVisible = false }
+                                if (!value) {
+                                    model.base = model.base?.let { JSONObject(it.toString()).apply { remove("previous_session_events") } }
+                                    removeCrash(); previewVisible = false
+                                }
                             })
                         })
                     OutlinedTextField(value = model.support, onValueChange = { model.support = it.take(254) },

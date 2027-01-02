@@ -83,12 +83,18 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val trace = com.darkline.phone.diagnostics.DiagnosticRuntime.operation(com.darkline.phone.diagnostics.DiagnosticEvent.MAIN_STARTUP)
+        trace.mark(com.darkline.phone.diagnostics.DiagnosticStage.CREATE, com.darkline.phone.diagnostics.DiagnosticOutcome.BEGIN)
         super.onCreate(savedInstanceState)
+        trace.mark(com.darkline.phone.diagnostics.DiagnosticStage.CREATE, com.darkline.phone.diagnostics.DiagnosticOutcome.OK)
         com.darkline.phone.businesscard.PersonalCardForeground.attach(this)
         CallAlertCapabilities.ensureChannels(this)
         com.darkline.phone.update.UpdateScheduler.ensureScheduled(applicationContext)
         if (savedInstanceState == null) acceptDialIntent(intent)
+        trace.mark(com.darkline.phone.diagnostics.DiagnosticStage.CONTENT, com.darkline.phone.diagnostics.DiagnosticOutcome.BEGIN)
         setContent { DarkLinePhoneTheme { PhoneHome(this) } }
+        // setContent returning does not establish that first composition completed.
+        trace.mark(com.darkline.phone.diagnostics.DiagnosticStage.CONTENT, com.darkline.phone.diagnostics.DiagnosticOutcome.OK)
     }
 
     override fun onNewIntent(intent: Intent) {

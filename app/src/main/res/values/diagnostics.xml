@@ -7,13 +7,13 @@
     <string name="diagnostics_crash_message">A small local crash summary is available. Review it before deciding whether to save it or open an email draft. Nothing has been sent.</string>
     <string name="diagnostics_review">Review report</string>
     <string name="diagnostics_discard">Discard</string>
-    <string name="diagnostics_privacy">Reports stay on this device until you choose to export. The bounded technical trace includes recent app actions, stages, outcomes and timing, without their contents. No contact names, phone numbers, call history, conversations, recordings, credentials, or raw system logs are collected. You can review everything included.</string>
+    <string name="diagnostics_privacy">Reports stay on this device until you choose to export. The bounded technical trace includes recent app actions, stages, outcomes and timing, without their contents. No contact names, phone numbers, call history, conversations, recordings, credentials, or raw system logs are collected. You can review everything included. The journal is kept on this device only when enabled.</string>
     <string name="diagnostics_options">Reporting preferences</string>
     <string name="diagnostics_shake">Shake to report</string>
     <string name="diagnostics_shake_help">Off by default. Shake three times while the dialer is visible and unlocked, outside calls. Requires phone-state access on phones.</string>
     <string name="diagnostics_no_accelerometer">Accelerometer unavailable. Open reports here instead.</string>
-    <string name="diagnostics_crash_toggle">Offer a report after a crash</string>
-    <string name="diagnostics_crash_help">Off by default. Keep a minimal local crash summary, cleared after seven days when the app is used. Turning this off discards the saved summary. Native crashes and forced process stops may not produce a report.</string>
+    <string name="diagnostics_crash_toggle">Keep extended crash diagnostics</string>
+    <string name="diagnostics_crash_help">Off by default. Keep up to 128 recent technical events locally; a crash report includes its latest 48 events and sanitized exception chain. On Android 11+ a later app start may also show an OS exit category and earlier events. Turning this off clears the saved journal and crash marker; expired records are removed when used after seven days. An abrupt stop may lose recent unwritten events.</string>
     <string name="diagnostics_support_address">Support email address</string>
     <string name="diagnostics_support_help">Use the verified DarkLine support address. It is saved only on this device and is not part of the diagnostic archive.</string>
     <string name="diagnostics_save_address">Save support address</string>

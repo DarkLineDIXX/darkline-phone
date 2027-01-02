@@ -154,6 +154,48 @@ class DiagnosticsAndroidTest {
         } finally { DiagnosticCrashStore.discard(context, id) }
     }
 
+    @Test fun durableJournalRoundTripRotationExpiryAndCorruption() {
+        disposableOnly()
+        val path = File(context.noBackupFilesDir, "diagnostic-test-" + UUID.randomUUID())
+        val store = DiagnosticJournalStore(path)
+        val now = System.currentTimeMillis()
+        val events = (1..DiagnosticPrivacy.MAX_EVENTS + 15).map { i ->
+            Breadcrumb(DiagnosticEvent.CONTACT_SAVE, now, sequence = i,
+                stage = DiagnosticStage.RESULT, outcome = DiagnosticOutcome.FAILED,
+                failure = DiagnosticPrivacy.compactFailure(IllegalArgumentException("private@example.test")))
+        }
+        try {
+            store.write(JournalSnapshot(now, events))
+            val restored = requireNotNull(DiagnosticJournalStore(path).read(now))
+            assertEquals(events.takeLast(DiagnosticPrivacy.MAX_EVENTS), restored.events)
+            assertFalse(path.readText().contains("private@example.test"))
+            store.write(JournalSnapshot(now, listOf(events.last())))
+            assertEquals(listOf(events.last()), store.read(now)?.events)
+            assertNull(store.read(now + DiagnosticJournalStore.RETENTION_MS + 1))
+            assertFalse(path.exists())
+            path.writeText("not-a-journal")
+            assertNull(store.read(now))
+            assertFalse(path.exists())
+        } finally { store.clear() }
+    }
+
+    @Test fun handledFailureRecordsSelectedActionAndSafeProviderError() {
+        disposableOnly()
+        val previous = DiagnosticRuntime.breadcrumbs().lastOrNull()?.sequence ?: 0
+        DiagnosticRuntime.handledUiFailure(R.string.ui_call_unavailable)
+        DiagnosticRuntime.handledUiFailure(R.string.ui_call_unavailable, DiagnosticStage.DISPATCH)
+        val cause = IllegalArgumentException("fixture@example.test 12025550100")
+        val trace = DiagnosticRuntime.operation(DiagnosticEvent.CONTACT_SAVE)
+        trace.mark(DiagnosticStage.WRITE, DiagnosticOutcome.FAILED, DiagnosticReason.INCOMPATIBLE, failure = cause)
+        val recent = DiagnosticRuntime.breadcrumbs().filter { (it.sequence ?: 0) > previous }
+        val ui = recent.filter { it.event == DiagnosticEvent.UI_CALL_UNAVAILABLE }
+        assertEquals(listOf(DiagnosticStage.RESULT, DiagnosticStage.DISPATCH), ui.map { it.stage })
+        assertEquals("IllegalArgumentException", recent.last { it.event == DiagnosticEvent.CONTACT_SAVE }.failure?.kind)
+        val exported = DiagnosticsCollector.collect(context, ReportOrigin.HANDLED_ERROR, null).toString(2)
+        assertTrue(exported.contains("UI_CALL_UNAVAILABLE")); assertTrue(exported.contains("IllegalArgumentException"))
+        assertFalse(exported.contains("fixture@example.test")); assertFalse(exported.contains("12025550100"))
+    }
+
     @Test fun collectorDoesNotExposeSensitiveIdentifiers() {
         disposableOnly()
         // Exercise actual Android regex compilation/masking, not only the host JVM.

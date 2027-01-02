@@ -145,6 +145,7 @@ internal fun PhoneHome(activity: MainActivity) {
         val reportable = id == R.string.ui_export_error ||
             id == R.string.ui_quick_error ||
             id == R.string.ui_call_unavailable
+        if (reportable) com.darkline.phone.diagnostics.DiagnosticRuntime.handledUiFailure(id)
         task.launch {
             val result = snack.showSnackbar(
                 message = activity.getString(id),
@@ -152,7 +153,7 @@ internal fun PhoneHome(activity: MainActivity) {
                 withDismissAction = reportable,
                 duration = if (reportable) SnackbarDuration.Long else SnackbarDuration.Short,
             )
-            if (reportable && result == SnackbarResult.ActionPerformed) DiagnosticsActivity.openAfterError(activity)
+            if (reportable && result == SnackbarResult.ActionPerformed) DiagnosticsActivity.openAfterError(activity,id)
         }
     }
     var panel by rememberSaveable { mutableStateOf(Panel.Recent) }

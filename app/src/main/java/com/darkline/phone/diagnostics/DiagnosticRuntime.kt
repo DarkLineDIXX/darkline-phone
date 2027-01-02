@@ -47,7 +47,7 @@ internal class DiagnosticPreferences(context: Context) {
         set(value) { prefs.edit().putBoolean("shake", value).apply() }
     var crashEnabled: Boolean
         get() = runCatching { prefs.getBoolean("crash_prompt", false) }.getOrDefault(false)
-        set(value) { prefs.edit().putBoolean("crash_prompt", value).apply() }
+        set(value) { prefs.edit().putBoolean("crash_prompt", value).apply(); DiagnosticRuntime.journalEnabled(value) }
     var supportEmail: String
         get() = runCatching { DiagnosticPrivacy.effectiveSupportRecipient(prefs.getString("support_email", null)) }
             .getOrDefault("")
@@ -125,13 +125,13 @@ internal class DiagnosticOperation internal constructor(
     fun mark(stage: DiagnosticStage, outcome: DiagnosticOutcome,
              reason: DiagnosticReason? = null, route: DiagnosticRoute? = null,
              volume: DiagnosticVolume? = null, count: Int? = null,
-             capability: Boolean? = null, sourceOverride: DiagnosticSource? = null) {
+             capability: Boolean? = null, sourceOverride: DiagnosticSource? = null, failure: Throwable? = null) {
         DiagnosticRuntime.record(Breadcrumb(event, System.currentTimeMillis(), operation = id,
             elapsedMs = (SystemClock.elapsedRealtime() - started)
                 .coerceIn(0L, DiagnosticPrivacy.MAX_OPERATION_MS),
             stage = stage, outcome = outcome, reason = reason, route = route, volume = volume,
             source = sourceOverride ?: source, count = count?.takeIf { it in 0..DiagnosticPrivacy.MAX_EVENT_COUNT },
-            capability = capability))
+            capability = capability, failure = failure?.let(DiagnosticPrivacy::compactFailure)))
     }
 }
 
@@ -163,17 +163,36 @@ internal class DiagnosticBreadcrumbRing {
     fun snapshot(): List<Breadcrumb> = state.get()
 }
 
-/** Memory-only, bounded breadcrumb ring. Only typed constants/bounded fields, never raw app data. */
+/** Bounded typed ring, optionally checkpointed locally by the journal worker. */
 internal object DiagnosticRuntime {
     private val installed = AtomicBoolean(false)
     private val recordingCrash = AtomicBoolean(false)
     private val recent = DiagnosticBreadcrumbRing()
     private val operationCounter = AtomicInteger()
+    @Volatile private var journal: DiagnosticJournal? = null
+    fun journalEnabled(enabled: Boolean) { journal?.setEnabled(enabled) }
+    fun previousEvents(): List<Breadcrumb> = journal?.previousEvents().orEmpty()
+    fun stage(event: DiagnosticEvent, stage: DiagnosticStage, outcome: DiagnosticOutcome,
+              reason: DiagnosticReason? = null, capability: Boolean? = null) =
+        record(Breadcrumb(event, System.currentTimeMillis(), stage = stage, outcome = outcome,
+            reason = reason, capability = capability))
+    fun handledUiFailure(resource: Int, step: DiagnosticStage = DiagnosticStage.RESULT) {
+        val event = when(resource) {
+            R.string.ui_export_error -> DiagnosticEvent.UI_EXPORT_FAILURE
+            R.string.ui_quick_error -> DiagnosticEvent.UI_QUICK_FAILURE
+            R.string.ui_call_unavailable -> DiagnosticEvent.UI_CALL_UNAVAILABLE
+            else -> return
+        }
+        stage(event, step, DiagnosticOutcome.FAILED)
+    }
     fun event(event: DiagnosticEvent) = record(Breadcrumb(event, System.currentTimeMillis()))
     fun operation(event: DiagnosticEvent, source: DiagnosticSource? = null): DiagnosticOperation =
         DiagnosticOperation(event, operationCounter.updateAndGet { if (it == Int.MAX_VALUE) 1 else it + 1 },
             source, SystemClock.elapsedRealtime())
-    internal fun record(event: Breadcrumb) = recent.record(event)
+    internal fun record(event: Breadcrumb) {
+        recent.record(event)
+        runCatching { journal?.changed() }
+    }
     fun breadcrumbs(): List<Breadcrumb> = recent.snapshot()
 
     fun install(app: Application) {
@@ -197,6 +216,8 @@ internal object DiagnosticRuntime {
                 previous.uncaughtException(thread, failure)
             }
         }
+        event(DiagnosticEvent.APP_START)
+        journal = DiagnosticJournal(app, ::breadcrumbs).also { it.initialize() }
         app.registerActivityLifecycleCallbacks(ForegroundDiagnostics(app))
         Thread({
             runCatching { DiagnosticExports.clean(app) }
@@ -218,7 +239,52 @@ private class ForegroundDiagnostics(private val app: Application) :
     private var promptShown = false
     private var prompt: AlertDialog? = null
 
+    private val capabilityWorker = java.util.concurrent.Executors.newSingleThreadExecutor { task ->
+        Thread(task, "darkline-diagnostic-capabilities").apply { isDaemon = true }
+    }
+    private var previousCapabilities = emptyMap<DiagnosticEvent, Boolean>()
+    private fun capabilitySnapshot() {
+        capabilityWorker.execute {
+            runCatching {
+                val roles = app.getSystemService(RoleManager::class.java)
+                val notices = app.getSystemService(NotificationManager::class.java)
+                val values = mutableMapOf<DiagnosticEvent, Boolean>()
+                fun value(event: DiagnosticEvent, test: () -> Boolean?) {
+                    runCatching(test).getOrNull()?.let { values[event] = it }
+                }
+                value(DiagnosticEvent.ROLE_DIALER) { roles?.isRoleHeld(RoleManager.ROLE_DIALER) }
+                value(DiagnosticEvent.ROLE_SCREENING) { roles?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) }
+                value(DiagnosticEvent.PERMISSION_NOTIFICATION) { notices?.areNotificationsEnabled() }
+                if (Build.VERSION.SDK_INT >= 34) value(DiagnosticEvent.PERMISSION_FULL_SCREEN) { notices?.canUseFullScreenIntent() }
+                for ((event, permission) in listOf(
+                    DiagnosticEvent.PERMISSION_CALL_PHONE to Manifest.permission.CALL_PHONE,
+                    DiagnosticEvent.PERMISSION_PHONE_STATE to Manifest.permission.READ_PHONE_STATE,
+                    DiagnosticEvent.PERMISSION_CALL_LOG to Manifest.permission.READ_CALL_LOG,
+                    DiagnosticEvent.PERMISSION_READ_CONTACTS to Manifest.permission.READ_CONTACTS,
+                    DiagnosticEvent.PERMISSION_WRITE_CONTACTS to Manifest.permission.WRITE_CONTACTS,
+                    DiagnosticEvent.PERMISSION_MICROPHONE to Manifest.permission.RECORD_AUDIO,
+                    DiagnosticEvent.PERMISSION_CAMERA to Manifest.permission.CAMERA
+                )) value(event) { app.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED }
+                for ((event, allowed) in values) if (previousCapabilities[event] != allowed) {
+                    DiagnosticRuntime.stage(event, DiagnosticStage.SNAPSHOT, DiagnosticOutcome.OK, capability = allowed)
+                }
+                previousCapabilities = previousCapabilities + values
+            }
+        }
+    }
+    private fun lifecycle(activity: Activity, stage: DiagnosticStage) {
+        val event = when (activity.javaClass.name) {
+            "com.darkline.phone.ui.MainActivity" -> DiagnosticEvent.HOME_LIFECYCLE
+            "com.darkline.phone.telecom.InCallActivity" -> DiagnosticEvent.CALL_UI_LIFECYCLE
+            "com.darkline.phone.update.UpdateActivity" -> DiagnosticEvent.UPDATE_UI_LIFECYCLE
+            "com.darkline.phone.diagnostics.DiagnosticsActivity" -> DiagnosticEvent.REPORT_LIFECYCLE
+            else -> return
+        }
+        DiagnosticRuntime.stage(event, stage, DiagnosticOutcome.OK)
+    }
     override fun onActivityResumed(activity: Activity) {
+        lifecycle(activity, DiagnosticStage.RESUME)
+        capabilitySnapshot()
         val kind = when (activity.javaClass.name) {
             "com.darkline.phone.ui.MainActivity" -> DiagnosticEvent.HOME
             "com.darkline.phone.telecom.InCallActivity" -> DiagnosticEvent.CARRIER_CALL_UI
@@ -302,6 +368,7 @@ private class ForegroundDiagnostics(private val app: Application) :
     }
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
     override fun onActivityPaused(activity: Activity) {
+        lifecycle(activity, DiagnosticStage.PAUSE)
         if (home !== activity) return
         home = null
         detector.reset()
@@ -310,10 +377,10 @@ private class ForegroundDiagnostics(private val app: Application) :
         runCatching { prompt?.dismiss() }
         prompt = null
     }
-    override fun onActivityDestroyed(activity: Activity) = onActivityPaused(activity)
-    override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
-    override fun onActivityStarted(activity: Activity) = Unit
-    override fun onActivityStopped(activity: Activity) = Unit
+    override fun onActivityDestroyed(activity: Activity) { lifecycle(activity, DiagnosticStage.DESTROY); if (home === activity) onActivityPaused(activity) }
+    override fun onActivityCreated(activity: Activity, state: Bundle?) = lifecycle(activity, DiagnosticStage.CREATE)
+    override fun onActivityStarted(activity: Activity) = lifecycle(activity, DiagnosticStage.START)
+    override fun onActivityStopped(activity: Activity) = lifecycle(activity, DiagnosticStage.STOP)
     override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
 }
 
@@ -365,7 +432,7 @@ internal object DiagnosticsCollector {
         val notices = context.getSystemService(NotificationManager::class.java)
         val notifications = JSONObject().put("enabled", notices?.areNotificationsEnabled() ?: JSONObject.NULL)
         if (Build.VERSION.SDK_INT >= 34) notifications.put("full_screen_allowed", notices?.canUseFullScreenIntent() ?: JSONObject.NULL)
-        return JSONObject().put("schema", "darkline-diagnostics-v1")
+        return DiagnosticPrivacy.boundedReport(JSONObject().put("schema", "darkline-diagnostics-v1")
             .put("report_id", UUID.randomUUID().toString())
             .put("time_unix_ms", System.currentTimeMillis())
             .put("origin", origin.name)
@@ -375,10 +442,16 @@ internal object DiagnosticsCollector {
             .put("notifications", notifications)
             .put("capabilities", capabilities(context))
             .put("events", DiagnosticPrivacy.eventArray(DiagnosticRuntime.breadcrumbs()))
-            .apply { crash?.let { put("crash", DiagnosticPrivacy.crashJson(it)) } }
+            .apply {
+                if (crash != null) put("crash", DiagnosticPrivacy.crashJson(crash))
+                else if (DiagnosticPreferences(context).crashEnabled) {
+                    val previous = DiagnosticRuntime.previousEvents()
+                    if (previous.isNotEmpty()) put("previous_session_events", DiagnosticPrivacy.eventArray(previous, DiagnosticPrivacy.MAX_CRASH_EVENTS))
+                }
+            })
     }
 
-    fun minimal(origin: ReportOrigin, crash: CrashRecord?): JSONObject = JSONObject()
+    fun minimal(origin: ReportOrigin, crash: CrashRecord?): JSONObject = DiagnosticPrivacy.boundedReport(JSONObject()
         .put("schema", "darkline-diagnostics-v1")
         .put("report_id", UUID.randomUUID().toString())
         .put("time_unix_ms", System.currentTimeMillis())
@@ -388,7 +461,12 @@ internal object DiagnosticsCollector {
             .put("version_code", BuildConfig.VERSION_CODE))
         .put("device", JSONObject().put("sdk_int", Build.VERSION.SDK_INT))
         .put("events", DiagnosticPrivacy.eventArray(DiagnosticRuntime.breadcrumbs()))
-        .apply { crash?.let { put("crash", DiagnosticPrivacy.crashJson(it)) } }
+        .apply {
+            if (crash != null) put("crash", DiagnosticPrivacy.crashJson(crash))
+            else DiagnosticRuntime.previousEvents().takeIf { it.isNotEmpty() }?.let {
+                put("previous_session_events", DiagnosticPrivacy.eventArray(it, DiagnosticPrivacy.MAX_CRASH_EVENTS))
+            }
+        })
 
     /** Coarse capability and mode snapshot; never device names, addresses, session ids
      * or media/contacts. Null means the OS couldn't provide a value. */

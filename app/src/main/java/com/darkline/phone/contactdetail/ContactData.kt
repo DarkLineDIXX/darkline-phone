@@ -456,10 +456,10 @@ internal class ContactRepository(private val context:Context,
             op.mark(DiagnosticStage.VERIFY,if(verified)DiagnosticOutcome.OK else DiagnosticOutcome.UNKNOWN,
                 if(verified)null else DiagnosticReason.INTEGRITY_FAILED)
             verified
-        }catch(_:SecurityException){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.BLOCKED,DiagnosticReason.PERMISSION);false}
-        catch(_:OperationApplicationException){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.FAILED,DiagnosticReason.WRITE_FAILED);false}
-        catch(_:IllegalArgumentException){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.FAILED,DiagnosticReason.INCOMPATIBLE);false}
-        catch(_:Exception){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.UNKNOWN,DiagnosticReason.IO_FAILED);false}
+        }catch(error:SecurityException){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.BLOCKED,DiagnosticReason.PERMISSION,failure=error);false}
+        catch(error:OperationApplicationException){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.FAILED,DiagnosticReason.WRITE_FAILED,failure=error);false}
+        catch(error:IllegalArgumentException){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.FAILED,DiagnosticReason.INCOMPATIBLE,failure=error);false}
+        catch(error:Exception){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.UNKNOWN,DiagnosticReason.IO_FAILED,failure=error);false}
     }
     private fun appendCreatedPhoto(rawId:Long,source:ContactSource,jpeg:ByteArray):Boolean {
         val op=DiagnosticRuntime.operation(DiagnosticEvent.CONTACT_OPTIONAL_GROUP)
@@ -474,15 +474,22 @@ internal class ContactRepository(private val context:Context,
             op.mark(DiagnosticStage.VERIFY,if(stored)DiagnosticOutcome.OK else DiagnosticOutcome.UNKNOWN,
                 if(stored)null else photo.reason?:DiagnosticReason.INTEGRITY_FAILED)
             stored
-        }catch(_:SecurityException){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.BLOCKED,DiagnosticReason.PERMISSION);false}
-        catch(_:IllegalArgumentException){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.FAILED,DiagnosticReason.INCOMPATIBLE);false}
-        catch(_:Exception){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.UNKNOWN,DiagnosticReason.WRITE_FAILED);false}
+        }catch(error:SecurityException){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.BLOCKED,DiagnosticReason.PERMISSION,failure=error);false}
+        catch(error:IllegalArgumentException){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.FAILED,DiagnosticReason.INCOMPATIBLE,failure=error);false}
+        catch(error:Exception){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.UNKNOWN,DiagnosticReason.WRITE_FAILED,failure=error);false}
     }
     fun create(source:ContactSource,draft:ContactDraft):ContactSave {
-        if(!canRead()||!canWrite())return ContactSave.Permission
+        val op=DiagnosticRuntime.operation(DiagnosticEvent.CONTACT_SAVE)
+        op.mark(DiagnosticStage.REQUEST,DiagnosticOutcome.BEGIN)
+        if(!canRead()||!canWrite()){
+            op.mark(DiagnosticStage.SAFETY,DiagnosticOutcome.BLOCKED,DiagnosticReason.PERMISSION)
+            return ContactSave.Permission
+        }
         val allowed=runCatching{source==localSource()||source==selectedGoogleSource(source.name,source.type)}.getOrDefault(false)
-        if(!allowed)return ContactSave.Invalid
-        val plan=runCatching{ContactDraftPolicy.plan(emptyList(),draft)}.getOrNull()?:return ContactSave.Invalid
+        if(!allowed){op.mark(DiagnosticStage.SOURCE,DiagnosticOutcome.BLOCKED,DiagnosticReason.DENIED);return ContactSave.Invalid}
+        val plan=runCatching{ContactDraftPolicy.plan(emptyList(),draft)}.onFailure{
+            op.mark(DiagnosticStage.CHECK,DiagnosticOutcome.FAILED,DiagnosticReason.INCOMPATIBLE,failure=it)
+        }.getOrNull()?:return ContactSave.Invalid
         // Some local OEM stores reject optional MIME kinds. Commit only the atomic
         // name + all telephone rows first; add each optional group to that exact raw.
         // Google-selected sources retain a single atomic full insert. No retry of a write.
@@ -498,7 +505,6 @@ internal class ContactRepository(private val context:Context,
         val ops=mutableListOf(rawInsert.build())
         plan.filterNot{it in deferred}.forEach{patchRow(ops,it,null)}
         if(!local)patchPhoto(ops,emptyList(),draft,null)
-        val op=DiagnosticRuntime.operation(DiagnosticEvent.CONTACT_SAVE)
         op.mark(DiagnosticStage.WRITE,DiagnosticOutcome.BEGIN,count=ops.size)
         var committed=false
         return try {
@@ -557,28 +563,41 @@ internal class ContactRepository(private val context:Context,
                 unconfirmed+=ContactFieldKind.PHOTO
             if(unconfirmed.isEmpty()){op.mark(DiagnosticStage.COMPLETE,DiagnosticOutcome.OK);ContactSave.Stored(id)}
             else{op.mark(DiagnosticStage.COMPLETE,DiagnosticOutcome.UNKNOWN,DiagnosticReason.WRITE_FAILED);ContactSave.Partial(id,unconfirmed)}
-        }catch(_:SecurityException){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.BLOCKED,DiagnosticReason.PERMISSION);if(committed)ContactSave.CreationUnconfirmed(ContactCreateFailure.INSERT_RESULT) else ContactSave.Permission}
-        catch(_:OperationApplicationException){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.FAILED,DiagnosticReason.WRITE_FAILED);ContactSave.Conflict}
-        catch(_:IllegalArgumentException){
-            op.mark(if(committed)DiagnosticStage.RESULT else DiagnosticStage.WRITE,DiagnosticOutcome.FAILED,DiagnosticReason.INCOMPATIBLE)
+        }catch(error:SecurityException){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.BLOCKED,DiagnosticReason.PERMISSION,failure=error);if(committed)ContactSave.CreationUnconfirmed(ContactCreateFailure.INSERT_RESULT) else ContactSave.Permission}
+        catch(error:OperationApplicationException){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.FAILED,DiagnosticReason.WRITE_FAILED,failure=error);ContactSave.Conflict}
+        catch(error:IllegalArgumentException){
+            op.mark(if(committed)DiagnosticStage.RESULT else DiagnosticStage.WRITE,DiagnosticOutcome.FAILED,DiagnosticReason.INCOMPATIBLE,failure=error)
             ContactSave.CreationUnconfirmed(if(committed)ContactCreateFailure.INSERT_RESULT else ContactCreateFailure.WRITE_REJECTED)
         }
-        catch(_:Exception){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.UNKNOWN,DiagnosticReason.IO_FAILED);ContactSave.CreationUnconfirmed(ContactCreateFailure.INSERT_RESULT)}
+        catch(error:Exception){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.UNKNOWN,DiagnosticReason.IO_FAILED,failure=error);ContactSave.CreationUnconfirmed(ContactCreateFailure.INSERT_RESULT)}
     }
     fun update(snapshot:ContactSnapshot,raw:RawIdentity,draft:ContactDraft):ContactSave {
-        if(!canRead()||!canWrite())return ContactSave.Permission
-        if(raw.readOnly||raw.contactId!=snapshot.id||snapshot.raws.none{it==raw})return ContactSave.Invalid
+        val op=DiagnosticRuntime.operation(DiagnosticEvent.CONTACT_UPDATE)
+        op.mark(DiagnosticStage.REQUEST,DiagnosticOutcome.BEGIN)
+        if(!canRead()||!canWrite()){
+            op.mark(DiagnosticStage.SAFETY,DiagnosticOutcome.BLOCKED,DiagnosticReason.PERMISSION);return ContactSave.Permission
+        }
+        if(raw.readOnly||raw.contactId!=snapshot.id||snapshot.raws.none{it==raw}){
+            op.mark(DiagnosticStage.SOURCE,DiagnosticOutcome.BLOCKED,DiagnosticReason.STALE_TARGET);return ContactSave.Invalid
+        }
         val baseline=snapshot.rowsFor(raw)
         val otherPhone=snapshot.rows.any{it.rawId!=raw.id&&it.kind==ContactFieldKind.PHONE&&dialString(it.value())!=null}
-        val plan=runCatching{ContactDraftPolicy.plan(baseline,draft,otherPhone)}.getOrNull()?:return ContactSave.Invalid
+        val plan=runCatching{ContactDraftPolicy.plan(baseline,draft,otherPhone)}.onFailure{
+            op.mark(DiagnosticStage.CHECK,DiagnosticOutcome.FAILED,DiagnosticReason.INCOMPATIBLE,failure=it)
+        }.getOrNull()?:return ContactSave.Invalid
         val(s,a)=rawSelection(raw)
         val ops=mutableListOf(ContentProviderOperation.newAssertQuery(RawContacts.CONTENT_URI).withSelection(s,a).withExpectedCount(1).build())
         plan.forEach{patchRow(ops,it,raw.id)};patchPhoto(ops,baseline,draft,raw.id)
-        if(ops.size==1)return ContactSave.Unchanged
-        return try{resolver.applyBatch(ContactsContract.AUTHORITY,ArrayList(ops));ContactSave.Stored(raw.id)}
-        catch(_:SecurityException){ContactSave.Permission}
-        catch(_:OperationApplicationException){ContactSave.Conflict}
-        catch(_:Exception){ContactSave.Uncertain}
+        if(ops.size==1){op.mark(DiagnosticStage.COMPLETE,DiagnosticOutcome.OK);return ContactSave.Unchanged}
+        op.mark(DiagnosticStage.WRITE,DiagnosticOutcome.BEGIN,count=ops.size)
+        return try{
+            resolver.applyBatch(ContactsContract.AUTHORITY,ArrayList(ops))
+            op.mark(DiagnosticStage.WRITE,DiagnosticOutcome.OK)
+            ContactSave.Stored(raw.id)
+        }
+        catch(error:SecurityException){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.BLOCKED,DiagnosticReason.PERMISSION,failure=error);ContactSave.Permission}
+        catch(error:OperationApplicationException){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.FAILED,DiagnosticReason.WRITE_FAILED,failure=error);ContactSave.Conflict}
+        catch(error:Exception){op.mark(DiagnosticStage.RESULT,DiagnosticOutcome.UNKNOWN,DiagnosticReason.IO_FAILED,failure=error);ContactSave.Uncertain}
     }
     /** Explicit aggregate favorite, separate from local pins. Android documents STARRED
      * updates all constituent raw favorite flags, so the UI confirms the whole-contact scope. */

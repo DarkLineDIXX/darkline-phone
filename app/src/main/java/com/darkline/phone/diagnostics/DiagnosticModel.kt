@@ -11,6 +11,11 @@ import java.io.OutputStream
 
 internal enum class ReportOrigin { MANUAL, SHAKE, CRASH, HANDLED_ERROR }
 internal enum class DiagnosticEvent {
+    APP_START, MAIN_STARTUP, HOME_LIFECYCLE, CALL_UI_LIFECYCLE, UPDATE_UI_LIFECYCLE, REPORT_LIFECYCLE,
+    ROLE_DIALER, ROLE_SCREENING, PERMISSION_CALL_PHONE, PERMISSION_PHONE_STATE, PERMISSION_CALL_LOG,
+    PERMISSION_READ_CONTACTS, PERMISSION_WRITE_CONTACTS, PERMISSION_NOTIFICATION, PERMISSION_FULL_SCREEN,
+    PERMISSION_MICROPHONE, PERMISSION_CAMERA, PROCESS_EXIT,
+    UI_EXPORT_FAILURE, UI_QUICK_FAILURE, UI_CALL_UNAVAILABLE, CONTACT_UPDATE,
     HOME, CARRIER_CALL_UI, SIP_CALL_UI, UPDATE_UI, REPORT_OPEN, CRASH, HANDLED_ERROR,
     NOISE_REFERENCE_PLAYBACK, NOISE_MIC_CAPTURE, NOISE_CAPTURE_PLAYBACK, ARCHIVE_PLAYBACK,
     CALL_LIFECYCLE, CALL_COMMAND, CALL_MERGE, CALL_NOTIFICATION, CALL_PROXIMITY,
@@ -27,6 +32,7 @@ internal enum class DiagnosticEvent {
 internal enum class DiagnosticStage {
     REQUEST, SAFETY, SOURCE, OPEN, WRITE, START, ROUTE, PROGRESS, PAUSE, RESUME,
     COMPLETE, CANCEL, RELEASE, SNAPSHOT, DISPATCH, RESULT,
+    CREATE, CONTENT, STOP, DESTROY,
     EVALUATE, POST, CLEAR, FULL_SCREEN, ALERT, TRANSITION, CHECK, VERIFY, INSTALL,
 }
 internal enum class DiagnosticOutcome { BEGIN, OK, FAILED, BLOCKED, CANCELLED, IN_PROGRESS, UNKNOWN }
@@ -36,6 +42,8 @@ internal enum class DiagnosticReason {
     AUDIO_FOCUS_LOST, AUDIO_FOCUS_DENIED, MUTED_VOLUME, UNKNOWN, USER_CANCELLED,
     ROLE_MISSING, FSI_DISABLED, NOTIFICATION_PERMISSION, CHANNEL_DISABLED, DND, NO_SENSOR,
     CANCELLED_BY_SYSTEM, BUSY, INCOMPATIBLE, INTEGRITY_FAILED,
+    EXIT_ANR, EXIT_NATIVE_CRASH, EXIT_JAVA_CRASH, EXIT_LOW_MEMORY, EXIT_PERMISSION_CHANGE,
+    EXIT_USER_REQUESTED, EXIT_OTHER,
 }
 internal enum class DiagnosticRoute { SPEAKER, EARPIECE, WIRED, BLUETOOTH, USB, OTHER, UNKNOWN }
 internal enum class DiagnosticVolume { MUTED, NONZERO, UNKNOWN }
@@ -54,6 +62,7 @@ internal data class Breadcrumb(
     val source: DiagnosticSource? = null,
     val count: Int? = null,
     val capability: Boolean? = null,
+    val failure: SafeFailure? = null,
 )
 internal data class SafeFrame(val component: String, val method: String?, val line: Int?)
 internal data class SafeFailure(val kind: String, val frames: List<SafeFrame>)
@@ -69,13 +78,13 @@ internal object DiagnosticPrivacy {
     const val DEFAULT_SUPPORT_EMAIL = "report_darklinedixx@outlook.com"
     // The same ring may appear in both a crash marker and a current report. Bound
     // both copies to retain space for the exact formatted JSON and the other fields.
-    const val MAX_EVENTS = 48
-    const val MAX_CRASH_EVENTS = 24
+    const val MAX_EVENTS = 128
+    const val MAX_CRASH_EVENTS = 48
     const val MAX_OPERATION_MS = 600_000L
     const val MAX_EVENT_COUNT = 4096
-    const val MAX_FAILURES = 3
-    const val MAX_FRAMES = 12
-    const val MAX_TEXT_BYTES = 48 * 1024
+    const val MAX_FAILURES = 6
+    const val MAX_FRAMES = 20
+    const val MAX_TEXT_BYTES = 96 * 1024
     const val MAX_SCREENSHOT_BYTES = 7 * 1024 * 1024
     private val knownExceptions = setOf(
         "ArithmeticException", "IllegalArgumentException", "IllegalStateException", "NullPointerException",
@@ -83,6 +92,14 @@ internal object DiagnosticPrivacy {
         "IOException", "FileNotFoundException", "SocketException", "SocketTimeoutException",
         "RuntimeException", "UnsupportedOperationException", "IllegalAccessException",
         "OutOfMemoryError", "StackOverflowError", "LinkageError", "AssertionError", "CancellationException",
+        "VerifyError", "NoClassDefFoundError", "ClassNotFoundException", "ExceptionInInitializerError",
+        "ClassCastException", "NoSuchMethodError", "NoSuchFieldError", "IncompatibleClassChangeError",
+        "UnsatisfiedLinkError", "AbstractMethodError", "IllegalMonitorStateException", "InterruptedException",
+        "OperationApplicationException", "DeadObjectException", "DeadSystemException", "RemoteException",
+        "TransactionTooLargeException", "BadParcelableException", "SQLiteException", "SQLiteConstraintException",
+        "SQLiteDiskIOException", "SQLiteFullException", "SQLiteDatabaseLockedException", "ActivityNotFoundException",
+        "ForegroundServiceStartNotAllowedException", "WindowManagerBadTokenException", "BadTokenException",
+        "TagLostException", "FormatException", "MalformedInputException", "TimeoutException",
     )
     private val appSources = mapOf(
         "data" to setOf("BackupCipher", "BackupRecoveryApplication", "BackupSettings", "BackupStreamCipher", "PhoneBackup", "PortableBackupRecovery"),
@@ -90,16 +107,18 @@ internal object DiagnosticPrivacy {
         "screening" to setOf("DarkLineScreeningService", "RawPreferenceRollback", "RuleEngine", "RulePreview", "ScreeningRecoveryGuard", "ScreeningSettings", "ScreeningStore", "TwilioLookup", "TwilioLookupScreen"),
         "sip" to setOf("SipActionGuard", "SipActions", "SipAddress", "SipPcm", "SipService", "SipCallActivity", "SipSettings", "SipVault"),
         "telecom" to setOf("CallNotices", "CallActionReceiver", "CallerCard", "CarrierVideo", "DarkLineInCallService", "DialString", "DialerTelecom", "GestureGate", "InCallActivity", "IncomingGestures", "Session", "CallProximityController", "PrismCallScreen"),
+        "contactdetail" to setOf("ContactData", "ContactDraftPolicy", "InternalContactEditor", "ContactRepository", "ContactEditor"),
+        "quickreply" to setOf("QuickReply", "QuickReplyStore", "QuickReplyScreen"),
         "ui" to setOf("DialerData", "DialerQuery", "HistoryExport", "MainActivity", "PhoneHome", "PhonePanels", "PhoneUi", "QuickBlock", "SpeedDialStore"),
         "update" to setOf("UpdateClient", "UpdatePolicy", "UpdateScheduler", "UpdateCheckJob", "UpdateSettings", "UpdateActivity"),
         "debug" to setOf("DebugLabScreen", "DebugLabModel", "DebugLabBackground"),
-        "businesscard" to setOf("BusinessCardScreen", "CardNfc", "PersonalCardForeground"),
+        "businesscard" to setOf("BusinessCardScreen", "CardNfc", "CardNfcSession", "BusinessCardNfcService", "PersonalCardForeground", "CardStorage", "BusinessCard"),
         "integrations" to setOf("ProviderCalls"),
-        "diagnostics" to setOf("DiagnosticModel", "DiagnosticRuntime", "DiagnosticCache", "DiagnosticExports", "DiagnosticsActivity", "DiagnosticPrivacy", "DiagnosticCrashStore", "DiagnosticImages", "ForegroundDiagnostics", "DiagnosticsCollector", "DiagnosticZip"),
+        "diagnostics" to setOf("DiagnosticModel", "DiagnosticRuntime", "DiagnosticCache", "DiagnosticExports", "DiagnosticsActivity", "DiagnosticPrivacy", "DiagnosticCrashStore", "DiagnosticJournal", "DiagnosticJournalStore", "DiagnosticImages", "ForegroundDiagnostics", "DiagnosticsCollector", "DiagnosticZip"),
     )
     private val staticMethods = setOf("onCreate", "onStart", "onResume", "onPause", "onDestroy",
         "onStartCommand", "onBind", "onScreenCall", "onCallAdded", "onCallRemoved",
-        "onNewIntent", "onReceive", "invoke", "invokeSuspend", "run", "<init>", "<clinit>")
+        "onNewIntent", "onReceive", "onStop", "onDeactivated", "processCommandApdu", "startSend", "startRead", "stop", "create", "update", "appendExtra", "appendCreatedPhoto", "invoke", "invokeSuspend", "run", "<init>", "<clinit>")
 
     private val suspiciousDigits = Regex("[0-9]{7,}")
     private val safeHardware = Regex("""[A-Za-z0-9][A-Za-z0-9 ._()/\-]{0,63}""")
@@ -207,7 +226,17 @@ internal object DiagnosticPrivacy {
             event.source?.let { put("source", it.name) }
             event.count?.takeIf { it in 0..MAX_EVENT_COUNT }?.let { put("count", it) }
             event.capability?.let { put("capability", it) }
+            event.failure?.let { put("failure", failureJson(it, 1)) }
         }
+
+    fun compactFailure(error: Throwable): SafeFailure? = runCatching {
+        // No source text, arbitrary class names, thread or exception messages.
+        val chain = failureChain(error)
+        val first = chain.firstOrNull() ?: return@runCatching null
+        val frame = chain.flatMap { it.frames }.firstOrNull { it.component.startsWith("com.darkline.phone.") }
+            ?: first.frames.firstOrNull()
+        SafeFailure(first.kind, listOfNotNull(frame))
+    }.getOrNull()
 
     // Persisted data is untrusted. Only fixed enum symbols and actual bounded numeric /
     // boolean values survive. In particular optInt/optLong coercion of strings isn't used.
@@ -233,14 +262,63 @@ internal object DiagnosticPrivacy {
         }
     }
 
+    private fun failureJson(failure: SafeFailure, maxFrames: Int) = JSONObject()
+        .put("kind", exceptionKind(failure.kind))
+        .put("frames", JSONArray(failure.frames.take(maxFrames).map(::frameJson)))
+
+    private fun parseFailure(f: JSONObject, maxFrames: Int): SafeFailure {
+        val frames = f.optJSONArray("frames") ?: JSONArray()
+        return SafeFailure(exceptionKind(f.optString("kind")),
+            (0 until minOf(frames.length(), maxFrames)).mapNotNull { j ->
+                val fr = frames.optJSONObject(j) ?: return@mapNotNull null
+                frame(fr.optString("component"), fr.optString("method").takeIf { it.isNotEmpty() },
+                    intField(fr, "line", 1..100_000))
+            })
+    }
+
+    fun parseEvents(events: JSONArray, maxEvents: Int = MAX_EVENTS): List<Breadcrumb> {
+        return (maxOf(0, events.length() - maxEvents.coerceIn(0, MAX_EVENTS)) until events.length()).mapNotNull { i ->
+            val e = events.optJSONObject(i) ?: return@mapNotNull null
+            val kind = enumField<DiagnosticEvent>(e, "event") ?: return@mapNotNull null
+            val eventTime = longField(e, "time_unix_ms", 0L..4102444800000L) ?: 0L
+            Breadcrumb(kind, eventTime, intField(e, "sequence", 1..Int.MAX_VALUE),
+                intField(e, "operation", 1..Int.MAX_VALUE), longField(e, "elapsed_ms", 0L..MAX_OPERATION_MS),
+                enumField<DiagnosticStage>(e, "stage"), enumField<DiagnosticOutcome>(e, "outcome"),
+                enumField<DiagnosticReason>(e, "reason"), enumField<DiagnosticRoute>(e, "route"),
+                enumField<DiagnosticVolume>(e, "volume"), enumField<DiagnosticSource>(e, "source"),
+                intField(e, "count", 0..MAX_EVENT_COUNT), e.opt("capability") as? Boolean,
+                e.optJSONObject("failure")?.let { parseFailure(it, 1) })
+        }
+    }
+
+    /** Keep newest evidence and the fatal cause chain intact even when every event has
+     * a failure frame. Leave room for the exact user-reviewed description and metadata. */
+    fun boundedReport(report: JSONObject): JSONObject {
+        val budget = MAX_TEXT_BYTES - 12288
+        fun size() = report.toString(2).toByteArray(Charsets.UTF_8).size
+        fun trim(owner: JSONObject, field: String): Boolean {
+            val source = owner.optJSONArray(field) ?: return false
+            if (source.length() <= 1) return false
+            val skip = minOf(8, source.length() - 1)
+            val remaining = JSONArray()
+            for (i in skip until source.length()) remaining.put(source.get(i))
+            owner.put(field, remaining)
+            return true
+        }
+        while (size() > budget) {
+            if (!trim(report, "previous_session_events") && !trim(report, "events") &&
+                !(report.optJSONObject("crash")?.let { trim(it, "events") } ?: false)) break
+            report.put("trace_truncated", true)
+        }
+        require(size() <= budget)
+        return report
+    }
+
     fun crashJson(crash: CrashRecord) = JSONObject()
         .put("crash_id", requireNotNull(safeId(crash.id)))
         .put("time_unix_ms", time(crash.time))
         .put("main_thread", crash.onMainThread)
-        .put("failures", JSONArray(crash.failures.take(MAX_FAILURES).map { failure ->
-            JSONObject().put("kind", exceptionKind(failure.kind))
-                .put("frames", JSONArray(failure.frames.take(MAX_FRAMES).map(::frameJson)))
-        }))
+        .put("failures", JSONArray(crash.failures.take(MAX_FAILURES).map { failureJson(it, MAX_FRAMES) }))
         .put("events", eventArray(crash.events, MAX_CRASH_EVENTS))
 
     /** Corrupt or unexpected persisted strings are never copied through untouched. */
@@ -250,27 +328,10 @@ internal object DiagnosticPrivacy {
         val id = requireNotNull(safeId(obj.getString("crash_id")))
         val failuresArray = obj.getJSONArray("failures")
         val failures = (0 until minOf(failuresArray.length(), MAX_FAILURES)).map { i ->
-            val f = failuresArray.getJSONObject(i)
-            val framesArray = f.getJSONArray("frames")
-            SafeFailure(exceptionKind(f.optString("kind")), (0 until minOf(framesArray.length(), MAX_FRAMES)).map { j ->
-                val fr = framesArray.getJSONObject(j)
-                frame(fr.optString("component"), fr.optString("method").takeIf { it.isNotEmpty() },
-                    fr.optInt("line").takeIf { it > 0 })
-            })
+            parseFailure(failuresArray.getJSONObject(i), MAX_FRAMES)
         }
         require(failures.isNotEmpty())
-        val eventsArray = obj.optJSONArray("events") ?: JSONArray()
-        val events = (maxOf(0, eventsArray.length() - MAX_CRASH_EVENTS) until eventsArray.length()).mapNotNull { i ->
-            val e = eventsArray.optJSONObject(i) ?: return@mapNotNull null
-            val kind = enumField<DiagnosticEvent>(e, "event") ?: return@mapNotNull null
-            Breadcrumb(kind, longField(e, "time_unix_ms", 0L..4102444800000L) ?: 0L,
-                intField(e, "sequence", 1..Int.MAX_VALUE), intField(e, "operation", 1..Int.MAX_VALUE),
-                longField(e, "elapsed_ms", 0L..MAX_OPERATION_MS),
-                enumField<DiagnosticStage>(e, "stage"), enumField<DiagnosticOutcome>(e, "outcome"),
-                enumField<DiagnosticReason>(e, "reason"), enumField<DiagnosticRoute>(e, "route"),
-                enumField<DiagnosticVolume>(e, "volume"), enumField<DiagnosticSource>(e, "source"),
-                intField(e, "count", 0..MAX_EVENT_COUNT), e.opt("capability") as? Boolean)
-        }
+        val events = parseEvents(obj.optJSONArray("events") ?: JSONArray(), MAX_CRASH_EVENTS)
         CrashRecord(id, time(obj.getLong("time_unix_ms")), obj.getBoolean("main_thread"), failures, events)
     }.getOrNull()
 }

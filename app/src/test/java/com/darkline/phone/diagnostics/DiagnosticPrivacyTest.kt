@@ -33,6 +33,43 @@ class DiagnosticPrivacyTest {
         assertEquals(crash.failures, parsed.failures)
     }
 
+    @Test fun verifierCauseAndHandledFrameAreSafeAndSpecific() {
+        val hidden = "synthetic name +12025550100 fixture@example.test"
+        val error = VerifyError(hidden).apply {
+            stackTrace = arrayOf(StackTraceElement("com.darkline.phone.ui.MainActivity", "onCreate", hidden, 91))
+            initCause(NoClassDefFoundError(hidden))
+        }
+        val chain = DiagnosticPrivacy.failureChain(error)
+        assertEquals(listOf("VerifyError", "NoClassDefFoundError"), chain.map { it.kind })
+        assertEquals("com.darkline.phone.ui.MainActivity", chain.first().frames.first().component)
+        val event = Breadcrumb(DiagnosticEvent.CONTACT_SAVE, 2L, failure = DiagnosticPrivacy.compactFailure(error))
+        val events = DiagnosticPrivacy.eventArray(listOf(event))
+        assertEquals(event, DiagnosticPrivacy.parseEvents(events).single())
+        val raw = events.toString()
+        assertTrue(raw.contains("VerifyError")); assertTrue(raw.contains("91"))
+        assertFalse(raw.contains(hidden)); assertFalse(raw.contains("12025550100")); assertFalse(raw.contains("fixture@example.test"))
+    }
+
+    @Test fun enhancedTraceStillFitsReviewedExportBudget() {
+        val frame = SafeFrame("com.darkline.phone.contactdetail.InternalContactEditor", "appendCreatedPhoto", 100_000)
+        val failure = SafeFailure("OperationApplicationException", listOf(frame))
+        val events = (1..DiagnosticPrivacy.MAX_EVENTS).map { i ->
+            Breadcrumb(DiagnosticEvent.CONTACT_OPTIONAL_GROUP, 1798454557594L, i, Int.MAX_VALUE,
+                599_999L, DiagnosticStage.RESULT, DiagnosticOutcome.FAILED, DiagnosticReason.INTEGRITY_FAILED,
+                DiagnosticRoute.BLUETOOTH, DiagnosticVolume.NONZERO, DiagnosticSource.REFERENCE_RU,
+                DiagnosticPrivacy.MAX_EVENT_COUNT, true, failure)
+        }
+        val cause = SafeFailure("VerifyError", List(DiagnosticPrivacy.MAX_FRAMES) { frame })
+        val crash = CrashRecord(UUID.randomUUID().toString(), 1798454557594L, true,
+            List(DiagnosticPrivacy.MAX_FAILURES) { cause }, events)
+        val raw = DiagnosticPrivacy.boundedReport(JSONObject().put("events", DiagnosticPrivacy.eventArray(events))
+            .put("crash", DiagnosticPrivacy.crashJson(crash)))
+        assertEquals(DiagnosticPrivacy.MAX_EVENTS, raw.getJSONArray("events").let { it.getJSONObject(it.length()-1).getInt("sequence") })
+        assertEquals(DiagnosticPrivacy.MAX_FAILURES, raw.getJSONObject("crash").getJSONArray("failures").length())
+        raw.put("user_description", "测".repeat(2000))
+        DiagnosticZip.write(ByteArrayOutputStream(), raw.toString(2), null)
+    }
+
     @Test fun malformedCrashDoesNotPassThroughUnknownText() {
         val id = UUID.randomUUID().toString()
         val raw = JSONObject().put("crash_id", id).put("time_unix_ms", 5).put("main_thread", true)
@@ -69,8 +106,8 @@ class DiagnosticPrivacyTest {
         val rawCrash = DiagnosticPrivacy.crashJson(crash)
         val parsed = requireNotNull(DiagnosticPrivacy.parseCrash(rawCrash.toString()))
         assertEquals(events.takeLast(DiagnosticPrivacy.MAX_CRASH_EVENTS), parsed.events)
-        val formatted = JSONObject().put("schema", "darkline-diagnostics-v1")
-            .put("events", DiagnosticPrivacy.eventArray(events)).put("crash", rawCrash)
+        val formatted = DiagnosticPrivacy.boundedReport(JSONObject().put("schema", "darkline-diagnostics-v1")
+            .put("events", DiagnosticPrivacy.eventArray(events)).put("crash", rawCrash))
             .put("user_description", "测".repeat(2000))
             // Allow extra space for device facts, permissions, consent metadata and ids.
             .put("synthetic_reserved_metadata", "x".repeat(3000)).toString(2)

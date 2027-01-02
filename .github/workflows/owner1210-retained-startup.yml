@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: DarkLine 1.2.10 retained-data startup probe
+on:
+  push:
+    branches: ['verify/1.2.10-diagnostics-candidate']
+permissions:
+  contents: read
+jobs:
+  launch-probe:
+    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.event_name == 'push' && github.ref == 'refs/heads/verify/1.2.10-diagnostics-candidate' && github.event.sender.id == 204783000 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ['29', '36']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/wrapper-validation@v4
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install reviewed release SDK only
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          if [ ! -f "$ANDROID_HOME/platforms/android-37.2/android.jar" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/platform-37.2_r02.zip -o "$RUNNER_TEMP/platform37.zip"
+            echo "d52b3062af96f7c4dfdca5a479cd1db33ae83762  $RUNNER_TEMP/platform37.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/platform37.zip" -d "$ANDROID_HOME/platforms"
+          fi
+          if [ ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/build-tools_r36_linux.zip -o "$RUNNER_TEMP/buildtools36.zip"
+            echo "b0b6376977657e8ad9b969bacf4093601da2c6fb  $RUNNER_TEMP/buildtools36.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/buildtools36.zip" -d "$ANDROID_HOME/build-tools"
+            mv "$ANDROID_HOME/build-tools/android-16" "$ANDROID_HOME/build-tools/36.0.0"
+          fi
+          test -s "$ANDROID_HOME/platforms/android-37.2/android.jar"
+      - name: Prepare one disposable KVM emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Build exact releases and sign with disposable key
+        shell: bash
+        run: |
+          set -euo pipefail
+          w="$RUNNER_TEMP/retained-probe"; mkdir -m 700 "$w"
+          git worktree add --detach "$w/old" 68fe6c6edd3382a782e4e58a00d5f3ae44b1651e
+          git worktree add --detach "$w/new" "$GITHUB_SHA"
+          test "$(git -C "$w/old" rev-parse HEAD)" = 68fe6c6edd3382a782e4e58a00d5f3ae44b1651e
+          test "$(git -C "$w/new" rev-parse HEAD)" = "$GITHUB_SHA"
+          keytool -genkeypair -keystore "$w/disposable.p12" -storetype PKCS12 -storepass temporary-test -keypass temporary-test -alias disposable -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Disposable Android Test"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          for v in old new; do
+            (cd "$w/$v"; ./gradlew --no-daemon :app:assembleRelease)
+            "$tools/zipalign" -P 16 -f 4 "$w/$v/app/build/outputs/apk/release/app-release-unsigned.apk" "$w/$v-aligned.apk"
+            "$tools/apksigner" sign --ks "$w/disposable.p12" --ks-key-alias disposable --ks-pass pass:temporary-test --key-pass pass:temporary-test --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true --out "$w/$v.apk" "$w/$v-aligned.apk"
+          done
+          rm -f "$w/disposable.p12" "$w/old-aligned.apk" "$w/new-aligned.apk"
+      - name: Actual release upgrade and sustained launcher
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          DARKLINE_DISPOSABLE_UPGRADE_AVD: '1'
+        with:
+          api-level: '37.2'
+          system-image-api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          avd-name: darkline-1210-upgrade-probe-${{ matrix.api }}
+          force-avd-creation: true
+          disable-animations: true
+          emulator-boot-timeout: 900
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: python3 -B scripts/release11/owner1210_retained_upgrade_probe.py --serial emulator-5554 --api ${{ matrix.api }} --old-source "$RUNNER_TEMP/retained-probe/old" --new-source "$RUNNER_TEMP/retained-probe/new" --old-apk "$RUNNER_TEMP/retained-probe/old.apk" --new-apk "$RUNNER_TEMP/retained-probe/new.apk" --tools "$ANDROID_HOME/build-tools/36.0.0" --output "$RUNNER_TEMP/retained-probe/proof.json"
+      - name: Retain only bounded synthetic report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: owner1210-retained-startup-proof-${{ matrix.api }}
+          path: ${{ runner.temp }}/retained-probe/proof.json
+          retention-days: 3
+          if-no-files-found: warn
+      - name: Remove disposable signed files
+        if: always()
+        run: rm -f -- "$RUNNER_TEMP/retained-probe/old.apk" "$RUNNER_TEMP/retained-probe/new.apk" "$RUNNER_TEMP/retained-probe/disposable.p12"
