@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -144,7 +145,7 @@ private fun ContactQuickGroup.label(context: Context): String = customLabel ?: c
             dismissButton={TextButton({
                 failed=null
                 DiagnosticsActivity.openContactChannelError(context, target.channel == ContactQuickChannel.EMAIL)
-            },modifier=Modifier.testTag("portrait_quick_report")){Text(context.getString(com.darkline.phone.R.string.diagnostics_report_action))}})
+            },modifier=Modifier.testTag("portrait_quick_report")){Text(stringResource(com.darkline.phone.R.string.diagnostics_report_action))}})
     }
 }
 
