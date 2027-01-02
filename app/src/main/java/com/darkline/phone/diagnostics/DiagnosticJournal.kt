@@ -13,6 +13,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.AtomicLong
 
 /** Exactly one rolling checkpoint, in private storage excluded from backups. */
 internal class DiagnosticJournalStore(path: File) {
@@ -32,9 +33,10 @@ internal class DiagnosticJournalStore(path: File) {
             val json = JSONObject(file.openRead().use { boundedRead(it, DiagnosticPrivacy.MAX_TEXT_BYTES) }
                 .toString(Charsets.UTF_8))
             val started = (json.opt("started") as? Number)?.toLong() ?: return@runCatching null
-            require(started in 1L..now && now - started <= RETENTION_MS)
+            require(started in 1L..now)
             val events = DiagnosticPrivacy.parseEvents(json.optJSONArray("events") ?: JSONArray())
                 .filter { it.time in 1L..now && now-it.time <= RETENTION_MS }
+            require(events.isNotEmpty())
             JournalSnapshot(started, events)
         }.getOrNull()
         if (value == null) clear()
@@ -51,9 +53,13 @@ internal data class JournalSnapshot(val started: Long, val events: List<Breadcru
  */
 internal class DiagnosticJournal(private val context: Context, private val snapshot: () -> List<Breadcrumb>) {
     private val start = System.currentTimeMillis()
-    private val enabled = AtomicBoolean(false)
+    // Null means startup has not loaded the preference. An explicit user action must
+    // win even if initialization is reading the preference concurrently.
+    private val enabled = AtomicReference<Boolean?>(null)
+    private val generation = AtomicLong(0)
+    private data class Previous(val generation: Long, val snapshot: JournalSnapshot)
     private val pending = AtomicBoolean(false)
-    private val prior = AtomicReference<JournalSnapshot?>(null)
+    private val prior = AtomicReference<Previous?>(null)
     private val executor = Executors.newSingleThreadScheduledExecutor { task ->
         Thread(task, "darkline-diagnostic-journal").apply { isDaemon = true }
     }
@@ -61,37 +67,46 @@ internal class DiagnosticJournal(private val context: Context, private val snaps
     fun initialize() {
         executor.execute {
             runCatching {
-                val active = DiagnosticPreferences(context).crashEnabled
-                enabled.set(active)
-                if (!active) { store.clear(); prior.set(null); return@runCatching }
+                enabled.compareAndSet(null, DiagnosticPreferences(context).crashEnabled)
+                if (enabled.get() != true) { store.clear(); prior.set(null); return@runCatching }
+                val epoch = generation.get()
                 val previous = store.read()
-                prior.set(previous)
-                runCatching { reportExit(previous) }
+                if (generation.get() == epoch && enabled.get() == true && previous != null) {
+                    prior.set(Previous(epoch, previous))
+                    runCatching { reportExit(previous) }
+                }
                 checkpoint()
             }
         }
     }
     fun setEnabled(active: Boolean) {
+        generation.incrementAndGet()
         enabled.set(active)
-        if (!active) prior.set(null)
+        prior.set(null)
         executor.execute {
-            runCatching { if (active && enabled.get()) checkpoint() else if (!active) store.clear() }
+            runCatching {
+                if (!active) { store.clear(); prior.set(null) }
+                else if (enabled.get() == true) checkpoint()
+            }
         }
     }
     fun changed() {
-        if (!enabled.get() || !pending.compareAndSet(false, true)) return
+        if (enabled.get() != true || !pending.compareAndSet(false, true)) return
         executor.schedule({
             pending.set(false)
-            runCatching { if (enabled.get()) checkpoint() }
+            runCatching { if (enabled.get() == true) checkpoint() }
         }, 750, TimeUnit.MILLISECONDS)
     }
     private fun checkpoint() {
-        if (enabled.get()) store.write(JournalSnapshot(start, snapshot()))
+        if (enabled.get() == true) {
+            val now = System.currentTimeMillis()
+            store.write(JournalSnapshot(start, snapshot().filter { now-it.time in 0L..DiagnosticJournalStore.RETENTION_MS }))
+        }
     }
     fun previousEvents(): List<Breadcrumb> {
-        if (!enabled.get()) return emptyList()
+        if (enabled.get() != true) return emptyList()
         val now = System.currentTimeMillis()
-        return prior.get()?.events.orEmpty()
+        return prior.get()?.takeIf { it.generation == generation.get() }?.snapshot?.events.orEmpty()
             .filter { now-it.time in 0L..DiagnosticJournalStore.RETENTION_MS }
             .takeLast(DiagnosticPrivacy.MAX_CRASH_EVENTS)
     }

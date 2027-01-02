@@ -1,6 +1,10 @@
 package com.darkline.phone.telecom
 
 import com.darkline.phone.debug.DebugLabCode
+import com.darkline.phone.diagnostics.DiagnosticEvent
+import com.darkline.phone.diagnostics.DiagnosticOutcome
+import com.darkline.phone.diagnostics.DiagnosticReason
+import com.darkline.phone.diagnostics.DiagnosticStage
 
 import android.Manifest
 import android.app.role.RoleManager
@@ -73,32 +77,42 @@ object DialerTelecom {
     /** Only call on an explicit user press, never on parsing an incoming ACTION_DIAL intent. */
     @SuppressLint("MissingPermission")
     fun placeCall(context: Context, raw: String, account: PhoneAccountHandle? = null, video: Boolean = false): DialResult {
-        val number = DialString.normalize(raw) ?: return DialResult.InvalidNumber
-        if(DebugLabCode.matches(number))return DialResult.InvalidNumber
-        val tm = context.getSystemService(TelecomManager::class.java) ?: return DialResult.Unavailable
-        if (!runCatching { context.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_DIALER) == true }.getOrDefault(false)) return DialResult.NoRole
-        if (context.checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) return DialResult.NoPermission
+        val trace = TelecomDiagnostics.start(DiagnosticEvent.CALL_OUTGOING)
+        fun rejected(result: DialResult, reason: DiagnosticReason, failure: Throwable? = null): DialResult {
+            trace.mark(DiagnosticStage.RESULT,
+                if (failure == null) DiagnosticOutcome.BLOCKED else DiagnosticOutcome.FAILED,
+                reason, failure = failure)
+            return result
+        }
+        val number = DialString.normalize(raw) ?: return rejected(DialResult.InvalidNumber, DiagnosticReason.INCOMPATIBLE)
+        if(DebugLabCode.matches(number))return rejected(DialResult.InvalidNumber, DiagnosticReason.DENIED)
+        val tm = context.getSystemService(TelecomManager::class.java) ?: return rejected(DialResult.Unavailable, DiagnosticReason.NOT_AVAILABLE)
+        if (!runCatching { context.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_DIALER) == true }.getOrDefault(false)) return rejected(DialResult.NoRole, DiagnosticReason.ROLE_MISSING)
+        if (context.checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) return rejected(DialResult.NoPermission, DiagnosticReason.PERMISSION)
         val emergency = runCatching { context.getSystemService(TelephonyManager::class.java)?.isEmergencyNumber(number) }.getOrNull()
         val extras = Bundle()
         // Telecom is authoritative for emergency routing. If locally uncertain, omit all routing hints.
         if (emergency == false) {
             if (account != null) {
-                if (!canUseAccount(context, account, video)) return DialResult.Unavailable
+                if (!canUseAccount(context, account, video)) return rejected(DialResult.Unavailable, DiagnosticReason.STALE_TARGET)
                 extras.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, account)
             }
             if (video) {
                 if (account == null) {
-                    if (context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) return DialResult.Unavailable
+                    if (context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) return rejected(DialResult.Unavailable, DiagnosticReason.PERMISSION)
                     val default = runCatching { tm.getDefaultOutgoingPhoneAccount(PhoneAccount.SCHEME_TEL) }.getOrNull()
-                    if (default == null || !canUseAccount(context, default, true)) return DialResult.Unavailable
+                    if (default == null || !canUseAccount(context, default, true)) return rejected(DialResult.Unavailable, DiagnosticReason.UNSUPPORTED)
                 }
                 extras.putInt(TelecomManager.EXTRA_START_CALL_WITH_VIDEO_STATE, VideoProfile.STATE_BIDIRECTIONAL)
             }
         }
+        trace.mark(DiagnosticStage.SAFETY, DiagnosticOutcome.OK)
+        trace.mark(DiagnosticStage.DISPATCH, DiagnosticOutcome.BEGIN)
         return try {
             tm.placeCall(Uri.fromParts(PhoneAccount.SCHEME_TEL, number, null), extras)
+            trace.mark(DiagnosticStage.DISPATCH, DiagnosticOutcome.OK)
             DialResult.Placed // Telecom accepted this request, not a claim that the remote side answered.
-        } catch (_: SecurityException) { DialResult.NoPermission }
-          catch (_: RuntimeException) { DialResult.Unavailable }
+        } catch (error: SecurityException) { rejected(DialResult.NoPermission, DiagnosticReason.PERMISSION, error) }
+          catch (error: RuntimeException) { rejected(DialResult.Unavailable, DiagnosticReason.NOT_AVAILABLE, error) }
     }
 }

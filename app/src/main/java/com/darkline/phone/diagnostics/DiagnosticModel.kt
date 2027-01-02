@@ -99,7 +99,7 @@ internal object DiagnosticPrivacy {
         "TransactionTooLargeException", "BadParcelableException", "SQLiteException", "SQLiteConstraintException",
         "SQLiteDiskIOException", "SQLiteFullException", "SQLiteDatabaseLockedException", "ActivityNotFoundException",
         "ForegroundServiceStartNotAllowedException", "WindowManagerBadTokenException", "BadTokenException",
-        "TagLostException", "FormatException", "MalformedInputException", "TimeoutException",
+        "TagLostException", "FormatException", "MalformedInputException", "TimeoutException", "RemoteServiceException",
     )
     private val appSources = mapOf(
         "data" to setOf("BackupCipher", "BackupRecoveryApplication", "BackupSettings", "BackupStreamCipher", "PhoneBackup", "PortableBackupRecovery"),
