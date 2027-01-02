@@ -29,7 +29,7 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           git merge-base --is-ancestor e09b9db0d191241a1adfc06393b7acc0737ae77a "$SOURCE_SHA"
-          control=a61d656678f12f793c46ef1892584617f731f0ff
+          control=2c7cb934eddaeb932e88fc38e05df76971a510af
           git merge-base --is-ancestor "$SOURCE_SHA" "$control"
           test "$(git diff --name-only "$SOURCE_SHA" "$control")" = "$(printf '%s\n' '.github/workflows/owner1211-contact-verification.yml' 'app/src/androidTest/java/com/darkline/phone/contactdetail/ContactQuickActionsAndroidTest.kt' 'scripts/release11/owner1211_contact_runtime.py')"
           git diff --exit-code "$SOURCE_SHA" "$control" -- app/src/main app/build.gradle.kts
@@ -98,11 +98,11 @@ jobs:
           source,temp=sys.argv[1],Path(sys.argv[2])
           repo='DarkLineDIXX/darkline-phone'
           branch='verify/1.2.11-contact-actions-candidate'
-          control='a61d656678f12f793c46ef1892584617f731f0ff'
+          control='2c7cb934eddaeb932e88fc38e05df76971a510af'
           matrix_branch='verify/1.2.11-contact-actions-recheck'
           specs=[
-           ('matrix29',53296429021,'call-verification (29)','owner1211-contact-evidence-api-29'),
-           ('matrix36',53296429021,'call-verification (36)','owner1211-contact-evidence-api-36'),
+           ('matrix29',53297490448,'call-verification (29)','owner1211-contact-evidence-api-29'),
+           ('matrix36',53297490448,'call-verification (36)','owner1211-contact-evidence-api-36'),
            ('upgrade29',53294162945,'launch-probe (29)','owner1211-retained-startup-proof-29'),
            ('upgrade36',53294162945,'launch-probe (36)','owner1211-retained-startup-proof-36'),
            ('general',53294162993,'build',None)]
