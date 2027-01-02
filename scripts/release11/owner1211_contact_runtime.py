@@ -7,7 +7,7 @@ method has to finish successfully; the synthetic emulator modem ingress is separ
 import argparse,hashlib,json,os,re,subprocess,tempfile,time
 from pathlib import Path
 PKG='com.darkline.phone'; RUNNER=PKG+'.test/androidx.test.runner.AndroidJUnitRunner'
-BRANCH='refs/heads/verify/1.2.11-contact-actions-candidate'; BASE='e09b9db0d191241a1adfc06393b7acc0737ae77a'
+BRANCH='refs/heads/verify/1.2.11-contact-actions-recheck'; BASE='e09b9db0d191241a1adfc06393b7acc0737ae77a'
 APK=Path('app/build/outputs/apk/debug/app-debug.apk'); TEST=Path('app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk')
 OUT=Path('verification-1211'); FILE=Path('scripts/release11/owner1211_contact_cases.json')
 def need(ok,msg):

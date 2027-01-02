@@ -93,13 +93,19 @@ class ContactQuickActionsAndroidTest {
     }
     private fun openDirectory() {
         val label=c.getString(R.string.ui_contacts)
+        val acknowledge=c.getString(R.string.legal_ack_continue)
         var button:AccessibilityNodeInfo?=null
         ui.waitUntil(12000){
             val root=instr.uiAutomation.rootInActiveWindow?:return@waitUntil false
             val stack=java.util.ArrayDeque<AccessibilityNodeInfo>();stack.add(root)
             while(stack.isNotEmpty()){
                 val n=stack.removeFirst()
-                if(n.packageName?.toString()==c.packageName && n.isVisibleToUser && n.isClickable && n.contentDescription?.toString()==label){button=n;break}
+                if(n.packageName?.toString()==c.packageName && n.isVisibleToUser && n.isClickable){
+                    if(n.contentDescription?.toString()==label){button=n;break}
+                    if(n.text?.toString()==acknowledge || (0 until n.childCount).any{n.getChild(it)?.text?.toString()==acknowledge}){
+                        n.performAction(AccessibilityNodeInfo.ACTION_CLICK);break
+                    }
+                }
                 for(i in 0 until n.childCount)n.getChild(i)?.let(stack::addLast)
             };button!=null
         }
