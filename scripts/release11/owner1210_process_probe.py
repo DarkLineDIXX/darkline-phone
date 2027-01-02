@@ -5,7 +5,7 @@ import argparse,json,os,re,subprocess,time
 from pathlib import Path
 from owner1210_verifier_runtime import read_results
 PKG='com.darkline.phone'
-BASE=os.environ.get('GITHUB_SHA','')
+BASE='e09b9db0d191241a1adfc06393b7acc0737ae77a'
 CLASS=PKG+'.diagnostics.DiagnosticProcessRecoveryAndroidTest'
 def require(condition, msg):
     if not condition: raise RuntimeError(msg)
@@ -15,8 +15,9 @@ def run(*a,timeout=100,ok=True):
     return r
 def main():
     p=argparse.ArgumentParser();p.add_argument('--api',type=int,required=True,choices=[29,36]);a=p.parse_args()
-    require(os.environ.get('GITHUB_ACTIONS')=='true' and os.environ.get('GITHUB_REPOSITORY')=='DarkLineDIXX/darkline-phone' and os.environ.get('GITHUB_REF')=='refs/heads/verify/1.2.10-diagnostics-candidate','isolated CI only')
-    require(run('git','rev-parse','HEAD').stdout.decode().strip()==BASE,'exact checked candidate')
+    require(os.environ.get('GITHUB_ACTIONS')=='true' and os.environ.get('GITHUB_REPOSITORY')=='DarkLineDIXX/darkline-phone' and os.environ.get('GITHUB_REF')=='refs/heads/verify/1.2.10-diagnostics-process-recheck','isolated CI only')
+    require(run('git','rev-parse','HEAD^').stdout.decode().strip()==BASE,'exact candidate parent')
+    require(run('git','diff','--name-only',BASE,'HEAD','--','app/src/main','app/build.gradle.kts').stdout==b'','production source unchanged')
     entries=[l.split() for l in run('adb','devices').stdout.decode().splitlines() if len(l.split())==2 and l.split()[1]=='device']
     require(len(entries)==1 and re.fullmatch(r'emulator-\d+',entries[0][0]),'one emulator')
     serial=entries[0][0]
@@ -32,9 +33,25 @@ def main():
         method=CLASS+'#'+name
         result=shell('am','instrument','-w','-r','-e','class',method,PKG+'.test/androidx.test.runner.AndroidJUnitRunner',timeout=180,ok=False)
         require(result.returncode==0,'instrumentation shell failed')
-        read_results(result.stdout,[method]);passed.append(name)
+        try: read_results(result.stdout,[method])
+        except Exception:
+            # Test app and fixtures contain only synthetic examples; capture a bounded
+            # assertion stack, not raw OS logcat, account records or file contents.
+            print(result.stdout.decode('utf-8','replace')[-6000:],flush=True)
+            raise
+        passed.append(name); print('Verified synthetic method '+name,flush=True)
     instrument('armJournalAndWaitForAtomicCheckpoint')
+    # Confirm exact expected marker fields from the committed synthetic checkpoint,
+    # not arbitrary preferences or content, before asking Android to terminate.
+    prior=adb('exec-out','run-as',PKG,'cat','no_backup/diagnostic-journal-v1.json',ok=False).stdout
+    data=json.loads(prior); expected=[e for e in data['events'] if e['event'] in ('UI_QUICK_FAILURE','CONTACT_SAVE')]
+    print('Synthetic checkpoint: '+str([(e['event'],e.get('failure',{}).get('kind')) for e in expected]),flush=True)
+    require(any(e['event']=='UI_QUICK_FAILURE' for e in expected) and any(e['event']=='CONTACT_SAVE' and e.get('failure',{}).get('kind')=='VerifyError' for e in expected),'exact checkpoint before process stop')
     shell('am','force-stop',PKG)
+    for _ in range(20):
+        if not shell('pidof',PKG,ok=False).stdout.strip():break
+        time.sleep(.2)
+    else:raise RuntimeError('previous disposable process did not stop')
     instrument('recoverPriorProcessAndDisable')
     instrument('armFatalCapture')
     shell('am','force-stop',PKG)
@@ -47,8 +64,12 @@ def main():
     shell('am','crash',PKG)
     for _ in range(30):
         marker=adb('exec-out','run-as',PKG,'cat','files/diagnostic-crash-v1.json',ok=False)
-        if marker.returncode==0 and 0<len(marker.stdout)<=98304:
-            data=json.loads(marker.stdout)
+        # exec-out can return text such as "No such file" with status 0;
+        # wait for a valid atomic JSON marker, never accept a transient result.
+        if marker.returncode==0 and 0<len(marker.stdout)<=98304 and marker.stdout.lstrip().startswith(b'{'):
+            try: data=json.loads(marker.stdout)
+            except json.JSONDecodeError:
+                time.sleep(.5); continue
             require('failures' in data and data['failures'] and any(e['event']=='CRASH' for e in data['events']),'actual fatal marker')
             break
         time.sleep(.5)

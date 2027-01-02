@@ -18,13 +18,13 @@ class DiagnosticProcessRecoveryAndroidTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val path get() = File(context.noBackupFilesDir, "diagnostic-journal-v1.json")
     private fun disposable() { assertTrue(Build.HARDWARE in setOf("ranchu", "goldfish")) }
-    private fun waitFor(check: () -> Boolean) {
+    private fun waitFor(label: String, check: () -> Boolean) {
         val deadline = SystemClock.elapsedRealtime() + 7000
         while (SystemClock.elapsedRealtime() < deadline) {
             if (check()) return
             SystemClock.sleep(50)
         }
-        assertTrue("Timed out waiting for journal", check())
+        assertTrue("Timed out: "+label, check())
     }
 
     @Test fun armJournalAndWaitForAtomicCheckpoint() {
@@ -35,7 +35,13 @@ class DiagnosticProcessRecoveryAndroidTest {
         val synthetic = VerifyError("private-fixture@example.test +12025550100")
         DiagnosticRuntime.operation(DiagnosticEvent.CONTACT_SAVE).mark(
             DiagnosticStage.WRITE, DiagnosticOutcome.FAILED, DiagnosticReason.INCOMPATIBLE, failure = synthetic)
-        waitFor {
+        // An explicit synthetic test may inspect only this fixture preference to
+        // ensure asynchronous SharedPreferences.apply has reached disk before kill.
+        waitFor("opt-in preference committed") {
+            val pref = File(context.applicationInfo.dataDir, "shared_prefs/darkline_diagnostics.xml")
+            runCatching { pref.readText().contains("name=\"crash_prompt\" value=\"true\"") }.getOrDefault(false)
+        }
+        waitFor("checkpoint contains both synthetic events") {
             runCatching {
                 val events = DiagnosticPrivacy.parseEvents(JSONObject(path.readText()).getJSONArray("events"))
                 events.any { it.event == DiagnosticEvent.UI_QUICK_FAILURE } &&
@@ -48,17 +54,17 @@ class DiagnosticProcessRecoveryAndroidTest {
 
     @Test fun recoverPriorProcessAndDisable() {
         disposable()
-        assertTrue(DiagnosticPreferences(context).crashEnabled)
-        waitFor { DiagnosticRuntime.previousEvents().any { it.event == DiagnosticEvent.UI_QUICK_FAILURE } }
+        assertTrue("opt-in persisted across emulator process restart", DiagnosticPreferences(context).crashEnabled)
+        waitFor("recovered prior process UI_QUICK_FAILURE") { DiagnosticRuntime.previousEvents().any { it.event == DiagnosticEvent.UI_QUICK_FAILURE } }
         val previous = DiagnosticRuntime.previousEvents()
-        assertTrue(previous.any { it.event == DiagnosticEvent.CONTACT_SAVE && it.failure?.kind == "VerifyError" })
+        assertTrue("prior provider failure kind", previous.any { it.event == DiagnosticEvent.CONTACT_SAVE && it.failure?.kind == "VerifyError" })
         val report = DiagnosticsCollector.collect(context, ReportOrigin.MANUAL, null)
         val recovered = DiagnosticPrivacy.parseEvents(report.getJSONArray("previous_session_events"))
-        assertTrue(recovered.any { it.event == DiagnosticEvent.UI_QUICK_FAILURE })
+        assertTrue("report includes prior action", recovered.any { it.event == DiagnosticEvent.UI_QUICK_FAILURE })
         assertFalse(report.toString().contains("private-fixture@example.test"))
         // Test opt-out through the actual preferences setter and asynchronous production worker.
         DiagnosticPreferences(context).crashEnabled = false
-        waitFor { !path.exists() }
+        waitFor("opt-out cleared checkpoint") { !path.exists() }
         assertTrue(DiagnosticRuntime.previousEvents().isEmpty())
         assertFalse(DiagnosticsCollector.collect(context, ReportOrigin.MANUAL, null).has("previous_session_events"))
     }
@@ -68,7 +74,7 @@ class DiagnosticProcessRecoveryAndroidTest {
         DiagnosticPreferences(context).crashEnabled = true
         DiagnosticCrashStore.discard(context)
         DiagnosticRuntime.stage(DiagnosticEvent.UI_EXPORT_FAILURE, DiagnosticStage.RESULT, DiagnosticOutcome.FAILED)
-        waitFor { path.exists() }
+        waitFor("fatal capture checkpoint exists") { path.exists() }
     }
 
     @Test fun recoverFatalMarkerAndInspectExport() {
@@ -87,7 +93,7 @@ class DiagnosticProcessRecoveryAndroidTest {
         } finally {
             DiagnosticCrashStore.discard(context)
             DiagnosticPreferences(context).crashEnabled = false
-            waitFor { !path.exists() }
+            waitFor("opt-out cleared checkpoint") { !path.exists() }
         }
     }
 }
