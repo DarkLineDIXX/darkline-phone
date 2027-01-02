@@ -79,7 +79,13 @@ def main():
         try:
             need(r.returncode==0,'instrumentation shell failed'); parsed=read_results(r.stdout,expected)
         except Exception:
-            print(r.stdout.decode('utf-8','replace')[-16000:],flush=True);raise
+            if name=='quick-contact-actions':
+                for i in range(4):
+                    rel=f'cache/quick-link-proof/directory-failure-{i}.png'
+                    pic=adb('exec-out','run-as',PKG,'cat',rel,ok=False)
+                    if pic.returncode==0 and 24<len(pic.stdout)<=10_000_000 and pic.stdout.startswith(b'\x89PNG\r\n\x1a\n'):
+                        (OUT/f'{args.api}-directory-failure-{i}.png').write_bytes(pic.stdout)
+            print(r.stdout.decode('utf-8','replace')[-30000:],flush=True);raise
         if suite.get('screenshots'):
             image_dir=OUT/f'{args.api}-{name}-screenshots';image_dir.mkdir()
             for rel in suite['screenshots']:

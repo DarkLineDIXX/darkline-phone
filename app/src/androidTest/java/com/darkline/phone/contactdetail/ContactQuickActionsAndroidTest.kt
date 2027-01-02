@@ -45,6 +45,7 @@ import com.darkline.phone.media.MediaPreferences
 import com.darkline.phone.ui.ContactNumber
 import com.darkline.phone.ui.MainActivity
 import com.darkline.phone.ui.LegalAcknowledgement
+import com.darkline.phone.ui.queryPhoneContacts
 import java.io.File
 import java.util.Locale
 import org.junit.Assert.*
@@ -124,7 +125,21 @@ class ContactQuickActionsAndroidTest {
             seed("Synthetic quick many","+12025550164",listOf(web("Telegram","https://t.me/fixture_many"),web("WhatsApp","https://wa.me/12025550164"),
                 web("Instagram","https://www.instagram.com/fixture_many/"),mail("many@example.test")))
         )
+            val fixtureIds=contacts.map{it.id}.toSet()
+            val fixtureRawIds=r.query(RawContacts.CONTENT_URI,arrayOf(RawContacts._ID),RawContacts.DELETED+"=0",null,null)!!.use{cur->
+                buildSet{while(cur.moveToNext())add(cur.getLong(0))}
+            }
+            assertEquals("Only fixture raw contacts are allowed",created.toSet(),fixtureRawIds)
+            fun providerIdentity():String {
+                val rows=c.queryPhoneContacts()
+                assertEquals("No external contacts in fixture",fixtureIds,rows.map{it.id}.toSet())
+                return rows.joinToString(";"){row->
+                    val i=contacts.indexOfFirst{it.id==row.id}
+                    "index=$i:id=${row.id}:aggregate=${row.contactId}:lookup=${row.lookupKey.hashCode()}:account=${row.accountType}:numberMatch=${row.number==contacts[i].number}"
+                }
+            }
             for((index,contact) in contacts.withIndex()) {
+                println("DIRECTORY_FIXTURE_BEFORE index=$index ${providerIdentity()}")
                 ActivityScenario.launch<MainActivity>(Intent(c,MainActivity::class.java).setAction(Intent.ACTION_MAIN)).use{frame->
                     openDirectory()
                     ui.onNodeWithTag("prism_contacts_list").performScrollToNode(hasText(contact.name))
@@ -137,6 +152,8 @@ class ContactQuickActionsAndroidTest {
                     try { ready("contact_portrait") }
                     catch(failure:Throwable) {
                         // Only fixture contacts are present; capture stage, no raw device log.
+                        println("DIRECTORY_FIXTURE_AFTER index=$index ${providerIdentity()}")
+                        println("DIRECTORY_FIXTURE_STATE="+ui.onRoot(useUnmergedTree=true).printToString().take(12000))
                         val screenshot=ui.onRoot().captureToImage().asAndroidBitmap()
                         val folder=File(c.cacheDir,"quick-link-proof").apply{mkdirs()}
                         File(folder,"directory-failure-$index.png").outputStream().use{screenshot.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)}
