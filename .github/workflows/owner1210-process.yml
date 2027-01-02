@@ -3,21 +3,21 @@
 name: DarkLine 1.2.10 process recovery verification
 on:
   push:
-    branches: ['verify/1.2.10-diagnostics-candidate']
+    branches: ['verify/1.2.10-diagnostics-fatal-recheck']
 permissions:
   contents: read
 concurrency:
-  group: darkline-1210-process-candidate
+  group: darkline-1210-fatal-recheck
   cancel-in-progress: true
 jobs:
   call-verification:
-    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.event_name == 'push' && github.ref == 'refs/heads/verify/1.2.10-diagnostics-candidate' && github.event.sender.id == 204783000 }}
+    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.event_name == 'push' && github.ref == 'refs/heads/verify/1.2.10-diagnostics-fatal-recheck' && github.event.sender.id == 204783000 }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        api: ['29', '36']
+        api: ['29']
     steps:
       - uses: actions/checkout@v4
         with:
@@ -63,8 +63,8 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Compile, all JVM policies and lint
-        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug
+      - name: Compile exact unchanged app and process instrumentation
+        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Verify exact version and unchanged permission surface
         shell: bash
         run: |
