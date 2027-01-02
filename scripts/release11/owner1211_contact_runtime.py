@@ -85,6 +85,9 @@ def main():
                     pic=adb('exec-out','run-as',PKG,'cat',rel,ok=False)
                     if pic.returncode==0 and 24<len(pic.stdout)<=10_000_000 and pic.stdout.startswith(b'\x89PNG\r\n\x1a\n'):
                         (OUT/f'{args.api}-directory-failure-{i}.png').write_bytes(pic.stdout)
+                    data=adb('exec-out','run-as',PKG,'cat',f'cache/quick-link-proof/directory-failure-{i}.txt',ok=False)
+                    if data.returncode==0 and 0<len(data.stdout)<=40000:
+                        (OUT/f'{args.api}-directory-failure-{i}.txt').write_bytes(data.stdout)
             print(r.stdout.decode('utf-8','replace')[-30000:],flush=True);raise
         if suite.get('screenshots'):
             image_dir=OUT/f'{args.api}-{name}-screenshots';image_dir.mkdir()

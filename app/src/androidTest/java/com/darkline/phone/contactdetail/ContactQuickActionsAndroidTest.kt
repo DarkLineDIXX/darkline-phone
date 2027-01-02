@@ -145,17 +145,28 @@ class ContactQuickActionsAndroidTest {
                     ui.onNodeWithTag("prism_contacts_list").performScrollToNode(hasText(contact.name))
                     val matcher=hasText(contact.name) and hasClickAction()
                     ui.waitUntil(12000){ui.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() || ui.onAllNodes(matcher,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
-                    val matches=ui.onAllNodes(matcher).fetchSemanticsNodes()
-                    val row=if(matches.size==1)ui.onNode(matcher) else ui.onNode(matcher,useUnmergedTree=true)
-                    row.assertIsDisplayed().assertHasClickAction().performClick()
+                    fun actualRow():SemanticsNodeInteraction {
+                        val matches=ui.onAllNodes(matcher).fetchSemanticsNodes()
+                        return if(matches.size==1)ui.onNode(matcher) else ui.onNode(matcher,useUnmergedTree=true)
+                    }
+                    // The dock floats above the LazyColumn. Compose's partial visibility alone
+                    // is insufficient for a real tap, especially on API36 portrait emulators.
+                    val rootBounds=ui.onRoot().fetchSemanticsNode().boundsInRoot
+                    val safeBottom=rootBounds.bottom-100*c.resources.displayMetrics.density
+                    if(actualRow().fetchSemanticsNode().boundsInRoot.bottom>safeBottom){
+                        ui.onNodeWithTag("prism_contacts_list").performTouchInput{swipeUp(startY=height*.72f,endY=height*.27f,durationMillis=350)}
+                        ui.waitForIdle()
+                    }
+                    val row=actualRow().assertIsDisplayed().assertHasClickAction()
+                    assertTrue("Fixture row $index must be above the floating dock before real tap",row.fetchSemanticsNode().boundsInRoot.bottom<=safeBottom)
+                    row.performTouchInput{click()}
                     ui.waitForIdle()
                     try { ready("contact_portrait") }
                     catch(failure:Throwable) {
                         // Only fixture contacts are present; capture stage, no raw device log.
-                        println("DIRECTORY_FIXTURE_AFTER index=$index ${providerIdentity()}")
-                        println("DIRECTORY_FIXTURE_STATE="+ui.onRoot(useUnmergedTree=true).printToString().take(12000))
-                        val screenshot=ui.onRoot().captureToImage().asAndroidBitmap()
                         val folder=File(c.cacheDir,"quick-link-proof").apply{mkdirs()}
+                        File(folder,"directory-failure-$index.txt").writeText("DIRECTORY_FIXTURE_AFTER index=$index ${providerIdentity()}\n"+ui.onRoot(useUnmergedTree=true).printToString().take(12000))
+                        val screenshot=ui.onRoot().captureToImage().asAndroidBitmap()
                         File(folder,"directory-failure-$index.png").outputStream().use{screenshot.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)}
                         throw AssertionError("Actual directory failed opening synthetic contact index $index",failure)
                     }
