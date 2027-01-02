@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Engineering verification only, no owner key, signing, publishing or APK artifacts.
+name: DarkLine visual archive 1.2.11
+on:
+  push:
+    branches: ['verify/visual-archive-1211']
+permissions:
+  contents: read
+concurrency:
+  group: darkline-visual-archive-1211
+  cancel-in-progress: true
+jobs:
+  call-verification:
+    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.event_name == 'push' && github.ref == 'refs/heads/verify/visual-archive-1211' && github.event.sender.id == 204783000 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - theme: dark
+            group: extras
+          - theme: amoled
+            group: extras
+          - theme: light
+            group: extras
+          - theme: dark
+            group: telecom
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Pin exact production source and test-only changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor f0d814b9d3ed6581d1ab892239dec1013dadac01 HEAD
+          test -z "$(git diff --name-only f0d814b9d3ed6581d1ab892239dec1013dadac01 HEAD -- app/src/main app/build.gradle.kts gradle.properties)"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/wrapper-validation@v4
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install reviewed release SDK only
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          if [ ! -f "$ANDROID_HOME/platforms/android-37.2/android.jar" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/platform-37.2_r02.zip -o "$RUNNER_TEMP/platform37.zip"
+            echo "d52b3062af96f7c4dfdca5a479cd1db33ae83762  $RUNNER_TEMP/platform37.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/platform37.zip" -d "$ANDROID_HOME/platforms"
+          fi
+          if [ ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/build-tools_r36_linux.zip -o "$RUNNER_TEMP/buildtools36.zip"
+            echo "b0b6376977657e8ad9b969bacf4093601da2c6fb  $RUNNER_TEMP/buildtools36.zip" | sha1sum -c -
+            unzip -q -o "$RUNNER_TEMP/buildtools36.zip" -d "$ANDROID_HOME/build-tools"
+            mv "$ANDROID_HOME/build-tools/android-16" "$ANDROID_HOME/build-tools/36.0.0"
+          fi
+          test -s "$ANDROID_HOME/platforms/android-37.2/android.jar"
+      - name: Prepare one disposable KVM emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Compile actual synthetic screenshot tests
+        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Real emulator screenshot inventory
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: '37.2'
+          system-image-api-level: '36'
+          arch: x86_64
+          target: google_apis
+          avd-name: darkline-audit-${{ matrix.theme }}-${{ matrix.group }}
+          force-avd-creation: true
+          disable-animations: true
+          emulator-boot-timeout: 900
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: python3 -B scripts/release11/visual_archive_extras.py --theme ${{ matrix.theme }} --group ${{ matrix.group }}
+      - name: Collect only synthetic screenshots and audit status
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-archive-1211-${{ matrix.theme }}-${{ matrix.group }}
+          path: visual-archive-output/
+          if-no-files-found: warn
+          retention-days: 3
