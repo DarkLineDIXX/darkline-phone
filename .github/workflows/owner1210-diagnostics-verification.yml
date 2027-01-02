@@ -1,17 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Engineering verification only, no owner key, signing, publishing or APK artifacts.
-name: DarkLine 1.2.10 Verifier candidate verification
+name: DarkLine 1.2.10 verifier matrix recheck
 on:
   push:
-    branches: ['verify/1.2.10-diagnostics-candidate']
+    branches: ['verify/1.2.10-diagnostics-matrix-recheck']
 permissions:
   contents: read
 concurrency:
-  group: darkline-1210-prism-candidate
+  group: darkline-1210-prism-matrix-recheck
   cancel-in-progress: true
 jobs:
   call-verification:
-    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.event_name == 'push' && github.ref == 'refs/heads/verify/1.2.10-diagnostics-candidate' && github.event.sender.id == 204783000 }}
+    if: ${{ github.repository == 'DarkLineDIXX/darkline-phone' && github.event_name == 'push' && github.ref == 'refs/heads/verify/1.2.10-diagnostics-matrix-recheck' && github.event.sender.id == 204783000 }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:

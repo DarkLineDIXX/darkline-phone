@@ -7,7 +7,7 @@ method has to finish successfully; the synthetic emulator modem ingress is separ
 import argparse,hashlib,json,os,re,subprocess,tempfile,time
 from pathlib import Path
 PKG='com.darkline.phone'; RUNNER=PKG+'.test/androidx.test.runner.AndroidJUnitRunner'
-BRANCH='refs/heads/verify/1.2.10-diagnostics-candidate'; BASE='68fe6c6edd3382a782e4e58a00d5f3ae44b1651e'
+BRANCH='refs/heads/verify/1.2.10-diagnostics-matrix-recheck'; BASE='68fe6c6edd3382a782e4e58a00d5f3ae44b1651e'
 APK=Path('app/build/outputs/apk/debug/app-debug.apk'); TEST=Path('app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk')
 OUT=Path('verification-1210'); FILE=Path('scripts/release11/owner1210_diagnostics_cases.json')
 def need(ok,msg):
@@ -32,7 +32,7 @@ def read_results(raw,expected):
 def main():
     a=argparse.ArgumentParser();a.add_argument('--api',type=int,required=True,choices=(29,36));a.add_argument('--source',required=True);args=a.parse_args()
     need(os.environ.get('GITHUB_ACTIONS')=='true' and os.environ.get('GITHUB_REPOSITORY')=='DarkLineDIXX/darkline-phone' and os.environ.get('GITHUB_REF')==BRANCH,'exact disposable CI branch')
-    need(os.environ.get('GITHUB_SHA')==args.source==run('git','rev-parse','HEAD').stdout.decode().strip(),'exact checked source');run('git','merge-base','--is-ancestor',BASE,args.source)
+    need(os.environ.get('GITHUB_SHA')==args.source==run('git','rev-parse','HEAD').stdout.decode().strip(),'exact checked source');run('git','merge-base','--is-ancestor',BASE,args.source);need(run('git','rev-parse','HEAD^').stdout.decode().strip()=='e09b9db0d191241a1adfc06393b7acc0737ae77a','exact production candidate parent');need(not run('git','diff','--name-only','HEAD^','HEAD','--','app/src/main','app/build.gradle.kts').stdout,'production source unchanged')
     devices=[l.split()[0] for l in run('adb','devices').stdout.decode().splitlines() if len(l.split())==2 and l.split()[1]=='device']
     need(len(devices)==1 and re.fullmatch(r'emulator-\d+',devices[0]),'one disposable emulator');serial=devices[0]
     def adb(*a,timeout=120,ok=True):return run('adb','-s',serial,*a,timeout=timeout,ok=ok)

@@ -129,7 +129,16 @@ class ContactEditorAndroidTest {
             clickSave(frame)
             ui.waitUntil(15_000L){ui.onAllNodesWithTag("contact_send_report").fetchSemanticsNodes().isNotEmpty()}
             ui.onNodeWithTag("contact_send_report").assertIsDisplayed().performClick()
-            ui.waitUntil(10_000L){ui.onAllNodesWithText(context.getString(R.string.diagnostics_show_preview)).fetchSemanticsNodes().isNotEmpty()}
+            ui.waitUntil(10_000L) {
+                try {
+                    ui.onAllNodesWithText(context.getString(R.string.diagnostics_show_preview)).fetchSemanticsNodes().isNotEmpty()
+                } catch (error: IllegalStateException) {
+                    // Android 10 can temporarily detach both Compose roots during
+                    // this actual Activity transition. Only that absence is polled;
+                    // all subsequent visibility and exact JSON assertions remain.
+                    if (error.message?.startsWith("No compose hierarchies found in the app.") == true) false else throw error
+                }
+            }
             ui.onNodeWithText(context.getString(R.string.diagnostics_title)).assertIsDisplayed()
             ui.onNodeWithText(context.getString(R.string.diagnostics_add_image)).assertDoesNotExist()
             ui.onNodeWithText(context.getString(R.string.diagnostics_description)).assertDoesNotExist()
@@ -140,9 +149,15 @@ class ContactEditorAndroidTest {
             assertFalse(json.getBoolean("screenshot_attached"))
             assertFalse(json.has("user_description"));assertFalse(json.has("crash"))
             assertFalse(exact.contains(name));assertFalse(exact.contains(number))
-            assertTrue(exact.contains("CONTACT_SAVE"));assertTrue(exact.contains("INCOMPATIBLE"))
+            assertTrue(exact.contains("CONTACT_SAVE"));assertTrue(exact.contains("INCOMPATIBLE"));assertTrue(exact.contains("IllegalArgumentException"))
             ui.onNodeWithText(context.getString(R.string.diagnostics_back)).assertIsDisplayed().performClick()
-            ui.waitUntil(10_000L){ui.onAllNodesWithTag("contact_send_report").fetchSemanticsNodes().isNotEmpty()}
+            ui.waitUntil(10_000L) {
+                try {
+                    ui.onAllNodesWithTag("contact_send_report").fetchSemanticsNodes().isNotEmpty()
+                } catch (error: IllegalStateException) {
+                    if (error.message?.startsWith("No compose hierarchies found in the app.") == true) false else throw error
+                }
+            }
             ui.onNodeWithText(if(context.resources.configuration.locales[0].language=="ru")"ОК" else "OK").performClick()
             ui.onNodeWithTag("contact_save").assertIsNotEnabled()
             ui.onNodeWithTag("contact_phone_field").assertTextContains(number)
