@@ -29,10 +29,14 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           git merge-base --is-ancestor e09b9db0d191241a1adfc06393b7acc0737ae77a "$SOURCE_SHA"
-          control=2c7cb934eddaeb932e88fc38e05df76971a510af
+          control=e90712b54ee97446a5e663815aacbd2681931ab8
           git merge-base --is-ancestor "$SOURCE_SHA" "$control"
           test "$(git diff --name-only "$SOURCE_SHA" "$control")" = "$(printf '%s\n' '.github/workflows/owner1211-contact-verification.yml' 'app/src/androidTest/java/com/darkline/phone/contactdetail/ContactQuickActionsAndroidTest.kt' 'scripts/release11/owner1211_contact_runtime.py')"
           git diff --exit-code "$SOURCE_SHA" "$control" -- app/src/main app/build.gradle.kts
+          control29=bb4618266a127ef4180cac1bd3f1e57369a81c95
+          git merge-base --is-ancestor "$SOURCE_SHA" "$control29"
+          test "$(git diff --name-only "$SOURCE_SHA" "$control29")" = "$(printf '%s\n' '.github/workflows/owner1211-contact-verification.yml' 'app/src/androidTest/java/com/darkline/phone/contactdetail/ContactQuickActionsAndroidTest.kt' 'scripts/release11/owner1211_contact_runtime.py')"
+          git diff --exit-code "$SOURCE_SHA" "$control29" -- app/src/main app/build.gradle.kts
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -98,11 +102,12 @@ jobs:
           source,temp=sys.argv[1],Path(sys.argv[2])
           repo='DarkLineDIXX/darkline-phone'
           branch='verify/1.2.11-contact-actions-candidate'
-          control='2c7cb934eddaeb932e88fc38e05df76971a510af'
+          control='e90712b54ee97446a5e663815aacbd2681931ab8'
+          control29='bb4618266a127ef4180cac1bd3f1e57369a81c95'
           matrix_branch='verify/1.2.11-contact-actions-recheck'
           specs=[
-           ('matrix29',53297490448,'call-verification (29)','owner1211-contact-evidence-api-29'),
-           ('matrix36',53297490448,'call-verification (36)','owner1211-contact-evidence-api-36'),
+           ('matrix29',53298421143,'call-verification (29)','owner1211-contact-evidence-api-29'),
+           ('matrix36',53299700542,'call-verification (36)','owner1211-contact-evidence-api-36'),
            ('upgrade29',53294162945,'launch-probe (29)','owner1211-retained-startup-proof-29'),
            ('upgrade36',53294162945,'launch-probe (36)','owner1211-retained-startup-proof-36'),
            ('general',53294162993,'build',None)]
@@ -114,7 +119,7 @@ jobs:
               for key,runid,jobname,name in specs:
                   if key in done: continue
                   run=j(f'actions/runs/{runid}')
-                  expected_sha=control if key.startswith('matrix') else source
+                  expected_sha=(control29 if key=='matrix29' else control) if key.startswith('matrix') else source
                   expected_branch=matrix_branch if key.startswith('matrix') else branch
                   assert run['id']==runid and run['head_sha']==expected_sha and run['head_branch']==expected_branch and run['event']=='push'
                   matches=[x for x in j(f'actions/runs/{runid}/jobs')['jobs'] if x['name']==jobname]
@@ -139,12 +144,12 @@ jobs:
                   evidence={'source_commit':source,'artifact_id':aid,'artifact_sha256':digest,'job_id':job['id'],'run_id':runid}
                   if key.startswith('matrix'):
                       count=27
-                      assert d['schema']=='darkline-1211-contact-runtime-v1' and d['source_commit']==control and d['api']==api and d['methods_passed']==count
+                      assert d['schema']=='darkline-1211-contact-runtime-v1' and d['source_commit']==expected_sha and d['api']==api and d['methods_passed']==count
                       assert d['physical_device_verified'] is False and d['public_release_approved'] is False
                       expected={row['name']:set(row['methods']) for row in cases['common']}
                       assert len(d['results'])==len(expected) and {row['suite']:set(row['methods']) for row in d['results']}==expected
                       assert all(row['passed']==len(row['methods'])==len(set(row['methods'])) for row in d['results']) and sum(row['passed'] for row in d['results'])==count
-                      runtime[str(api)]={**evidence,'test_control_commit':control,'api':api,'tests':count,'passed':True}
+                      runtime[str(api)]={**evidence,'test_control_commit':expected_sha,'api':api,'tests':count,'passed':True}
                   else:
                       assert d['schema']=='darkline-1211-retained-release-startup-v1' and d['old_source']=='e09b9db0d191241a1adfc06393b7acc0737ae77a' and d['new_source']==source and d['old']['version']=='1.2.10' and d['old']['code']==15 and d['new']['version']=='1.2.11' and d['new']['code']==16
                       assert d['api']==api and d['synthetic_only'] is True and d['physical_device_verified'] is False and d['owner_signer'] is False
