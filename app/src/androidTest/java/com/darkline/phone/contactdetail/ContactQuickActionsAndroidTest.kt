@@ -227,7 +227,8 @@ class ContactQuickActionsAndroidTest {
                     val scale=c.resources.displayMetrics.density
                     assertTrue(bounds.all{it.width>=48*scale && it.height>=48*scale})
                     assertTrue(bounds.maxOf{it.height}-bounds.minOf{it.height}<=2f)
-                    ui.onNodeWithText(if(language=="ru")"Почта" else "Email").assertIsDisplayed()
+                    val emailLabel=if(language=="ru")"Почта" else "Email"
+                    ui.onNodeWithTag("portrait_quick_EMAIL").assertIsDisplayed().assertTextContains(emailLabel).assertContentDescriptionEquals(emailLabel)
                     val bitmap=ui.onRoot().captureToImage().asAndroidBitmap()
                     File(output,"$theme.png").outputStream().use{assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it))}
                 }
