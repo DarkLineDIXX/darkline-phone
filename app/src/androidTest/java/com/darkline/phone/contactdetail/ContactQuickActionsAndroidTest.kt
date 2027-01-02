@@ -44,6 +44,7 @@ import com.darkline.phone.media.DarkLinePhoneTheme
 import com.darkline.phone.media.MediaPreferences
 import com.darkline.phone.ui.ContactNumber
 import com.darkline.phone.ui.MainActivity
+import com.darkline.phone.ui.LegalAcknowledgement
 import java.io.File
 import java.util.Locale
 import org.junit.Assert.*
@@ -114,6 +115,8 @@ class ContactQuickActionsAndroidTest {
 
     @Test fun actualDirectoryPortraitHasOnlyExplicitZeroOneTwoOrSeveralButtons() {
         try {
+        assertTrue("A synthetic AVD only",Build.HARDWARE in setOf("ranchu","goldfish"))
+        assertTrue(LegalAcknowledgement.acknowledge(c))
         val contacts=listOf(
             seed("Synthetic quick none","+12025550161",emptyList()),
             seed("Synthetic quick one","+12025550162",listOf(mail("single@example.test"))),
@@ -121,12 +124,24 @@ class ContactQuickActionsAndroidTest {
             seed("Synthetic quick many","+12025550164",listOf(web("Telegram","https://t.me/fixture_many"),web("WhatsApp","https://wa.me/12025550164"),
                 web("Instagram","https://www.instagram.com/fixture_many/"),mail("many@example.test")))
         )
-            ActivityScenario.launch<MainActivity>(Intent(c,MainActivity::class.java).setAction(Intent.ACTION_MAIN)).use{frame->
-                openDirectory()
-                for((index,contact) in contacts.withIndex()) {
-                    ui.waitUntil(12000){ui.onAllNodesWithText(contact.name).fetchSemanticsNodes().isNotEmpty()}
-                    ui.onNodeWithText(contact.name).assertIsDisplayed().performTouchInput{click()}
-                    ready("contact_portrait")
+            for((index,contact) in contacts.withIndex()) {
+                ActivityScenario.launch<MainActivity>(Intent(c,MainActivity::class.java).setAction(Intent.ACTION_MAIN)).use{frame->
+                    openDirectory()
+                    ui.onNodeWithTag("prism_contacts_list").performScrollToNode(hasText(contact.name))
+                    val matcher=hasText(contact.name) and hasClickAction()
+                    ui.waitUntil(12000){ui.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() || ui.onAllNodes(matcher,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
+                    val matches=ui.onAllNodes(matcher).fetchSemanticsNodes()
+                    val row=if(matches.size==1)ui.onNode(matcher) else ui.onNode(matcher,useUnmergedTree=true)
+                    row.assertIsDisplayed().assertHasClickAction().performClick()
+                    ui.waitForIdle()
+                    try { ready("contact_portrait") }
+                    catch(failure:Throwable) {
+                        // Only fixture contacts are present; capture stage, no raw device log.
+                        val screenshot=ui.onRoot().captureToImage().asAndroidBitmap()
+                        val folder=File(c.cacheDir,"quick-link-proof").apply{mkdirs()}
+                        File(folder,"directory-failure-$index.png").outputStream().use{screenshot.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)}
+                        throw AssertionError("Actual directory failed opening synthetic contact index $index",failure)
+                    }
                     if(index==0) {
                         ui.onNodeWithTag("contact_portrait").performScrollToNode(hasTestTag("portrait_number_"+contact.id))
                         ui.onNodeWithTag("portrait_quick_actions",useUnmergedTree=true).assertDoesNotExist()
